@@ -233,7 +233,7 @@ export default async function BookingsTab({
                 </p>
                 <p style={{ fontSize: "0.775rem", color: "var(--color-text-muted)", margin: 0 }}>
                   {t("submittedOn")}{" "}
-                  {new Date(booking.created_at).toLocaleDateString(dateLocale)}
+                  {new Date(booking.created_at).toLocaleDateString(dateLocale, { timeZone: "Europe/Athens" })}
                 </p>
               </div>
 

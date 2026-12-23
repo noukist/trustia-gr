@@ -1,0 +1,50 @@
+# The throwaway copy of the database that the tests use. Never the live project.
+# tests/local/copy.mjs starts, fills and removes it.
+project_id = "trustia-copy"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public", "graphql_public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+port = 54322
+shadow_port = 54320
+major_version = 17
+
+[auth]
+enabled = true
+site_url = "http://localhost:3100"
+additional_redirect_urls = ["http://localhost:3100/**"]
+enable_signup = true
+
+# High limits, so that the tests themselves are never refused
+[auth.rate_limit]
+sign_in_sign_ups = 10000
+token_refresh = 10000
+token_verifications = 10000
+email_sent = 10000
+
+[auth.email]
+enable_signup = true
+enable_confirmations = true
+max_frequency = "1s"
+
+# The site's own emails (supabase/templates/), with links to the copy. Written by copy.mjs.
+[auth.email.template.confirmation]
+subject = "Ενεργοποίησε τον λογαριασμό σου"
+content_path = "./supabase/templates/confirm-signup.html"
+
+[auth.email.template.recovery]
+subject = "Διάλεξε νέο κωδικό"
+content_path = "./supabase/templates/reset-password.html"
+
+# Catches every email of the copy: http://localhost:54324. Nothing leaves the computer.
+[local_smtp]
+enabled = true
+port = 54324
+
+[storage]
+enabled = true

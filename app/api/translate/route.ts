@@ -40,6 +40,7 @@
  * ---------------
  * 200: { "translatedText": string }
  * 400: { "error": string }
+ * 401: { "error": string } without a sign-in
  * 500: { "error": string }
  */
 
@@ -70,6 +71,10 @@ export async function POST(request: NextRequest) {
   if (text.length > MAX_CHARS) {
     return NextResponse.json({ error: `text must be ≤${MAX_CHARS} characters.` }, { status: 400 });
   }
+
+  // Each new text costs money at Google, so a program without an account may not send any
+  const { data: { user } } = await (await createClient()).auth.getUser();
+  if (!user) return NextResponse.json({ error: "Sign in first." }, { status: 401 });
 
   // ── 1. Check cache (bio_en column) ────────────────────────────
   let isOwnBio = false;

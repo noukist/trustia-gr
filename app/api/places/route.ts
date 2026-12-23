@@ -125,11 +125,10 @@ export async function GET(req: NextRequest) {
   let apiKey: string;
   try {
     apiKey = getApiKey();
-  } catch (err) {
-    return NextResponse.json(
-      { error: (err as Error).message },
-      { status: 500 },
-    );
+  } catch {
+    // No key, no suggestions: the same empty list as when Google refuses.
+    // The forms go on with what the person typed.
+    return NextResponse.json({ predictions: [], status: "NOT_CONFIGURED" });
   }
 
   const url = new URL(GOOGLE_AUTOCOMPLETE_URL);
