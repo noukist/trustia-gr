@@ -14,6 +14,10 @@
 //   The logo is therefore part of the picture, on a background of its
 //   own, where no recolouring can make it disappear.
 //
+//   Gmail threw our <style> block away (seen in a real email), so one set
+//   of sizes serves phone and desktop, and <style> holds only the dark
+//   colours for programs that respect them, such as Apple Mail.
+//
 // No imports, so that it also runs outside Supabase, for previews.
 // =============================================================
 
@@ -90,8 +94,9 @@ function escapeHtml(text: string): string {
 /** The lines of the box. A fact that is missing leaves no empty line */
 function facts(d: Details, say: Say, en: boolean): { label: string; value: string }[] {
   const day = d.date ? new Date(`${d.date.slice(0, 10)}T00:00:00Z`) : null;
+  const sameYear = day?.getUTCFullYear() === new Date().getFullYear();
   const when = day && !Number.isNaN(day.getTime())
-    ? day.toLocaleDateString(en ? "en-GB" : "el-GR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" })
+    ? day.toLocaleDateString(en ? "en-GB" : "el-GR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC", ...(sameYear ? {} : { year: "numeric" }) })
     : "";
   return [
     { label: say("Με", "With"),          value: d.person ?? "" },
@@ -130,7 +135,7 @@ export function notificationEmail(row: Notification, en: boolean, { site, demo: 
 
   const p = (text: string, style: string) => `<p style="margin:0 0 20px;${style}">${escapeHtml(text)}</p>`;
   const details = kind && box.length
-    ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="box" bgcolor="#EBF7F7" style="margin:0 0 20px;background:#EBF7F7;border-radius:12px"><tr><td style="padding:8px 20px">
+    ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="box" bgcolor="#EBF7F7" style="margin:0 0 20px;background:#EBF7F7;border-radius:12px"><tr><td style="padding:8px 16px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${box.map((f) => `
 <tr><td width="80" valign="top" class="soft" style="padding:8px 12px 8px 0;font-size:15px;line-height:22px;color:#4B5563">${escapeHtml(f.label)}</td><td valign="top" class="ink" style="padding:8px 0;font-size:16px;line-height:22px;font-weight:bold;color:#1F2937;word-break:break-word">${escapeHtml(f.value)}</td></tr>`).join("")}
 </table></td></tr></table>`
@@ -146,7 +151,6 @@ export function notificationEmail(row: Notification, en: boolean, { site, demo: 
 <meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark">
 <title>${escapeHtml(title)}</title>
 <style>
-@media (max-width:480px){.pad{padding:24px 20px 8px!important}.foot{padding:0 20px 24px!important}h1{font-size:23px!important;line-height:29px!important}}
 @media (prefers-color-scheme:dark){.page{background:#10201F!important}.card{background:#182B2A!important}.ink{color:#F3F7F7!important}.soft{color:#B4C5C4!important}.box{background:#21403E!important}.note{background:#40361D!important;color:#F6E7C1!important}.link{color:#7FD0CE!important}.line{border-color:#2C4543!important}}
 </style></head>
 <body class="page" style="margin:0;padding:0;background:#F1F5F5">
@@ -154,13 +158,13 @@ export function notificationEmail(row: Notification, en: boolean, { site, demo: 
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="page" bgcolor="#F1F5F5" style="background:#F1F5F5"><tr><td align="center" style="padding:24px 12px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="card" bgcolor="#FFFFFF" style="max-width:560px;background:#FFFFFF;border-radius:16px;overflow:hidden;font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
 <tr><td><a href="${escapeHtml(base || site)}" style="text-decoration:none"><img src="${site}/email/${kind?.picture ?? "general"}.jpg" width="560" alt="trustia.gr" style="display:block;width:100%;height:auto;border:0;border-radius:16px 16px 0 0;background:#EBF7F7;font-size:24px;line-height:72px;font-weight:bold;text-align:center;color:#0C5252"></a></td></tr>
-<tr><td class="pad" style="padding:32px 36px 12px">
-<h1 class="ink" style="margin:0 0 20px;font-size:26px;line-height:33px;font-weight:bold;letter-spacing:-0.3px;color:#0C5252;word-break:break-word">${escapeHtml(title)}</h1>
+<tr><td style="padding:26px 22px 6px">
+<h1 class="ink" style="margin:0 0 20px;font-size:23px;line-height:30px;font-weight:bold;letter-spacing:-0.3px;color:#0C5252;word-break:break-word">${escapeHtml(title)}</h1>
 <div class="ink" style="color:#1F2937">${details}${next ? p(next, "font-size:16px;line-height:25px") : ""}</div>
 <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:4px 0 24px"><tr><td bgcolor="#1A6E6E" style="background:#1A6E6E;border-radius:10px"><a href="${escapeHtml(url)}" style="display:inline-block;padding:14px 26px;font-size:16px;line-height:20px;font-weight:bold;color:#FFFFFF;text-decoration:none">${escapeHtml(open)}</a></td></tr></table>
 ${demo ? `<p class="note" style="margin:0 0 24px;padding:12px 16px;background:#FDF6E3;border-radius:10px;font-size:14px;line-height:21px;color:#5C4513">${escapeHtml(demo)}</p>` : ""}
 </td></tr>
-<tr><td class="foot" style="padding:0 36px 28px"><div class="line soft" style="border-top:1px solid #E5E7EB;padding-top:18px;font-size:13px;line-height:20px;color:#5B6472">
+<tr><td style="padding:0 22px 24px"><div class="line soft" style="border-top:1px solid #E5E7EB;padding-top:18px;font-size:13px;line-height:20px;color:#5B6472">
 <b>${escapeHtml(motto)}</b><br>${escapeHtml(why)} <a href="${escapeHtml(settings)}" class="link" style="color:#1A6E6E">${escapeHtml(off)}</a></div></td></tr>
 </table></td></tr></table></body></html>`,
   };
