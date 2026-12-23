@@ -17,7 +17,7 @@
 export type PermissionId =
   | "pros.view" | "pros.status" | "payments.verify" | "reports.handle"
   | "categories.edit" | "announcements.edit" | "appearance.edit" | "settings.edit"
-  | "inbox.read" | "inbox.reply";
+  | "inbox.read" | "inbox.reply" | "licences.check";
 
 export interface Permission {
   id:      PermissionId;
@@ -32,6 +32,7 @@ export interface Permission {
 export const PERMISSIONS: Permission[] = [
   { id: "pros.view",          label: "Βλέπει επαγγελματίες",        hint: "Τη λίστα με όνομα, email, κατάσταση και συνδρομή.", scoped: true },
   { id: "pros.status",        label: "Ενεργοποιεί και αποκλείει",   hint: "Αποφασίζει ποιοι φαίνονται στο site.",              scoped: true, needs: "pros.view" },
+  { id: "licences.check",     label: "Ελέγχει άδειες",              hint: "Βλέπει αριθμό άδειας και τηλέφωνο, και τη σημειώνει ως ελεγμένη.", scoped: true, needs: "pros.view" },
   { id: "reports.handle",     label: "Χειρίζεται αναφορές",         hint: "Όσα αναφέρουν οι χρήστες για επαγγελματίες.",       scoped: true },
   { id: "categories.edit",    label: "Αλλάζει κατηγορίες",          hint: "Όνομα, εικονίδιο, ανοιχτή ή κλειστή. Όχι την τιμή.", scoped: true },
   { id: "payments.verify",    label: "Επιβεβαιώνει πληρωμές",       hint: "Σημειώνει ότι μια συνδρομή πληρώθηκε.",             scoped: false, needs: "pros.view" },

@@ -536,8 +536,8 @@ export default async function AdminPage({
                 </p>
               </div>
 
-              {/* Licences that wait for a check (migration 035) */}
-              <LicenceChecks />
+              {/* Licences that wait for a check (migrations 035, 037) */}
+              {can(access, "licences.check") && <LicenceChecks />}
 
               {/* Filter pills */}
               <div style={{ display: "flex", gap: "0.5rem", marginBottom: "1.25rem", flexWrap: "wrap" }}>
