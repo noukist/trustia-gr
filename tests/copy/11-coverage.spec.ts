@@ -30,7 +30,7 @@ async function clean() {
 test.beforeEach(async () => { await cleanSlate(); await clean(); });
 test.afterAll(clean);
 
-test("Κ1 only people with the right see the coverage", async () => {
+test("Γ1 only people with the right see the coverage", async () => {
   const refused = async (c: { rpc: (name: string) => PromiseLike<{ error: { code: string } | null }> }) =>
     expect((await c.rpc("coverage_gaps")).error?.code).toBe("42501");
   await refused(visitor());
@@ -51,7 +51,7 @@ test("Κ1 only people with the right see the coverage", async () => {
   }
 });
 
-test("Κ2 each professional counts where the search would show them", async () => {
+test("Γ2 each professional counts where the search would show them", async () => {
   const larissa = { city: "Λάρισα", lat: 39.639, lng: 22.419 };
   await addPro(larissa);
   await addPro({ ...larissa, vacation_start: "2020-01-01", vacation_end: "2099-01-01" }); // on holiday: still ours
@@ -66,7 +66,7 @@ test("Κ2 each professional counts where the search would show them", async () =
   expect(await have("athens", "pools")).toBe(0);
 });
 
-test("Κ3 made-up profiles and requests count only when asked for", async () => {
+test("Γ3 made-up profiles and requests count only when asked for", async () => {
   await addPro({ id: "d0000000-0000-4000-8000-00000000c0fe", city: "Δράμα", lat: 41.151, lng: 24.147 });
   expect(await have("drama", "pools")).toBe(0);
   expect(await have("drama", "pools", { p_demo: true })).toBe(1);
@@ -76,7 +76,7 @@ test("Κ3 made-up profiles and requests count only when asked for", async () => 
   expect([await asked(false), await asked(true)]).toEqual([0, 1]);
 });
 
-test("Κ4 first need first, then the bigger city, and requests cannot buy the top", async () => {
+test("Γ4 first need first, then the bigger city, and requests cannot buy the top", async () => {
   const requests = Array.from({ length: 30 }, (_, i) => ({ email: `cover-${i}@trustia.test`, category_id: "pools", location: "Τρίπολη, Ελλάδα" }));
   await must(root.from("notification_requests").insert([...requests,
     { email: "cover-0@trustia.test", category_id: "pools", location: "Tripoli" },            // the same person again
@@ -95,7 +95,7 @@ test("Κ4 first need first, then the bigger city, and requests cannot buy the to
   expect(tripoli[pools + 1].first_need).toBe(false); // first among the services that are not of first need
 });
 
-test("Κ5 numbers outside the limits come back inside them", async () => {
+test("Γ5 numbers outside the limits come back inside them", async () => {
   const wild = await ask({ p_goal: 9999, p_km: 9999, p_limit: 9999 });
   expect([wild.goal, wild.km, wild.gaps.length]).toEqual([10, 60, 60]);
   const low = await ask({ p_goal: -1, p_km: -1, p_limit: -1 });
@@ -103,7 +103,7 @@ test("Κ5 numbers outside the limits come back inside them", async () => {
   expect((await ask({ p_city: "'; drop table x" })).gaps).toEqual([]);
 });
 
-test("Κ6 the areas of each city are the same in the database and in the code", () => {
+test("Γ6 the areas of each city are the same in the database and in the code", () => {
   const sql = readFileSync(join(__dirname, "..", "..", "supabase", "migrations", "065_coverage_gaps.sql"), "utf8");
   const rows = [...sql.matchAll(/^ {2}\('(\w+)', '([^']+)', '[^']+', \d+, ([\d.]+), ([\d.]+),\s+(ARRAY\[[^\]]*\]|'\{\}')/gm)];
   expect(rows).toHaveLength(31);
@@ -112,7 +112,7 @@ test("Κ6 the areas of each city are the same in the database and in the code", 
       .toEqual(areasOfPlace({ name, lat: Number(lat), lng: Number(lng) }).sort());
 });
 
-test("Κ7 the page: where to start, one city, and the example with made-up profiles", async ({ as }) => {
+test("Γ7 the page: where to start, one city, and the example with made-up profiles", async ({ as }) => {
   const page = await as("admin");
   await page.goto("/admin?tab=coverage");
   await expect(page.getByRole("heading", { name: "Ξεκίνα από εδώ" })).toBeVisible();
