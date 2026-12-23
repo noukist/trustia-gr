@@ -1,0 +1,17 @@
+{
+  "_": "A made-up second brand: vets and pet care. It proves that the site can carry another name. The .example addresses belong to nobody.",
+  "id": "pawlio",
+  "name": "Pawlio",
+  "siteName": "Pawlio",
+  "domain": "pawlio.example",
+  "email": { "info": "hello@pawlio.example", "support": "help@pawlio.example" },
+  "company": "Pawlio (demo)",
+  "place": { "el": "Αθήνα, Ελλάδα", "en": "Athens, Greece" },
+  "social": {
+    "instagram": "https://instagram.com/pawlio.example",
+    "facebook": "https://facebook.com/pawlio.example",
+    "tiktok": "https://tiktok.com/@pawlio.example"
+  },
+  "paypal": "",
+  "vercel": { "team": "", "project": "" }
+}
