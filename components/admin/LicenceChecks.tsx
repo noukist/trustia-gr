@@ -22,19 +22,16 @@ interface Row {
   category_id:     string;
   licence_number:  string;
   issuer:          string;
-  professionals:   { first_name: string; last_name: string; phone: string | null; category_id: string } | null;
+  name:            string;
+  phone:           string | null;
 }
 
 /** Shown at once; the next ones come up as these are answered */
 const MAX_ROWS = 20;
 
 const readWaiting = () => createClient()
-  .from("professional_licences")
-  .select("professional_id, category_id, licence_number, issuer, professionals!inner(first_name, last_name, phone, category_id)", { count: "exact" })
-  .eq("status", "declared")
-  .order("declared_at")
-  .limit(MAX_ROWS)
-  .returns<Row[]>();
+  .rpc("licences_to_check", {}, { count: "exact" })
+  .limit(MAX_ROWS);
 
 export default function LicenceChecks() {
   const [rows,  setRows]  = useState<Row[]>([]);
@@ -49,7 +46,7 @@ export default function LicenceChecks() {
       setError("Οι άδειες δεν φορτώθηκαν. Ανανέωσε τη σελίδα.");
       return;
     }
-    setRows(data ?? []);
+    setRows((data ?? []) as Row[]);
     setTotal(count ?? 0);
   }
 
@@ -61,7 +58,7 @@ export default function LicenceChecks() {
     const { error: rpcError } = await createClient().rpc("check_licence", {
       p_professional_id: row.professional_id,
       p_number:          row.licence_number,
-      p_name:            `${row.professionals?.first_name} ${row.professionals?.last_name}`,
+      p_name:            row.name,
       p_ok:              ok,
       p_note:            notes[row.professional_id] ?? null,
     });
@@ -91,12 +88,12 @@ export default function LicenceChecks() {
       {error && <p role="alert" style={{ margin: "0.5rem 0", fontSize: "0.875rem", color: "var(--color-danger)" }}>{error}</p>}
 
       {rows.map((row) => {
-        const name = `${row.professionals?.first_name} ${row.professionals?.last_name}`;
+        const name = row.name;
         const wait = busy === row.professional_id;
         return (
           <div key={row.professional_id} style={{ display: "flex", flexWrap: "wrap", gap: "0.75rem 1.25rem", alignItems: "flex-end", padding: "1rem 0 0", marginTop: "1rem", borderTop: "1px solid var(--color-border)" }}>
             <div style={{ flex: "1 1 240px", minWidth: 0, overflowWrap: "anywhere", fontSize: "0.875rem", lineHeight: 1.55 }}>
-              <strong style={{ color: "var(--color-text)" }}>{name}</strong>{row.professionals?.phone && ` · ${row.professionals.phone}`}
+              <strong style={{ color: "var(--color-text)" }}>{name}</strong>{row.phone && ` · ${row.phone}`}
               <br />{licenceRule(row.category_id)?.el ?? row.category_id}
               <br />Αρ. <strong>{row.licence_number}</strong> · {row.issuer}
             </div>

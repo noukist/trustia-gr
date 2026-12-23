@@ -9,6 +9,7 @@
 --                           issuer are read only by the owner and admins.
 --   declare_licence()       the professional writes or changes their own
 --   check_licence()         an admin confirms or refuses it
+--   licences_to_check()     the list for the admin page
 --   public_licence()        what anybody may know: status and date
 --
 -- Nobody writes to the table directly, so nobody can confirm their own.
@@ -104,6 +105,23 @@ BEGIN
 END;
 $$;
 
+-- ── What waits for an admin ───────────────────────────────────
+-- A function, because the phone of a professional is closed to direct
+-- reading, also for admins (migration 033). Empty for everybody else.
+CREATE OR REPLACE FUNCTION public.licences_to_check()
+RETURNS TABLE (professional_id uuid, category_id text, licence_number text, issuer text, name text, phone text)
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT p.id, l.category_id, l.licence_number, l.issuer, p.first_name || ' ' || p.last_name, p.phone::text
+  FROM professional_licences l JOIN professionals p ON p.id = l.professional_id
+  WHERE (SELECT public.is_admin()) AND l.status = 'declared'
+    AND l.category_id = p.category_id AND p.deleted_at IS NULL
+  ORDER BY l.declared_at, p.id;
+$$;
+
 -- ── What the profile shows ────────────────────────────────────
 -- No row: nothing was declared, or an admin refused it.
 CREATE OR REPLACE FUNCTION public.public_licence(p_professional_id uuid)
@@ -124,6 +142,8 @@ $$;
 
 REVOKE EXECUTE ON FUNCTION public.declare_licence(text, text)                              FROM PUBLIC, anon;
 REVOKE EXECUTE ON FUNCTION public.check_licence(uuid, text, text, boolean, text)           FROM PUBLIC, anon;
+REVOKE EXECUTE ON FUNCTION public.licences_to_check()                                      FROM PUBLIC, anon;
+GRANT  EXECUTE ON FUNCTION public.licences_to_check()                                      TO authenticated;
 GRANT  EXECUTE ON FUNCTION public.declare_licence(text, text)                              TO authenticated;
 GRANT  EXECUTE ON FUNCTION public.check_licence(uuid, text, text, boolean, text)           TO authenticated;
 GRANT  EXECUTE ON FUNCTION public.public_licence(uuid)                                     TO anon, authenticated;
