@@ -20,6 +20,7 @@ import { CalendarPlus, Check, ChevronLeft, Clock, Mail, MapPin, Phone, User } fr
 import { Link } from "@/i18n/navigation";
 import CategoryLabel from "@/components/ui/CategoryLabel";
 import { IconText, ModeLabel } from "@/components/ui/ServiceIcons";
+import ShareBox from "@/components/qr/ShareBox";
 import BookingActions from "@/components/booking/BookingActions";
 import RefreshWhileWaiting from "@/components/booking/RefreshWhileWaiting";
 import ReviewButton from "@/components/booking/ReviewButton";
@@ -133,7 +134,7 @@ export default async function BookingPage({ params }: { params: PageParams }) {
 
   const [{ data: phone }, { data: reviews }] = await Promise.all([
     isCustomer && b.status === "confirmed" ? supabase.rpc("booking_phone", { p_booking_id: b.id }) : { data: null },
-    isCustomer && b.status === "completed"
+    b.status === "completed"
       ? supabase.from("reviews").select("id").eq("customer_id", b.customer_id).eq("professional_id", b.professional_id).is("deleted_at", null).limit(1)
       : { data: null },
   ]);
@@ -233,6 +234,20 @@ export default async function BookingPage({ params }: { params: PageParams }) {
           playable={SITE_IS_DEMO && !!pro && (!pro.user_id || isDemoProfessional(b.professional_id))}
         />
       </section>
+
+      {/* ── The code of this one job: the customer opens this same page, says
+             that it was done and writes a verified review ── */}
+      {!isCustomer && !reviewed && (b.status === "completed" || (b.status === "confirmed" && canSayDone)) && (
+        <section style={{ ...card, display: "flex", flexDirection: "column", gap: "1rem" }}>
+          <div>
+            <h2 style={{ fontSize: "1.0625rem", fontWeight: 700, margin: 0, color: "var(--color-text)" }}>{say("Ζήτα την κριτική τώρα", "Ask for the review now")}</h2>
+            <p style={{ margin: "0.375rem 0 0", fontSize: "0.9375rem", lineHeight: 1.6, color: "var(--color-text-muted)" }}>
+              {say("Δείξε το QR στον πελάτη ή στείλε του τον σύνδεσμο. Ανοίγει μόνο με τον δικό του λογαριασμό, και η κριτική μετράει διπλά.", "Show the QR to the customer or send them the link. It only opens with their own account, and the review counts double.")}
+            </p>
+          </div>
+          <ShareBox url={`https://www.trustia.gr${en ? "/en" : ""}/bookings/${b.id}`} label={say("QR για κριτική", "QR for a review")} message={say("Ευχαριστώ για την εμπιστοσύνη! Θα με βοηθούσε πολύ η γνώμη σου, καλή ή κακή:", "Thank you for your trust! Your opinion, good or bad, would help me a lot:")} />
+        </section>
+      )}
 
       {offerOthers && <SimilarProfessionals bookingId={b.id} categoryId={pro.category_id} time={time} locale={locale} />}
 

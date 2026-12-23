@@ -248,7 +248,7 @@
     "metaDesc": "{name}, {catName} in {city}. ★ {rating} rating ({reviewCount} reviews) on Trustia.gr.",
     "metaOgDesc": "Professional on Trustia.gr",
     "featuredBadge": "★ Featured",
-    "ratingCount": "{count} reviews",
+    "ratingCount": "{count, plural, one {# review} other {# reviews}}",
     "availableToday": "✓ Works today",
     "onVacationBadge": "On vacation",
     "memberSince": "Member since",
@@ -541,7 +541,7 @@
     "reviews": {
       "empty": "No reviews yet",
       "emptyHint": "Customer reviews will appear here once they submit them.",
-      "count": "{count} reviews",
+      "count": "{count, plural, one {# review} other {# reviews}}",
       "typeVerified": "Verified",
       "typeInvitation": "Via invitation",
       "typeUser": "Standard review",
