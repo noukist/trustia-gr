@@ -7,10 +7,13 @@ const OLD  = "a1000000-0000-0000-0000-000000000001"; // one of the first eight
 const NEW  = "d0000000-0000-0000-0000-00000000c0de"; // the group of 1,000
 const NEAR = ["a1000000-0000-0000-0000-000000000009", "d0000001-0000-0000-0000-000000000000"]; // just outside both
 const person = (id: string, last: string) => ({
-  id, first_name: "Δοκιμή", last_name: last, slug: `demo-${last.toLowerCase()}`, phone: "0000000000", email: `${last}@example.invalid`,
+  id, first_name: "Δοκιμή", last_name: last, phone: "0000000000", email: `${last}@example.invalid`,
   category_id: "plumber", tier: "trades", city: "Θεσσαλονίκη", status: "active", profile_complete: true,
 });
 const remove = async () => { await must(root.from("professionals").delete().in("id", [OLD, NEW, ...NEAR]).select("id")); };
+
+/** The database writes the address of a profile itself */
+const slugOf = async (id: string) => (await must(root.from("professionals").select("slug").eq("id", id).single())).slug as string;
 
 test.beforeAll(async () => {
   await cleanSlate();
@@ -29,8 +32,8 @@ test("Δ1 the filter and the check agree on who is made up", async () => {
 
 for (const [lang, meaning] of [["", "Φανταστικό προφίλ"], ["/en", "Made-up profile"]])
   test(`Δ2 a made-up profile says Demo, a real one does not ${lang}`, async ({ page }) => {
-    for (const slug of ["demo-alpha", "demo-beta"]) {
-      await page.goto(`${lang}/professional/${slug}`);
+    for (const id of [OLD, NEW]) {
+      await page.goto(`${lang}/professional/${await slugOf(id)}`);
       await expect(page.locator("h1")).toContainText("Demo");
       await expect(page.locator("h1")).toContainText(meaning);
       await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
@@ -41,7 +44,7 @@ for (const [lang, meaning] of [["", "Φανταστικό προφίλ"], ["/en"
     // On the cards of the search, also on a narrow phone
     await page.setViewportSize({ width: 340, height: 740 });
     await page.goto(`${lang}/services?category=plumber`);
-    await expect(page.locator('a[href$="/professional/demo-alpha"]')).toContainText(meaning);
+    await expect(page.locator(`a[href$="/professional/${await slugOf(OLD)}"]`)).toContainText(meaning);
     await expect(page.locator(`a[href$="/professional/${(await pro("pro")).slug}"]`)).not.toContainText(meaning);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   });
