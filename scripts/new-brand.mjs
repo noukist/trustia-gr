@@ -74,6 +74,7 @@ function rules(b) {
     ["Trustia.gr", b.siteName],
     ["TRUSTIA.GR", b.siteName.toUpperCase()],
     ["trustia.gr", b.domain],
+    ["trustia\\.gr", b.domain.replaceAll(".", "\\.")], // inside a regular expression
     ["Trustia",    b.name],
     ["TRUSTIA",    b.name.toUpperCase()],
     ["trustia",    b.id],

@@ -60,7 +60,10 @@ export const PARTS = {
   "area-pages": {
     name: "Σελίδες για το Google ανά υπηρεσία και πόλη",
     remove: ["app/[locale]/[category]", "tests/e2e/10-listed-pages.spec.ts"],
-    edits: [["app/sitemap.ts", "const cityEntries: MetadataRoute.Sitemap = categories.flatMap((cat) =>", "const cityEntries: MetadataRoute.Sitemap = ([] as typeof categories).flatMap((cat) =>"]],
+    edits: [
+      ["app/sitemap.ts", "const cityEntries: MetadataRoute.Sitemap = categories.flatMap((cat) =>", "const cityEntries: MetadataRoute.Sitemap = ([] as typeof categories).flatMap((cat) =>"],
+      ["tests/copy/01-visitor.spec.ts", ', "/plumber/kentro"', ""],
+      ["tests/copy/07-user-text.spec.ts", ', "/electrician/kentro"', ""]],
     gone: /countRealPros/,
   },
 
