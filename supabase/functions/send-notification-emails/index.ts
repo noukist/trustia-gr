@@ -15,23 +15,33 @@
 //   • anyone who switched the emails off (a row in email_unsubscribes)
 //   • made-up accounts (…@example.invalid)
 //
-// SECRETS (Supabase dashboard, Edge Functions, Secrets)
-//   RESEND_API_KEY   from resend.com. Without it nothing is sent.
-//   EMAIL_FROM       optional, e.g. "Trustia <info@trustia.gr>".
+// THE KEY OF RESEND
+//   Resend's integration keeps it on Vercel. The site passes it with each
+//   call, plus the token Vercel gives to every request. We accept a key only
+//   when that token proves the call comes from the live Trustia project:
+//   with a key of their own, a stranger could read addresses in their log.
+//   A secret RESEND_API_KEY here, if there is one, is used instead.
 //
 // DEPLOY: with the Supabase tools, verify_jwt off because the function checks
 // the person itself. A merge on GitHub does not deploy it.
 // =============================================================
 
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
+import { createRemoteJWKSet, jwtVerify } from "npm:jose@6";
 
 // Keep in step with SITE_IS_DEMO in lib/demo.ts
 const SITE_IS_DEMO = true;
 
 const SITE        = "https://www.trustia.gr";
-const TEST_SENDER = "Trustia <onboarding@resend.dev>";
+const SENDER      = "Trustia <info@trustia.gr>"; // trustia.gr is verified at Resend
 const PER_RUN     = 20;              // the free plan allows 100 a day
 const MAX_AGE_MS  = 24 * 3600_000;   // an older notification is no longer news
+
+// Vercel's public keys and what its token must say. The project id never
+// changes and cannot be chosen by others, unlike the names.
+const VERCEL_KEYS    = createRemoteJWKSet(new URL("https://oidc.vercel.com/.well-known/jwks"));
+const VERCEL_ISSUERS = ["https://oidc.vercel.com", "https://oidc.vercel.com/noukists-projects"];
+const VERCEL_PROJECT = "prj_i4783yYXbLiBJRtsV7E6J4GchdJc";
 
 interface Row { id: string; user_id: string; title: string; body: string; link: string | null }
 
@@ -68,6 +78,24 @@ ${demo ? `<p style="margin:22px 0 0;padding:12px 14px;background:#FDF6E3;border-
 <p style="margin:22px 0 0;font-size:12px;line-height:1.5;color:#6B7280">${why} <a href="${escapeHtml(settings)}" style="color:#1A6E6E">${off}</a></p>
 </div></body></html>`,
   };
+}
+
+/** The key, only if the call comes from the live site; otherwise null */
+async function keyFromSite(req: Request): Promise<string | null> {
+  const key   = req.headers.get("x-resend-key");
+  const proof = req.headers.get("x-vercel-proof");
+  if (!key || !proof) return null;
+  try {
+    const { payload } = await jwtVerify(proof, VERCEL_KEYS, {
+      issuer:     VERCEL_ISSUERS,
+      audience:   "https://vercel.com/noukists-projects",
+      algorithms: ["RS256"],
+    });
+    return payload.project_id === VERCEL_PROJECT && payload.environment === "production" ? key : null;
+  } catch (err) {
+    console.error("[email] token of Vercel refused:", err instanceof Error ? err.message : err);
+    return null;
+  }
 }
 
 /** Sends what is waiting, one after the other */
@@ -123,7 +151,7 @@ async function sendOne(
       "Idempotency-Key": `notification/${row.id}`, // a repeated call sends no second email
     },
     body: JSON.stringify({
-      from: Deno.env.get("EMAIL_FROM") || TEST_SENDER,
+      from: SENDER,
       to:   [to],
       ...notificationEmail(row, customer.data?.language === "en"),
     }),
@@ -135,16 +163,8 @@ async function sendOne(
   return "failed";
 }
 
-// The booking forms call this from the browser, so other origins must be
-// allowed. Access is decided by the token below, not by the origin.
-const CORS = {
-  "Access-Control-Allow-Origin":  "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-};
-
 Deno.serve(async (req) => {
-  const answer = (body: object, status = 200) => Response.json(body, { status, headers: CORS });
-  if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
+  const answer = (body: object, status = 200) => Response.json(body, { status });
 
   const supabase = createClient(
     Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
@@ -156,7 +176,7 @@ Deno.serve(async (req) => {
   const { data: { user } } = await supabase.auth.getUser(token);
   if (!user) return answer({ error: "Unauthorized" }, 401);
 
-  const key = Deno.env.get("RESEND_API_KEY");
+  const key = Deno.env.get("RESEND_API_KEY") || await keyFromSite(req);
   if (!key) return answer({ ready: false });
   try {
     await sendWaiting(supabase, key);
