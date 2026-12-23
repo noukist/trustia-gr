@@ -8,6 +8,9 @@
 // Fetches: business_pages → professional → team_members → portfolio
 // =============================================================
 
+import ObjectPicture from "@/components/three/ObjectPicture";
+import { CATEGORY_PICTURE } from "@/lib/categoryPictures";
+import { CategoryLabel } from "@/components/ui/ServiceIcons";
 import type { Metadata }                        from "next";
 import { notFound }                             from "next/navigation";
 import { Link }                                 from "@/i18n/navigation";
@@ -122,7 +125,6 @@ export default async function BusinessPage({ params }: { params: PageParams }) {
 
   const cat      = CATEGORIES.find((c) => c.id === pro.category_id);
   const catName  = locale === "en" && cat?.nameEn ? cat.nameEn : cat?.nameEl ?? "";
-  const catEmoji = cat?.emoji ?? "🔧";
   const proName  = `${pro.first_name} ${pro.last_name}`;
   const proSlug  = pro.slug ?? pro.id;
 
@@ -202,7 +204,7 @@ export default async function BusinessPage({ params }: { params: PageParams }) {
               fontSize:        "2rem",
             }}
           >
-            {!bp.logo_url && catEmoji}
+            {!bp.logo_url && <ObjectPicture name={(cat && CATEGORY_PICTURE[cat.id]) ?? "home"} size={64} />}
           </div>
 
           <div style={{ paddingTop: "0.75rem" }}>
@@ -219,7 +221,7 @@ export default async function BusinessPage({ params }: { params: PageParams }) {
             </h1>
             <div style={{ display: "flex", alignItems: "center", gap: "0.625rem", flexWrap: "wrap" }}>
               <span style={{ fontSize: "0.875rem", color: "var(--color-text-muted)" }}>
-                {catEmoji} {catName}
+                <CategoryLabel id={cat?.id}>{catName}</CategoryLabel>
               </span>
               {pro.city && (
                 <>

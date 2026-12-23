@@ -1,4 +1,5 @@
 // app/[locale]/cookies/page.tsx — Πολιτική Cookies / Cookie Policy
+import ObjectPicture from "@/components/three/ObjectPicture";
 import type { Metadata } from "next";
 import { Link } from "@/i18n/navigation";
 import { setRequestLocale } from "next-intl/server";
@@ -45,7 +46,7 @@ export default async function CookiesPage({
           alignItems:      "flex-start",
         }}
       >
-        <span style={{ fontSize: "1.25rem", flexShrink: 0 }}>🚧</span>
+        <div style={{ flexShrink: 0 }}><ObjectPicture name="cone" size={56} /></div>
         <p style={{ fontSize: "0.875rem", color: "#92400E", margin: 0, lineHeight: 1.6 }}>
           Η πλήρης Πολιτική Cookies βρίσκεται σε επεξεργασία.
           Για ερωτήσεις:{" "}
@@ -55,6 +56,11 @@ export default async function CookiesPage({
         </p>
       </div>
 
+      {locale === "en" && (
+        <p lang="en" style={{ fontSize: "0.9375rem", color: "var(--color-text-muted)", margin: "0 0 1.5rem" }}>
+          This text is available only in Greek for now. Questions? <Link href="/contact" style={{ color: "var(--color-primary)" }}>Contact us</Link>.
+        </p>
+      )}
       <section style={{ lineHeight: 1.8, color: "var(--color-text)", fontSize: "0.9375rem" }}>
         <h2 style={{ fontWeight: 700, fontSize: "1.125rem", margin: "0 0 0.75rem" }}>Τι είναι τα Cookies;</h2>
         <p style={{ marginBottom: "1.5rem" }}>

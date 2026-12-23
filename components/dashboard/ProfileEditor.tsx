@@ -26,9 +26,12 @@
 
 "use client";
 
+import ObjectPicture from "@/components/three/ObjectPicture";
+import { CategoryLabel, IconText } from "@/components/ui/ServiceIcons";
 import React, { useState, useRef, useCallback } from "react";
-import { Check, AlertCircle, Camera, Loader2, Info } from "lucide-react";
+import { Check, AlertCircle, Camera, Loader2, Info, TreePalm } from "lucide-react";
 import { useTranslations }      from "next-intl";
+import { useSay }               from "@/lib/say";
 import { createClient }         from "@/lib/supabase/client";
 import Input                    from "@/components/ui/Input";
 import Button                   from "@/components/ui/Button";
@@ -144,6 +147,7 @@ export default function ProfileEditor({
   isOAuthAccount,
 }: ProfileEditorProps) {
   const t = useTranslations("dashboard.profile");
+  const say = useSay();
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const supabase     = createClient();
@@ -332,21 +336,21 @@ export default function ProfileEditor({
   const BOOKING_MODES = [
     {
       value: "contact" as const,
-      emoji: "📞",
+      picture: "phone",
       title: t("modeContactTitle"),
       desc:  t("modeContactDesc"),
       note:  undefined as string | undefined,
     },
     {
       value: "date" as const,
-      emoji: "📅",
+      picture: "calendar",
       title: t("modeDateTitle"),
       desc:  t("modeDateDesc"),
       note:  undefined as string | undefined,
     },
     {
       value: "full" as const,
-      emoji: "🗓️",
+      picture: "clock",
       title: t("modeFullTitle"),
       desc:  t("modeFullDesc"),
       note:  t("modeFullNote"),
@@ -815,6 +819,7 @@ export default function ProfileEditor({
                       onChange={() => setField("booking_mode", mode.value)}
                       style={{ marginTop: "3px", accentColor: "var(--color-primary)", flexShrink: 0 }}
                     />
+                    <div style={{ flexShrink: 0 }}><ObjectPicture name={mode.picture} size={48} /></div>
                     <div>
                       <p
                         style={{
@@ -824,7 +829,7 @@ export default function ProfileEditor({
                           margin:     0,
                         }}
                       >
-                        {mode.emoji} {mode.title}
+                        {mode.title}
                       </p>
                       <p style={{ fontSize: "0.8375rem", color: "var(--color-text-muted)", margin: "0.2rem 0 0" }}>
                         {mode.desc}
@@ -838,7 +843,7 @@ export default function ProfileEditor({
                             margin:     "0.2rem 0 0",
                           }}
                         >
-                          ⚠ {mode.note}
+                          {mode.note}
                         </p>
                       )}
                     </div>
@@ -867,7 +872,7 @@ export default function ProfileEditor({
                 borderBottom:  "1px solid var(--color-border)",
               }}
             >
-              🏖️ {t("vacationTitle")}
+              <IconText icon={TreePalm} size={18}>{t("vacationTitle")}</IconText>
             </p>
             <p style={{ fontSize: "0.8375rem", color: "var(--color-text-muted)", margin: "0 0 1rem" }}>
               {t("vacationDesc")}
@@ -894,7 +899,7 @@ export default function ProfileEditor({
                     marginBottom:    "1rem",
                   }}
                 >
-                  {t("vacationActive")}
+                  <IconText icon={TreePalm}>{t("vacationActive")}</IconText>
                 </div>
               ) : null;
             })()}
@@ -1010,7 +1015,7 @@ export default function ProfileEditor({
               }}
             >
               <span style={{ fontWeight: 600, color: "var(--color-text)", fontSize: "0.9375rem" }}>
-                {cat?.emoji} {cat?.nameEl ?? initialData.category_id}
+                <CategoryLabel id={cat?.id} size={18}>{(cat && say(cat.nameEl, cat.nameEn)) ?? initialData.category_id}</CategoryLabel>
               </span>
               <button
                 type="button"

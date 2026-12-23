@@ -11,6 +11,8 @@
 
 "use client";
 
+import { CategoryLabel, IconText } from "@/components/ui/ServiceIcons";
+import { House } from "lucide-react";
 import { useId, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { CATEGORIES, type Category } from "@/lib/constants";
@@ -35,8 +37,8 @@ export default function CategoryCombobox({ value, onChange, locale }: {
   const chosen  = CATEGORIES.find((c) => c.id === value);
   const query   = normalize(typed ?? "");
   const matches = CATEGORIES.filter((c) => !query || normalize(`${c.nameEl} ${c.nameEn}`).includes(query));
-  const options = [...(query ? [] : [{ id: "", label: all, emoji: "🏠" }]),
-                   ...matches.map((c) => ({ id: c.id, label: nameOf(c), emoji: c.emoji }))];
+  const options = [...(query ? [] : [{ id: "", label: all }]),
+                   ...matches.map((c) => ({ id: c.id, label: nameOf(c) }))];
 
   function choose(next: string) {
     onChange(next);
@@ -108,7 +110,7 @@ export default function CategoryCombobox({ value, onChange, locale }: {
               onMouseEnter={() => setActive(i)}
               onClick={() => choose(o.id)}
             >
-              <span aria-hidden="true">{o.emoji}</span> {o.label}
+              {o.id ? <CategoryLabel id={o.id} size={18}>{o.label}</CategoryLabel> : <IconText icon={House} size={18}>{o.label}</IconText>}
             </li>
           ))}
           {options.length === 0 && (

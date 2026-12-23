@@ -285,7 +285,6 @@ export default async function ProfilePage({
             alignItems:      "center",
             justifyContent:  "space-between",
             backgroundColor: "#ffffff",
-            border:          "1.5px solid var(--color-border)",
             borderRadius:    "14px",
             padding:         "1rem 1.25rem",
             marginBottom:    "1.25rem",
@@ -293,15 +292,9 @@ export default async function ProfilePage({
             color:           "var(--color-text)",
             transition:      "border-color 0.15s, box-shadow 0.15s",
           }}
-          // @ts-ignore — inline hover not typed on Link but works fine
-          onMouseEnter={(e: React.MouseEvent<HTMLAnchorElement>) => {
-            e.currentTarget.style.borderColor = "var(--color-primary)";
-            e.currentTarget.style.boxShadow   = "0 0 0 3px var(--color-primary-bg)";
-          }}
-          onMouseLeave={(e: React.MouseEvent<HTMLAnchorElement>) => {
-            e.currentTarget.style.borderColor = "var(--color-border)";
-            e.currentTarget.style.boxShadow   = "none";
-          }}
+          // the hover lives in globals.css: this page is rendered on the server,
+          // where a mouse handler made the whole page fail
+          className="hover-outline"
         >
           <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
             <div

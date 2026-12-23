@@ -19,6 +19,7 @@
 //   user       (weight 0.5) — standard anonymous — grey badge
 // =============================================================
 
+import ObjectPicture from "@/components/three/ObjectPicture";
 import { createClient }              from "@/lib/supabase/server";
 import { getLocale, getTranslations } from "next-intl/server";
 import InviteLinksManager             from "@/components/dashboard/InviteLinksManager";
@@ -41,7 +42,7 @@ const REVIEW_TYPE_STYLE: Record<
   { icon: string; bg: string; color: string }
 > = {
   verified:   { icon: "✓", bg: "#D1FAE5", color: "#059669" },
-  invitation: { icon: "✉", bg: "#FEF3C7", color: "#D97706" },
+  invitation: { icon: "↗", bg: "#FEF3C7", color: "#D97706" },
   user:       { icon: "★", bg: "#F3F4F6", color: "#6B7280" },
 };
 
@@ -122,7 +123,7 @@ export default async function ReviewsTab({
           }}
         >
           <div style={{ textAlign: "center", padding: "3rem 1rem" }}>
-            <p style={{ fontSize: "2.5rem", marginBottom: "1rem" }}>⭐</p>
+            <div style={{ display: "flex", justifyContent: "center", marginBottom: "1rem" }}><ObjectPicture name="star" size={104} /></div>
             <h2
               style={{
                 fontSize:     "1.125rem",

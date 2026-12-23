@@ -21,6 +21,7 @@
 
 "use client";
 
+import ObjectPicture from "@/components/three/ObjectPicture";
 import { useState, useEffect, useCallback } from "react";
 import { X, Flag }                          from "lucide-react";
 import { useTranslations }                  from "next-intl";
@@ -195,7 +196,7 @@ export default function ReportModal({
           {/* Success state */}
           {status === "success" ? (
             <div style={{ textAlign: "center", padding: "1rem 0" }}>
-              <p style={{ fontSize: "2.5rem", margin: "0 0 0.75rem" }}>✅</p>
+              <div style={{ display: "flex", justifyContent: "center", marginBottom: "0.75rem" }}><ObjectPicture name="done" size={88} /></div>
               <p style={{ fontWeight: 700, fontSize: "1rem", color: "var(--color-text)", margin: "0 0 0.4rem" }}>
                 {t("successTitle")}
               </p>

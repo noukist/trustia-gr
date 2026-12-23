@@ -8,6 +8,7 @@
 
 "use client";
 
+import { useSay } from "@/lib/say";
 import { useSyncExternalStore } from "react";
 import { X } from "lucide-react";
 
@@ -33,6 +34,7 @@ const hideScript = (key: string) =>
   `try{if(sessionStorage.getItem(${JSON.stringify(key).replace(/</g, "\\u003c")}))document.getElementById("announcement").style.display="none"}catch(e){}`;
 
 export default function AnnouncementBarClient({ id, text, linkUrl }: Props) {
+  const say = useSay();
   const storageKey = `announcement_dismissed_${id}`;
 
   // The server always sends the bar. If it only appeared once React had
@@ -88,7 +90,7 @@ export default function AnnouncementBarClient({ id, text, linkUrl }: Props) {
       <button
         type="button"
         onClick={dismiss}
-        aria-label="Κλείσιμο ανακοίνωσης"
+        aria-label={say("Κλείσιμο ανακοίνωσης", "Close announcement")}
         style={{
           position:        "absolute",
           right:           "0.75rem",

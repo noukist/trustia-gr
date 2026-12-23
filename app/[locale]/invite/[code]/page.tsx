@@ -14,6 +14,7 @@
 // If the code is invalid or exhausted, show a friendly error page.
 // =============================================================
 
+import ObjectPicture from "@/components/three/ObjectPicture";
 import { redirect }                          from "next/navigation";
 import { setRequestLocale, getTranslations } from "next-intl/server";
 import { createClient }                      from "@/lib/supabase/server";
@@ -66,7 +67,7 @@ export default async function InvitePage({ params }: { params: PageParams }) {
             textAlign:       "center",
           }}
         >
-          <p style={{ fontSize: "3rem", margin: "0 0 1rem" }}>🔗</p>
+          <div style={{ display: "flex", justifyContent: "center", marginBottom: "1rem" }}><ObjectPicture name="mail" size={112} /></div>
           <h1
             style={{
               fontSize:     "1.25rem",

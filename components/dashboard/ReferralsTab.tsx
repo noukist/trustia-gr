@@ -15,6 +15,7 @@
 
 "use client";
 
+import { useSay } from "@/lib/say";
 import React, { useState, useEffect } from "react";
 import { createClient }  from "@/lib/supabase/client";
 import { Copy, Check, Users, Gift, TrendingUp } from "lucide-react";
@@ -39,15 +40,16 @@ interface ReferralsTabProps {
 }
 
 // ── Status badge ───────────────────────────────────────────────
-const STATUS: Record<string, { bg: string; color: string; label: string }> = {
-  pending:  { bg: "#FEF3C7", color: "#D97706", label: "Εκκρεμεί"    },
-  active:   { bg: "#D1FAE5", color: "#059669", label: "Ενεργός"     },
-  expired:  { bg: "#F3F4F6", color: "#6B7280", label: "Έληξε"       },
-  rewarded: { bg: "#EDE9FE", color: "#7C3AED", label: "Αμείφθηκε"   },
+const STATUS: Record<string, { bg: string; color: string; label: string; en: string }> = {
+  pending:  { bg: "#FEF3C7", color: "#D97706", label: "Εκκρεμεί", en: "Pending"    },
+  active:   { bg: "#D1FAE5", color: "#059669", label: "Ενεργός", en: "Active"     },
+  expired:  { bg: "#F3F4F6", color: "#6B7280", label: "Έληξε", en: "Expired"       },
+  rewarded: { bg: "#EDE9FE", color: "#7C3AED", label: "Αμείφθηκε", en: "Rewarded"   },
 };
 
 // ── Component ──────────────────────────────────────────────────
 export default function ReferralsTab({ proId, proSlug }: ReferralsTabProps) {
+  const say = useSay();
   const [referrals, setReferrals] = useState<ReferralRow[]>([]);
   const [loading, setLoading]     = useState(true);
   const [copied, setCopied]       = useState(false);
@@ -123,12 +125,12 @@ export default function ReferralsTab({ proId, proSlug }: ReferralsTabProps) {
         <div style={{ display: "flex", alignItems: "center", gap: "0.625rem", marginBottom: "0.625rem" }}>
           <Gift size={20} />
           <h3 style={{ margin: 0, fontWeight: 800, fontSize: "1.0625rem" }}>
-            Πρόγραμμα Παραπομπών
+            {say("Πρόγραμμα Παραπομπών", "Referral programme")}
           </h3>
         </div>
         <p style={{ margin: "0 0 1.25rem", fontSize: "0.9rem", opacity: 0.88, lineHeight: 1.6 }}>
-          Κάλεσε έναν επαγγελματία να εγγραφεί στο Trustia.gr χρησιμοποιώντας τον προσωπικό σου σύνδεσμο.
-          Κερδίζεις ανταμοιβή όταν ο λογαριασμός του ενεργοποιηθεί.
+          {say("Κάλεσε έναν επαγγελματία να εγγραφεί στο Trustia.gr χρησιμοποιώντας τον προσωπικό σου σύνδεσμο.", "Invite a professional to join Trustia.gr with your personal link.")}{" "}
+          {say("Κερδίζεις ανταμοιβή όταν ο λογαριασμός του ενεργοποιηθεί.", "You earn a reward when their account is activated.")}
         </p>
 
         {referralUrl ? (
@@ -172,12 +174,12 @@ export default function ReferralsTab({ proId, proSlug }: ReferralsTabProps) {
               }}
             >
               {copied ? <Check size={15} /> : <Copy size={15} />}
-              {copied ? "Αντιγράφηκε!" : "Αντιγραφή"}
+              {copied ? say("Αντιγράφηκε!", "Copied!") : say("Αντιγραφή", "Copy")}
             </button>
           </div>
         ) : (
           <p style={{ margin: 0, fontSize: "0.875rem", opacity: 0.8 }}>
-            Ολοκλήρωσε το προφίλ σου για να αποκτήσεις σύνδεσμο παραπομπής.
+            {say("Ολοκλήρωσε το προφίλ σου για να αποκτήσεις σύνδεσμο παραπομπής.", "Complete your profile to get a referral link.")}
           </p>
         )}
       </div>
@@ -194,17 +196,17 @@ export default function ReferralsTab({ proId, proSlug }: ReferralsTabProps) {
           {
             icon:  <Users size={18} style={{ color: "var(--color-primary)" }} />,
             value: total,
-            label: "Συνολικές Παραπομπές",
+            label: say("Συνολικές Παραπομπές", "Total referrals"),
           },
           {
             icon:  <TrendingUp size={18} style={{ color: "#059669" }} />,
             value: active,
-            label: "Ενεργοί Επαγγελματίες",
+            label: say("Ενεργοί Επαγγελματίες", "Active professionals"),
           },
           {
             icon:  <Gift size={18} style={{ color: "var(--color-accent)" }} />,
             value: rewards > 0 ? `€${rewards.toFixed(2)}` : "€0",
-            label: "Ανταμοιβές",
+            label: say("Ανταμοιβές", "Rewards"),
           },
         ].map(({ icon, value, label }) => (
           <div
@@ -230,7 +232,7 @@ export default function ReferralsTab({ proId, proSlug }: ReferralsTabProps) {
       {/* ── Referrals list ── */}
       <div>
         <h3 style={{ fontSize: "0.9375rem", fontWeight: 700, color: "var(--color-text)", margin: "0 0 0.875rem" }}>
-          Οι Παραπομπές μου
+          {say("Οι Παραπομπές μου", "My referrals")}
         </h3>
 
         {loading ? (
@@ -245,7 +247,7 @@ export default function ReferralsTab({ proId, proSlug }: ReferralsTabProps) {
               fontSize:        "0.9rem",
             }}
           >
-            Φόρτωση…
+            {say("Φόρτωση…", "Loading…")}
           </div>
         ) : referrals.length === 0 ? (
           <div
@@ -259,10 +261,10 @@ export default function ReferralsTab({ proId, proSlug }: ReferralsTabProps) {
           >
             <Users size={32} style={{ margin: "0 auto 0.75rem", color: "var(--color-text-muted)", opacity: 0.4 }} />
             <p style={{ fontWeight: 700, color: "var(--color-text)", margin: "0 0 0.3rem", fontSize: "0.9375rem" }}>
-              Δεν υπάρχουν παραπομπές ακόμα
+              {say("Δεν υπάρχουν παραπομπές ακόμα", "No referrals yet")}
             </p>
             <p style={{ color: "var(--color-text-muted)", margin: 0, fontSize: "0.875rem" }}>
-              Μοιράσου τον σύνδεσμό σου και αρχίζεις να κερδίζεις!
+              {say("Μοιράσου τον σύνδεσμό σου και αρχίζεις να κερδίζεις!", "Share your link and start earning!")}
             </p>
           </div>
         ) : (
@@ -320,7 +322,7 @@ export default function ReferralsTab({ proId, proSlug }: ReferralsTabProps) {
                       {refName}
                     </p>
                     <p style={{ margin: 0, fontSize: "0.75rem", color: "var(--color-text-muted)" }}>
-                      {new Date(ref.created_at).toLocaleDateString("el-GR")}
+                      {new Date(ref.created_at).toLocaleDateString(say("el-GR", "en-GB"))}
                     </p>
                   </div>
 
@@ -336,7 +338,7 @@ export default function ReferralsTab({ proId, proSlug }: ReferralsTabProps) {
                       whiteSpace:      "nowrap",
                     }}
                   >
-                    {badge.label}
+                    {say(badge.label, badge.en)}
                   </span>
 
                   {/* Reward amount */}
@@ -369,7 +371,7 @@ export default function ReferralsTab({ proId, proSlug }: ReferralsTabProps) {
         }}
       >
         <h3 style={{ fontSize: "0.875rem", fontWeight: 700, color: "var(--color-text)", margin: "0 0 0.875rem" }}>
-          Πώς λειτουργεί
+          {say("Πώς λειτουργεί", "How it works")}
         </h3>
         <ol
           style={{
@@ -380,10 +382,10 @@ export default function ReferralsTab({ proId, proSlug }: ReferralsTabProps) {
             lineHeight: 1.75,
           }}
         >
-          <li>Αντίγραψε τον προσωπικό σου σύνδεσμο παραπομπής από πάνω.</li>
-          <li>Στείλε τον σε επαγγελματίες που γνωρίζεις.</li>
-          <li>Όταν εγγραφούν μέσω του συνδέσμου σου, καταχωρείται η παραπομπή.</li>
-          <li>Μόλις ο λογαριασμός τους ενεργοποιηθεί, κερδίζεις ανταμοιβή.</li>
+          <li>{say("Αντίγραψε τον προσωπικό σου σύνδεσμο παραπομπής από πάνω.", "Copy your personal referral link above.")}</li>
+          <li>{say("Στείλε τον σε επαγγελματίες που γνωρίζεις.", "Send it to professionals you know.")}</li>
+          <li>{say("Όταν εγγραφούν μέσω του συνδέσμου σου, καταχωρείται η παραπομπή.", "When they sign up through your link, the referral is recorded.")}</li>
+          <li>{say("Μόλις ο λογαριασμός τους ενεργοποιηθεί, κερδίζεις ανταμοιβή.", "As soon as their account is activated, you earn a reward.")}</li>
         </ol>
       </div>
 

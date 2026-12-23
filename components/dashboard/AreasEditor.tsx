@@ -16,6 +16,7 @@
 
 "use client";
 
+import { useSay } from "@/lib/say";
 import React, { useState, useEffect, useCallback } from "react";
 import { createClient }  from "@/lib/supabase/client";
 import { REGIONS }       from "@/lib/constants";
@@ -26,6 +27,7 @@ export default function AreasEditor({
 }: {
   professionalId: string;
 }) {
+  const say = useSay();
   // Set of area IDs currently selected
   const [selected, setSelected]   = useState<Set<string>>(new Set());
   const [loading,  setLoading]    = useState(true);
@@ -148,7 +150,7 @@ export default function AreasEditor({
       >
         <MapPin size={16} style={{ color: "var(--color-primary)", flexShrink: 0, marginTop: "2px" }} />
         <p style={{ fontSize: "0.8375rem", color: "var(--color-primary)", margin: 0, lineHeight: 1.5 }}>
-          Επίλεξε τις περιοχές που εξυπηρετείς. Εμφανίζεσαι στις αναζητήσεις μόνο για τις επιλεγμένες περιοχές.
+          {say("Επίλεξε τις περιοχές που εξυπηρετείς. Εμφανίζεσαι στις αναζητήσεις μόνο για τις επιλεγμένες περιοχές.", "Choose the areas you serve. You appear in searches only for the areas you choose.")}
           {selected.size > 0 && (
             <strong> ({selected.size} επιλεγμένες)</strong>
           )}
@@ -187,7 +189,7 @@ export default function AreasEditor({
                   {region.name}
                 </span>
                 <span style={{ marginLeft: "0.5rem", fontSize: "0.775rem", color: "var(--color-text-muted)" }}>
-                  {selectedInRegion}/{regionAreaIds.length} επιλεγμένες
+                  {selectedInRegion}/{regionAreaIds.length} {say("επιλεγμένες", "selected")}
                 </span>
               </div>
               <button
@@ -208,7 +210,7 @@ export default function AreasEditor({
                   flexShrink:      0,
                 }}
               >
-                {allInRegion ? "Αποεπιλογή όλων" : "Επιλογή όλων"}
+                {allInRegion ? say("Αποεπιλογή όλων", "Clear all") : say("Επιλογή όλων", "Select all")}
               </button>
             </div>
 
@@ -259,12 +261,12 @@ export default function AreasEditor({
       {/* ── Status banners ── */}
       {status === "success" && (
         <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", padding: "0.75rem 1rem", backgroundColor: "rgba(39,174,96,0.1)", border: "1.5px solid rgba(39,174,96,0.4)", borderRadius: "10px", color: "#15803D", fontSize: "0.875rem", fontWeight: 600 }}>
-          <Check size={16} /> Αποθηκεύτηκε επιτυχώς!
+          <Check size={16} /> {say("Αποθηκεύτηκε επιτυχώς!", "Saved!")}
         </div>
       )}
       {status === "error" && (
         <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", padding: "0.75rem 1rem", backgroundColor: "#FEF2F2", border: "1.5px solid #FECACA", borderRadius: "10px", color: "#991B1B", fontSize: "0.875rem" }}>
-          <AlertCircle size={16} /> {errMsg || "Κάτι πήγε στραβά. Δοκίμασε ξανά."}
+          <AlertCircle size={16} /> {errMsg || say("Κάτι πήγε στραβά. Δοκίμασε ξανά.", "Something went wrong. Please try again.")}
         </div>
       )}
 
@@ -296,7 +298,7 @@ export default function AreasEditor({
           ? <Loader2 size={16} style={{ animation: "spin 1s linear infinite" }} />
           : <Check size={16} />
         }
-        {saving ? "Αποθήκευση…" : "Αποθήκευση Περιοχών"}
+        {saving ? say("Αποθήκευση…", "Saving…") : say("Αποθήκευση Περιοχών", "Save areas")}
       </button>
 
       <style>{`@keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}`}</style>

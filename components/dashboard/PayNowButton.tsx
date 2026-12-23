@@ -9,6 +9,7 @@
 
 "use client";
 
+import { useSay } from "@/lib/say";
 import { useState }    from "react";
 import { CreditCard, Loader2 } from "lucide-react";
 import { useLocale }   from "next-intl";
@@ -26,6 +27,7 @@ export default function PayNowButton({
   amountEuros,
   planLabel,
 }: PayNowButtonProps) {
+  const say = useSay();
   const locale   = useLocale();
   const [loading, setLoading] = useState(false);
   const [error,   setError]   = useState("");
@@ -50,13 +52,13 @@ export default function PayNowButton({
       const data = await res.json();
 
       if (!res.ok) {
-        throw new Error(data.error ?? "Σφάλμα σύνδεσης με το σύστημα πληρωμών.");
+        throw new Error(data.error ?? say("Σφάλμα σύνδεσης με το σύστημα πληρωμών.", "Could not reach the payment system."));
       }
 
       // Hard-navigate to Stripe's hosted checkout page
       window.location.href = data.url;
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Κάτι πήγε στραβά. Δοκίμασε ξανά.");
+      setError(err instanceof Error ? err.message : say("Κάτι πήγε στραβά. Δοκίμασε ξανά.", "Something went wrong. Please try again."));
       setLoading(false);
     }
   }
@@ -93,8 +95,8 @@ export default function PayNowButton({
           <CreditCard size={18} />
         )}
         {loading
-          ? "Μετάβαση στην πληρωμή…"
-          : `Πλήρωσε €${amountEuros.toFixed(2)} με κάρτα`}
+          ? say("Μετάβαση στην πληρωμή…", "Opening the payment page…")
+          : say(`Πλήρωσε €${amountEuros.toFixed(2)} με κάρτα`, `Pay €${amountEuros.toFixed(2)} by card`)}
       </button>
 
       {error && (

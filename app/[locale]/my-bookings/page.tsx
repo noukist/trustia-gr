@@ -18,11 +18,12 @@
 //   )
 // =============================================================
 
+import { CategoryLabel, IconText, ModeLabel } from "@/components/ui/ServiceIcons";
 import type { Metadata }      from "next";
 import { redirect }            from "next/navigation";
 import { revalidatePath }      from "next/cache";
 import { setRequestLocale, getTranslations } from "next-intl/server";
-import { CalendarDays }        from "lucide-react";
+import { CalendarDays, Clock }        from "lucide-react";
 import { Link }                from "@/i18n/navigation";
 import { createClient }        from "@/lib/supabase/server";
 import { CATEGORIES }          from "@/lib/constants";
@@ -106,6 +107,7 @@ const STATUS_STYLE: Record<string, { bg: string; color: string }> = {
 // =============================================================
 export default async function MyBookingsPage({ params }: { params: PageParams }) {
   const { locale } = await params;
+  const say = (greek: string, english: string) => (locale === "en" ? english : greek);
   setRequestLocale(locale);
 
   const t          = await getTranslations({ locale, namespace: "myBookings" });
@@ -348,7 +350,7 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
                           margin:   "0.125rem 0 0",
                         }}
                       >
-                        {cat.emoji} {locale === "en" ? cat.nameEn : cat.nameEl}
+                        <CategoryLabel id={cat.id}>{locale === "en" ? cat.nameEn : cat.nameEl}</CategoryLabel>
                       </p>
                     )}
                   </div>
@@ -379,7 +381,7 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
                     fontWeight: 600,
                   }}
                 >
-                  📅 {dateLabel}
+                  <ModeLabel mode="date" size={16}>{dateLabel}</ModeLabel>
                 </p>
 
                 {/* ── Time slot (full-calendar mode only) ── */}
@@ -392,7 +394,7 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
                       fontWeight: 600,
                     }}
                   >
-                    ⏰ {booking.start_time.slice(0, 5)} – {booking.end_time.slice(0, 5)}
+                    <IconText icon={Clock}>{booking.start_time.slice(0, 5)} – {booking.end_time.slice(0, 5)}</IconText>
                   </p>
                 )}
 
@@ -415,7 +417,7 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
                           margin:   i === 0 ? 0 : "0.2rem 0 0",
                         }}
                       >
-                        • {svc.name} — {svc.duration} λεπτά
+                        • {svc.name} — {svc.duration} {say("λεπτά", "minutes")}
                         {svc.price > 0 && ` · €${Number(svc.price).toFixed(2)}`}
                       </p>
                     ))}
@@ -428,7 +430,7 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
                           margin:     "0.4rem 0 0",
                         }}
                       >
-                        Σύνολο: €{Number(booking.total_price).toFixed(2)}
+                        {say("Σύνολο", "Total")}: €{Number(booking.total_price).toFixed(2)}
                       </p>
                     )}
                   </div>

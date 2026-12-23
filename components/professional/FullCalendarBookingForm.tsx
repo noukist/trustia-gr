@@ -22,6 +22,7 @@
 
 "use client";
 
+import { ModeLabel } from "@/components/ui/ServiceIcons";
 import LandingObjects from "@/components/three/LandingObjects";
 import React, { useState, useEffect, useCallback } from "react";
 import { X, ChevronLeft, Loader2 }   from "lucide-react";
@@ -364,7 +365,7 @@ export default function FullCalendarBookingForm({
               {t("bookingFullSuccessDesc", { firstName })}
             </p>
             <p style={{ fontSize: "0.875rem", color: "var(--color-text-muted)", marginBottom: "1.5rem" }}>
-              📅 {formattedDate} · ⏰ {selectedSlot}
+              <ModeLabel mode="full" size={16}>{formattedDate} · {selectedSlot}</ModeLabel>
             </p>
             <button
               onClick={onClose}
@@ -658,7 +659,7 @@ export default function FullCalendarBookingForm({
           })}
           <div style={{ borderTop: "1px solid var(--color-border)", paddingTop: "0.5rem", display: "flex", justifyContent: "space-between", fontSize: "0.875rem" }}>
             <span style={{ color: "var(--color-text-muted)" }}>
-              📅 {formattedDate} · ⏰ {selectedSlot}
+              <ModeLabel mode="full" size={16}>{formattedDate} · {selectedSlot}</ModeLabel>
             </span>
             <span style={{ fontWeight: 700, color: "var(--color-primary)" }}>
               {totalPrice > 0 ? `€${totalPrice.toFixed(2)}` : t("bookingFullFree")}

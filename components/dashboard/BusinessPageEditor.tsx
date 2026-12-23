@@ -22,8 +22,10 @@
 
 "use client";
 
+import { useSay } from "@/lib/say";
+import { IconText } from "@/components/ui/ServiceIcons";
 import { useState, useEffect, useCallback, useRef } from "react";
-import { Building2, Upload, X, Plus, Loader2, Check, AlertCircle, Users } from "lucide-react";
+import { Building2, Upload, X, Plus, Loader2, Check, AlertCircle, Users, Link2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 
 // ── Types ─────────────────────────────────────────────────────
@@ -68,6 +70,7 @@ export default function BusinessPageEditor({
 }: {
   professionalId: string;
 }) {
+  const say = useSay();
   const supabase = createClient();
 
   const [data,    setData]    = useState<BusinessPageData>({
@@ -328,15 +331,15 @@ export default function BusinessPageEditor({
         <div>
           <h2 style={{ fontSize: "1.125rem", fontWeight: 700, color: "var(--color-text)", margin: "0 0 0.25rem", display: "flex", alignItems: "center", gap: "0.5rem" }}>
             <Building2 size={20} style={{ color: "var(--color-primary)" }} />
-            Σελίδα Επιχείρησης
+            {say("Σελίδα Επιχείρησης", "Business page")}
           </h2>
           <p style={{ fontSize: "0.875rem", color: "var(--color-text-muted)", margin: 0 }}>
-            Δημιούργησε μια αναλυτική σελίδα για την επιχείρησή σου με εξώφυλλο, λογότυπο και ομάδα.
+            {say("Δημιούργησε μια αναλυτική σελίδα για την επιχείρησή σου με εξώφυλλο, λογότυπο και ομάδα.", "Build a full page for your business, with a cover, a logo and your team.")}
           </p>
           {publicUrl && (
             <a href={publicUrl} target="_blank" rel="noopener noreferrer"
               style={{ fontSize: "0.8rem", color: "var(--color-primary)", marginTop: "0.25rem", display: "inline-block", textDecoration: "none" }}>
-              🔗 {publicUrl}
+              <IconText icon={Link2} size={14}>{publicUrl}</IconText>
             </a>
           )}
         </div>
@@ -363,37 +366,37 @@ export default function BusinessPageEditor({
           }}
         >
           {saving ? <Loader2 size={15} style={{ animation: "spin 1s linear infinite" }} /> : <Check size={15} />}
-          {saving ? "Αποθήκευση…" : "Αποθήκευση"}
+          {saving ? say("Αποθήκευση…", "Saving…") : say("Αποθήκευση", "Save")}
         </button>
       </div>
 
       {/* Status banner */}
       {saveStatus === "success" && (
         <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", padding: "0.75rem 1rem", backgroundColor: "rgba(5,150,105,0.08)", border: "1px solid rgba(5,150,105,0.25)", borderRadius: "10px", color: "#059669", fontSize: "0.875rem", fontWeight: 600 }}>
-          <Check size={16} /> Αποθηκεύτηκε επιτυχώς!
+          <Check size={16} /> {say("Αποθηκεύτηκε επιτυχώς!", "Saved!")}
         </div>
       )}
       {saveStatus === "error" && (
         <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", padding: "0.75rem 1rem", backgroundColor: "rgba(220,38,38,0.08)", border: "1px solid rgba(220,38,38,0.25)", borderRadius: "10px", color: "#DC2626", fontSize: "0.875rem", fontWeight: 600 }}>
           <AlertCircle size={16} />
-          {slugTaken ? "Αυτό το slug χρησιμοποιείται ήδη. Επίλεξε διαφορετικό." : "Κάτι πήγε στραβά. Δοκίμασε ξανά."}
+          {slugTaken ? say("Αυτό το slug χρησιμοποιείται ήδη. Επίλεξε διαφορετικό.", "This address is already taken. Choose another one.") : say("Κάτι πήγε στραβά. Δοκίμασε ξανά.", "Something went wrong. Please try again.")}
         </div>
       )}
 
       {/* ── Section 1: Basic info ── */}
       <div style={{ backgroundColor: "#fff", border: "1.5px solid var(--color-border)", borderRadius: "14px", padding: "1.5rem", display: "flex", flexDirection: "column", gap: "1rem" }}>
-        <h3 style={{ fontWeight: 700, fontSize: "0.9375rem", color: "var(--color-text)", margin: 0 }}>Βασικά στοιχεία</h3>
+        <h3 style={{ fontWeight: 700, fontSize: "0.9375rem", color: "var(--color-text)", margin: 0 }}>{say("Βασικά στοιχεία", "Basics")}</h3>
 
         {/* Business name */}
         <div>
           <label style={{ display: "block", fontWeight: 600, fontSize: "0.875rem", color: "var(--color-text)", marginBottom: "0.375rem" }}>
-            Όνομα επιχείρησης <span style={{ color: "#DC2626" }}>*</span>
+            {say("Όνομα επιχείρησης", "Business name")} <span style={{ color: "#DC2626" }}>*</span>
           </label>
           <input
             type="text"
             value={data.businessName}
             onChange={(e) => handleBusinessNameChange(e.target.value)}
-            placeholder="π.χ. Κομμωτήριο Αθηνά"
+            placeholder={say("π.χ. Κομμωτήριο Αθηνά", "e.g. Athena Hair Salon")}
             maxLength={100}
             style={{
               width: "100%", padding: "0.625rem 0.875rem",
@@ -407,7 +410,7 @@ export default function BusinessPageEditor({
         {/* Slug */}
         <div>
           <label style={{ display: "block", fontWeight: 600, fontSize: "0.875rem", color: "var(--color-text)", marginBottom: "0.375rem" }}>
-            URL σελίδας
+            {say("URL σελίδας", "Page address")}
           </label>
           <div style={{ display: "flex", alignItems: "center", border: "1.5px solid var(--color-border)", borderRadius: "8px", overflow: "hidden" }}>
             <span style={{ padding: "0.625rem 0.75rem", backgroundColor: "var(--color-bg-light)", color: "var(--color-text-muted)", fontSize: "0.8rem", borderRight: "1px solid var(--color-border)", whiteSpace: "nowrap" }}>
@@ -427,13 +430,13 @@ export default function BusinessPageEditor({
         {/* About */}
         <div>
           <label style={{ display: "block", fontWeight: 600, fontSize: "0.875rem", color: "var(--color-text)", marginBottom: "0.375rem" }}>
-            Περιγραφή επιχείρησης
+            {say("Περιγραφή επιχείρησης", "About the business")}
           </label>
           <textarea
             value={data.about}
             onChange={(e) => setData((d) => ({ ...d, about: e.target.value }))}
             rows={5}
-            placeholder="Παρουσίασε την επιχείρησή σου, τις υπηρεσίες σου, την εμπειρία σου…"
+            placeholder={say("Παρουσίασε την επιχείρησή σου, τις υπηρεσίες σου, την εμπειρία σου…", "Introduce your business, your services and your experience…")}
             maxLength={2000}
             style={{
               width: "100%", padding: "0.75rem",
@@ -451,12 +454,12 @@ export default function BusinessPageEditor({
 
       {/* ── Section 2: Media ── */}
       <div style={{ backgroundColor: "#fff", border: "1.5px solid var(--color-border)", borderRadius: "14px", padding: "1.5rem", display: "flex", flexDirection: "column", gap: "1.25rem" }}>
-        <h3 style={{ fontWeight: 700, fontSize: "0.9375rem", color: "var(--color-text)", margin: 0 }}>Εικόνες</h3>
+        <h3 style={{ fontWeight: 700, fontSize: "0.9375rem", color: "var(--color-text)", margin: 0 }}>{say("Εικόνες", "Pictures")}</h3>
 
         {/* Cover photo */}
         <div>
           <label style={{ display: "block", fontWeight: 600, fontSize: "0.875rem", color: "var(--color-text)", marginBottom: "0.5rem" }}>
-            Εξώφυλλο <span style={{ fontWeight: 400, color: "var(--color-text-muted)" }}>(1200 × 400 px)</span>
+            {say("Εξώφυλλο", "Cover")} <span style={{ fontWeight: 400, color: "var(--color-text-muted)" }}>(1200 × 400 px)</span>
           </label>
           <div
             onClick={() => coverInputRef.current?.click()}
@@ -473,7 +476,7 @@ export default function BusinessPageEditor({
             {!(coverPreview ?? data.coverUrl) && (
               <div style={{ textAlign: "center", color: "var(--color-text-muted)" }}>
                 <Upload size={24} style={{ margin: "0 auto 0.375rem" }} />
-                <p style={{ fontSize: "0.8rem", margin: 0 }}>Κλικ για ανέβασμα</p>
+                <p style={{ fontSize: "0.8rem", margin: 0 }}>{say("Κλικ για ανέβασμα", "Click to upload")}</p>
               </div>
             )}
             {(coverPreview ?? data.coverUrl) && (
@@ -492,7 +495,7 @@ export default function BusinessPageEditor({
         {/* Logo */}
         <div>
           <label style={{ display: "block", fontWeight: 600, fontSize: "0.875rem", color: "var(--color-text)", marginBottom: "0.5rem" }}>
-            Λογότυπο <span style={{ fontWeight: 400, color: "var(--color-text-muted)" }}>(400 × 400 px)</span>
+            {say("Λογότυπο", "Logo")} <span style={{ fontWeight: 400, color: "var(--color-text-muted)" }}>(400 × 400 px)</span>
           </label>
           <div style={{ display: "flex", alignItems: "center", gap: "1rem" }}>
             <div
@@ -509,7 +512,7 @@ export default function BusinessPageEditor({
               {!(logoPreview ?? data.logoUrl) && <Upload size={18} style={{ color: "var(--color-text-muted)" }} />}
             </div>
             <p style={{ fontSize: "0.8rem", color: "var(--color-text-muted)", margin: 0, lineHeight: 1.5 }}>
-              Τετράγωνη εικόνα.<br />Εμφανίζεται δίπλα στο όνομα της επιχείρησης.
+              {say("Τετράγωνη εικόνα.", "A square picture.")}<br />{say("Εμφανίζεται δίπλα στο όνομα της επιχείρησης.", "Shown next to the business name.")}
             </p>
           </div>
           <input ref={logoInputRef} type="file" accept="image/*" style={{ display: "none" }}
@@ -522,7 +525,7 @@ export default function BusinessPageEditor({
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
           <h3 style={{ fontWeight: 700, fontSize: "0.9375rem", color: "var(--color-text)", margin: 0, display: "flex", alignItems: "center", gap: "0.5rem" }}>
             <Users size={16} style={{ color: "var(--color-primary)" }} />
-            Ομάδα
+            {say("Ομάδα", "Team")}
           </h3>
           <button
             type="button"
@@ -535,13 +538,13 @@ export default function BusinessPageEditor({
               fontSize: "0.8125rem", fontWeight: 600, fontFamily: "inherit", cursor: "pointer",
             }}
           >
-            <Plus size={14} /> Προσθήκη μέλους
+            <Plus size={14} /> {say("Προσθήκη μέλους", "Add member")}
           </button>
         </div>
 
         {data.teamMembers.length === 0 && (
           <p style={{ fontSize: "0.875rem", color: "var(--color-text-muted)", margin: 0 }}>
-            Δεν έχεις προσθέσει μέλη ομάδας ακόμα.
+            {say("Δεν έχεις προσθέσει μέλη ομάδας ακόμα.", "No team members yet.")}
           </p>
         )}
 
@@ -570,6 +573,7 @@ function TeamMemberRow({
   onChange: (patch: Partial<TeamMember>) => void;
   onRemove: () => void;
 }) {
+  const say = useSay();
   const photoRef = useRef<HTMLInputElement>(null);
   const preview  = member.photoFile ? URL.createObjectURL(member.photoFile) : member.photoUrl;
 
@@ -602,7 +606,7 @@ function TeamMemberRow({
           type="text"
           value={member.name}
           onChange={(e) => onChange({ name: e.target.value })}
-          placeholder="Όνομα"
+          placeholder={say("Όνομα", "Name")}
           maxLength={60}
           style={{ flex: "1 1 120px", padding: "0.5rem 0.625rem", border: "1.5px solid var(--color-border)", borderRadius: "7px", fontSize: "0.875rem", fontFamily: "inherit", outline: "none", color: "var(--color-text)" }}
         />
@@ -610,7 +614,7 @@ function TeamMemberRow({
           type="text"
           value={member.role}
           onChange={(e) => onChange({ role: e.target.value })}
-          placeholder="Ρόλος (π.χ. Κομμωτής)"
+          placeholder={say("Ρόλος (π.χ. Κομμωτής)", "Role (e.g. Hairdresser)")}
           maxLength={60}
           style={{ flex: "1 1 140px", padding: "0.5rem 0.625rem", border: "1.5px solid var(--color-border)", borderRadius: "7px", fontSize: "0.875rem", fontFamily: "inherit", outline: "none", color: "var(--color-text)" }}
         />

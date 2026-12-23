@@ -23,6 +23,8 @@
 //   6. Schema.org JSON-LD
 // =============================================================
 
+import ObjectPicture from "@/components/three/ObjectPicture";
+import { CategoryLabel, ModeLabel } from "@/components/ui/ServiceIcons";
 import React                            from "react";
 import { notFound }                     from "next/navigation";
 import type { Metadata }                from "next";
@@ -119,16 +121,17 @@ function Stars({ rating }: { rating: number }) {
 // ── Professional card (same style as /services) ───────────────
 function ProfessionalCard({ pro }: { pro: DbProfessional }) {
   const locale  = useLocale();
+  const en      = locale === "en";
   const cat     = CATEGORIES.find((c) => c.id === pro.category_id);
   const catName = locale === "en" && cat?.nameEn ? cat.nameEn : cat?.nameEl;
   const href    = pro.slug ? `/professional/${pro.slug}` : "#";
 
-  const MODE_EMOJI: Record<string, { emoji: string; color: string; label: string }> = {
-    contact: { emoji: "📞", color: "#6B7280", label: "Τηλέφωνο" },
-    date:    { emoji: "📅", color: "var(--color-primary)", label: "Ραντεβού" },
-    full:    { emoji: "🗓️", color: "#27AE60", label: "Online κράτηση" },
+  const MODE_META: Record<string, { color: string; label: string }> = {
+    contact: { color: "#6B7280",              label: en ? "Phone"          : "Τηλέφωνο" },
+    date:    { color: "var(--color-primary)", label: en ? "Appointment"    : "Ραντεβού" },
+    full:    { color: "#1E8449",              label: en ? "Online booking" : "Online κράτηση" },
   };
-  const modeMeta = MODE_EMOJI[pro.booking_mode] ?? MODE_EMOJI.contact;
+  const modeMeta = MODE_META[pro.booking_mode] ?? MODE_META.contact;
 
   return (
     <Link
@@ -177,7 +180,7 @@ function ProfessionalCard({ pro }: { pro: DbProfessional }) {
             </p>
             {catName && (
               <p style={{ margin: "0.2rem 0 0", fontSize: "0.8125rem", color: "var(--color-text-muted)" }}>
-                {cat?.emoji} {catName}
+                <CategoryLabel id={cat?.id}>{catName}</CategoryLabel>
               </p>
             )}
             {pro.city && (
@@ -196,7 +199,7 @@ function ProfessionalCard({ pro }: { pro: DbProfessional }) {
             {pro.rating.toFixed(1)}
           </span>
           <span style={{ fontSize: "0.775rem", color: "var(--color-text-muted)" }}>
-            ({pro.review_count} κριτικές)
+            ({pro.review_count} {en ? (pro.review_count === 1 ? "review" : "reviews") : (pro.review_count === 1 ? "κριτική" : "κριτικές")})
           </span>
         </div>
 
@@ -210,7 +213,7 @@ function ProfessionalCard({ pro }: { pro: DbProfessional }) {
               color: modeMeta.color, fontWeight: 500,
             }}
           >
-            {modeMeta.emoji} {modeMeta.label}
+            <ModeLabel mode={pro.booking_mode}>{modeMeta.label}</ModeLabel>
           </span>
           {pro.price_text && (
             <span
@@ -247,7 +250,7 @@ export async function generateMetadata({ params }: { params: PageParams }): Prom
   const title       = `${catName} – ${areaName}`;
   const description = locale === "en"
     ? `Find trusted ${catName.toLowerCase()} professionals near ${areaName}, ${city}. Verified reviews, no commission. Book online on Trustia.gr.`
-    : `Βρες αξιόπιστους επαγγελματίες ${catName.toLowerCase()} κοντά στη ${areaName}. Επαληθευμένες κριτικές, μηδέν προμήθεια. Κλείσε ραντεβού στο Trustia.gr.`;
+    : `${catName}, ${areaName}: βρες αξιόπιστους επαγγελματίες. Επαληθευμένες κριτικές, μηδέν προμήθεια. Κλείσε ραντεβού στο Trustia.gr.`;
 
   return {
     title,
@@ -345,7 +348,7 @@ export default async function SeoLandingPage({ params }: { params: PageParams })
     "name": `${catName} – ${areaName}`,
     "description": isEn
       ? `Trusted ${catName.toLowerCase()} professionals in ${areaName}, ${regionName}`
-      : `Αξιόπιστοι επαγγελματίες ${catName.toLowerCase()} στη ${areaName}`,
+      : `Αξιόπιστοι επαγγελματίες: ${catName}, ${areaName}`,
     "url": `https://trustia.gr/${isEn ? "en/" : ""}${categoryId}/${areaId}`,
     "numberOfItems": listedPros.length,
     "itemListElement": listedPros.slice(0, 10).map((pro, idx) => ({
@@ -454,7 +457,7 @@ export default async function SeoLandingPage({ params }: { params: PageParams })
                 fontWeight:      600,
               }}
             >
-              {cat.emoji} {catName}
+              <CategoryLabel id={cat.id}>{catName}</CategoryLabel>
             </span>
           </div>
 
@@ -487,7 +490,7 @@ export default async function SeoLandingPage({ params }: { params: PageParams })
           >
             {isEn
               ? `Find trusted ${catName.toLowerCase()} professionals near ${areaName}, ${regionName}. Verified reviews, transparent prices. Book directly — zero commission.`
-              : `Βρες αξιόπιστους επαγγελματίες για ${catName.toLowerCase()} στη ${areaName}, ${regionName}. Επαληθευμένες κριτικές, διαφανείς τιμές. Κλείσε ραντεβού απευθείας — μηδέν προμήθεια.`
+              : `Βρες αξιόπιστους επαγγελματίες (${areaName}, ${regionName}). Επαληθευμένες κριτικές, διαφανείς τιμές. Κλείσε ραντεβού απευθείας — μηδέν προμήθεια.`
             }
           </p>
 
@@ -535,7 +538,7 @@ export default async function SeoLandingPage({ params }: { params: PageParams })
               marginBottom: "3rem",
             }}
           >
-            <p style={{ fontSize: "2.5rem", marginBottom: "1rem" }}>🔍</p>
+            <div style={{ display: "flex", justifyContent: "center", marginBottom: "1rem" }}><ObjectPicture name="search" size={112} /></div>
             <h2
               style={{
                 fontSize:     "1.25rem",
@@ -546,7 +549,7 @@ export default async function SeoLandingPage({ params }: { params: PageParams })
             >
               {isEn
                 ? `No ${catName} professionals in ${areaName} yet`
-                : `Δεν υπάρχουν επαγγελματίες ${catName.toLowerCase()} στη ${areaName} ακόμα`
+                : `Δεν υπάρχουν ακόμα επαγγελματίες: ${catName}, ${areaName}`
               }
             </h2>
             <p
@@ -597,7 +600,7 @@ export default async function SeoLandingPage({ params }: { params: PageParams })
                 marginBottom: "0.875rem",
               }}
             >
-              {isEn ? `Why book ${catName.toLowerCase()} on Trustia?` : `Γιατί να βρεις ${catName.toLowerCase()} στο Trustia;`}
+              {isEn ? `Why book ${catName.toLowerCase()} on Trustia?` : "Γιατί να ψάξεις στο Trustia;"}
             </h2>
             <ul
               style={{
@@ -661,7 +664,7 @@ export default async function SeoLandingPage({ params }: { params: PageParams })
             >
               {isEn
                 ? `Join Trustia.gr and get new clients in ${areaName}. Flat monthly fee — zero commission.`
-                : `Εγγράψου στο Trustia.gr και απόκτησε νέους πελάτες στη ${areaName}. Σταθερή μηνιαία συνδρομή — μηδέν προμήθεια.`
+                : `Εγγράψου στο Trustia.gr και απόκτησε νέους πελάτες στην περιοχή σου (${areaName}). Σταθερή μηνιαία συνδρομή — μηδέν προμήθεια.`
               }
             </p>
             <Link href="/register/professional" style={{ textDecoration: "none" }}>
@@ -721,7 +724,7 @@ export default async function SeoLandingPage({ params }: { params: PageParams })
                       transition:      "border-color 0.15s",
                     }}
                   >
-                    {rc.emoji} {rcName}
+                    <CategoryLabel id={rc.id}>{rcName}</CategoryLabel>
                   </Link>
                 );
               })}
@@ -788,7 +791,7 @@ export default async function SeoLandingPage({ params }: { params: PageParams })
           >
             {isEn
               ? `Trustia.gr connects customers with trusted ${catName.toLowerCase()} professionals across Greece. Find verified professionals with real reviews in ${areaName} and nearby areas.`
-              : `Το Trustia.gr συνδέει πελάτες με αξιόπιστους επαγγελματίες ${catName.toLowerCase()} σε όλη την Ελλάδα. Βρες επαληθευμένους επαγγελματίες με πραγματικές κριτικές στη ${areaName} και τις γύρω περιοχές.`
+              : `Το Trustia.gr συνδέει πελάτες με αξιόπιστους επαγγελματίες σε όλη την Ελλάδα. Εδώ βλέπεις την κατηγορία ${catName} για ${areaName} και τις γύρω περιοχές.`
             }
           </p>
         </div>

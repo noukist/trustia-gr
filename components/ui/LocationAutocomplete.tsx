@@ -42,6 +42,7 @@
 
 "use client";
 
+import { useSay } from "@/lib/say";
 import React, {
   useState,
   useEffect,
@@ -190,11 +191,12 @@ function extractMunicipality(
 export default function LocationAutocomplete({
   onSelect,
   onTextChange,
-  placeholder  = "π.χ. Θεσσαλονίκη",
+  placeholder,
   defaultValue = "",
   error,
   className,
 }: LocationAutocompleteProps) {
+  const say = useSay();
   // ── State ───────────────────────────────────────────────────
   const [query,       setQuery]       = useState(defaultValue);
   const [suggestions, setSuggestions] = useState<Prediction[]>([]);
@@ -431,14 +433,14 @@ export default function LocationAutocomplete({
           id={inputId}
           type="text"
           role="combobox"
-          aria-label="Τοποθεσία"
+          aria-label={say("Τοποθεσία", "Location")}
           aria-autocomplete="list"
           aria-expanded={isOpen}
           aria-controls={listboxId}
           aria-activedescendant={
             highlighted >= 0 ? `${listboxId}-opt-${highlighted}` : undefined
           }
-          placeholder={placeholder}
+          placeholder={placeholder ?? say("π.χ. Θεσσαλονίκη", "e.g. Thessaloniki")}
           value={query}
           onChange={handleInputChange}
           onKeyDown={handleKeyDown}
@@ -462,7 +464,7 @@ export default function LocationAutocomplete({
         {query && (
           <button
             type="button"
-            aria-label="Καθαρισμός τοποθεσίας"
+            aria-label={say("Καθαρισμός τοποθεσίας", "Clear location")}
             onClick={handleClear}
             style={{
               position:        "absolute",
@@ -495,7 +497,7 @@ export default function LocationAutocomplete({
           ref={listRef}
           id={listboxId}
           role="listbox"
-          aria-label="Προτάσεις τοποθεσιών"
+          aria-label={say("Προτάσεις τοποθεσιών", "Location suggestions")}
           style={{
             position:        "absolute",
             top:             "calc(100% + 6px)",

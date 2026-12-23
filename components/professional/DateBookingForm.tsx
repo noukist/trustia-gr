@@ -18,9 +18,10 @@
 
 "use client";
 
+import { IconText } from "@/components/ui/ServiceIcons";
 import LandingObjects from "@/components/three/LandingObjects";
 import React, { useState }  from "react";
-import { X, CalendarDays, AlertCircle, Loader2 } from "lucide-react";
+import { X, CalendarDays, AlertCircle, Loader2, Clock } from "lucide-react";
 import { useTranslations }   from "next-intl";
 import { createClient }      from "@/lib/supabase/client";
 
@@ -213,7 +214,7 @@ export default function DateBookingForm({
                 display:         "inline-block",
               }}
             >
-              ⏱ {t("bookingSuccessNote")}
+              <IconText icon={Clock}>{t("bookingSuccessNote")}</IconText>
             </p>
             <br />
             <button
