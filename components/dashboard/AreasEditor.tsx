@@ -11,7 +11,10 @@
 // UX
 //   Areas are grouped by region. Each region has a header with a
 //   "select all" toggle. Individual area chips can be toggled.
-//   Save replaces all rows (delete + insert).
+//   Save adds the new rows, then removes the ones no longer chosen.
+//
+// WHAT IT CHANGES
+//   The search, the map and the landing pages, see lib/areas.ts.
 // =============================================================
 
 "use client";
@@ -33,17 +36,19 @@ export default function AreasEditor({
   const [loading,  setLoading]    = useState(true);
   const [saving,   setSaving]     = useState(false);
   const [status,   setStatus]     = useState<"idle" | "success" | "error">("idle");
-  const [errMsg,   setErrMsg]     = useState("");
+  const [loadFailed, setLoadFailed] = useState(false);
 
   // ── Load existing areas ──────────────────────────────────────
   const load = useCallback(async () => {
     setLoading(true);
     const supabase = createClient();
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from("professional_areas")
       .select("area_id")
       .eq("professional_id", professionalId);
 
+    // Saving over a list we could not read would delete it
+    setLoadFailed(Boolean(error));
     setSelected(new Set((data ?? []).map((r) => r.area_id as string)));
     setLoading(false);
   }, [professionalId]);
@@ -82,40 +87,25 @@ export default function AreasEditor({
   async function handleSave() {
     setSaving(true);
     setStatus("idle");
-    setErrMsg("");
 
     const supabase = createClient();
 
-    // Delete all existing rows for this professional
-    const { error: delErr } = await supabase
+    // First add, then remove: if something fails half way, the professional
+    // has an area too many, never none
+    const rows = [...selected].map((areaId) => ({ professional_id: professionalId, area_id: areaId }));
+    const { error: addError } = rows.length === 0 ? { error: null } : await supabase
       .from("professional_areas")
-      .delete()
-      .eq("professional_id", professionalId);
+      .upsert(rows, { onConflict: "professional_id,area_id", ignoreDuplicates: true });
 
-    if (delErr) {
-      setErrMsg(delErr.message);
+    let removal = supabase.from("professional_areas").delete().eq("professional_id", professionalId);
+    if (rows.length > 0) removal = removal.not("area_id", "in", `(${[...selected].join(",")})`);
+    const { error } = addError ? { error: addError } : await removal;
+
+    if (error) {
+      console.error("[AreasEditor] save:", error.message);
       setStatus("error");
       setSaving(false);
       return;
-    }
-
-    // Insert selected areas
-    if (selected.size > 0) {
-      const rows = [...selected].map(areaId => ({
-        professional_id: professionalId,
-        area_id:         areaId,
-      }));
-
-      const { error: insErr } = await supabase
-        .from("professional_areas")
-        .insert(rows);
-
-      if (insErr) {
-        setErrMsg(insErr.message);
-        setStatus("error");
-        setSaving(false);
-        return;
-      }
     }
 
     setStatus("success");
@@ -130,6 +120,17 @@ export default function AreasEditor({
         <Loader2 size={24} style={{ animation: "spin 1s linear infinite", color: "var(--color-primary)" }} />
         <style>{`@keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}`}</style>
       </div>
+    );
+  }
+
+  if (loadFailed) {
+    return (
+      <p role="alert" style={{ color: "#991B1B", fontSize: "0.9375rem" }}>
+        {say("Δεν μπορέσαμε να φορτώσουμε τις περιοχές σου.", "We could not load your areas.")}{" "}
+        <button type="button" onClick={load} style={{ background: "none", border: "none", padding: 0, font: "inherit", fontWeight: 700, color: "var(--color-primary)", cursor: "pointer" }}>
+          {say("Δοκίμασε ξανά", "Try again")}
+        </button>
+      </p>
     );
   }
 
@@ -150,9 +151,9 @@ export default function AreasEditor({
       >
         <MapPin size={16} style={{ color: "var(--color-primary)", flexShrink: 0, marginTop: "2px" }} />
         <p style={{ fontSize: "0.8375rem", color: "var(--color-primary)", margin: 0, lineHeight: 1.5 }}>
-          {say("Επίλεξε τις περιοχές που εξυπηρετείς. Εμφανίζεσαι στις αναζητήσεις μόνο για τις επιλεγμένες περιοχές.", "Choose the areas you serve. You appear in searches only for the areas you choose.")}
+          {say("Επίλεξε τις περιοχές που εξυπηρετείς. Σε αυτή τη λίστα εμφανίζεσαι μόνο όπου επιλέγεις, ακόμα κι αν η έδρα σου είναι μακριά. Αν δεν επιλέξεις καμία, εμφανίζεσαι έως 60 χλμ. από την έδρα σου.", "Choose the areas you serve. Within this list you appear only where you choose, even if you are based far away. If you choose none, you appear up to 60 km from your base.")}
           {selected.size > 0 && (
-            <strong> ({selected.size} επιλεγμένες)</strong>
+            <strong> ({selected.size} {say("επιλεγμένες", "selected")})</strong>
           )}
         </p>
       </div>
@@ -266,7 +267,7 @@ export default function AreasEditor({
       )}
       {status === "error" && (
         <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", padding: "0.75rem 1rem", backgroundColor: "#FEF2F2", border: "1.5px solid #FECACA", borderRadius: "10px", color: "#991B1B", fontSize: "0.875rem" }}>
-          <AlertCircle size={16} /> {errMsg || say("Κάτι πήγε στραβά. Δοκίμασε ξανά.", "Something went wrong. Please try again.")}
+          <AlertCircle size={16} /> {say("Δεν αποθηκεύτηκε. Δοκίμασε ξανά.", "Not saved. Please try again.")}
         </div>
       )}
 

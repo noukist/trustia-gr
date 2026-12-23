@@ -40,7 +40,8 @@ import { openToday }     from "@/lib/open-today";
 import { fetchAll }      from "@/lib/supabase/fetch-all";
 import { findCategory } from "@/lib/categories";
 import { getCategories } from "@/lib/categories-server";
-import { ANY_DISTANCE, DEFAULT_RADIUS_KM, boundingBox, isSamePlace } from "@/lib/location";
+import { ANY_DISTANCE, DEFAULT_RADIUS_KM, boundingBox, isSamePlace, kmBetween } from "@/lib/location";
+import { areasOfPlace, servesPlace } from "@/lib/areas";
 import FiltersBar        from "@/components/services/FiltersBar";
 import SortSelect        from "@/components/services/SortSelect";
 import Button            from "@/components/ui/Button";
@@ -72,6 +73,8 @@ interface DbProfessional {
   booking_enabled: boolean;
   vacation_start: string | null;
   vacation_end:   string | null;
+  /** Areas chosen in the dashboard; empty when none */
+  professional_areas?: { area_id: string }[];
 }
 
 interface ProfessionalWithDistance extends DbProfessional {
@@ -79,6 +82,8 @@ interface ProfessionalWithDistance extends DbProfessional {
   distanceKm: number | null;
   /** First numeric price extracted from price_text (for sorting) */
   parsedPrice: number | null;
+  /** Based far away, but chose this area in the dashboard */
+  comesHere?:  boolean;
   /** Has working hours left today */
   openToday:   boolean;
 }
@@ -130,26 +135,6 @@ export async function generateMetadata({
     title:       t("title"),
     description: t("metaDesc", { count: (await getCategories()).length }),
   };
-}
-
-// ── Haversine distance formula ────────────────────────────────
-/**
- * Returns the great-circle distance between two WGS-84 points in km.
- * Used to filter / sort professionals by proximity (PRD §74).
- */
-function haversineKm(
-  lat1: number, lng1: number,
-  lat2: number, lng2: number,
-): number {
-  const R    = 6371; // Earth radius in km
-  const dLat = ((lat2 - lat1) * Math.PI) / 180;
-  const dLng = ((lng2 - lng1) * Math.PI) / 180;
-  const a =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos((lat1 * Math.PI) / 180) *
-    Math.cos((lat2 * Math.PI) / 180) *
-    Math.sin(dLng / 2) ** 2;
-  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
 /** Extract the first number from a free-text price string (e.g. "Από €30/ώρα" → 30) */
@@ -303,6 +288,7 @@ function ProfessionalCard({ pro }: { pro: ProfessionalWithDistance }) {
                 style={{
                   display:    "flex",
                   alignItems: "center",
+                  flexWrap:   "wrap",
                   gap:        "0.2rem",
                   margin:     "0.2rem 0 0",
                   fontSize:   "0.775rem",
@@ -319,13 +305,16 @@ function ProfessionalCard({ pro }: { pro: ProfessionalWithDistance }) {
                       color:           "var(--color-primary-dark)",
                       borderRadius:    "999px",
                       padding:         "0 6px",
+                      whiteSpace:      "nowrap",
                       fontSize:        "0.7rem",
                       fontWeight:      600,
                     }}
                   >
-                    {pro.distanceKm < 1
-                      ? "<1 km"
-                      : `${Math.round(pro.distanceKm)} km`}
+                    {pro.comesHere
+                      ? t("comesHere")
+                      : pro.distanceKm < 1
+                        ? "<1 km"
+                        : `${Math.round(pro.distanceKm)} km`}
                   </span>
                 )}
               </p>
@@ -727,6 +716,20 @@ export default async function ServicesPage({
   const { data: expiredIds } = await supabase.rpc("expired_professional_ids");
   const expiredProIds = (expiredIds ?? []) as string[];
 
+  // ── Areas chosen by the professionals (lib/areas.ts) ─────
+  // Whoever chose the searched area is listed even when their base is
+  // outside the radius, so they are looked up by area first.
+  const placeAreas = location && maxKm !== null
+    ? areasOfPlace({ name: location, lat: hasLocation ? userLat : null, lng: hasLocation ? userLng : null })
+    : [];
+  const { data: chosenHere } = placeAreas.length === 0 ? { data: [] } : await fetchAll((from, to) => supabase
+    .from("professional_areas")
+    .select("professional_id")
+    .in("area_id", placeAreas)
+    .order("professional_id").order("area_id")
+    .range(from, to));
+  const servingIds = [...new Set(chosenHere.map((row) => row.professional_id as string))];
+
   // Filters shared by every batch of up to 1000 rows, see fetchAll
   const buildQuery = () => {
     let query = supabase
@@ -734,7 +737,7 @@ export default async function ServicesPage({
       .select(
         "id, slug, first_name, last_name, avatar_url, category_id, tier, city, lat, lng, " +
         "rating, review_count, price_text, booking_mode, booking_enabled, " +
-        "vacation_start, vacation_end",
+        "vacation_start, vacation_end, professional_areas(area_id)",
       )
       .eq("status",           "active")
       .eq("profile_complete", true)
@@ -782,11 +785,13 @@ export default async function ServicesPage({
     }
 
     // Read only people who can actually match: a rectangle around
-    // the place, plus those without coordinates (compared by city name below).
-    if (hasLocation && maxKm !== null) {
+    // the place, those without coordinates (compared by city name below) and
+    // those who chose the area. Too many of the last: read all, filter below.
+    if (hasLocation && maxKm !== null && servingIds.length <= MAX_IDS_IN_URL) {
       const box = boundingBox(userLat!, userLng!, maxKm);
       query = query.or(
         "lat.is.null,lng.is.null," +
+        (servingIds.length > 0 ? `id.in.(${servingIds.join(",")}),` : "") +
         `and(lat.gte.${box.minLat},lat.lte.${box.maxLat},lng.gte.${box.minLng},lng.lte.${box.maxLng})`,
       );
     }
@@ -834,18 +839,24 @@ export default async function ServicesPage({
       ...pro,
       distanceKm:
         hasLocation && pro.lat !== null && pro.lng !== null
-          ? haversineKm(userLat!, userLng!, pro.lat, pro.lng)
+          ? kmBetween(userLat!, userLng!, pro.lat, pro.lng)
           : null,
       parsedPrice: parsePrice(pro.price_text),
       openToday:   isOpen(pro),
     }));
 
-  // ── Distance filter (JS level — DB has no PostGIS) ────────
-  // Without coordinates on either side we can only compare city names.
+  // ── Place filter (JS level — DB has no PostGIS) ───────────
+  // The areas a professional chose decide; without an answer from them, the
+  // distance of their base. Without coordinates we can only compare city names.
+  // A distance picked by the customer always counts: they may want to go there.
   if (location && maxKm !== null) {
-    results = results.filter((p) =>
-      p.distanceKm !== null ? p.distanceKm <= maxKm : isSamePlace(p.city, location),
-    );
+    const pickedDistance = maxDistRaw !== "";
+    results = results.flatMap((p) => {
+      const serves = servesPlace((p.professional_areas ?? []).map((a) => a.area_id), placeAreas);
+      const near   = p.distanceKm !== null ? p.distanceKm <= maxKm : isSamePlace(p.city, location);
+      if (serves === false || !(near || (serves && !pickedDistance))) return [];
+      return [{ ...p, comesHere: !near }];
+    });
   }
 
   // ── Works today filter ───────────────────────────────────
@@ -904,7 +915,7 @@ export default async function ServicesPage({
         ...pro,
         distanceKm:
           pro.lat !== null && pro.lng !== null
-            ? haversineKm(userLat!, userLng!, pro.lat, pro.lng)
+            ? kmBetween(userLat!, userLng!, pro.lat, pro.lng)
             : null,
         parsedPrice: parsePrice(pro.price_text),
         openToday:   isOpen(pro),
