@@ -332,7 +332,7 @@ function Step2({
                     style={{
                       margin:          "0.375rem 0 0",
                       fontSize:        "0.775rem",
-                      color:           "var(--color-accent-dark)",
+                      color:           "var(--color-accent-text)",
                       backgroundColor: "var(--color-accent-bg)",
                       display:         "inline-block",
                       padding:         "0.15rem 0.5rem",
@@ -378,7 +378,7 @@ function Step3({
         <span
           style={{
             backgroundColor: "var(--color-accent-bg)",
-            color:           "var(--color-accent-dark)",
+            color:           "var(--color-accent-text)",
             padding:         "0.1rem 0.5rem",
             borderRadius:    "6px",
             fontSize:        "0.8rem",
@@ -457,7 +457,7 @@ function Step3({
                     left:            "50%",
                     transform:       "translateX(-50%)",
                     backgroundColor: "var(--color-accent)",
-                    color:           "#1a1a1a",
+                    color:           "var(--color-on-accent)",
                     fontSize:        "0.7rem",
                     fontWeight:      700,
                     padding:         "0.2rem 0.7rem",

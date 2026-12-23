@@ -39,7 +39,7 @@ export default function AnnouncementBarClient({ id, text, linkUrl }: Props) {
       role="banner"
       style={{
         backgroundColor: "var(--color-accent)",
-        color:           "#fff",
+        color:           "var(--color-on-accent)",
         padding:         "0.55rem 1rem",
         display:         "flex",
         alignItems:      "center",

@@ -38,7 +38,7 @@ export default function SortSelect({ hasLocation }: { hasLocation: boolean }) {
   const CHEVRON = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%236B7280' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E")`;
 
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+    <div style={{ maxWidth: "100%", display: "flex", alignItems: "center", gap: "0.5rem" }}>
       <label
         htmlFor="sort-select"
         style={{
@@ -56,6 +56,8 @@ export default function SortSelect({ hasLocation }: { hasLocation: boolean }) {
         value={current}
         onChange={handleChange}
         style={{
+          minWidth:            0,          // may shrink on phones, instead of sticking out
+          textOverflow:        "ellipsis",
           padding:             "0.375rem 2rem 0.375rem 0.75rem",
           border:              "1.5px solid var(--color-border)",
           borderRadius:        "8px",

@@ -321,7 +321,7 @@ export default function WriteReviewModal({
               fontSize:        "0.775rem",
               fontWeight:      600,
               marginBottom:    "1.25rem",
-              backgroundColor: isVerified ? "rgba(5,150,105,0.1)" : "rgba(42,143,143,0.1)",
+              backgroundColor: isVerified ? "rgba(5,150,105,0.1)" : "color-mix(in srgb, var(--color-primary) 10%, transparent)",
               color:           isVerified ? "#059669" : "var(--color-primary)",
             }}
           >

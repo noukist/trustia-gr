@@ -13,6 +13,8 @@
 
 import { ImageResponse } from "next/og";
 import { NextRequest }   from "next/server";
+import { getThemeColors } from "@/lib/theme-server";
+import { DEFAULT_COLORS, buildTheme } from "@/lib/theme";
 
 export const runtime = "edge";
 
@@ -29,6 +31,9 @@ export async function GET(req: NextRequest) {
       ? "Trusted professionals across Greece"
       : "Αξιόπιστοι επαγγελματίες σε όλη την Ελλάδα");
 
+  // CSS variables do not exist in here, so the palette is read directly
+  const { vars } = buildTheme((await getThemeColors()) ?? DEFAULT_COLORS);
+
   return new ImageResponse(
     (
       <div
@@ -40,7 +45,7 @@ export async function GET(req: NextRequest) {
           alignItems:      "flex-start",
           justifyContent:  "flex-end",
           padding:         "72px 80px",
-          background:      "linear-gradient(135deg, #0d4f4f 0%, #2A8F8F 60%, #3aafaf 100%)",
+          background:      `linear-gradient(135deg, ${vars["--color-deep"]} 0%, ${vars["--color-primary"]} 60%, ${vars["--color-primary-light"]} 100%)`,
           fontFamily:      "system-ui, sans-serif",
           position:        "relative",
         }}
@@ -112,7 +117,7 @@ export async function GET(req: NextRequest) {
             width:           "64px",
             height:          "5px",
             borderRadius:    "99px",
-            backgroundColor: "#D4A039",
+            backgroundColor: vars["--color-accent"],
             marginBottom:    "24px",
           }}
         />

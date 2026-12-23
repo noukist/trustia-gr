@@ -8,8 +8,11 @@
 //   INSERT is open to anon + authenticated via RLS policy
 //   (migration 018_notification_requests.sql).
 //
-// ON CONFLICT: silently ignored via upsert — same email +
-//   category + location combo is treated as a no-op.
+// DUPLICATES: a plain INSERT. The unique index is on lower(email) and
+//   lower(location), which PostgREST cannot name in an upsert's
+//   onConflict (PostgreSQL answers 42P10 and saves nothing). So the
+//   index rejects a repeated request with 23505, and we count that
+//   as success: the person is already on the list.
 // =============================================================
 
 "use server";
@@ -42,23 +45,16 @@ export async function saveNotificationRequest(
   try {
     const supabase = await createClient();
 
-    // Upsert: if this email+category+location already exists, do nothing.
-    // The UNIQUE INDEX on notification_requests handles the conflict.
     const { error } = await supabase
       .from("notification_requests")
-      .upsert(
-        {
-          email:       email.trim().toLowerCase(),
-          category_id: categoryId,
-          location:    (location ?? "").trim(),
-        },
-        {
-          onConflict:        "email,category_id,location",
-          ignoreDuplicates:  true,
-        },
-      );
+      .insert({
+        email:       email.trim().toLowerCase(),
+        category_id: categoryId,
+        location:    (location ?? "").trim(),
+      });
 
-    if (error) throw error;
+    // 23505 = unique_violation: same email + category + location already saved
+    if (error && error.code !== "23505") throw error;
 
     return { ok: true };
   } catch (err) {

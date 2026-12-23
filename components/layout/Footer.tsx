@@ -127,7 +127,7 @@ export default function Footer() {
             style={{ display: "inline-block", marginBottom: "0.875rem", textDecoration: "none" }}
           >
             <span style={{ fontSize: "1.2rem", fontWeight: 800, letterSpacing: "-0.03em", color: "var(--color-primary-light)" }}>
-              TRUSTIA<span style={{ color: "var(--color-accent)" }}>.GR</span>
+              TRUSTIA<span style={{ color: "var(--color-accent-on-dark)" }}>.GR</span>
             </span>
           </Link>
 

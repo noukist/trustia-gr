@@ -27,7 +27,7 @@ Customers use the platform for free.
 
 ## Brand
 - **Name**: TRUSTIA.GR
-- **Font**: DM Sans (loaded from Google Fonts, supports Greek)
+- **Font**: Commissioner (loaded from Google Fonts, supports Greek; DM Sans does not)
 - **Primary color**: #2A8F8F (teal)
 - **Accent color**: #D4A039 (gold)
 - **Language**: Greek primary (el), English secondary (en)

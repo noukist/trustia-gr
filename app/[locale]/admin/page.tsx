@@ -13,6 +13,7 @@
 //   professionals — professionals table with status management
 //   reports       — flagged professionals, resolve/dismiss
 //   announcements — announcement bar CRUD
+//   appearance    — the site's three colours, with live preview
 //   settings      — platform_settings key-value editor
 //
 // Server Actions used for status changes (activate/ban) and
@@ -33,6 +34,9 @@ import {
 import AdminNav          from "@/components/admin/AdminNav";
 import ReportsTab        from "@/components/admin/ReportsTab";
 import AnnouncementsTab  from "@/components/admin/AnnouncementsTab";
+import AppearanceTab     from "@/components/admin/AppearanceTab";
+import { DEFAULT_COLORS } from "@/lib/theme";
+import { getThemeColors, THEME_SETTING_KEY } from "@/lib/theme-server";
 import SettingsTab       from "@/components/admin/SettingsTab";
 
 export const metadata: Metadata = {
@@ -239,6 +243,7 @@ export default async function AdminPage({
     const { data } = await supabase
       .from("platform_settings")
       .select("key, value, description")
+      .neq("key", THEME_SETTING_KEY) // edited in the "Εμφάνιση" tab, not as raw JSON
       .order("key");
     settings = (data ?? []) as DbSetting[];
   }
@@ -731,6 +736,10 @@ export default async function AdminPage({
           {/* ══════════════════════════════════════════════════
               TAB: SETTINGS
           ══════════════════════════════════════════════════ */}
+          {tab === "appearance" && (
+            <AppearanceTab saved={(await getThemeColors()) ?? DEFAULT_COLORS} />
+          )}
+
           {tab === "settings" && (
             <SettingsTab settings={settings} />
           )}

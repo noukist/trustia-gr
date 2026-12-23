@@ -83,6 +83,9 @@ interface Prediction {
 export interface LocationAutocompleteProps {
   /** Called when the user selects a location from the list */
   onSelect:      (location: LocationResult) => void;
+  /** Called with the raw text on every keystroke and on clear. Lets a form use
+      what was typed when no suggestion was picked, and drop an outdated pick. */
+  onTextChange?: (text: string) => void;
   placeholder?:  string;
   /** Pre-fill the text field (display string only, not a full LocationResult) */
   defaultValue?: string;
@@ -186,6 +189,7 @@ function extractMunicipality(
 // ── Component ──────────────────────────────────────────────────
 export default function LocationAutocomplete({
   onSelect,
+  onTextChange,
   placeholder  = "π.χ. Θεσσαλονίκη",
   defaultValue = "",
   error,
@@ -263,6 +267,7 @@ export default function LocationAutocomplete({
     const val = e.target.value;
     setQuery(val);
     setHasSelection(false); // user is typing again — clear the previous selection
+    onTextChange?.(val);
 
     if (debounceTimer.current) clearTimeout(debounceTimer.current);
     debounceTimer.current = setTimeout(() => fetchSuggestions(val), 300);
@@ -396,6 +401,7 @@ export default function LocationAutocomplete({
   // ── Clear button ────────────────────────────────────────────
   const handleClear = () => {
     setQuery("");
+    onTextChange?.("");
     setHasSelection(false);
     setSuggestions([]);
     setIsOpen(false);

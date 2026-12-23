@@ -45,13 +45,16 @@ export default function HeroSection() {
 
   const [category, setCategory]               = useState<string>("");
   const [selectedLocation, setSelectedLocation] = useState<LocationResult | null>(null);
+  // What is typed but not picked from the list; without it the place was lost on submit
+  const [typedLocation, setTypedLocation]       = useState("");
 
   /**
    * Push to /services with all chosen filters.
    * When a Google Places location is selected we send:
    *   placeId      → for precise DB/radius matching (PRD §74)
    *   location     → human-readable display name for the search bar
-   *   lat / lng    → for future map view and distance sorting
+   *   lat / lng    → for distance filtering and sorting
+   * When a place was only typed we send its text; /services then compares city names.
    */
   function handleSearch(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -62,6 +65,8 @@ export default function HeroSection() {
       params.set("location", selectedLocation.displayName);
       params.set("lat",      String(selectedLocation.lat));
       params.set("lng",      String(selectedLocation.lng));
+    } else if (typedLocation.trim()) {
+      params.set("location", typedLocation.trim());
     }
     router.push(`/services?${params.toString()}`);
   }
@@ -76,7 +81,7 @@ export default function HeroSection() {
       style={{
         position: "relative",
         overflow: "hidden",
-        background: "linear-gradient(135deg, #0C5252 0%, #1A7070 45%, #2A8F8F 100%)",
+        background: "linear-gradient(135deg, var(--color-deep) 0%, var(--color-primary-dark) 45%, var(--color-primary) 100%)",
         padding: "5rem 1.5rem 6rem",
       }}
     >
@@ -218,6 +223,10 @@ export default function HeroSection() {
           <LocationAutocomplete
             placeholder={locale === "en" ? "e.g. Thessaloniki" : "π.χ. Θεσσαλονίκη"}
             onSelect={setSelectedLocation}
+            onTextChange={(text) => {
+              setTypedLocation(text);
+              setSelectedLocation(null); // the text no longer matches the earlier pick
+            }}
           />
 
           {/* Submit button */}

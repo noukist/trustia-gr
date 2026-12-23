@@ -53,8 +53,6 @@ interface DbProfessional {
   first_name:      string;
   last_name:       string;
   avatar_url:      string | null;
-  phone:           string;
-  email:           string;
   category_id:     string;
   tier:            string;
   city:            string | null;
@@ -187,8 +185,8 @@ function InitialsAvatar({
   // Pick one of five brand-harmonious colours deterministically
   const palette = [
     "var(--color-primary)",          // teal
-    "#1A6F6F",                       // deep teal
-    "#D4A039",                       // gold
+    "var(--color-primary-dark)",                       // deep teal
+    "var(--color-accent)",                       // gold
     "#27AE60",                       // green
     "#8B5CF6",                       // purple
   ];
@@ -257,9 +255,9 @@ function ReviewTypeBadge({ type }: { type: DbReview["type"] }) {
           display:         "inline-flex",
           alignItems:      "center",
           gap:             "0.25rem",
-          backgroundColor: "rgba(212,160,57,0.1)",
+          backgroundColor: "color-mix(in srgb, var(--color-accent) 10%, transparent)",
           color:           "var(--color-accent)",
-          border:          "1px solid rgba(212,160,57,0.3)",
+          border:          "1px solid color-mix(in srgb, var(--color-accent) 30%, transparent)",
           borderRadius:    "6px",
           padding:         "0.15rem 0.5rem",
           fontSize:        "0.7rem",
@@ -375,10 +373,12 @@ export default async function ProfessionalProfilePage({
   const supabase  = await createClient();
 
   // ── 1. Fetch professional by slug ───────────────────────
+  // phone and email are left out on purpose: what is loaded here can end up in
+  // the HTML. The number comes from the revealPhone action, after login.
   const { data: proRaw, error: proError } = await supabase
     .from("professionals")
     .select(
-      "id, slug, first_name, last_name, avatar_url, phone, email, " +
+      "id, slug, first_name, last_name, avatar_url, " +
       "category_id, tier, city, bio, price_text, " +
       "rating, review_count, rank, booking_mode, booking_enabled, " +
       "vacation_start, vacation_end, featured, created_at",
@@ -519,7 +519,6 @@ export default async function ProfessionalProfilePage({
     name:          name,
     description:   pro.bio ?? `${catDispName} ${locale === "en" ? "in" : "στο"} ${pro.city ?? "Greece"}`,
     url:           `https://trustia.gr/${locale === "en" ? "en/" : ""}professional/${pro.slug}`,
-    telephone:     pro.phone,
     address: pro.city
       ? {
           "@type":           "PostalAddress",
@@ -673,7 +672,7 @@ export default async function ProfessionalProfilePage({
                   style={{
                     marginLeft:      "0.625rem",
                     backgroundColor: "var(--color-accent)",
-                    color:           "#fff",
+                    color:           "var(--color-on-accent)",
                     borderRadius:    "6px",
                     padding:         "0.1rem 0.5rem",
                     fontSize:        "0.7rem",
@@ -779,8 +778,8 @@ export default async function ProfessionalProfilePage({
                     display:         "inline-flex",
                     alignItems:      "center",
                     gap:             "0.3rem",
-                    backgroundColor: "rgba(212,160,57,0.1)",
-                    border:          "1px solid rgba(212,160,57,0.3)",
+                    backgroundColor: "color-mix(in srgb, var(--color-accent) 10%, transparent)",
+                    border:          "1px solid color-mix(in srgb, var(--color-accent) 30%, transparent)",
                     borderRadius:    "8px",
                     padding:         "0.25rem 0.625rem",
                     fontSize:        "0.8125rem",
@@ -1173,7 +1172,6 @@ export default async function ProfessionalProfilePage({
           >
             <ActionPanel
               professionalId={pro.id}
-              phone={pro.phone}
               bookingMode={pro.booking_mode}
               bookingEnabled={pro.booking_enabled}
               proName={name}
@@ -1186,7 +1184,6 @@ export default async function ProfessionalProfilePage({
         <div className="md:hidden">
           <ActionPanel
             professionalId={pro.id}
-            phone={pro.phone}
             bookingMode={pro.booking_mode}
             bookingEnabled={pro.booking_enabled}
             proName={name}

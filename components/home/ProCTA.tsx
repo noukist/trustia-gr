@@ -35,7 +35,7 @@ export default async function ProCTA() {
         position: "relative",
         overflow: "hidden",
         // Slightly darker gradient than the hero for visual separation
-        background: "linear-gradient(135deg, #083838 0%, #0C5252 45%, #1A7070 100%)",
+        background: "linear-gradient(135deg, color-mix(in srgb, var(--color-deep) 70%, black) 0%, var(--color-deep) 45%, var(--color-primary-dark) 100%)",
         padding: "5rem 1.5rem",
       }}
     >
@@ -91,7 +91,7 @@ export default async function ProCTA() {
               fontWeight: 700,
               textTransform: "uppercase",
               letterSpacing: "0.12em",
-              color: "var(--color-accent)",
+              color: "var(--color-accent-on-dark)",
               margin: "0 0 0.75rem",
             }}
           >
@@ -156,7 +156,7 @@ export default async function ProCTA() {
                 <Check
                   size={13}
                   strokeWidth={3}
-                  style={{ color: "var(--color-accent)", flexShrink: 0 }}
+                  style={{ color: "var(--color-accent-on-dark)", flexShrink: 0 }}
                 />
                 {feat}
               </li>
@@ -187,7 +187,7 @@ export default async function ProCTA() {
             style={{
               fontWeight: 800,
               letterSpacing: "-0.01em",
-              boxShadow: "0 4px 24px rgba(212, 160, 57, 0.4)",
+              boxShadow: "0 4px 24px color-mix(in srgb, var(--color-accent) 40%, transparent)",
             }}
           >
             {t("proBtn")}
@@ -297,7 +297,7 @@ export default async function ProCTA() {
             flex: "1 1 220px",
             maxWidth: "280px",
             backgroundColor: "rgba(255,255,255,0.13)",
-            border: "1.5px solid rgba(212,160,57,0.6)",
+            border: "1.5px solid color-mix(in srgb, var(--color-accent) 60%, transparent)",
             borderRadius: "14px",
             padding: "1.25rem 1.5rem",
             textAlign: "center",
@@ -307,7 +307,7 @@ export default async function ProCTA() {
             style={{
               fontSize: "0.8rem",
               fontWeight: 700,
-              color: "var(--color-accent)",
+              color: "var(--color-accent-on-dark)",
               textTransform: "uppercase",
               letterSpacing: "0.06em",
               margin: "0 0 0.5rem",
