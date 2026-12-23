@@ -17,7 +17,7 @@ import { useLocale }   from "next-intl";
 interface PayNowButtonProps {
   subscriptionId: string;
   professionalId: string;
-  amountEuros:    number;
+  amountEuros:    number;   // shown on the button; the server reads the real amount itself
   planLabel:      string;
 }
 
@@ -43,7 +43,6 @@ export default function PayNowButton({
         body:    JSON.stringify({
           subscriptionId,
           professionalId,
-          amountEuros,
           planLabel,
           locale,
         }),
@@ -52,7 +51,10 @@ export default function PayNowButton({
       const data = await res.json();
 
       if (!res.ok) {
-        throw new Error(data.error ?? say("Σφάλμα σύνδεσης με το σύστημα πληρωμών.", "Could not reach the payment system."));
+        // The server's error is a short code in English, never shown as it is
+        throw new Error(data.error === "payments_unavailable"
+          ? say("Οι πληρωμές με κάρτα δεν είναι ακόμα διαθέσιμες. Δεν χρεώθηκες.", "Card payments are not available yet. You have not been charged.")
+          : say("Σφάλμα σύνδεσης με το σύστημα πληρωμών. Δεν χρεώθηκες.", "Could not reach the payment system. You have not been charged."));
       }
 
       // Hard-navigate to Stripe's hosted checkout page

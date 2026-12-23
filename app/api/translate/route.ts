@@ -45,6 +45,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { createClient }              from "@/lib/supabase/server";
+import { createServiceClient }       from "@/lib/supabase/service";
 
 const GOOGLE_TRANSLATE_API_KEY = process.env.GOOGLE_TRANSLATE_API_KEY;
 
@@ -71,17 +72,20 @@ export async function POST(request: NextRequest) {
   }
 
   // ── 1. Check cache (bio_en column) ────────────────────────────
+  let isOwnBio = false;
   if (professionalId && target === "en") {
     const supabase = await createClient();
     const { data } = await supabase
       .from("professionals")
-      .select("bio_en")
+      .select("bio, bio_en")
       .eq("id", professionalId)
       .maybeSingle();
 
     if (data?.bio_en) {
       return NextResponse.json({ translatedText: data.bio_en, cached: true });
     }
+    // Only the professional's own text may end up in their profile
+    isOwnBio = !!data?.bio && data.bio.trim() === text;
   }
 
   // ── 2. API key guard ──────────────────────────────────────────
@@ -131,13 +135,18 @@ export async function POST(request: NextRequest) {
   }
 
   // ── 4. Cache result in `professionals.bio_en` ─────────────────
-  if (professionalId && target === "en") {
-    const supabase = await createClient();
-    await supabase
-      .from("professionals")
-      .update({ bio_en: translatedText })
-      .eq("id", professionalId);
-    // Fire-and-forget — don't block the response on the DB write
+  // Visitors cannot change a professional's row, so the server does it. A
+  // failure only means that the next visitor asks for the translation again.
+  if (isOwnBio) {
+    try {
+      const { error } = await createServiceClient()
+        .from("professionals")
+        .update({ bio_en: translatedText })
+        .eq("id", professionalId);
+      if (error) console.error("[translate] cache error:", error.message);
+    } catch (err) {
+      console.error("[translate] cache error:", err);
+    }
   }
 
   return NextResponse.json({ translatedText, cached: false });

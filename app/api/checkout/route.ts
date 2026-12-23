@@ -5,15 +5,16 @@
 //        subscription payment.
 //
 // CALLED FROM
-//   • Registration wizard (after pro + subscription rows created)
-//   • Dashboard SubscriptionTab "Pay Now" / "Renew" button
+//   • Dashboard SubscriptionTab, "Pay" button (first payment and renewal)
 //
 // REQUEST BODY (JSON)
 //   subscriptionId  — DB subscriptions.id (uuid)
 //   professionalId  — DB professionals.id (uuid)
-//   amountEuros     — total amount in euros (e.g. 30)
 //   planLabel       — human-readable plan name for the line item
 //   locale          — "el" | "en"
+//
+//   The amount is NOT accepted from the browser: it is read from the
+//   subscription row, which only the database can write.
 //
 // RESPONSE
 //   { url: string }  — Stripe Checkout page URL (redirect the user)
@@ -42,21 +43,20 @@ export async function POST(req: NextRequest) {
     const body = await req.json() as {
       subscriptionId: string;
       professionalId: string;
-      amountEuros:    number;
       planLabel:      string;
       locale:         string;
     };
 
-    const { subscriptionId, professionalId, amountEuros, planLabel, locale } = body;
+    const { subscriptionId, professionalId, planLabel, locale } = body;
 
-    if (!subscriptionId || !professionalId || !amountEuros || amountEuros <= 0) {
+    if (!subscriptionId || !professionalId) {
       return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
     }
 
     // ── Verify the subscription belongs to this user ─────────
     const { data: sub } = await supabase
       .from("subscriptions")
-      .select("id, professional_id, payment_status")
+      .select("id, professional_id, payment_status, billing_plan, total_amount")
       .eq("id",              subscriptionId)
       .eq("professional_id", professionalId)
       .single();
@@ -68,6 +68,17 @@ export async function POST(req: NextRequest) {
     // Don't re-charge an already-verified subscription
     if (sub.payment_status === "verified") {
       return NextResponse.json({ error: "Already paid" }, { status: 409 });
+    }
+
+    const amountEuros = Number(sub.total_amount);
+    if (!(amountEuros > 0)) {
+      return NextResponse.json({ error: "Invalid amount" }, { status: 409 });
+    }
+
+    // Card payments are not set up on this server: say so, instead of a
+    // general error, so that the button can explain it
+    if (!process.env.STRIPE_SECRET_KEY) {
+      return NextResponse.json({ error: "payments_unavailable" }, { status: 503 });
     }
 
     // ── Build the base URL from the request origin ────────────
@@ -101,28 +112,25 @@ export async function POST(req: NextRequest) {
         subscription_id:  subscriptionId,
         professional_id:  professionalId,
         user_id:          user.id,
+        // What is being paid for. The plan can still be changed in another
+        // tab while this payment page is open, so the webhook trusts this.
+        billing_plan:     sub.billing_plan,
       },
 
       // Greek language on the Stripe-hosted page
       locale: locale === "el" ? "el" : "en",
 
       // ── Redirect URLs ────────────────────────────────────
-      // success_url gets the session_id injected by Stripe so we can
-      // display a personalised "payment received" message if needed.
-      success_url: `${origin}${localePrefix}/dashboard?welcome=1&payment=success`,
+      // The subscription tab shows a message for each outcome.
+      success_url: `${origin}${localePrefix}/dashboard?tab=subscription&payment=success`,
       cancel_url:  `${origin}${localePrefix}/dashboard?tab=subscription&payment=cancelled`,
 
       // Pre-fill customer email so they don't have to type it again
       customer_email: user.email ?? undefined,
     });
 
-    // ── Store the Stripe session ID on the subscription row ──
-    // This lets admins reconcile DB rows with Stripe dashboard.
-    await supabase
-      .from("subscriptions")
-      .update({ stripe_session_id: session.id })
-      .eq("id", subscriptionId);
-
+    // The session id is stored by the webhook, with the service client:
+    // users have no right to change their own subscription row.
     return NextResponse.json({ url: session.url });
   } catch (err) {
     console.error("[api/checkout] error:", err);

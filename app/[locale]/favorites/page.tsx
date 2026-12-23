@@ -148,8 +148,9 @@ export default async function FavoritesPage({
         .limit(12),
     ]);
 
-    if (favData.data)    favorites.push(...(favData.data       as unknown as FavoriteRow[]));
-    if (recentData.data) recentlyViewed.push(...(recentData.data as unknown as RecentlyViewedRow[]));
+    // A profile that is no longer public comes back as null: leave it out
+    if (favData.data)    favorites.push(...(favData.data       as unknown as FavoriteRow[]).filter((f) => f.professionals));
+    if (recentData.data) recentlyViewed.push(...(recentData.data as unknown as RecentlyViewedRow[]).filter((r) => r.professionals));
   }
 
   // PRD §34: only show "Recently Viewed" section after threshold of 3 profiles

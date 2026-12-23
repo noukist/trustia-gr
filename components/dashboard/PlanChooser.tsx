@@ -1,0 +1,110 @@
+// =============================================================
+// components/dashboard/PlanChooser.tsx
+// =============================================================
+// Client component — the professional picks a 3, 6 or 12-month plan.
+//
+// Used in the subscription tab of the dashboard:
+//   • before the first payment, to change the plan picked at sign-up
+//   • near or after the end of a paid period, to renew
+//   • for older accounts that have no subscription yet
+//
+// Nothing is charged here. The database function
+// choose_subscription_plan() (migration 023) prepares the row to pay
+// for, and the page then shows the payment button.
+// =============================================================
+
+"use client";
+
+import { useState }       from "react";
+import { useRouter }      from "next/navigation";
+import { createClient }   from "@/lib/supabase/client";
+import { PLAN_OPTIONS }   from "@/lib/constants";
+import { useSay }         from "@/lib/say";
+import Button             from "@/components/ui/Button";
+
+type PlanId = (typeof PLAN_OPTIONS)[number]["id"];
+
+interface PlanChooserProps {
+  tier:    "light" | "trades" | "specialists";
+  /** The plan already saved, or null when a new period must be started */
+  current: PlanId | null;
+}
+
+export default function PlanChooser({ tier, current }: PlanChooserProps) {
+  const say    = useSay();
+  const router = useRouter();
+  const [picked, setPicked] = useState<PlanId>(current ?? "annual");
+  const [saving, setSaving] = useState(false);
+  const [error,  setError]  = useState("");
+
+  async function save() {
+    setSaving(true);
+    setError("");
+    const plan = PLAN_OPTIONS.find((p) => p.id === picked)!;
+    const { error: rpcError } = await createClient().rpc("choose_subscription_plan", {
+      p_billing_plan:   picked,
+      p_expected_total: plan.total[tier],
+    });
+    if (rpcError) {
+      console.error("[PlanChooser]", rpcError.message);
+      setError(say("Το πλάνο δεν αποθηκεύτηκε. Δοκίμασε ξανά.", "The plan was not saved. Please try again."));
+    } else {
+      router.refresh(); // the server page reads the new row
+    }
+    setSaving(false);
+  }
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: "0.875rem" }}>
+      <div
+        role="radiogroup"
+        aria-label={say("Πλάνο συνδρομής", "Subscription plan")}
+        style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))", gap: "0.625rem" }}
+      >
+        {PLAN_OPTIONS.map((plan) => {
+          const active = plan.id === picked;
+          return (
+            <label
+              key={plan.id}
+              style={{
+                border:          `2px solid ${active ? "var(--color-primary)" : "var(--color-border)"}`,
+                backgroundColor: active ? "var(--color-primary-bg)" : "transparent",
+                borderRadius:    "12px",
+                padding:         "0.875rem 1rem",
+                cursor:          "pointer",
+              }}
+            >
+              <span style={{ display: "flex", alignItems: "center", gap: "0.5rem", fontWeight: 700, color: "var(--color-text)" }}>
+                <input
+                  type="radio"
+                  name="subscription-plan"
+                  checked={active}
+                  onChange={() => setPicked(plan.id)}
+                  style={{ accentColor: "var(--color-primary)" }}
+                />
+                {say(plan.labelEl, `${plan.months} months`)}
+              </span>
+              <span style={{ display: "block", marginTop: "0.25rem", fontSize: "0.875rem", color: "var(--color-text-muted)" }}>
+                €{plan.total[tier].toFixed(2)} (€{plan.perMonth[tier].toFixed(2)}/{say("μήνα", "month")})
+              </span>
+            </label>
+          );
+        })}
+      </div>
+
+      <p style={{ fontSize: "0.8125rem", color: "var(--color-text-muted)", margin: 0 }}>
+        {say("Οι τιμές είναι με ΦΠΑ.", "Prices include VAT.")}
+      </p>
+
+      {/* Hidden while the saved plan is the picked one: there is nothing to save */}
+      {picked !== current && (
+        <div>
+          <Button onClick={save} disabled={saving}>
+            {saving ? say("Αποθήκευση…", "Saving…") : say("Επιλογή αυτού του πλάνου", "Choose this plan")}
+          </Button>
+        </div>
+      )}
+      {error && <p role="alert" style={{ color: "#E74C3C", fontSize: "0.8125rem", margin: 0 }}>{error}</p>}
+    </div>
+  );
+}

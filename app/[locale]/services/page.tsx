@@ -720,17 +720,10 @@ export default async function ServicesPage({
   }
 
   // ── Subscription expiry filter ───────────────────────────
-  // Fetch professional IDs whose subscription is verified but expired.
-  // These pros paid at some point but their plan period has ended.
-  // Pros with payment_status='pending' (pre-payment / trial) are NOT excluded.
-  const now = new Date().toISOString();
-  const { data: expiredSubs } = await supabase
-    .from("subscriptions")
-    .select("professional_id")
-    .eq("payment_status", "verified")
-    .lt("ends_at", now);
-
-  const expiredProIds = (expiredSubs ?? []).map((s) => s.professional_id);
+  // Professionals whose free or paid period, plus the days of grace, is
+  // over. The function returns only ids: subscriptions are private.
+  const { data: expiredIds } = await supabase.rpc("expired_professional_ids");
+  const expiredProIds = (expiredIds ?? []) as string[];
 
   // Filters shared by every batch of up to 1000 rows, see fetchAll
   const buildQuery = () => {

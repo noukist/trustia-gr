@@ -205,6 +205,8 @@ export default async function AdminPage({
     `)
     .order("created_at", { ascending: false })
     .order("id")
+    // Newest first: the page shows subscriptions[0], and a renewal adds a row
+    .order("created_at", { referencedTable: "subscriptions", ascending: false })
     .range(from, to)
     .returns<DbProfessionalRow[]>());
 
