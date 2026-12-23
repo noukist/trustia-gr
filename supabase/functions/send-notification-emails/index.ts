@@ -22,12 +22,13 @@
 //   with a key of their own, a stranger could read addresses in their log.
 //   A secret RESEND_API_KEY here, if there is one, is used instead.
 //
-// DEPLOY: with the Supabase tools, verify_jwt off because the function checks
+// DEPLOY: both files, with the Supabase tools, verify_jwt off because the function checks
 // the person itself. A merge on GitHub does not deploy it.
 // =============================================================
 
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { createRemoteJWKSet, jwtVerify } from "npm:jose@6";
+import { type Details, notificationEmail } from "./template.ts"; // how the email looks
 
 // Keep in step with SITE_IS_DEMO in lib/demo.ts
 const SITE_IS_DEMO = true;
@@ -43,40 +44,36 @@ const VERCEL_KEYS    = createRemoteJWKSet(new URL("https://oidc.vercel.com/.well
 const VERCEL_ISSUERS = ["https://oidc.vercel.com", "https://oidc.vercel.com/noukists-projects"];
 const VERCEL_PROJECT = "prj_i4783yYXbLiBJRtsV7E6J4GchdJc";
 
-interface Row { id: string; user_id: string; title: string; body: string; link: string | null }
-
-/** Text from people (names, notes) must never become HTML */
-function escapeHtml(text: string): string {
-  return text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+interface Row {
+  id: string; user_id: string; title: string; body: string; link: string | null;
+  kind: string | null; booking_id: string | null; // migration 027
+}
+interface Booking {
+  booking_date: string; start_time: string | null; services: { name?: string }[] | null; customer_name: string | null;
+  customers: { display_name: string | null } | null;
+  professionals: { first_name: string | null; last_name: string | null } | null;
 }
 
-/** The email itself, in the language of the person */
-function notificationEmail(row: Pick<Row, "title" | "body" | "link">, en: boolean) {
-  const say  = (greek: string, english: string) => (en ? english : greek);
-  // Only links inside the site
-  const path = row.link?.startsWith("/") && !row.link.startsWith("//") ? row.link : "/my-bookings";
-  const url  = `${SITE}${en ? "/en" : ""}${path}`;
-  const settings = `${SITE}${en ? "/en" : ""}${path.startsWith("/dashboard") ? "/dashboard?tab=bookings" : "/my-bookings"}#booking-emails`;
-  const demo = SITE_IS_DEMO
-    ? say("Το Trustia είναι ακόμα σε demo. Το ραντεβού δεν είναι πραγματικό.", "Trustia is still a demo. This is not a real appointment.")
-    : "";
-  const why  = say("Το λαμβάνεις επειδή έχεις ανοιχτά τα email για τις κρατήσεις σου.", "You get this because emails about your bookings are on.");
-  const off  = say("Αλλαγή ρύθμισης", "Change this setting");
-  const open = say("Δες το στο Trustia", "See it on Trustia");
+/** What happened, for the email: who the other person is, when, for what */
+async function bookingDetails(supabase: SupabaseClient, row: Row): Promise<Details | null> {
+  if (!row.booking_id) return null;
+  const { data: b, error } = await supabase
+    .from("bookings")
+    .select("booking_date, start_time, services, customer_name, customers(display_name), professionals(first_name, last_name)")
+    .eq("id", row.booking_id)
+    .maybeSingle<Booking>();
+  // Without the facts the email still goes out, in its plain form
+  if (error) console.error("[email] booking not read:", error.message);
+  if (!b) return null;
 
+  const toProfessional = row.kind === "requested" || row.kind === "cancelled_by_customer";
+  const pro = [b.professionals?.first_name, b.professionals?.last_name].filter(Boolean).join(" ");
+  const services = Array.isArray(b.services) ? b.services.map((s) => s?.name).filter(Boolean) : [];
   return {
-    subject: row.title,
-    text: [row.title, row.body, `${open}: ${url}`, demo, `${why} ${off}: ${settings}`].filter(Boolean).join("\n\n"),
-    // Email programs ignore CSS variables, so the brand colours are written out here
-    html: `<!doctype html><html lang="${en ? "en" : "el"}"><body style="margin:0;padding:24px 12px;background:#F9FAFB;font-family:Arial,Helvetica,sans-serif;color:#1F2937">
-<div style="max-width:520px;margin:0 auto;padding:28px;background:#fff;border:1px solid #E5E7EB;border-radius:14px">
-<p style="margin:0 0 20px;font-size:20px;font-weight:bold;color:#1A6E6E">trustia.gr</p>
-<h1 style="margin:0 0 10px;font-size:19px;line-height:1.35">${escapeHtml(row.title)}</h1>
-<p style="margin:0 0 22px;font-size:15px;line-height:1.6">${escapeHtml(row.body)}</p>
-<a href="${escapeHtml(url)}" style="display:inline-block;padding:12px 22px;background:#1A6E6E;color:#fff;border-radius:10px;font-size:15px;font-weight:bold;text-decoration:none">${open}</a>
-${demo ? `<p style="margin:22px 0 0;padding:12px 14px;background:#FDF6E3;border-radius:10px;font-size:13px;line-height:1.5">${demo}</p>` : ""}
-<p style="margin:22px 0 0;font-size:12px;line-height:1.5;color:#6B7280">${why} <a href="${escapeHtml(settings)}" style="color:#1A6E6E">${off}</a></p>
-</div></body></html>`,
+    person:  toProfessional ? b.customer_name?.trim() || b.customers?.display_name : pro,
+    date:    b.booking_date,
+    time:    b.start_time,
+    service: services.join(", "),
   };
 }
 
@@ -116,7 +113,7 @@ async function sendWaiting(supabase: SupabaseClient, key: string) {
       .update({ email_status: "sending" })
       .eq("id", id)
       .eq("email_status", "pending")
-      .select("id, user_id, title, body, link")
+      .select("id, user_id, title, body, link, kind, booking_id")
       .maybeSingle<Row>();
     if (takeError) throw new Error(takeError.message);
     if (!row) continue;
@@ -132,10 +129,11 @@ async function sendWaiting(supabase: SupabaseClient, key: string) {
 async function sendOne(
   supabase: SupabaseClient, row: Row, key: string,
 ): Promise<"sent" | "failed" | "skipped"> {
-  const [account, off, customer] = await Promise.all([
+  const [account, off, customer, details] = await Promise.all([
     supabase.auth.admin.getUserById(row.user_id),
     supabase.from("email_unsubscribes").select("id").eq("user_id", row.user_id).limit(1),
     supabase.from("customers").select("language").eq("user_id", row.user_id).maybeSingle(),
+    bookingDetails(supabase, row),
   ]);
   // Unsure whether the person said no: do not send
   if (off.error) throw new Error(off.error.message);
@@ -153,7 +151,7 @@ async function sendOne(
     body: JSON.stringify({
       from: SENDER,
       to:   [to],
-      ...notificationEmail(row, customer.data?.language === "en"),
+      ...notificationEmail({ ...row, details }, customer.data?.language === "en", { site: SITE, demo: SITE_IS_DEMO }),
     }),
     signal: AbortSignal.timeout(10_000),
   });
