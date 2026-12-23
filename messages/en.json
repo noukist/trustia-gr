@@ -234,6 +234,7 @@
     "onVacationUntil": "Returns",
     "actionCall": "Show phone number",
     "phoneError": "Could not load it. Try again.",
+    "phoneLimit": "You have opened many phone numbers today. Please try again tomorrow.",
     "actionBook": "Book",
     "actionBookDate": "Choose a date",
     "loginToCall": "Log in to view",
@@ -400,7 +401,12 @@
       "errorMinLength": "Password must be at least 8 characters.",
       "errorMismatch": "Passwords do not match.",
       "errorGeneric": "Error. Please try again.",
-      "mismatchInline": "Passwords do not match."
+      "mismatchInline": "Passwords do not match.",
+      "errorSamePassword": "The new password must be different from the old one.",
+      "errorWeak": "This password is too easy to guess. Try a stronger one.",
+      "invalidTitle": "This link no longer works",
+      "invalidDesc": "It has expired, was already used, or was opened on another device. Ask for a new link and open it on the same device.",
+      "invalidLink": "Ask for a new link"
     }
   },
 

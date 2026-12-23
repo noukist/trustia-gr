@@ -71,8 +71,6 @@ interface DbProfessionalRow {
   slug:          string | null;
   first_name:    string;
   last_name:     string;
-  email:         string;
-  phone:         string;
   category_id:   string;
   status:        "pending" | "active" | "inactive" | "banned";
   profile_views: number;
@@ -198,7 +196,7 @@ export default async function AdminPage({
   const { data: professionals } = await fetchAll<DbProfessionalRow>((from, to) => supabase
     .from("professionals")
     .select(`
-      id, slug, first_name, last_name, email, phone,
+      id, slug, first_name, last_name,
       category_id, status, profile_views, review_count, rating,
       created_at,
       subscriptions (
@@ -212,6 +210,14 @@ export default async function AdminPage({
     .order("created_at", { referencedTable: "subscriptions", ascending: false })
     .range(from, to)
     .returns<DbProfessionalRow[]>());
+
+  // Emails are closed to direct reading; this function gives them to an admin (migration 032)
+  const { data: contacts } = await fetchAll<{ id: string; email: string | null }>(async (from, to) => {
+    const { data, error } = await supabase.rpc("professional_contacts").select("id, email").order("id").range(from, to);
+    // The client has no types for our functions and takes one row and many for the same
+    return { data: data as unknown as { id: string; email: string | null }[] | null, error };
+  });
+  const emailOf = new Map(contacts.map((c) => [c.id, c.email]));
 
   // ── Reports tab data ───────────────────────────────────────
   let reports: Array<DbReportRow & {
@@ -420,7 +426,7 @@ export default async function AdminPage({
                             {pro.first_name} {pro.last_name}
                           </p>
                           <p style={{ margin: 0, fontSize: "0.775rem", color: "var(--color-text-muted)" }}>
-                            {pro.email}
+                            {emailOf.get(pro.id)}
                           </p>
                         </div>
                         <span
@@ -578,7 +584,7 @@ export default async function AdminPage({
 
                               {/* Email — hidden on mobile */}
                               <td className="hidden sm:table-cell" style={{ padding: "0.875rem", color: "var(--color-text-muted)", fontSize: "0.8rem" }}>
-                                {pro.email}
+                                {emailOf.get(pro.id)}
                               </td>
 
                               {/* Category — hidden on mobile */}

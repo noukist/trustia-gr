@@ -45,11 +45,8 @@ interface InviteRow {
 /** Generate a random URL-safe code */
 function randomCode(len = 10): string {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789";
-  let out = "";
-  for (let i = 0; i < len; i++) {
-    out += chars[Math.floor(Math.random() * chars.length)];
-  }
-  return out;
+  // Not Math.random(): the code is the only thing that protects the invitation
+  return Array.from(crypto.getRandomValues(new Uint32Array(len)), (n) => chars[n % chars.length]).join("");
 }
 
 // ── Component ──────────────────────────────────────────────────
