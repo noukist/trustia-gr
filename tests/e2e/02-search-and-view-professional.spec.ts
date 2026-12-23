@@ -14,7 +14,7 @@
 //   - Direct URL to a non-existent slug → 404
 // =============================================================
 
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 
 test.describe("Search and view professional", () => {
 

@@ -1,5 +1,5 @@
 // i18n navigation regression — EN must stay on /en/* when searching
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 
 test("EN homepage search stays under /en/", async ({ page }) => {
   await page.goto("/en");
