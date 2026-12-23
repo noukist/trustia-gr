@@ -305,8 +305,6 @@ function ComparisonSection() {
     { label: t("compRow2Label"), them: t("compRow2Them"), us: t("compRow2Us") },
     { label: t("compRow3Label"), them: t("compRow3Them"), us: t("compRow3Us") },
     { label: t("compRow4Label"), them: t("compRow4Them"), us: t("compRow4Us") },
-    { label: t("compRow5Label"), them: t("compRow5Them"), us: t("compRow5Us") },
-    { label: t("compRow6Label"), them: t("compRow6Them"), us: t("compRow6Us") },
   ];
 
   const headerCell: React.CSSProperties = {

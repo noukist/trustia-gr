@@ -159,8 +159,10 @@ export interface Municipality {
 }
 
 export interface Region {
+  /** Also the address of its city pages: /plumber/kavala */
   id: string;
   name: string;
+  nameEn: string;
   municipalities: Municipality[];
 }
 
@@ -168,6 +170,7 @@ export const REGIONS: Region[] = [
   {
     id: "thessaloniki",
     name: "Θεσσαλονίκη",
+    nameEn: "Thessaloniki",
     municipalities: [
       {
         id: "thessaloniki-center",
@@ -273,6 +276,7 @@ export const REGIONS: Region[] = [
   {
     id: "attiki",
     name: "Αττική",
+    nameEn: "Attica",
     municipalities: [
       {
         id: "athens-center",
@@ -331,6 +335,7 @@ export const REGIONS: Region[] = [
   {
     id: "patra",
     name: "Πάτρα",
+    nameEn: "Patras",
     municipalities: [
       {
         id: "patra-center",
@@ -345,6 +350,7 @@ export const REGIONS: Region[] = [
   {
     id: "irakleio",
     name: "Ηράκλειο",
+    nameEn: "Heraklion",
     municipalities: [
       {
         id: "irakleio-center",
@@ -359,6 +365,7 @@ export const REGIONS: Region[] = [
   {
     id: "larisa",
     name: "Λάρισα",
+    nameEn: "Larissa",
     municipalities: [
       {
         id: "larisa-center",
@@ -373,6 +380,7 @@ export const REGIONS: Region[] = [
   {
     id: "volos",
     name: "Βόλος",
+    nameEn: "Volos",
     municipalities: [
       {
         id: "volos-center",
@@ -384,34 +392,41 @@ export const REGIONS: Region[] = [
       },
     ],
   },
+  {
+    id: "kavala",
+    name: "Καβάλα",
+    nameEn: "Kavala",
+    municipalities: [
+      {
+        id: "kavala-center",
+        name: "Δήμος Καβάλας",
+        regionId: "kavala",
+        areas: [
+          { id: "kavala-kentro", name: "Κέντρο Καβάλας", municipalityId: "kavala-center" },
+          { id: "kalamitsa", name: "Καλαμίτσα", municipalityId: "kavala-center" },
+          { id: "nea-karvali", name: "Νέα Καρβάλη", municipalityId: "kavala-center" },
+          { id: "krinides", name: "Κρηνίδες", municipalityId: "kavala-center" },
+        ],
+      },
+      {
+        id: "pangaio",
+        name: "Δήμος Παγγαίου",
+        regionId: "kavala",
+        areas: [
+          { id: "eleftheroupoli", name: "Ελευθερούπολη", municipalityId: "pangaio" },
+        ],
+      },
+      {
+        id: "nestos",
+        name: "Δήμος Νέστου",
+        regionId: "kavala",
+        areas: [
+          { id: "chrysoupoli", name: "Χρυσούπολη", municipalityId: "nestos" },
+        ],
+      },
+    ],
+  },
 ];
-
-// -------------------------------------------------------------
-// HELPER — Flatten all areas into a single searchable list
-// Used by the autocomplete search on the homepage
-// Each area includes its full path: "Κάτω Σχολάρι, Θέρμη, Θεσσαλονίκη"
-// -------------------------------------------------------------
-export function getAllAreas(): { id: string; name: string; fullPath: string; regionId: string }[] {
-  const areas: { id: string; name: string; fullPath: string; regionId: string }[] = [];
-
-  // Loop through every region → municipality → area
-  // and build a flat list with the full location path
-  for (const region of REGIONS) {
-    for (const municipality of region.municipalities) {
-      for (const area of municipality.areas) {
-        areas.push({
-          id: area.id,
-          name: area.name,
-          // Full path shown in autocomplete: "Κάτω Σχολάρι, Θέρμη, Θεσσαλονίκη"
-          fullPath: `${area.name}, ${municipality.name.replace("Δήμος ", "")}, ${region.name}`,
-          regionId: region.id,
-        });
-      }
-    }
-  }
-
-  return areas;
-}
 
 // -------------------------------------------------------------
 // SUBSCRIPTION PLANS — Billing period options (PRD Section 49)

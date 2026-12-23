@@ -19,7 +19,7 @@
 import type { MetadataRoute } from "next";
 import { createClient }       from "@/lib/supabase/server";
 import { fetchAll }           from "@/lib/supabase/fetch-all";
-import { getAllAreas } from "@/lib/constants";
+import { CITY_PLACES, isListed, servesAreaPage } from "@/lib/areaPages";
 import { getCategories } from "@/lib/categories-server";
 import { NOT_DEMO_FILTER }    from "@/lib/demo";
 
@@ -63,19 +63,21 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   // ── Dynamic professional profile pages ─────────────────────
   let proEntries: MetadataRoute.Sitemap = [];
+  // Real professionals only; the city pages below are counted from them
+  let pros: { slug: string | null; updated_at: string | null; category_id: string; city: string | null; profile_complete: boolean; professional_areas: { area_id: string }[] }[] = [];
   try {
     const supabase = await createClient();
     const { data: professionals } = await fetchAll((from, to) => supabase
       .from("professionals")
-      .select("slug, updated_at")
+      .select("slug, updated_at, category_id, city, profile_complete, professional_areas(area_id)")
       .eq("status", "active")
       .is("deleted_at", null)
-      .not("slug", "is", null)
       .or(NOT_DEMO_FILTER)
       .order("id")
       .range(from, to));
 
-    proEntries = (professionals ?? []).flatMap((pro) => {
+    pros = professionals ?? [];
+    proEntries = pros.flatMap((pro) => {
       if (!pro.slug) return [];
       const lastMod = pro.updated_at ? new Date(pro.updated_at) : new Date();
       return [
@@ -119,28 +121,17 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     },
   ]);
 
-  // ── SEO landing pages (category × area clean URLs) ──────────
-  // These are the main organic-search targets: /house-cleaning/kalamaria etc.
-  // We generate one entry per category × area combination for both locales.
-  // Priority 0.85 — higher than query-param category pages since these are
-  // the dedicated long-tail landing pages.
-  const allAreas = getAllAreas();
-  const seoLandingEntries: MetadataRoute.Sitemap = categories.flatMap((cat) =>
-    allAreas.flatMap((area) => [
-      {
-        url:             `${BASE}/${cat.id}/${area.id}`,
-        lastModified:    new Date(),
-        changeFrequency: "weekly" as const,
-        priority:        0.85,
-      },
-      {
-        url:             `${BASE}/en/${cat.id}/${area.id}`,
-        lastModified:    new Date(),
-        changeFrequency: "weekly" as const,
-        priority:        0.75,
-      },
-    ])
-  );
+  // ── City pages (/plumber/kavala) ──────────────────────────
+  // Only those with enough real professionals: see lib/areaPages.ts.
+  const cityEntries: MetadataRoute.Sitemap = categories.flatMap((cat) =>
+    CITY_PLACES
+      .filter((place) => isListed(place, pros.filter((p) =>
+        p.category_id === cat.id && p.profile_complete
+        && servesAreaPage({ city: p.city, areas: p.professional_areas.map((a) => a.area_id) }, place)).length))
+      .flatMap((place) => [
+        { url: `${BASE}/${cat.id}/${place.id}`,    lastModified: new Date(), changeFrequency: "weekly" as const, priority: 0.85 },
+        { url: `${BASE}/en/${cat.id}/${place.id}`, lastModified: new Date(), changeFrequency: "weekly" as const, priority: 0.75 },
+      ]));
 
-  return [...staticEntries, ...categoryEntries, ...seoLandingEntries, ...proEntries];
+  return [...staticEntries, ...categoryEntries, ...cityEntries, ...proEntries];
 }

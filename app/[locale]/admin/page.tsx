@@ -34,6 +34,7 @@ import {
 } from "lucide-react";
 
 import AdminNav          from "@/components/admin/AdminNav";
+import LicenceChecks     from "@/components/admin/LicenceChecks";
 import ReportsTab        from "@/components/admin/ReportsTab";
 import AnnouncementsTab  from "@/components/admin/AnnouncementsTab";
 import CategoriesTab, { type CategoryRequest } from "@/components/admin/CategoriesTab";
@@ -465,6 +466,9 @@ export default async function AdminPage({
                   {total} εγγεγραμμένοι · {activeCount} ενεργοί · {bannedCount} αποκλεισμένοι
                 </p>
               </div>
+
+              {/* Licences that wait for a check (migration 035) */}
+              <LicenceChecks />
 
               {/* Filter pills */}
               <div style={{ display: "flex", gap: "0.5rem", marginBottom: "1.25rem", flexWrap: "wrap" }}>

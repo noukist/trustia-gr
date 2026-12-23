@@ -41,6 +41,8 @@ import { useTranslations, useLocale }          from "next-intl";
 import { findCategory } from "@/lib/categories";
 import { getCategories } from "@/lib/categories-server";
 import { isDemoProfessional }                  from "@/lib/demo";
+import WhatWeChecked from "@/components/profile/WhatWeChecked";
+import { licenceRule, type PublicLicence } from "@/lib/licences";
 import ActionPanel                             from "@/components/professional/ActionPanel";
 import ShareButton                             from "@/components/professional/ShareButton";
 import ProfileViewTracker                      from "@/components/professional/ProfileViewTracker";
@@ -397,7 +399,7 @@ export default async function ProfessionalProfilePage({
   const pro = proRaw as unknown as DbProfessional;
 
   // ── 2. Fetch services + portfolio + reviews in parallel ──
-  const [servicesResult, portfolioResult, reviewsResult] = await Promise.all([
+  const [servicesResult, portfolioResult, reviewsResult, licenceResult] = await Promise.all([
     // Services catalog (required for "full" booking mode)
     supabase
       .from("professional_services")
@@ -430,7 +432,13 @@ export default async function ProfessionalProfilePage({
       .is("deleted_at", null)
       .order("created_at", { ascending: false })
       .limit(50),
+
+    // Licence: only its status and date, and only in trades that need one
+    licenceRule(pro.category_id)
+      ? supabase.rpc("public_licence", { p_professional_id: pro.id }).maybeSingle<PublicLicence>()
+      : null,
   ]);
+  if (licenceResult?.error) console.error("[profile] licence:", licenceResult.error.message);
 
   const services  = (servicesResult.data  ?? []) as unknown as DbService[];
   const say = (greek: string, english: string) => (locale === "en" ? english : greek);
@@ -871,6 +879,13 @@ export default async function ProfessionalProfilePage({
                     <IconText icon={Euro}>{pro.price_text}</IconText>
                   </div>
                 )}
+              </Section>
+            )}
+
+            {/* What we checked and what we did not. Left out when it could not be read. */}
+            {!licenceResult?.error && (
+              <Section title={say("Τι έχουμε ελέγξει", "What we have checked")}>
+                <WhatWeChecked categoryId={pro.category_id} licence={licenceResult?.data ?? null} />
               </Section>
             )}
 
