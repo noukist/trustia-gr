@@ -61,7 +61,7 @@ export default function TriagePanel({ enabled: initial, model, usage }: {
 
   const answer = result?.answer;
   return (
-    <section aria-labelledby="triage-title" style={{ background: "#fff", border: "1.5px solid var(--color-border)", borderRadius: "16px", padding: "1.25rem 1.5rem", marginBottom: "1.5rem" }}>
+    <section aria-labelledby="triage-title" style={{ background: "var(--color-bg-elevated)", border: "1.5px solid var(--color-border)", borderRadius: "16px", padding: "1.25rem 1.5rem", marginBottom: "1.5rem" }}>
       <h2 id="triage-title" style={{ fontSize: "1.0625rem", fontWeight: 800, margin: "0 0 0.25rem" }}>Αναζήτηση με δικά σου λόγια</h2>
       <p style={{ margin: "0 0 1rem", fontSize: "0.875rem", lineHeight: 1.55, color: "var(--color-text-muted)" }}>
         Ο πελάτης γράφει στην αρχική τι συμβαίνει και βλέπει ποια υπηρεσία ταιριάζει.{" "}
