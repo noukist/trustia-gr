@@ -42,6 +42,11 @@ export async function generateMetadata({
       ? "Βρες αξιόπιστους επαγγελματίες για κάθε ανάγκη. Υδραυλικός, ηλεκτρολόγος, καθαρισμός, ανακαίνιση και πολλά ακόμα."
       : "Find trusted professionals for every need in Greece. Plumbers, electricians, cleaning, renovation and more.",
     metadataBase: new URL("https://trustia.gr"),
+    // The house mark in the palette's colours; favicon.ico is the fallback for old browsers
+    icons: {
+      icon:  [{ url: "/favicon.ico", sizes: "48x48" }, { url: "/api/icon", type: "image/svg+xml", sizes: "any" }],
+      apple: "/brand/apple-icon.png",
+    },
     openGraph: {
       siteName: "Trustia.gr",
       locale:   isEl ? "el_GR" : "en_US",

@@ -24,6 +24,7 @@
 
 "use client";
 
+import ToolboxProgress from "@/components/professional/ToolboxProgress";
 import React, { useState, useEffect } from "react";
 import { useRouter }        from "@/i18n/navigation";
 import { useLocale }        from "next-intl";
@@ -1076,6 +1077,9 @@ export default function ProfessionalRegistrationPage() {
         }
       `}</style>
       <div style={{ maxWidth: "680px", margin: "0 auto" }}>
+
+        {/* ── Toolbox: one tool per finished step ── */}
+        <ToolboxProgress done={step - 1} />
 
         {/* ── Header ── */}
         <div style={{ textAlign: "center", marginBottom: "1.5rem" }}>

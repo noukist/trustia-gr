@@ -18,8 +18,9 @@
 
 "use client";
 
+import LandingObjects from "@/components/three/LandingObjects";
 import React, { useState }  from "react";
-import { X, CalendarDays, CheckCircle2, AlertCircle, Loader2 } from "lucide-react";
+import { X, CalendarDays, AlertCircle, Loader2 } from "lucide-react";
 import { useTranslations }   from "next-intl";
 import { createClient }      from "@/lib/supabase/client";
 
@@ -186,7 +187,7 @@ export default function DateBookingForm({
         {/* ── Success state ── */}
         {success ? (
           <div style={{ textAlign: "center", padding: "0.5rem 0" }}>
-            <CheckCircle2 size={52} style={{ color: "#27AE60", marginBottom: "1rem" }} />
+            <LandingObjects name="calendar" size={112} />
             <h2
               style={{
                 fontSize:     "1.125rem",

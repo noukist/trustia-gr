@@ -1,34 +1,29 @@
 // =============================================================
 // components/ui/Logo.tsx
 // =============================================================
-// Brand logo wordmark for Trustia.gr.
-//
-//   "TRUSTIA" is rendered in the primary teal color.
-//   ".GR"    is rendered in the accent gold color.
+// Brand logo: the name "trustia.gr" with the house as the dot of
+// the i. The shapes live in lib/brand.ts; the colours follow the
+// palette chosen in the admin panel.
 //
 // Props:
-//   size        — "sm" | "md" | "lg"  (maps to font-size)
+//   size        — "sm" | "md" | "lg"  (height of the logo)
+//   onDark      — light letters, for the footer
 //   linkToHome  — boolean (default true): wraps in <Link href="/">
-//   onClick     — forwarded to the inner <Link> or <span>
+//   onClick     — forwarded to the inner <Link>
 // =============================================================
 
 "use client";
 
 import { Link } from "@/i18n/navigation";
+import { DOOR_PATH, GR_PATH, HOUSE_PATH, LOGO_HOUSE_MOVE, LOGO_VIEWBOX, NAME_PATH } from "@/lib/brand";
 
-// ── Size → font-size mapping ──────────────────────────────────
-// sm  → text-lg   (1.125 rem)
-// md  → text-2xl  (1.5   rem)
-// lg  → text-4xl  (2.25  rem)
-const FONT_SIZE: Record<"sm" | "md" | "lg", string> = {
-  sm: "1.125rem",
-  md: "1.5rem",
-  lg: "2.25rem",
-};
+// Height in px; the width follows from the drawing (about 3.2 times the height)
+const HEIGHT: Record<"sm" | "md" | "lg", number> = { sm: 36, md: 44, lg: 60 };
 
 // ── Props ─────────────────────────────────────────────────────
 interface LogoProps {
   size?:        "sm" | "md" | "lg";
+  onDark?:      boolean;
   /** When true (default), the logo is a link to the homepage */
   linkToHome?:  boolean;
   /** Optional click handler — useful in drawer / modal contexts */
@@ -39,47 +34,51 @@ interface LogoProps {
 // ── Component ─────────────────────────────────────────────────
 export default function Logo({
   size       = "md",
+  onDark     = false,
   linkToHome = true,
   onClick,
   className,
 }: LogoProps) {
-  const wordmark = (
-    <span
-      style={{
-        fontSize:      FONT_SIZE[size],
-        fontWeight:    800,
-        letterSpacing: "-0.03em",
-        lineHeight:    1,
-        color:         "var(--color-primary)",
-        userSelect:    "none",
-      }}
+  const letters = onDark ? "#ffffff" : "var(--color-deep)";
+  const brand   = onDark ? "var(--color-primary-light)" : "var(--color-primary)";
+
+  const drawing = (
+    <svg
+      viewBox={LOGO_VIEWBOX}
+      height={HEIGHT[size]}
+      role="img"
+      aria-label="trustia.gr"
+      style={{ display: "block", width: "auto", height: HEIGHT[size] }}
     >
-      TRUSTIA
-      <span style={{ color: "var(--color-accent)" }}>.GR</span>
-    </span>
+      <path d={NAME_PATH} fill={letters} />
+      <g transform={LOGO_HOUSE_MOVE}>
+        <path d={HOUSE_PATH} fill={brand} stroke={brand} strokeWidth="5" strokeLinejoin="round" />
+        <rect x="28" y="50" width="64" height="13" rx="2" fill="#fff" />
+        <rect x="43" y="63" width="34" height="51.9" fill="var(--color-accent)" />
+        <path d={DOOR_PATH} fill="#fff" />
+        <circle cx="58" cy="90" r="2.3" fill="var(--color-primary-dark)" />
+      </g>
+      <path d={GR_PATH} fill={brand} />
+    </svg>
   );
 
   if (linkToHome) {
     return (
       <Link
         href="/"
-        aria-label="TRUSTIA.GR — Αρχική"
+        aria-label="Trustia.gr — Αρχική"
         onClick={onClick}
         className={className}
         style={{ textDecoration: "none", display: "inline-flex", alignItems: "center" }}
       >
-        {wordmark}
+        {drawing}
       </Link>
     );
   }
 
-  // Non-linked version — still tabbable / accessible via the parent container
   return (
-    <span
-      className={className}
-      style={{ display: "inline-flex", alignItems: "center" }}
-    >
-      {wordmark}
+    <span className={className} style={{ display: "inline-flex", alignItems: "center" }}>
+      {drawing}
     </span>
   );
 }

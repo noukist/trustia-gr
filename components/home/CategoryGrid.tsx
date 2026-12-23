@@ -7,7 +7,7 @@
 // Layout:
 //   Section header: "Δημοφιλείς Υπηρεσίες" (left) + "Δείτε όλες →" (right)
 //   Grid: 2 columns on mobile → 3 columns on md+
-//   Each card: emoji icon + Greek name, links to /services?category={id}
+//   Each card: 3D picture + name, links to /services?category={id}
 //
 // Hover effects are handled via a <style> block (React 19 hoists
 // <style> to <head>) to keep this a Server Component with zero JS.
@@ -17,6 +17,8 @@ import { Link } from "@/i18n/navigation";
 import { getTranslations, getLocale } from "next-intl/server";
 import { CATEGORIES, POPULAR_CATEGORY_IDS } from "@/lib/constants";
 import type { Category } from "@/lib/constants";
+import { CATEGORY_PICTURE } from "@/lib/categoryPictures";
+import ObjectPicture from "@/components/three/ObjectPicture";
 
 // Resolve the 12 popular IDs to full Category objects, preserving order
 const POPULAR: Category[] = POPULAR_CATEGORY_IDS
@@ -45,7 +47,7 @@ export default async function CategoryGrid() {
           align-items: center;
           justify-content: center;
           gap: 0.625rem;
-          padding: 1.5rem 0.75rem;
+          padding: 1rem 0.75rem 1.25rem;
           background: #ffffff;
           border: 1.5px solid var(--color-border);
           border-radius: 14px;
@@ -60,14 +62,6 @@ export default async function CategoryGrid() {
         }
         .trustia-cat-card:active {
           transform: translateY(0);
-        }
-        /* Emoji starts desaturated; pops to full colour on card hover */
-        .trustia-cat-emoji {
-          filter: grayscale(1);
-          transition: filter 0.25s ease;
-        }
-        .trustia-cat-card:hover .trustia-cat-emoji {
-          filter: grayscale(0);
         }
       `}</style>
 
@@ -123,16 +117,10 @@ export default async function CategoryGrid() {
               key={cat.id}
               href={`/services?category=${cat.id}`}
               className="trustia-cat-card"
-              aria-label={cat.nameEl}
+              aria-label={locale === "en" ? cat.nameEn : cat.nameEl}
             >
-              {/* Emoji icon — large, centered. Grayscale by default, full colour on hover */}
-              <span
-                aria-hidden="true"
-                className="trustia-cat-emoji"
-                style={{ fontSize: "2.25rem", lineHeight: 1 }}
-              >
-                {cat.emoji}
-              </span>
+              {/* Every popular category has a picture; see lib/categoryPictures.ts */}
+              <ObjectPicture name={CATEGORY_PICTURE[cat.id]} size={104} />
 
               {/* Category name — locale-aware */}
               <span

@@ -18,6 +18,7 @@
 
 "use client";
 
+import LandingObjects from "@/components/three/LandingObjects";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { X }                  from "lucide-react";
 import { useTranslations }    from "next-intl";
@@ -212,11 +213,11 @@ export default function WriteReviewModal({
       setStatus("error");
     } else {
       setStatus("success");
-      // Brief success flash, then close and refresh
+      // Let the stars land, then close and refresh
       setTimeout(() => {
         onSuccess();
         onClose();
-      }, 1200);
+      }, 1900);
     }
   }, [rating, text, existingReview, completedBookingId, professionalId, customerId, t, onSuccess, onClose]);
 
@@ -430,7 +431,8 @@ export default function WriteReviewModal({
             </button>
 
             {status === "success" && (
-              <span style={{ color: "#059669", fontWeight: 600, fontSize: "0.9rem" }}>
+              <span role="status" style={{ color: "#059669", fontWeight: 600, fontSize: "0.9rem", display: "inline-flex", alignItems: "center", gap: "0.5rem", flexWrap: "wrap" }}>
+                <LandingObjects name="star" count={rating} size={34} />
                 {existingReview ? t("reviewUpdated") : t("reviewPublished")}
               </span>
             )}

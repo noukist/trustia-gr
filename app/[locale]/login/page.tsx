@@ -23,6 +23,8 @@
 
 import { useState } from "react";
 import { Link, useRouter } from "@/i18n/navigation";
+import { safeNextPath } from "@/lib/auth/next-path";
+import Logo from "@/components/ui/Logo";
 import { useTranslations } from "next-intl";
 import { Mail, Lock, Eye, EyeOff, Loader2, AlertCircle } from "lucide-react";
 import {
@@ -88,6 +90,13 @@ export default function LoginPage() {
 
   /** After successful sign-in, route the user to the right page */
   async function redirectAfterLogin() {
+    // The page that asked for the sign-in comes first. Such paths may already carry
+    // the language ("/el/admin"), so they skip the router that would add it again.
+    const next = safeNextPath(new URLSearchParams(window.location.search).get("next"));
+    if (next) {
+      window.location.assign(next);
+      return;
+    }
     const role = await getUserRole();
     router.push(role === "professional" ? "/dashboard" : "/");
     router.refresh(); // force server component re-render with new session
@@ -210,19 +219,7 @@ export default function LoginPage() {
         >
           {/* ── Logo ── */}
           <div style={{ textAlign: "center", marginBottom: "1.75rem" }}>
-            <Link href="/" style={{ textDecoration: "none" }}>
-              <span
-                style={{
-                  fontSize: "1.5rem",
-                  fontWeight: 800,
-                  letterSpacing: "-0.03em",
-                  color: "var(--color-primary)",
-                }}
-              >
-                TRUSTIA
-                <span style={{ color: "var(--color-accent)" }}>.GR</span>
-              </span>
-            </Link>
+            <Logo size="lg" />
             <h1
               style={{
                 fontSize: "1.25rem",

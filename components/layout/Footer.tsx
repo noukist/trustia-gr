@@ -6,6 +6,7 @@
 // after setRequestLocale() is called in the locale layout.
 // =============================================================
 
+import Logo from "@/components/ui/Logo";
 import React from "react";
 import { Link } from "@/i18n/navigation";
 import { Music2 } from "lucide-react";
@@ -121,15 +122,9 @@ export default function Footer() {
       >
         {/* ── Column 1: Brand + tagline + social ── */}
         <div>
-          <Link
-            href="/"
-            aria-label="Trustia.gr — Αρχική"
-            style={{ display: "inline-block", marginBottom: "0.875rem", textDecoration: "none" }}
-          >
-            <span style={{ fontSize: "1.2rem", fontWeight: 800, letterSpacing: "-0.03em", color: "var(--color-primary-light)" }}>
-              TRUSTIA<span style={{ color: "var(--color-accent-on-dark)" }}>.GR</span>
-            </span>
-          </Link>
+          <div style={{ marginBottom: "0.875rem" }}>
+            <Logo size="md" onDark />
+          </div>
 
           <p style={{ fontSize: "0.875rem", color: "#9ca3af", lineHeight: 1.65, maxWidth: "210px", margin: "0 0 1.25rem" }}>
             {t("tagline")}

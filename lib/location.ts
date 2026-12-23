@@ -15,7 +15,7 @@ export const DEFAULT_RADIUS_KM = 60;
 export const ANY_DISTANCE = "any";
 
 /** Lowercase without accents, so "Αθηνα" and "Αθήνα" compare as equal */
-function normalize(text: string): string {
+export function normalize(text: string): string {
   return text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 }
 

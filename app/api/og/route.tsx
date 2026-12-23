@@ -14,6 +14,7 @@
 import { ImageResponse } from "next/og";
 import { NextRequest }   from "next/server";
 import { getThemeColors } from "@/lib/theme-server";
+import { logoSvg } from "@/lib/brand";
 import { DEFAULT_COLORS, buildTheme } from "@/lib/theme";
 
 export const runtime = "edge";
@@ -33,6 +34,10 @@ export async function GET(req: NextRequest) {
 
   // CSS variables do not exist in here, so the palette is read directly
   const { vars } = buildTheme((await getThemeColors()) ?? DEFAULT_COLORS);
+
+  const logo = `data:image/svg+xml,${encodeURIComponent(logoSvg({
+    house: "#ffffff", accent: vars["--color-accent"], knob: vars["--color-primary-dark"], letters: "#ffffff",
+  }).replaceAll('fill="#fff"', `fill="${vars["--color-deep"]}"`))}`;
 
   return new ImageResponse(
     (
@@ -78,37 +83,15 @@ export async function GET(req: NextRequest) {
         <div
           style={{
             position:   "absolute",
-            top:        "60px",
+            top:        "44px",
             left:       "80px",
             display:    "flex",
             alignItems: "center",
             gap:        "12px",
           }}
         >
-          <div
-            style={{
-              width:           "48px",
-              height:          "48px",
-              borderRadius:    "14px",
-              background:      "rgba(255,255,255,0.18)",
-              display:         "flex",
-              alignItems:      "center",
-              justifyContent:  "center",
-              fontSize:        "26px",
-            }}
-          >
-            ✓
-          </div>
-          <span
-            style={{
-              fontSize:    "28px",
-              fontWeight:  800,
-              color:       "#fff",
-              letterSpacing: "-0.5px",
-            }}
-          >
-            TRUSTIA.GR
-          </span>
+          {/* eslint-disable-next-line @next/next/no-img-element, jsx-a11y/alt-text -- drawn into a PNG, not a web page */}
+          <img src={logo} width={290} height={90} />
         </div>
 
         {/* Accent bar */}
