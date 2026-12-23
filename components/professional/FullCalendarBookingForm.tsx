@@ -28,9 +28,11 @@ import React, { useState, useEffect, useCallback } from "react";
 import { X, ChevronLeft, Loader2 }   from "lucide-react";
 import { useTranslations, useLocale }               from "next-intl";
 import { sendWaitingEmails } from "@/app/actions/send-notification-emails";
+import Button from "@/components/ui/Button";
+import { useSay } from "@/lib/say";
 import { createClient }                             from "@/lib/supabase/client";
 import { nowInGreece }                              from "@/lib/open-today";
-import { DemoBookingNote, MyBookingsLink, PhoneField, isPhoneOk, useCustomerPhone } from "@/components/professional/BookingExtras";
+import { DemoBookingNote, BookingSent, refusalText, type SentBooking, PhoneField, isPhoneOk, useCustomerPhone } from "@/components/professional/BookingExtras";
 
 // ── Types ─────────────────────────────────────────────────────
 
@@ -116,9 +118,10 @@ export default function FullCalendarBookingForm({
   const [loadingSlots,     setLoadingSlots]     = useState(false);
   const [selectedSlot,     setSelectedSlot]     = useState<string | null>(null);
   const [description,      setDescription]      = useState("");
+  const say = useSay();
   const [phone,            setPhone]            = useCustomerPhone();
   const [submitting,       setSubmitting]       = useState(false);
-  const [success,          setSuccess]          = useState(false);
+  const [sent,             setSent]             = useState<SentBooking | null>(null);
   const [error,            setError]            = useState("");
   const [validationMsg,    setValidationMsg]    = useState("");
 
@@ -306,7 +309,7 @@ export default function FullCalendarBookingForm({
         price:      Number(s.price),
       }));
 
-      const { error: bookingErr } = await supabase
+      const { data: saved, error: bookingErr } = await supabase
         .from("bookings")
         .insert({
           professional_id: professionalId,
@@ -326,22 +329,17 @@ export default function FullCalendarBookingForm({
           services:        servicesPayload,
           total_price:     totalPrice,
           description:     description.trim() || null,
-        });
+        })
+        .select("id, response_deadline")
+        .single<SentBooking>();
 
       if (bookingErr) throw bookingErr;
       // Email the professional; the booking stands even if this fails
       void sendWaitingEmails().catch(() => {});
-      setSuccess(true);
+      setSent(saved);
     } catch (err: unknown) {
       console.error("[FullCalendarBookingForm] submit error:", err);
-      // The database refuses an hour that someone else took meanwhile
-      if ((err as { message?: string })?.message === "slot_taken") {
-        setError(locale === "en"
-          ? "Someone just booked this time. Please choose another one."
-          : "Μόλις έκλεισε κάποιος αυτή την ώρα. Διάλεξε άλλη.");
-      } else {
-        setError(t("bookingErrorFail"));
-      }
+      setError(refusalText(err, say) ?? t("bookingErrorFail"));
     } finally {
       setSubmitting(false);
     }
@@ -366,7 +364,7 @@ export default function FullCalendarBookingForm({
   // ─────────────────────────────────────────────────────────
   // SUCCESS SCREEN
   // ─────────────────────────────────────────────────────────
-  if (success) {
+  if (sent) {
     return (
       <Overlay onClose={onClose}>
         <Card onClose={onClose}>
@@ -381,17 +379,8 @@ export default function FullCalendarBookingForm({
             <p style={{ fontSize: "0.875rem", color: "var(--color-text-muted)", marginBottom: "1.5rem" }}>
               <ModeLabel mode="full" size={16}>{formattedDate} · {selectedSlot}</ModeLabel>
             </p>
-            <MyBookingsLink />
-            <button
-              onClick={onClose}
-              style={{
-                padding: "0.625rem 1.75rem", backgroundColor: "var(--color-primary)",
-                color: "#fff", border: "none", borderRadius: "10px",
-                fontWeight: 700, fontSize: "0.9375rem", fontFamily: "inherit", cursor: "pointer",
-              }}
-            >
-              {t("bookingFullClose")}
-            </button>
+            <BookingSent booking={sent} />
+            <Button variant="ghost" fullWidth onClick={onClose}>{t("bookingFullClose")}</Button>
           </div>
         </Card>
       </Overlay>
@@ -694,6 +683,7 @@ export default function FullCalendarBookingForm({
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             rows={3}
+            maxLength={500}
             placeholder={t("bookingDescPlaceholder")}
             disabled={submitting}
             style={{ ...inputStyle, resize: "vertical", lineHeight: 1.6 }}

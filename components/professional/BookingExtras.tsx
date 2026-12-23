@@ -6,17 +6,20 @@
 //   • DemoBookingNote   the site is a demo, nobody will come
 //   • PhoneField        the customer's phone, for the professional
 //   • useCustomerPhone  fills it in from the customer's profile
-//   • MyBookingsLink    where the answer will appear
+//   • refusalText       why the database refused it
+//   • BookingSent       after sending: until when, and where to follow it
 // =============================================================
 
 "use client";
 
 import { useEffect, useState } from "react";
 import { Info } from "lucide-react";
-import { Link } from "@/i18n/navigation";
+import { useLocale } from "next-intl";
+import Button from "@/components/ui/Button";
+import { momentLabel } from "@/lib/bookings";
 import { createClient } from "@/lib/supabase/client";
 import { SITE_IS_DEMO } from "@/lib/demo";
-import { useSay } from "@/lib/say";
+import { useSay, type Say } from "@/lib/say";
 
 /** Shown before anything is filled in, so nobody waits for a real visit */
 export function DemoBookingNote() {
@@ -97,14 +100,37 @@ export function PhoneField({ value, onChange, disabled }: {
   );
 }
 
-export function MyBookingsLink() {
+/** Why the database refused a request, in words (check_new_booking in migration 031) */
+export function refusalText(err: unknown, say: Say): string | null {
+  switch ((err as { message?: string })?.message) {
+    case "slot_taken":    return say("Μόλις έκλεισε κάποιος αυτή την ώρα. Διάλεξε άλλη.", "Someone just booked this time. Please choose another one.");
+    case "own_profile":   return say("Αυτό είναι το δικό σου προφίλ. Δεν μπορείς να κλείσεις ραντεβού με τον εαυτό σου.", "This is your own profile. You cannot book yourself.");
+    case "not_bookable":  return say("Αυτή τη στιγμή δεν δέχεται κρατήσεις από εδώ. Δοκίμασε με τηλέφωνο.", "Bookings are not open here right now. Try by phone.");
+    case "past_time":     return say("Αυτή η ώρα πέρασε. Διάλεξε άλλη.", "This time has passed. Please choose another one.");
+    case "too_far":       return say("Διάλεξε ημερομηνία μέσα στον επόμενο χρόνο.", "Choose a date within the next year.");
+    case "outside_hours": return say("Δεν δουλεύει εκείνη την ώρα. Διάλεξε άλλη.", "Not open at that time. Please choose another one.");
+    case "price_changed": return say("Οι υπηρεσίες ή οι τιμές άλλαξαν μόλις τώρα. Ανανέωσε τη σελίδα για να δεις τις σωστές.", "The services or prices have just changed. Reload the page to see the right ones.");
+    case "too_long":      return say("Το κείμενο είναι πολύ μεγάλο. Γράψε το πιο σύντομα.", "The text is too long. Please shorten it.");
+    default:              return null;
+  }
+}
+
+/** What the booking forms keep of the request they have just saved */
+export interface SentBooking { id: string; response_deadline: string | null }
+
+export function BookingSent({ booking }: { booking: SentBooking }) {
   const say = useSay();
+  const en  = useLocale() === "en";
   return (
-    <p style={{ fontSize: "0.875rem", color: "var(--color-text-muted)", margin: "0 0 1.25rem", lineHeight: 1.6 }}>
-      {say("Η απάντηση θα έρθει στις ειδοποιήσεις και στις ", "The answer will come to your notifications and to ")}
-      <Link href="/my-bookings" style={{ color: "var(--color-primary)", fontWeight: 600 }}>
-        {say("Κρατήσεις μου", "My bookings")}
-      </Link>.
-    </p>
+    <>
+      <p style={{ fontSize: "0.9rem", color: "var(--color-text-muted)", margin: "0 0 1.25rem", lineHeight: 1.6 }}>
+        {/* Nobody answers by then while the profile is made up; the page of the booking explains it */}
+        {!SITE_IS_DEMO && booking.response_deadline && <>{say("Απάντηση έως:", "Answer by:")} {momentLabel(booking.response_deadline, en)}. </>}
+        {say("Θα σε ειδοποιήσουμε εδώ και με email.", "We will let you know here and by email.")}
+      </p>
+      <div style={{ marginBottom: "0.625rem" }}>
+        <Button href={`/bookings/${booking.id}`} fullWidth>{say("Παρακολούθησε το αίτημα", "Follow the request")}</Button>
+      </div>
+    </>
   );
 }

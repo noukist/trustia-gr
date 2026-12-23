@@ -65,9 +65,8 @@ export async function signInWithEmail(email: string, password: string) {
 
 /**
  * Create a new account with email + password.
- * Supabase sends a verification email; the confirmation link
- * redirects to /auth/callback where the session is established
- * and the customer record is created.
+ * Supabase sends a verification email. With our template its link opens
+ * /auth/confirm; Supabase's own template comes back to /auth/callback.
  */
 export async function signUpWithEmail(email: string, password: string, wantsOffers: boolean, locale: string) {
   const supabase = createClient();
@@ -78,14 +77,18 @@ export async function signUpWithEmail(email: string, password: string, wantsOffe
       emailRedirectTo: `${window.location.origin}/auth/callback`,
       // "News and offers" box: the answer, which text was shown and in which
       // language. The database keeps it with the date (handle_new_user, 030).
-      data: { marketing_consent: wantsOffers, consent_text: OFFERS_TEXT.id, locale },
+      // "english" picks the language of the sign-in emails (supabase/templates/).
+      data: {
+        marketing_consent: wantsOffers, consent_text: OFFERS_TEXT.id, locale,
+        ...(locale === "en" && { english: true }),
+      },
     },
   });
 }
 
 /**
  * Send a password-reset email.
- * The link in the email redirects to /auth/reset-password (future page).
+ * The link in the email redirects to /auth/reset-password.
  */
 export async function resetPassword(email: string) {
   const supabase = createClient();

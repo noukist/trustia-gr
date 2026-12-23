@@ -18,17 +18,16 @@
 
 "use client";
 
-import { IconText } from "@/components/ui/ServiceIcons";
 import LandingObjects from "@/components/three/LandingObjects";
 import React, { useState }  from "react";
-import { X, CalendarDays, AlertCircle, Loader2, Clock } from "lucide-react";
+import { X, CalendarDays, AlertCircle, Loader2 } from "lucide-react";
 import { useTranslations }   from "next-intl";
 import { sendWaitingEmails } from "@/app/actions/send-notification-emails";
+import Button from "@/components/ui/Button";
 import { createClient }      from "@/lib/supabase/client";
 import { useSay }            from "@/lib/say";
 import { nowInGreece }       from "@/lib/open-today";
-import { SITE_IS_DEMO }      from "@/lib/demo";
-import { DemoBookingNote, MyBookingsLink, PhoneField, isPhoneOk, useCustomerPhone } from "@/components/professional/BookingExtras";
+import { DemoBookingNote, BookingSent, refusalText, type SentBooking, PhoneField, isPhoneOk, useCustomerPhone } from "@/components/professional/BookingExtras";
 
 // ── Props ──────────────────────────────────────────────────────
 interface DateBookingFormProps {
@@ -56,7 +55,7 @@ export default function DateBookingForm({
   const [phone,       setPhone]       = useCustomerPhone();
   const say = useSay();
   const [submitting,  setSubmitting]  = useState(false);
-  const [success,     setSuccess]     = useState(false);
+  const [sent,        setSent]        = useState<SentBooking | null>(null);
   const [error,       setError]       = useState("");
 
   // ── Submit ─────────────────────────────────────────────────
@@ -122,7 +121,7 @@ export default function DateBookingForm({
       }
 
       // ── Step 2: Insert the booking ────────────────────────
-      const { error: bookingErr } = await supabase
+      const { data: saved, error: bookingErr } = await supabase
         .from("bookings")
         .insert({
           professional_id: professionalId,
@@ -135,16 +134,18 @@ export default function DateBookingForm({
           booking_mode:    "date",
           description:     description.trim() || null,
           status:          "pending",
-        });
+        })
+        .select("id, response_deadline")
+        .single<SentBooking>();
 
       if (bookingErr) throw bookingErr;
       // Email the professional; the booking stands even if this fails
       void sendWaitingEmails().catch(() => {});
 
-      setSuccess(true);
+      setSent(saved);
     } catch (err: unknown) {
       console.error("[DateBookingForm] submit error:", err);
-      setError(t("bookingErrorFail"));
+      setError(refusalText(err, say) ?? t("bookingErrorFail"));
     } finally {
       setSubmitting(false);
     }
@@ -200,7 +201,7 @@ export default function DateBookingForm({
         </button>
 
         {/* ── Success state ── */}
-        {success ? (
+        {sent ? (
           <div style={{ textAlign: "center", padding: "0.5rem 0" }}>
             <LandingObjects name="calendar" size={112} />
             <h2
@@ -216,40 +217,8 @@ export default function DateBookingForm({
             <p style={{ fontSize: "0.9rem", color: "var(--color-text-muted)", margin: "0 0 0.375rem", lineHeight: 1.6 }}>
               {t("bookingSuccessDesc", { firstName })}
             </p>
-            <MyBookingsLink />
-            {/* Nobody answers within 48 hours while the site is a demo */}
-            {!SITE_IS_DEMO && <p
-              style={{
-                fontSize:        "0.8125rem",
-                color:           "var(--color-primary)",
-                fontWeight:      600,
-                margin:          "0 0 1.5rem",
-                backgroundColor: "var(--color-primary-bg)",
-                padding:         "0.5rem 0.875rem",
-                borderRadius:    "8px",
-                display:         "inline-block",
-              }}
-            >
-              <IconText icon={Clock}>{t("bookingSuccessNote")}</IconText>
-            </p>}
-            <br />
-            <button
-              type="button"
-              onClick={onClose}
-              style={{
-                padding:         "0.625rem 1.75rem",
-                backgroundColor: "var(--color-primary)",
-                color:           "#fff",
-                border:          "none",
-                borderRadius:    "10px",
-                fontWeight:      700,
-                fontSize:        "0.9375rem",
-                cursor:          "pointer",
-                fontFamily:      "inherit",
-              }}
-            >
-              OK
-            </button>
+            <BookingSent booking={sent} />
+            <Button variant="ghost" fullWidth onClick={onClose}>{t("bookingFullClose")}</Button>
           </div>
         ) : (
           /* ── Form state ── */

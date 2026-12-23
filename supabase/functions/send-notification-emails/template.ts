@@ -38,6 +38,8 @@ export interface Details {
   /** 10:00, only for bookings with a time */
   time?:    string | null;
   service?: string | null;
+  /** The reader is the professional: the link to the settings is another one */
+  toProfessional?: boolean;
 }
 type Say = (greek: string, english: string) => string;
 
@@ -63,6 +65,18 @@ const KINDS: Record<string, Kind> = {
     title:   (say) => say("Ο πελάτης ακύρωσε το ραντεβού", "The customer cancelled the appointment"),
     button:  (say) => say("Δες τις κρατήσεις σου", "See your bookings"),
   },
+  answer_reminder: {
+    picture: "request",
+    title:   (say, person) => person ? say(`Περιμένει ακόμα απάντηση: ${person}`, `Still waiting for your answer: ${person}`) : say("Σε περιμένουν ακόμα", "They are still waiting for you"),
+    next:    (say) => say("Ένα «δεν μπορώ» βοηθάει κι αυτό. Αν δεν απαντήσεις, το αίτημα κλείνει μόνο του.", "Even a \"no\" helps. Without an answer the request closes by itself."),
+    button:  (say) => say("Απάντησε τώρα", "Answer now"),
+  },
+  expired_unanswered: {
+    picture: "cancelled",
+    title:   (say) => say("Το αίτημα έκλεισε χωρίς απάντηση", "The request closed without an answer"),
+    next:    (say) => say("Προτείναμε στον πελάτη άλλους κοντά του. Η ώρα είναι πάλι ελεύθερη.", "We suggested others nearby to the customer. The hour is free again."),
+    button:  (say) => say("Δες το αίτημα", "See the request"),
+  },
   // To the customer
   confirmed: {
     picture: "confirmed",
@@ -83,6 +97,49 @@ const KINDS: Record<string, Kind> = {
     title:   (say) => say("Πώς πήγε η συνεργασία;", "How did it go?"),
     next:    (say) => say("Γράψε μια κριτική. Έτσι ξεχωρίζουν όσοι το αξίζουν.", "Write a review. It lifts the ones who deserve it."),
     button:  (say) => say("Γράψε κριτική", "Write a review"),
+  },
+  cancelled_by_professional: {
+    picture: "cancelled",
+    title:   (say) => say("Το ραντεβού σου ακυρώθηκε", "Your appointment was cancelled"),
+    next:    (say) => say("Λυπόμαστε. Δες ποιος άλλος μπορεί, και στείλε του το ίδιο αίτημα.", "Sorry about that. See who else can help and send them the same request."),
+    button:  (say) => say("Δες άλλους επαγγελματίες", "See other professionals"),
+  },
+  no_answer_yet: {
+    picture: "request",
+    title:   (say) => say("Δεν ήρθε ακόμα απάντηση", "No answer yet"),
+    next:    (say) => say("Μπορείς να περιμένεις, ή να στείλεις το ίδιο αίτημα και σε κάποιον άλλον.", "You can wait, or send the same request to someone else too."),
+    button:  (say) => say("Δες τι μπορείς να κάνεις", "See what you can do"),
+  },
+  expired: {
+    picture: "declined",
+    title:   (say) => say("Δεν ήρθε απάντηση", "No answer came"),
+    next:    (say) => say("Κλείσαμε το αίτημα για να μην περιμένεις άλλο. Δες ποιος άλλος μπορεί κοντά σου.", "We closed the request so that you do not wait any longer. See who else can help nearby."),
+    button:  (say) => say("Στείλε το σε άλλον", "Send it to someone else"),
+  },
+  review_reminder: {
+    picture: "review",
+    title:   (say, person) => person ? say(`Δύο λεπτά για μια κριτική; ${person}`, `Two minutes for a review? ${person}`) : say("Δύο λεπτά για μια κριτική;", "Two minutes for a review?"),
+    next:    (say) => say("Καλή ή κακή, βοηθάει τον επόμενο να διαλέξει. Δεν θα σε ξαναρωτήσουμε.", "Good or bad, it helps the next person choose. We will not ask again."),
+    button:  (say) => say("Γράψε κριτική", "Write a review"),
+  },
+  // To either side
+  day_before: {
+    picture: "confirmed",
+    title:   (say) => say("Αύριο έχεις ραντεβού", "You have an appointment tomorrow"),
+    next:    (say) => say("Αν άλλαξε κάτι, πες το τώρα, για να μην περιμένει κανείς άδικα.", "If something changed, say so now, so that nobody waits in vain."),
+    button:  (say) => say("Δες το ραντεβού", "See the appointment"),
+  },
+  did_it_happen: {
+    picture: "review",
+    title:   (say) => say("Έγινε η δουλειά;", "Was the job done?"),
+    next:    (say) => say("Ένα ναι ή ένα όχι φτάνει.", "A yes or a no is enough."),
+    button:  (say) => say("Απάντησε", "Answer"),
+  },
+  said_not_happened: {
+    picture: "cancelled",
+    title:   (say) => say("Δηλώθηκε ότι η δουλειά δεν έγινε", "The job was marked as not done"),
+    next:    (say) => say("Αν δεν είναι έτσι, άνοιξε το ραντεβού.", "If that is not right, open the appointment."),
+    button:  (say) => say("Δες το ραντεβού", "See the appointment"),
   },
 };
 
@@ -126,7 +183,7 @@ export function notificationEmail(row: Notification, en: boolean, { site, demo: 
   const path     = row.link?.startsWith("/") && !row.link.startsWith("//") ? row.link : "/my-bookings";
   const base     = `${site}${en ? "/en" : ""}`;
   const url      = `${base}${path}`;
-  const settings = `${base}${path.startsWith("/dashboard") ? "/dashboard?tab=bookings" : "/my-bookings"}#booking-emails`;
+  const settings = `${base}${row.details?.toProfessional || path.startsWith("/dashboard") ? "/dashboard?tab=bookings" : "/my-bookings"}#booking-emails`;
 
   const demo = isDemo ? say("Το Trustia είναι ακόμα σε demo. Το ραντεβού δεν είναι πραγματικό.", "Trustia is still a demo. This is not a real appointment.") : "";
   const why  = say("Το λαμβάνεις επειδή έχεις ανοιχτά τα email για τις κρατήσεις σου.", "You get this because emails about your bookings are on.");

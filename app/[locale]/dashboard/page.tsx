@@ -49,6 +49,7 @@ import BookingsTab          from "@/components/dashboard/BookingsTab";
 import ReviewsTab           from "@/components/dashboard/ReviewsTab";
 import AvailabilityEditor   from "@/components/dashboard/AvailabilityEditor";
 import BusinessPageEditor  from "@/components/dashboard/BusinessPageEditor";
+import LicenceEditor        from "@/components/dashboard/LicenceEditor";
 import ReferralsTab         from "@/components/dashboard/ReferralsTab";
 import PayNowButton         from "@/components/dashboard/PayNowButton";
 import PlanChooser          from "@/components/dashboard/PlanChooser";
@@ -1141,7 +1142,7 @@ export default async function DashboardPage({
   const { data: proRaw } = await supabase
     .from("professionals")
     .select(
-      "id, slug, first_name, last_name, phone, email, avatar_url, " +
+      "id, slug, first_name, last_name, avatar_url, " +
       "category_id, tier, city, lat, lng, bio, price_text, booking_mode, " +
       "rating, review_count, profile_views, phone_reveals, profile_complete, status, created_at, " +
       "vacation_start, vacation_end",
@@ -1152,7 +1153,19 @@ export default async function DashboardPage({
   // If the user has no professional profile, redirect to home
   if (!proRaw) redirect(locale === "en" ? "/en" : "/");
 
-  const pro = proRaw as unknown as DbProfessional;
+  // Phone and email are closed to direct reading (migration 033)
+  const { data: contact, error: contactError } = await supabase
+    .rpc("professional_contacts")
+    .eq("id", (proRaw as unknown as DbProfessional).id)
+    .maybeSingle<{ phone: string | null; email: string | null }>();
+  // Without them the profile form would open empty and save over the real ones
+  if (contactError || !contact) throw new Error(`Contact details not read: ${contactError?.message ?? "no row"}`);
+
+  const pro = {
+    ...(proRaw as unknown as DbProfessional),
+    phone: contact.phone ?? "",
+    email: contact.email ?? "",
+  };
 
   // ── Bookings count (queried directly — always accurate) ───
   const { count: bookingsCount } = await supabase
@@ -1268,6 +1281,8 @@ export default async function DashboardPage({
               }}
               isOAuthAccount={isOAuthAccount}
             />
+            {/* ── Licence — only in the trades that need one ── */}
+            <LicenceEditor professionalId={pro.id} categoryId={pro.category_id} name={`${pro.first_name} ${pro.last_name}`} />
             {/* ── Services catalog editor — shown below profile fields ── */}
             <ServicesEditor professionalId={pro.id} />
             {/* ── Portfolio photo upload — shown below services ── */}
@@ -1284,7 +1299,7 @@ export default async function DashboardPage({
         ) : tab === "areas" ? (
           <AreasEditor professionalId={pro.id} />
         ) : tab === "business" ? (
-          <BusinessPageEditor professionalId={pro.id} />
+          <BusinessPageEditor professionalId={pro.id} userId={user.id} />
         ) : tab === "referrals" ? (
           <ReferralsTab proId={pro.id} proSlug={pro.slug} />
         ) : (
