@@ -22,7 +22,7 @@
 //   - Step indicator shows 5 steps
 // =============================================================
 
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 
 test.describe("Professional registration (5 steps)", () => {
 

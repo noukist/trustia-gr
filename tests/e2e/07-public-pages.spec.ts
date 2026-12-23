@@ -13,7 +13,7 @@
 // No login required. No seed data required beyond what's in prod.
 // =============================================================
 
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 
 // ── All public routes ─────────────────────────────────────────
 const PUBLIC_PAGES = [

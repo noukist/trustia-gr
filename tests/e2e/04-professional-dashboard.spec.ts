@@ -17,12 +17,12 @@
 //   - Customer account accessing /dashboard → still handled
 // =============================================================
 
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 import { loginAs } from "./helpers";
 
 // Read from env var (GitHub Actions secret) or fall back to placeholder.
 // Set E2E_PRO1_EMAIL / E2E_PRO1_PASSWORD in .env.test.local locally.
-const PRO_EMAIL    = process.env.E2E_PRO1_EMAIL    ?? "admin@gmail.com";
+const PRO_EMAIL    = process.env.E2E_PRO1_EMAIL    ?? "not-set@example.invalid";
 const PRO_PASSWORD = process.env.E2E_PRO1_PASSWORD ?? "your-password-here";
 
 test.describe("Professional dashboard", () => {
