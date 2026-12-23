@@ -92,6 +92,10 @@ export default function PlanChooser({ tier, current }: PlanChooserProps) {
         })}
       </div>
 
+      <p style={{ fontSize: "0.8125rem", color: "var(--color-text-muted)", margin: 0 }}>
+        {say("Οι τιμές είναι με ΦΠΑ.", "Prices include VAT.")}
+      </p>
+
       {/* Hidden while the saved plan is the picked one: there is nothing to save */}
       {picked !== current && (
         <div>
