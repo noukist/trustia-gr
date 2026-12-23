@@ -41,6 +41,7 @@ import {
 
 import { createClient }            from "@/lib/supabase/client";
 import { PLAN_OPTIONS } from "@/lib/constants";
+import { LICENCE_ISSUER_MAX, LICENCE_NUMBER_MAX, licenceRule } from "@/lib/licences";
 import Button                      from "@/components/ui/Button";
 import Input                       from "@/components/ui/Input";
 import LocationAutocomplete, {
@@ -71,6 +72,8 @@ interface WizardData {
   lng:           number | null;
   bio:           string;
   priceText:     string;
+  licenceNumber: string;   // only in the trades of lib/licences.ts
+  licenceIssuer: string;
   // Step 5
   termsAccepted:    boolean;
   marketingConsent: boolean;
@@ -90,6 +93,8 @@ const INITIAL_DATA: WizardData = {
   lng:              null,
   bio:              "",
   priceText:        "",
+  licenceNumber:    "",
+  licenceIssuer:    "",
   termsAccepted:    false,
   marketingConsent: false,
 };
@@ -133,6 +138,10 @@ const BOOKING_MODES: {
 const STEP_LABELS: [string, string][] = [
   ["Κατηγορία", "Category"], ["Κράτηση", "Bookings"], ["Πλάνο", "Plan"], ["Προφίλ", "Profile"], ["Όροι", "Terms"],
 ];
+
+/** One of the two licence fields is filled in without the other */
+const licenceHalf = (d: WizardData) =>
+  licenceRule(d.categoryId) !== undefined && !d.licenceNumber.trim() !== !d.licenceIssuer.trim();
 
 // ── Format price helper ────────────────────────────────────────
 function fmt(n: number) {
@@ -588,6 +597,7 @@ function Step4({
 }) {
   const say = useSay();
   const BIO_MAX = 500;
+  const licence = licenceRule(data.categoryId);
 
   function handleLocationSelect(loc: LocationResult) {
     onChange({ city: loc.displayName, lat: loc.lat, lng: loc.lng });
@@ -650,6 +660,33 @@ function Step4({
           />
         </div>
       </div>
+
+      {/* Licence — only in the trades that need one. Not required: the
+          profile then says that none was declared. */}
+      {licence && (
+        <fieldset style={{ margin: "1.25rem 0 0", padding: "1rem", border: "1.5px solid var(--color-border)", borderRadius: "12px", minWidth: 0 }}>
+          <legend style={{ padding: "0 0.375rem", fontWeight: 700, fontSize: "0.9375rem", color: "var(--color-text)" }}>
+            {say(licence.el, licence.en)}
+          </legend>
+          <p style={{ margin: "0 0 0.875rem", fontSize: "0.8125rem", lineHeight: 1.5, color: "var(--color-text-muted)" }}>
+            {say(
+              "Το προφίλ σου θα γράφει αν δήλωσες άδεια και αν την ελέγξαμε. Ο αριθμός δεν φαίνεται στους πελάτες. Αν δεν την έχεις τώρα, τη συμπληρώνεις αργότερα από τον πίνακα ελέγχου.",
+              "Your profile will say whether you declared a licence and whether we checked it. Customers do not see the number. If you don't have it now, add it later from your dashboard.",
+            )}
+          </p>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 200px), 1fr))", gap: "0.75rem" }}>
+            <Input id="licence-number" label={say("Αριθμός", "Number")} value={data.licenceNumber} maxLength={LICENCE_NUMBER_MAX}
+              onChange={(e) => onChange({ licenceNumber: e.target.value })} />
+            <Input id="licence-issuer" label={say("Ποιος την έδωσε", "Issued by")} placeholder={say(licence.issuerEl, licence.issuerEn)} value={data.licenceIssuer} maxLength={LICENCE_ISSUER_MAX}
+              onChange={(e) => onChange({ licenceIssuer: e.target.value })} />
+          </div>
+          {licenceHalf(data) && (
+            <p style={{ margin: "0.625rem 0 0", fontSize: "0.8125rem", color: "var(--color-danger)" }}>
+              {say("Συμπλήρωσε και τα δύο, ή άφησέ τα κενά.", "Fill in both, or leave both empty.")}
+            </p>
+          )}
+        </fieldset>
+      )}
 
       {/* Price text (optional) */}
       <div style={{ marginTop: "0.875rem" }}>
@@ -739,6 +776,11 @@ function Step5({
         </SummaryRow>
         <SummaryRow label={say("Τηλέφωνο", "Phone")}>{data.phone}</SummaryRow>
         <SummaryRow label={say("Πόλη", "City")}>{data.city}</SummaryRow>
+        {licenceRule(data.categoryId) && (
+          <SummaryRow label={say("Άδεια", "Licence")}>
+            {data.licenceNumber.trim() || say("Δεν δηλώθηκε", "Not declared")}
+          </SummaryRow>
+        )}
 
         {/* Trial reminder */}
         <div
@@ -924,7 +966,8 @@ export default function ProfessionalRegistrationPage() {
           data.firstName.trim() !== "" &&
           data.lastName.trim()  !== "" &&
           data.phone.trim()     !== "" &&
-          data.city             !== ""
+          data.city             !== "" &&
+          !licenceHalf(data)
         );
       case 5: return data.termsAccepted;
       default: return false;
@@ -1020,7 +1063,18 @@ export default function ProfessionalRegistrationPage() {
         if (consentError) console.error("[register] consent not saved:", consentError.message);
       }
 
-      // 5. The first months are free (migration 026), so there is no payment step.
+      // 5. Licence, in the trades that need one. The account exists already,
+      // so a failure must not look like a failed registration: the dashboard
+      // shows that no licence is declared and has the same two fields.
+      if (licenceRule(data.categoryId) && data.licenceNumber.trim()) {
+        const { error: licenceError } = await supabase.rpc("declare_licence", {
+          p_number: data.licenceNumber.trim(),
+          p_issuer: data.licenceIssuer.trim(),
+        });
+        if (licenceError) console.error("[register] licence not saved:", licenceError.message);
+      }
+
+      // 6. The first months are free (migration 026), so there is no payment step.
       // The plan is paid later from the dashboard.
       router.push("/dashboard?welcome=1");
     } catch (err: unknown) {

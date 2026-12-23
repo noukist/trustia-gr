@@ -49,6 +49,7 @@ import BookingsTab          from "@/components/dashboard/BookingsTab";
 import ReviewsTab           from "@/components/dashboard/ReviewsTab";
 import AvailabilityEditor   from "@/components/dashboard/AvailabilityEditor";
 import BusinessPageEditor  from "@/components/dashboard/BusinessPageEditor";
+import LicenceEditor        from "@/components/dashboard/LicenceEditor";
 import ReferralsTab         from "@/components/dashboard/ReferralsTab";
 import PayNowButton         from "@/components/dashboard/PayNowButton";
 import PlanChooser          from "@/components/dashboard/PlanChooser";
@@ -1267,6 +1268,8 @@ export default async function DashboardPage({
               }}
               isOAuthAccount={isOAuthAccount}
             />
+            {/* ── Licence — only in the trades that need one ── */}
+            <LicenceEditor professionalId={pro.id} categoryId={pro.category_id} name={`${pro.first_name} ${pro.last_name}`} />
             {/* ── Services catalog editor — shown below profile fields ── */}
             <ServicesEditor professionalId={pro.id} />
             {/* ── Portfolio photo upload — shown below services ── */}
