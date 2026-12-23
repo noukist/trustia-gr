@@ -166,19 +166,17 @@ async function sendOne(
   const to = account.data.user?.email;
   if (!to || to.endsWith(".invalid") || off.data.length > 0) return "skipped";
 
+  return post(key, `notification/${row.id}`, to,
+    notificationEmail({ ...row, details }, customer.data?.language === "en", { site: SITE, demo: SITE_IS_DEMO }));
+}
+
+/** Hands one email to Resend. `once`: a repeated call with it sends no second email */
+async function post(key: string, once: string, to: string, email: { subject: string; text: string; html: string }): Promise<Result> {
   const res = await fetch("https://api.resend.com/emails", {
     method:  "POST",
-    headers: {
-      Authorization:     `Bearer ${key}`,
-      "Content-Type":    "application/json",
-      "Idempotency-Key": `notification/${row.id}`, // a repeated call sends no second email
-    },
-    body: JSON.stringify({
-      from: SENDER,
-      to:   [to],
-      ...notificationEmail({ ...row, details }, customer.data?.language === "en", { site: SITE, demo: SITE_IS_DEMO }),
-    }),
-    signal: AbortSignal.timeout(10_000),
+    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json", "Idempotency-Key": once },
+    body:    JSON.stringify({ from: SENDER, to: [to], ...email }),
+    signal:  AbortSignal.timeout(10_000),
   });
   if (res.ok) return "sent";
   // The answer of the service names the reason; the address stays out of the log
@@ -187,6 +185,43 @@ async function sendOne(
   let name = "";
   try { name = JSON.parse(reason).name ?? ""; } catch { /* not from Resend itself, e.g. a page of its network */ }
   return whatNow(res.status, name);
+}
+
+interface Alert {
+  id: string; email: string; category_id: string; name_el: string; name_en: string | null;
+  location: string; lat: number | null; lng: number | null; locale: string; attempts: number;
+}
+
+/** "Notify me when one joins": people without an account, so not from notifications (migration 071) */
+async function sendAlerts(supabase: SupabaseClient, key: string) {
+  for (let i = 0; i < PER_RUN; i++) {
+    const { data, error } = await supabase.rpc("claim_professional_alert");
+    if (error) throw new Error(error.message);
+    const a = (data as Alert[])[0];
+    if (!a) return;
+
+    // The search they made. The place is their own text, so it is only in the
+    // address of the button: the words of the email are all ours
+    const en     = a.locale === "en";
+    const search = new URLSearchParams({ category: a.category_id });
+    if (a.location) search.set("location", a.location);
+    if (a.lat !== null && a.lng !== null) { search.set("lat", String(a.lat)); search.set("lng", String(a.lng)); }
+    const email = notificationEmail({
+      title: "", body: "", kind: "professional_found", link: `/services?${search}`,
+      details: { service: (en && a.name_en) || a.name_el },
+    }, en, { site: SITE, demo: SITE_IS_DEMO });
+
+    const result = await post(key, `alert/${a.id}`, a.email, email).catch((err): Result => {
+      console.error("[alert] not sent:", err instanceof Error ? err.message : err);
+      return "again";
+    });
+    if (result === "again") continue; // the database gives it out again later
+    const change = result === "sent" ? { notified_at: new Date().toISOString() }
+      : { email_attempts: result === "stop" ? a.attempts - 1 : MAX_TRIES }; // no fault of this one, or refused for good
+    const { error: noteError } = await supabase.from("notification_requests").update(change).eq("id", a.id);
+    if (noteError) console.error("[alert] result not written:", noteError.message);
+    if (result === "stop") return;
+  }
 }
 
 Deno.serve(async (req) => {
@@ -216,6 +251,7 @@ Deno.serve(async (req) => {
   if (!key) return answer({ ready: false });
   try {
     await sendWaiting(supabase, key);
+    await sendAlerts(supabase, key);
   } catch (err) {
     console.error("[email] run stopped:", err instanceof Error ? err.message : err);
     return answer({ error: "Not sent" }, 500);

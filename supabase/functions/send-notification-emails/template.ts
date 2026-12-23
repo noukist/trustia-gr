@@ -54,6 +54,8 @@ interface Kind {
   button:  (say: Say) => string;
   /** Only for emails about the account, not about a booking: how to begin */
   start?:  Start;
+  /** The reader asked for this one email. No setting switches it off, because no other follows */
+  asked?:  boolean;
 }
 interface Start {
   /** title, what it gives you, page of the site */
@@ -151,6 +153,14 @@ const KINDS: Record<string, Kind> = {
     next:    (say) => say("Αν δεν είναι έτσι, άνοιξε το ραντεβού.", "If that is not right, open the appointment."),
     button:  (say) => say("Δες το ραντεβού", "See the appointment"),
   },
+  // To a visitor who left an address after a search without results (migration 071)
+  professional_found: {
+    picture: "general",
+    title:   (say) => say("Βρέθηκε ο ειδικός που έψαχνες", "The expert you were looking for is here"),
+    next:    (say) => say("Γράφτηκε στο Trustia επαγγελματίας που ταιριάζει σε αυτό που έψαξες. Δες το προφίλ και κρίνε εσύ.", "A professional who matches your search has joined Trustia. See the profile and be the judge."),
+    button:  (say) => say("Δες ποιος είναι", "See who it is"),
+    asked:   true,
+  },
   // Once, when the account is new (migration 043). No offers in here: those need a yes
   welcome: {
     picture: "welcome",
@@ -231,9 +241,10 @@ export function notificationEmail(row: Notification, en: boolean, { site, demo: 
   const review = row.kind === "new_review" || row.kind === "review_reply"; // no appointment to speak of
   const demo = !isDemo ? ""
     : start ? say("Το Trustia είναι ακόμα σε demo. Οι κρατήσεις δεν είναι πραγματικές και δεν χρεώνεται τίποτα.", "Trustia is still a demo. Bookings are not real and nothing is charged.")
-    : review ? say("Το Trustia είναι ακόμα σε demo.", "Trustia is still a demo.")
+    : review || kind?.asked ? say("Το Trustia είναι ακόμα σε demo.", "Trustia is still a demo.")
     : say("Το Trustia είναι ακόμα σε demo. Το ραντεβού δεν είναι πραγματικό.", "Trustia is still a demo. This is not a real appointment.");
-  const why  = start ? say("Το λαμβάνεις μία φορά, επειδή άνοιξες λογαριασμό στο Trustia.", "You get this once, because you opened an account at Trustia.")
+  const why  = kind?.asked ? say("Το λαμβάνεις επειδή ζήτησες να σε ειδοποιήσουμε. Δεν θα σου ξαναγράψουμε για αυτή την αναζήτηση.", "You get this because you asked us to let you know. We will not write again about this search.")
+    : start ? say("Το λαμβάνεις μία φορά, επειδή άνοιξες λογαριασμό στο Trustia.", "You get this once, because you opened an account at Trustia.")
     : say("Το λαμβάνεις επειδή έχεις ανοιχτά τα email για τις κρατήσεις και τις κριτικές σου.", "You get this because emails about your bookings and reviews are on.");
   const off  = start ? say("Ρυθμίσεις email", "Email settings") : say("Αλλαγή ρύθμισης", "Change this setting");
   const motto = say("Βρες τον σωστό ειδικό. Κρίνε τον εσύ.", "Find the right expert. You be the judge.");
@@ -257,7 +268,7 @@ export function notificationEmail(row: Notification, en: boolean, { site, demo: 
     subject: title,
     text: [title, ...(kind ? [box.map((f) => `${f.label}: ${f.value}`).join("\n")] : [row.body]), next,
       steps.map(([name, text, page], i) => `${i + 1}. ${name}\n${text}\n${base}${page}`).join("\n\n"),
-      `${open}: ${url}`, also ? `${also[0]} ${also[1]}: ${base}${also[2]}` : "", demo, `${why} ${off}: ${settings}`]
+      `${open}: ${url}`, also ? `${also[0]} ${also[1]}: ${base}${also[2]}` : "", demo, kind?.asked ? why : `${why} ${off}: ${settings}`]
       .filter(Boolean).join("\n\n"),
     html: `<!doctype html>
 <html lang="${en ? "en" : "el"}"><head>
@@ -281,7 +292,7 @@ ${also ? `<p class="soft" style="margin:0 0 24px;font-size:15px;line-height:23px
 ${demo ? `<p class="note" style="margin:0 0 24px;padding:12px 16px;background:#FDF6E3;border-radius:10px;font-size:14px;line-height:21px;color:#5C4513">${escapeHtml(demo)}</p>` : ""}
 </td></tr>
 <tr><td style="padding:0 22px 24px"><div class="line soft" style="border-top:1px solid #E5E7EB;padding-top:18px;font-size:13px;line-height:20px;color:#5B6472">
-<b>${escapeHtml(motto)}</b><br>${escapeHtml(why)} <a href="${escapeHtml(settings)}" class="link" style="color:#1A6E6E">${escapeHtml(off)}</a></div></td></tr>
+<b>${escapeHtml(motto)}</b><br>${escapeHtml(why)}${kind?.asked ? "" : ` <a href="${escapeHtml(settings)}" class="link" style="color:#1A6E6E">${escapeHtml(off)}</a>`}</div></td></tr>
 </table></td></tr></table></body></html>`,
   };
 }

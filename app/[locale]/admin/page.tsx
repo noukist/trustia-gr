@@ -43,6 +43,7 @@ import AdminNav          from "@/components/admin/AdminNav";
 import LicenceChecks     from "@/components/admin/LicenceChecks";
 import ReportsTab        from "@/components/admin/ReportsTab";
 import AnnouncementsTab  from "@/components/admin/AnnouncementsTab";
+import DemandList, { groupDemand, type DemandRow } from "@/components/admin/DemandList";
 import CategoriesTab, { type CategoryRequest } from "@/components/admin/CategoriesTab";
 import AppearanceTab     from "@/components/admin/AppearanceTab";
 import { DEFAULT_COLORS } from "@/lib/theme";
@@ -250,13 +251,19 @@ export default async function AdminPage({
 
   // ── Categories tab data ────────────────────────────────────
   let categoryRequests: CategoryRequest[] = [];
+  let demand: ReturnType<typeof groupDemand> | null = null; // only a Global admin may read the requests
   const prosPerCategory: Record<string, number> = {};
   if (tab === "categories") {
-    const [counts, requests] = await Promise.all([
+    const [counts, requests, wanted] = await Promise.all([
       supabase.rpc("staff_category_counts"),
       supabase.from("contact_messages").select("id, name, message, created_at")
         .eq("subject", CATEGORY_REQUEST_SUBJECT).neq("status", "closed").order("created_at", { ascending: false }).limit(30),
+      access.global
+        ? supabase.from("notification_requests").select("category_id, location, email, notified_at").order("created_at", { ascending: false }).limit(1000)
+        : null,
     ]);
+    if (wanted?.error) console.error("[admin] demand not read:", wanted.error.message);
+    else if (wanted) demand = groupDemand(wanted.data as DemandRow[]);
     categoryRequests = (requests.data ?? []) as CategoryRequest[];
     for (const c of (counts.data ?? []) as { category_id: string; professionals: number }[]) prosPerCategory[c.category_id] = Number(c.professionals);
   }
@@ -774,7 +781,10 @@ export default async function AdminPage({
           )}
 
           {tab === "categories" && (
+            <>
+            {demand && <DemandList {...demand} names={Object.fromEntries(everyCategory.map((c) => [c.id, c.name_el]))} />}
             <CategoriesTab rows={everyCategory.filter((c) => canIn(access, "categories.edit", c))} canAdd={canEverywhere(access, "categories.edit")} canMoveTier={access.global} counts={prosPerCategory} requests={categoryRequests} />
+            </>
           )}
 
           {tab === "settings" && (
