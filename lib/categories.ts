@@ -35,6 +35,8 @@ export interface CategoryRow {
 export const CATEGORY_COLUMNS = "id,name_el,name_en,tier,icon,active,sort_order";
 
 export const TIER_ORDER: Tier[] = ["light", "trades", "specialists"];
+/** The price groups as the admin panel names them */
+export const TIER_NAME: Record<Tier, string> = { light: "Ελαφριές υπηρεσίες", trades: "Τεχνικοί και ομορφιά", specialists: "Ειδικοί και επιχειρήσεις" };
 /** Subject of the contact message a professional sends when their trade is missing */
 export const CATEGORY_REQUEST_SUBJECT = "Νέα κατηγορία";
 

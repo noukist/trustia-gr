@@ -84,21 +84,14 @@ export default function Navbar() {
         .maybeSingle();
       setIsPro(!!proData);
 
-      // Check if the user has an admin role via the user_roles table
+      // Members of any staff group get the link to the admin panel, which
+      // shows each of them only their own pages
       const { data: roleData } = await supabase
         .from("user_roles")
-        .select("roles(name)")
-        .eq("user_id", userId);
-      // roleData shape: Array<{ roles: { name: string }[] }> from Supabase join
-      const hasAdmin = Array.isArray(roleData) &&
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        roleData.some((r: any) => {
-          const roles = r.roles;
-          if (!roles) return false;
-          if (Array.isArray(roles)) return roles.some((role) => role.name === "admin");
-          return roles.name === "admin";
-        });
-      setIsAdmin(hasAdmin);
+        .select("role_id")
+        .eq("user_id", userId)
+        .limit(1);
+      setIsAdmin(!!roleData?.length);
     }
 
     supabase.auth.getUser().then(({ data }) => {
@@ -568,7 +561,7 @@ function UserMenu({ user, isPro, isAdmin, t }: { user: User; isPro: boolean; isA
 
           {/* Menu items */}
           <div style={{ padding: "0.375rem" }}>
-            {/* Admin panel — only visible to admins */}
+            {/* Admin panel — only visible to staff */}
             {isAdmin && (
               <DropdownItem
                 href="/admin"
