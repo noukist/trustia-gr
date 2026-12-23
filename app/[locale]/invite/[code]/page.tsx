@@ -4,8 +4,8 @@
 // Review invitation landing page.
 //
 // FLOW
-//   1. Fetch review_invitations row by code
-//   2. Validate: row exists, not expired, used_count < max_uses
+//   1. Ask the database whether the code is open (open_invitation)
+//   2. No answer: unknown, expired or used up
 //   3. Fetch the professional's slug
 //   4. Redirect to /professional/[slug]?invite=[code]
 //      — the professional profile page reads ?invite= and
@@ -29,22 +29,15 @@ export default async function InvitePage({ params }: { params: PageParams }) {
   const t        = await getTranslations({ locale, namespace: "invite" });
   const supabase = await createClient();
 
-  // ── 1. Fetch invitation ──────────────────────────────────────
+  // ── 1. Check the code ────────────────────────────────────────
+  // No row when it is unknown, used up or expired. The table itself is
+  // closed to visitors, or anyone could list all codes (migration 033).
   const { data: inv } = await supabase
-    .from("review_invitations")
-    .select("id, professional_id, max_uses, used_count, expires_at")
-    .eq("code", code)
-    .maybeSingle();
+    .rpc("open_invitation", { p_code: code })
+    .maybeSingle<{ id: string; professional_id: string }>();
 
-  // ── 2. Validate ──────────────────────────────────────────────
-  const now = new Date();
-
-  const invalid =
-    !inv ||
-    inv.used_count >= inv.max_uses ||
-    (inv.expires_at && new Date(inv.expires_at) < now);
-
-  if (invalid) {
+  // ── 2. Not valid ─────────────────────────────────────────────
+  if (!inv) {
     return (
       <main
         style={{
