@@ -36,7 +36,7 @@ export default function PricesTab({ plans, tiers }: { plans: PlanOption[]; tiers
         .prices h2 { margin: 0 0 0.25rem; font-size: 1.25rem; font-weight: 800; }
         .prices h3 { margin: 0 0 1rem; font-size: 1rem; font-weight: 700; }
         .prices-hint { margin: 0; font-size: 0.875rem; line-height: 1.5; color: var(--color-text-muted); }
-        .prices-box { background: #fff; border: 1px solid var(--color-border); border-radius: 12px; padding: 1.25rem; margin: 0 0 1.25rem; }
+        .prices-box { background: var(--color-bg-elevated); border: 1px solid var(--color-border); border-radius: 12px; padding: 1.25rem; margin: 0 0 1.25rem; }
         .prices-who { margin: 0; padding-left: 1.1rem; list-style: disc; font-size: 0.875rem; line-height: 1.7; }
         .prices-three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
         .prices-three small { display: block; min-height: 1.2em; margin-top: 0.375rem; font-size: 0.8125rem; color: var(--color-text-muted); }
