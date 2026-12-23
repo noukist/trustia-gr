@@ -30,6 +30,7 @@ import { setRequestLocale, getTranslations } from "next-intl/server";
 import { CalendarDays, Clock }        from "lucide-react";
 import { Link }                from "@/i18n/navigation";
 import { createClient }        from "@/lib/supabase/server";
+import { mustRead } from "@/lib/supabase/must-read";
 import { findCategory } from "@/lib/categories";
 import { getCategories } from "@/lib/categories-server";
 import BookingActions          from "@/components/booking/BookingActions";
@@ -92,11 +93,12 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
   if (!user) redirect(`/${locale}/login`);
 
   // ── Resolve customer row ───────────────────────────────────
-  const { data: customer } = await supabase
+  const { data: customer, error: customerError } = await supabase
     .from("customers")
     .select("id")
     .eq("user_id", user.id)
     .maybeSingle();
+  mustRead("customer", customerError);
 
   // ── Fetch bookings (empty array if no customer row yet) ────
   const rows: DbBooking[] = [];
@@ -113,9 +115,9 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
       .order("created_at", { ascending: false })
       .limit(100);
 
-    if (error) {
-      console.error("[my-bookings] fetch error:", error.message);
-    } else if (data) {
+    // An unread list must not look like "no bookings yet"
+    mustRead("own bookings", error);
+    if (data) {
       rows.push(...(data as unknown as DbBooking[]));
     }
   }

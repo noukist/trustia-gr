@@ -36,6 +36,7 @@ import { setRequestLocale, getTranslations } from "next-intl/server";
 import { useTranslations, useLocale } from "next-intl"; // useLocale for cat name locale-switch
 
 import { createClient }  from "@/lib/supabase/server";
+import { mustRead } from "@/lib/supabase/must-read";
 import { openToday }     from "@/lib/open-today";
 import { fetchAll }      from "@/lib/supabase/fetch-all";
 import { findCategory } from "@/lib/categories";
@@ -704,6 +705,8 @@ export default async function ServicesPage({
       .range(from, to));
     const [elResult, enResult] = await Promise.all([named("name_el"), named("name_en")]);
 
+    mustRead("services by name", elResult.error ?? enResult.error);
+
     const ids = new Set<string>();
     for (const row of elResult.data) ids.add(row.professional_id);
     for (const row of enResult.data) ids.add(row.professional_id);
@@ -713,7 +716,8 @@ export default async function ServicesPage({
   // ── Subscription expiry filter ───────────────────────────
   // Professionals whose free or paid period, plus the days of grace, is
   // over. The function returns only ids: subscriptions are private.
-  const { data: expiredIds } = await supabase.rpc("expired_professional_ids");
+  const { data: expiredIds, error: expiredError } = await supabase.rpc("expired_professional_ids", undefined, { get: true }); // GET: a read, tried again when it fails
+  mustRead("expired professionals", expiredError);
   const expiredProIds = (expiredIds ?? []) as string[];
 
   // ── Areas chosen by the professionals (lib/areas.ts) ─────
@@ -801,9 +805,8 @@ export default async function ServicesPage({
 
   const { data: rawData, error } = await fetchAll((from, to) => buildQuery().range(from, to));
 
-  if (error) {
-    console.error("[ServicesPage] Supabase error:", error.message);
-  }
+  // An unread list must not look like "nobody found"
+  mustRead("professionals of the search", error);
 
   // ── 4. TypeScript post-processing ────────────────────────
   const today = new Date();

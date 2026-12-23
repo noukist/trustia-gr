@@ -16,6 +16,7 @@ import { notFound }                             from "next/navigation";
 import { Link }                                 from "@/i18n/navigation";
 import { setRequestLocale, getTranslations }    from "next-intl/server";
 import { createClient }                         from "@/lib/supabase/server";
+import { mustRead } from "@/lib/supabase/must-read";
 import { findCategory } from "@/lib/categories";
 import { getCategories } from "@/lib/categories-server";
 import { MapPin, Star, ArrowLeft, Users }       from "lucide-react";
@@ -27,11 +28,12 @@ type PageParams = Promise<{ locale: string; slug: string }>;
 export async function generateMetadata({ params }: { params: PageParams }): Promise<Metadata> {
   const { locale, slug } = await params;
   const supabase = await createClient();
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("business_pages")
     .select("business_name, about")
     .eq("slug", slug)
     .maybeSingle();
+  mustRead("business page title", error);
 
   if (!data) return { title: "Σελίδα δεν βρέθηκε" };
 
@@ -89,7 +91,7 @@ export default async function BusinessPage({ params }: { params: PageParams }) {
   const supabase = await createClient();
 
   // ── Fetch business page ───────────────────────────────────
-  const { data: bpRaw } = await supabase
+  const { data: bpRaw, error: bpError } = await supabase
     .from("business_pages")
     .select(
       "id, business_name, slug, about, cover_url, logo_url, " +
@@ -101,6 +103,7 @@ export default async function BusinessPage({ params }: { params: PageParams }) {
     .eq("slug", slug)
     .is("deleted_at", null)
     .maybeSingle();
+  mustRead("business page", bpError);
 
   if (!bpRaw) notFound();
 

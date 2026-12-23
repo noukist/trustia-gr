@@ -35,6 +35,7 @@ import {
 } from "lucide-react";
 
 import { createClient }  from "@/lib/supabase/server";
+import { mustRead } from "@/lib/supabase/must-read";
 import { PLAN_OPTIONS } from "@/lib/constants";
 import { findCategory } from "@/lib/categories";
 import { getCategories } from "@/lib/categories-server";
@@ -1145,7 +1146,7 @@ export default async function DashboardPage({
   if (!user) redirect(`/${locale}/login`);
 
   // ── Professional check ────────────────────────────────────
-  const { data: proRaw } = await supabase
+  const { data: proRaw, error: proError } = await supabase
     .from("professionals")
     .select(
       "id, slug, first_name, last_name, avatar_url, " +
@@ -1155,6 +1156,8 @@ export default async function DashboardPage({
     )
     .eq("user_id", user.id)
     .maybeSingle();
+
+  mustRead("own professional profile", proError);
 
   // If the user has no professional profile, redirect to home
   if (!proRaw) redirect(locale === "en" ? "/en" : "/");
