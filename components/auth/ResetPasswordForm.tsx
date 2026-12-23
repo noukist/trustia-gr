@@ -181,7 +181,7 @@ export default function ResetPasswordForm() {
         ) : linkState === "invalid" ? (
           /* Old, used or foreign link: say so before the person types a password */
           <div role="alert" style={{ textAlign: "center" }}>
-            <AlertCircle size={40} style={{ color: "var(--color-accent-text)", marginBottom: "0.75rem" }} />
+            <AlertCircle size={40} style={{ color: "var(--color-accent-text)", margin: "0 auto 0.75rem" }} />
             <p style={{ fontWeight: 700, color: "var(--color-text)", margin: "0 0 0.5rem" }}>
               {t("invalidTitle")}
             </p>

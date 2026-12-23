@@ -175,7 +175,7 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
         >
           <CalendarDays
             size={44}
-            style={{ color: "var(--color-primary-text)", opacity: 0.4, marginBottom: "1rem" }}
+            style={{ color: "var(--color-primary-text)", opacity: 0.4, margin: "0 auto 1rem" }}
           />
           <h2
             style={{
