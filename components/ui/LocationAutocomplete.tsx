@@ -422,7 +422,7 @@ export default function LocationAutocomplete({
         {/* MapPin icon on the left */}
         <span className="ui-field-icon" aria-hidden="true">
           {isLoading
-            ? <Loader2 size={18} style={{ animation: "ui-spin 0.75s linear infinite" }} />
+            ? <Loader2 size={18} style={{ animation: "var(--motion-spin)" }} />
             : <MapPin  size={18} />
           }
         </span>

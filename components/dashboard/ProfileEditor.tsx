@@ -514,7 +514,7 @@ export default function ProfileEditor({
                     <Loader2
                       size={28}
                       color="#fff"
-                      style={{ animation: "spin 1s linear infinite" }}
+                      style={{ animation: "var(--motion-spin)" }}
                     />
                   </div>
                 )}
@@ -565,7 +565,7 @@ export default function ProfileEditor({
                 >
                   {isUploading ? (
                     <>
-                      <Loader2 size={14} style={{ animation: "spin 1s linear infinite" }} />
+                      <Loader2 size={14} style={{ animation: "var(--motion-spin)" }} />
                       {t("uploadUploading")}
                     </>
                   ) : (
@@ -1123,10 +1123,6 @@ export default function ProfileEditor({
 
       {/* ── CSS for spinner animation (keyframe injected once) ── */}
       <style>{`
-        @keyframes spin {
-          from { transform: rotate(0deg); }
-          to   { transform: rotate(360deg); }
-        }
       `}</style>
     </>
   );

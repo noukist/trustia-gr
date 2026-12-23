@@ -7,6 +7,7 @@
 
 import type { Metadata } from "next";
 import { setRequestLocale } from "next-intl/server";
+import ReviewWeights from "@/components/reviews/ReviewWeights";
 
 type PageParams = Promise<{ locale: string }>;
 
@@ -61,6 +62,7 @@ export default async function ReviewsPolicyPage({ params }: { params: PageParams
       <p style={{ fontSize: "1.0625rem", lineHeight: 1.65, color: "var(--color-text-muted)", margin: 0 }}>
         {say("Μια κριτική βοηθάει μόνο αν είναι αληθινή. Αυτοί είναι οι κανόνες μας, και τους τηρεί το ίδιο το σύστημα.", "A review only helps if it is genuine. These are our rules, and the system itself keeps them.")}
       </p>
+      <ReviewWeights />
       {parts.map((part) => (
         <section key={part.title}>
           <h2 style={{ fontSize: "1.25rem", fontWeight: 700, margin: "2rem 0 0.75rem" }}>{part.title}</h2>

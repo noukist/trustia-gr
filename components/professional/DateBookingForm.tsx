@@ -363,7 +363,7 @@ export default function DateBookingForm({
                 }}
               >
                 {submitting
-                  ? <><Loader2 size={18} style={{ animation: "spin 1s linear infinite" }} /> {t("bookingSubmitting")}</>
+                  ? <><Loader2 size={18} style={{ animation: "var(--motion-spin)" }} /> {t("bookingSubmitting")}</>
                   : <><CalendarDays size={17} /> {t("bookingSubmit")}</>
                 }
               </button>
@@ -371,8 +371,6 @@ export default function DateBookingForm({
           </>
         )}
       </div>
-
-      <style>{`@keyframes spin { from{transform:rotate(0deg)} to{transform:rotate(360deg)} }`}</style>
     </div>
   );
 }

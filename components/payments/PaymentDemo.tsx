@@ -118,9 +118,8 @@ export default function PaymentDemo({ amount, planLabel, until }: PaymentDemoPro
         .pay-phone span { font-size: 0.8125rem; color: var(--color-text-muted); }
         .pay-actions { display: flex; flex-wrap: wrap; gap: 0.625rem; margin-top: auto; }
         .pay-mid { flex: 1; display: flex; align-items: center; justify-content: center; color: var(--color-primary-text); }
-        .pay-spin { animation: pay-spin 0.9s linear infinite; }
+        .pay-spin { animation: var(--motion-spin); }
         .pay-done { display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 1rem; align-items: center; }
-        @keyframes pay-spin { to { transform: rotate(360deg); } }
         @media (prefers-reduced-motion: reduce) { .pay-spin { animation-duration: 4s; } }
         @media (max-width: 520px) { .pay-methods { grid-template-columns: minmax(0, 1fr); } .pay-actions > * { width: 100%; } }
       `}</style>

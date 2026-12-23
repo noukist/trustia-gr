@@ -565,7 +565,7 @@ export default function FullCalendarBookingForm({
               </label>
               {loadingSlots ? (
                 <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", color: "var(--color-text-muted)", fontSize: "0.875rem" }}>
-                  <Loader2 size={16} style={{ animation: "spin 1s linear infinite" }} />
+                  <Loader2 size={16} style={{ animation: "var(--motion-spin)" }} />
                   {t("bookingFullLoadingSlots")}
                 </div>
               ) : availableSlots.length === 0 ? (
@@ -725,7 +725,7 @@ export default function FullCalendarBookingForm({
               display: "flex", alignItems: "center", justifyContent: "center", gap: "0.5rem",
             }}
           >
-            {submitting && <Loader2 size={16} style={{ animation: "spin 1s linear infinite" }} />}
+            {submitting && <Loader2 size={16} style={{ animation: "var(--motion-spin)" }} />}
             {submitting ? t("bookingFullConfirming") : t("bookingFullConfirm")}
           </button>
         </div>

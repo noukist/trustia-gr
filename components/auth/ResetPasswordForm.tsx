@@ -361,7 +361,7 @@ export default function ResetPasswordForm() {
               }}
             >
               {loading
-                ? <Loader2 size={18} style={{ animation: "spin 1s linear infinite" }} />
+                ? <Loader2 size={18} style={{ animation: "var(--motion-spin)" }} />
                 : t("submit")}
             </button>
 
@@ -373,8 +373,6 @@ export default function ResetPasswordForm() {
           </form>
         )}
       </div>
-
-      <style>{`@keyframes spin { from{transform:rotate(0deg)} to{transform:rotate(360deg)} }`}</style>
     </main>
   );
 }

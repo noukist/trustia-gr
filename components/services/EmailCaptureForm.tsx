@@ -147,7 +147,7 @@ export default function EmailCaptureForm({
           }}
         >
           {loading ? (
-            <Loader2 size={14} style={{ animation: "spin 1s linear infinite" }} />
+            <Loader2 size={14} style={{ animation: "var(--motion-spin)" }} />
           ) : (
             <Mail size={14} aria-hidden="true" />
           )}
@@ -158,8 +158,6 @@ export default function EmailCaptureForm({
       {error && (
         <p style={{ fontSize: "0.775rem", color: "var(--color-danger-text)", margin: 0 }}>{error}</p>
       )}
-
-      <style>{`@keyframes spin { from{transform:rotate(0deg)} to{transform:rotate(360deg)} }`}</style>
     </form>
   );
 }

@@ -308,7 +308,7 @@ export default function BusinessPageEditor({
   if (loading) {
     return (
       <div style={{ display: "flex", justifyContent: "center", padding: "3rem" }}>
-        <Loader2 size={28} style={{ color: "var(--color-primary-text)", animation: "spin 1s linear infinite" }} />
+        <Loader2 size={28} style={{ color: "var(--color-primary-text)", animation: "var(--motion-spin)" }} />
       </div>
     );
   }
@@ -534,7 +534,7 @@ export default function BusinessPageEditor({
         {saved && <p role="status" style={{ color: "var(--color-success-text)" }}><Check size={16} /> {say("Αποθηκεύτηκε!", "Saved!")}</p>}
         {error && <p role="alert" style={{ color: "var(--color-danger-text)" }}><AlertCircle size={16} /> {error}</p>}
         <button type="button" onClick={handleSave} disabled={saving || !data.businessName.trim()}>
-          {saving ? <Loader2 size={15} style={{ animation: "spin 1s linear infinite" }} /> : <Check size={15} />}
+          {saving ? <Loader2 size={15} style={{ animation: "var(--motion-spin)" }} /> : <Check size={15} />}
           {saving ? say("Αποθήκευση…", "Saving…") : say("Αποθήκευση", "Save")}
         </button>
       </div>

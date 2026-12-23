@@ -92,7 +92,7 @@ export default function PayNowButton({
         }}
       >
         {loading ? (
-          <Loader2 size={18} style={{ animation: "spin 1s linear infinite" }} />
+          <Loader2 size={18} style={{ animation: "var(--motion-spin)" }} />
         ) : (
           <CreditCard size={18} />
         )}
@@ -106,8 +106,6 @@ export default function PayNowButton({
           {error}
         </p>
       )}
-
-      <style>{`@keyframes spin { from{transform:rotate(0deg)} to{transform:rotate(360deg)} }`}</style>
     </div>
   );
 }

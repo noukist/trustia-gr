@@ -328,7 +328,7 @@ export default function PortfolioEditor({ professionalId, userId }: PortfolioEdi
             }}
           >
             {uploading
-              ? <Loader2 size={14} style={{ animation: "spin 1s linear infinite" }} />
+              ? <Loader2 size={14} style={{ animation: "var(--motion-spin)" }} />
               : <Upload size={14} />
             }
             {uploading ? t("uploading") : t("uploadBtn")}
@@ -407,7 +407,7 @@ export default function PortfolioEditor({ professionalId, userId }: PortfolioEdi
         <div style={{ textAlign: "center", padding: "2.5rem 0" }}>
           <Loader2
             size={28}
-            style={{ color: "var(--color-primary-text)", animation: "spin 1s linear infinite" }}
+            style={{ color: "var(--color-primary-text)", animation: "var(--motion-spin)" }}
           />
         </div>
 
@@ -610,7 +610,7 @@ export default function PortfolioEditor({ professionalId, userId }: PortfolioEdi
                           size={13}
                           style={{
                             color:     "var(--color-primary-text)",
-                            animation: "spin 1s linear infinite",
+                            animation: "var(--motion-spin)",
                             alignSelf: "center",
                             flexShrink: 0,
                           }}
@@ -653,7 +653,6 @@ export default function PortfolioEditor({ professionalId, userId }: PortfolioEdi
       )}
 
       {/* Spinner keyframe */}
-      <style>{`@keyframes spin { from{transform:rotate(0deg)} to{transform:rotate(360deg)} }`}</style>
     </div>
   );
 }

@@ -388,7 +388,7 @@ export default function ServicesEditor({ professionalId }: ServicesEditorProps) 
       {/* ── Loading ── */}
       {loading ? (
         <div style={{ textAlign: "center", padding: "2rem 0" }}>
-          <Loader2 size={24} style={{ color: "var(--color-primary-text)", animation: "spin 1s linear infinite" }} />
+          <Loader2 size={24} style={{ color: "var(--color-primary-text)", animation: "var(--motion-spin)" }} />
         </div>
       ) : services.length === 0 && !showAdd ? (
 
@@ -498,7 +498,7 @@ export default function ServicesEditor({ professionalId }: ServicesEditorProps) 
                     }}
                   >
                     {editSaving
-                      ? <Loader2 size={13} style={{ animation: "spin 1s linear infinite" }} />
+                      ? <Loader2 size={13} style={{ animation: "var(--motion-spin)" }} />
                       : <Check size={13} />
                     }
                     {editSaving ? t("services.saving") : t("services.saveBtn")}
@@ -698,7 +698,7 @@ export default function ServicesEditor({ professionalId }: ServicesEditorProps) 
               }}
             >
               {addSaving
-                ? <Loader2 size={13} style={{ animation: "spin 1s linear infinite" }} />
+                ? <Loader2 size={13} style={{ animation: "var(--motion-spin)" }} />
                 : <Plus size={13} />
               }
               {addSaving ? t("services.saving") : t("services.saveBtn")}
@@ -716,7 +716,6 @@ export default function ServicesEditor({ professionalId }: ServicesEditorProps) 
       )}
 
       {/* Spinner keyframe */}
-      <style>{`@keyframes spin { from{transform:rotate(0deg)} to{transform:rotate(360deg)} }`}</style>
     </div>
   );
 }

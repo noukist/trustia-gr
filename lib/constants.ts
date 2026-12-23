@@ -14,7 +14,7 @@
 // -------------------------------------------------------------
 export const BRAND = {
   name: "TRUSTIA.GR",
-  taglineEl: "Βρες τον ειδικό για κάθε ανάγκη",
+  taglineEl: "Βρες τον σωστό ειδικό. Κρίνε τον εσύ.",
   taglineEn: "Find the expert you need",
   missionEl: "Δίκαιη πρόσβαση. Δίκαιη τιμή. 100% στον επαγγελματία.",
   missionEn: "Fair access. Fair price. 100% to the professional.",

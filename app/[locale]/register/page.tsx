@@ -219,17 +219,13 @@ export default function RegisterPage() {
   if (success === "verify") {
     return (
       <div
+        className="auth-page auth-day"
         style={{
           minHeight: "calc(100vh - 64px)",
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
           padding: "2rem 1rem",
-          background: [
-            "radial-gradient(ellipse 70% 50% at 70% 20%, color-mix(in srgb, var(--color-primary) 10%, transparent) 0%, transparent 70%)",
-            "radial-gradient(ellipse 60% 50% at 15% 85%, color-mix(in srgb, var(--color-accent) 8%, transparent) 0%, transparent 65%)",
-            "var(--color-bg-light)",
-          ].join(", "),
         }}
       >
         <div
@@ -318,23 +314,18 @@ export default function RegisterPage() {
         .auth-input:focus { border-color: var(--color-primary) !important; }
         .auth-social-btn:hover { background-color: var(--color-neutral-bg); }
         .auth-checkbox-label:hover { color: var(--color-text); }
-        @keyframes spin { to { transform: rotate(360deg); } }
-        .spin { animation: spin 0.9s linear infinite; }
+        .spin { animation: var(--motion-spin); }
       `}</style>
 
       {/* Full-height centred wrapper — brand gradient fills the background */}
       <div
+        className="auth-page auth-day"
         style={{
           minHeight: "calc(100vh - 64px)",
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
           padding: "2rem 1rem",
-          background: [
-            "radial-gradient(ellipse 70% 50% at 70% 20%, color-mix(in srgb, var(--color-primary) 10%, transparent) 0%, transparent 70%)",
-            "radial-gradient(ellipse 60% 50% at 15% 85%, color-mix(in srgb, var(--color-accent) 8%, transparent) 0%, transparent 65%)",
-            "var(--color-bg-light)",
-          ].join(", "),
         }}
       >
         <div

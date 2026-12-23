@@ -117,8 +117,7 @@ export default function AreasEditor({
   if (loading) {
     return (
       <div style={{ display: "flex", alignItems: "center", justifyContent: "center", padding: "3rem", color: "var(--color-text-muted)" }}>
-        <Loader2 size={24} style={{ animation: "spin 1s linear infinite", color: "var(--color-primary-text)" }} />
-        <style>{`@keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}`}</style>
+        <Loader2 size={24} style={{ animation: "var(--motion-spin)", color: "var(--color-primary-text)" }} />
       </div>
     );
   }
@@ -296,13 +295,11 @@ export default function AreasEditor({
         }}
       >
         {saving
-          ? <Loader2 size={16} style={{ animation: "spin 1s linear infinite" }} />
+          ? <Loader2 size={16} style={{ animation: "var(--motion-spin)" }} />
           : <Check size={16} />
         }
         {saving ? say("Αποθήκευση…", "Saving…") : say("Αποθήκευση Περιοχών", "Save areas")}
       </button>
-
-      <style>{`@keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}`}</style>
     </div>
   );
 }

@@ -204,12 +204,10 @@ export default function ContactForm({ locale }: ContactFormProps) {
         }}
       >
         {loading
-          ? <><Loader2 size={18} style={{ animation: "spin 1s linear infinite" }} /> {label("Αποστολή…", "Sending…")}</>
+          ? <><Loader2 size={18} style={{ animation: "var(--motion-spin)" }} /> {label("Αποστολή…", "Sending…")}</>
           : <><Send size={17} /> {label("Αποστολή", "Send message")}</>
         }
       </button>
-
-      <style>{`@keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}`}</style>
     </form>
   );
 }

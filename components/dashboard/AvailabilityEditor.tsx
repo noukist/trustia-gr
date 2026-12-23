@@ -287,7 +287,7 @@ export default function AvailabilityEditor({
       >
         <Loader2
           size={26}
-          style={{ animation: "spin 1s linear infinite", color: "var(--color-primary-text)" }}
+          style={{ animation: "var(--motion-spin)", color: "var(--color-primary-text)" }}
         />
       </div>
     );
@@ -730,7 +730,7 @@ export default function AvailabilityEditor({
         }}
       >
         {saving
-          ? <Loader2 size={16} style={{ animation: "spin 1s linear infinite" }} />
+          ? <Loader2 size={16} style={{ animation: "var(--motion-spin)" }} />
           : <Check size={16} />
         }
         {saving ? say("Αποθήκευση…", "Saving…") : say("Αποθήκευση Προγράμματος", "Save schedule")}

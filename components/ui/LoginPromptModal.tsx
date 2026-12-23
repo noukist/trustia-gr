@@ -217,7 +217,7 @@ export default function LoginPromptModal({
           >
             {/* Google "G" logo — inline SVG so no extra dependency */}
             {loadingGoogle ? (
-              <Loader2 size={20} style={{ animation: "spin 1s linear infinite" }} aria-hidden="true" />
+              <Loader2 size={20} style={{ animation: "var(--motion-spin)" }} aria-hidden="true" />
             ) : (
               <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
                 <path

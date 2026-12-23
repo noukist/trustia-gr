@@ -19,7 +19,7 @@ export default function LandingObjects({ name, count = 1, size }: {
     <span className="landing" aria-hidden="true">
       <style>{`
         .landing { display: inline-flex; justify-content: center; }
-        .landing > span { animation: landing 0.6s cubic-bezier(0.3, 1.5, 0.5, 1) both; }
+        .landing > span { animation: landing var(--motion-land) both; }
         @keyframes landing { from { opacity: 0; transform: translateY(-60px) rotate(-18deg) scale(0.7); } 40% { opacity: 1; } }
         @media (prefers-reduced-motion: reduce) { .landing > span { animation: none; } }
       `}</style>

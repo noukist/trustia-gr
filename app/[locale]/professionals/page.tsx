@@ -27,6 +27,7 @@ import { setRequestLocale, getTranslations } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
 
 import PlanCards from "@/components/professionals/PlanCards";
+import BeforeAfterSlider from "@/components/ui/BeforeAfterSlider";
 import PictureGroup from "@/components/three/PictureGroup";
 import { getCategories } from "@/lib/categories-server";
 
@@ -632,6 +633,25 @@ function HowItWorksSection() {
 }
 
 // =============================================================
+// YOUR WORK: the before/after gallery every profile can have
+// =============================================================
+function WorkSection() {
+  const t = useTranslations("professionals");
+  return (
+    <Section style={{ backgroundColor: "var(--color-bg-light)" }}>
+      <div className="pro-work">
+        <div>
+          <h2>{t("workTitle")}</h2>
+          <p>{t("workText")}</p>
+          <small>{t("workNote")}</small>
+        </div>
+        <BeforeAfterSlider before="/img/room/stage-0.webp" after="/img/room/stage-4.webp" beforeAlt={t("workBefore")} afterAlt={t("workAfter")} />
+      </div>
+    </Section>
+  );
+}
+
+// =============================================================
 // 5. FEATURES GRID
 // =============================================================
 function FeaturesSection() {
@@ -786,6 +806,7 @@ export default async function ProfessionalsPage({
       <Hero />
       <ComparisonSection />
       <PricingSection />
+      <WorkSection />
       <HowItWorksSection />
       <FeaturesSection />
       <FinalCTA />

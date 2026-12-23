@@ -33,7 +33,7 @@
   },
 
   "footer": {
-    "tagline": "Find the expert for every need.",
+    "tagline": "Find the right professional. You be the judge.",
     "tagline2": "Zero commission. 100% to the professional.",
     "trustiaHeading": "Trustia.gr",
     "howItWorks": "How It Works",
@@ -790,6 +790,11 @@
   },
 
   "professionals": {
+    "workTitle": "Your work speaks first",
+    "workText": "Upload two photos of the same place, before and after. The customer drags the line on your profile and sees for themselves what you change.",
+    "workNote": "The room here is made on a computer. Your profile shows your own photos.",
+    "workBefore": "Example: a room with fallen plaster",
+    "workAfter": "Example: the same room finished",
     "heroTitle": "Grow your business with Trustia.gr",
     "heroSub": "Sign up for free. Zero commission. Keep 100% of your earnings.",
     "heroBtn": "Get Started Free",
@@ -959,8 +964,9 @@
 
   "notFound": {
     "title": "Page not found",
-    "description": "The page you are looking for does not exist or has been moved.",
-    "backHome": "← Back to Home"
+    "description": "Nothing has been built here yet, or the page has moved.",
+    "backHome": "Back to home",
+    "search": "Find a professional"
   },
 
   "myBookings": {
