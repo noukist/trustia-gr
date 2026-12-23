@@ -9,7 +9,7 @@
 
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Link }             from "@/i18n/navigation";
 import { Lock, Eye, EyeOff, CheckCircle2, AlertCircle, Loader2 } from "lucide-react";
 import { createClient }     from "@/lib/supabase/client";
@@ -25,6 +25,18 @@ export default function ResetPasswordForm() {
   const [loading,  setLoading]  = useState(false);
   const [success,  setSuccess]  = useState(false);
   const [error,    setError]    = useState("");
+  // The link from the email signs the person in, for this change only.
+  // "invalid": the link is old, already used, or opened in another browser.
+  const [linkState, setLinkState] = useState<"checking" | "ok" | "invalid">("checking");
+
+  // getSession() waits until the client has read the code in the address
+  useEffect(() => {
+    let gone = false;
+    createClient().auth.getSession()
+      .then(({ data }) => { if (!gone) setLinkState(data.session ? "ok" : "invalid"); })
+      .catch(() => { if (!gone) setLinkState("invalid"); });
+    return () => { gone = true; };
+  }, []);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -45,8 +57,13 @@ export default function ResetPasswordForm() {
       if (updateErr) throw updateErr;
       setSuccess(true);
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : t("errorGeneric");
-      setError(msg);
+      // Supabase answers in English; the usual cases get our own words
+      const code = (err as { code?: string } | null)?.code;
+      const name = err instanceof Error ? err.name : "";
+      if (name === "AuthSessionMissingError" || code === "session_not_found") setLinkState("invalid");
+      else if (code === "same_password") setError(t("errorSamePassword"));
+      else if (code === "weak_password") setError(t("errorWeak"));
+      else setError(t("errorGeneric"));
     } finally {
       setLoading(false);
     }
@@ -143,6 +160,31 @@ export default function ResetPasswordForm() {
               }}
             >
               {t("successLink")}
+            </Link>
+          </div>
+        ) : linkState === "invalid" ? (
+          /* Old, used or foreign link: say so before the person types a password */
+          <div role="alert" style={{ textAlign: "center" }}>
+            <AlertCircle size={40} style={{ color: "var(--color-accent)", marginBottom: "0.75rem" }} />
+            <p style={{ fontWeight: 700, color: "var(--color-text)", margin: "0 0 0.5rem" }}>
+              {t("invalidTitle")}
+            </p>
+            <p style={{ fontSize: "0.875rem", color: "var(--color-text-muted)", margin: "0 0 1.5rem" }}>
+              {t("invalidDesc")}
+            </p>
+            <Link
+              href="/login"
+              style={{
+                display:         "inline-flex",
+                padding:         "0.625rem 1.5rem",
+                backgroundColor: "var(--color-primary)",
+                color:           "#fff",
+                borderRadius:    "10px",
+                fontWeight:      700,
+                textDecoration:  "none",
+              }}
+            >
+              {t("invalidLink")}
             </Link>
           </div>
         ) : (
@@ -283,7 +325,7 @@ export default function ResetPasswordForm() {
             {/* Submit */}
             <button
               type="submit"
-              disabled={loading}
+              disabled={loading || linkState === "checking"}
               style={{
                 display:         "flex",
                 alignItems:      "center",
