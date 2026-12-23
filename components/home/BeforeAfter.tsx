@@ -20,7 +20,7 @@ export default function BeforeAfter() {
         .ba { max-width: 1200px; margin: 0 auto; display: grid; gap: 1.5rem 3rem; align-items: center; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
         .ba h2 { font-size: clamp(1.5rem, 3vw, 2rem); font-weight: 800; letter-spacing: -0.025em; line-height: 1.2; color: var(--color-text); margin: 0 0 0.5rem; }
         .ba p { margin: 0 0 1.25rem; line-height: 1.6; color: var(--color-text-muted); }
-        .ba-link { display: inline-block; padding: 0.6875rem 1.25rem; border-radius: 10px; background: var(--color-primary); color: #fff; font-weight: 700; text-decoration: none; }
+        .ba-link { display: inline-block; padding: 0.6875rem 1.25rem; border-radius: 10px; background: var(--color-primary-fill); color: #fff; font-weight: 700; text-decoration: none; }
         @media (max-width: 820px) { .ba { grid-template-columns: minmax(0, 1fr); } }
       `}</style>
 

@@ -51,11 +51,11 @@ export default function BookingEmailsSetting({ initialOn, forProfessional = fals
       id="booking-emails"
       style={{
         scrollMarginTop: "6rem", padding: "1rem 1.25rem", borderRadius: "14px",
-        border: "1.5px solid var(--color-border)", backgroundColor: "var(--color-bg)",
+        border: "1.5px solid var(--color-border)", backgroundColor: "var(--color-bg-elevated)",
       }}
     >
       <label style={{ display: "flex", alignItems: "center", gap: "0.75rem", cursor: "pointer" }}>
-        <Mail size={20} aria-hidden="true" style={{ color: "var(--color-primary)", flexShrink: 0 }} />
+        <Mail size={20} aria-hidden="true" style={{ color: "var(--color-primary-text)", flexShrink: 0 }} />
         <span style={{ flex: 1, fontWeight: 700, fontSize: "0.9375rem", color: "var(--color-text)" }}>
           {say("Email για τις κρατήσεις μου", "Emails about my bookings")}
         </span>
@@ -77,7 +77,7 @@ export default function BookingEmailsSetting({ initialOn, forProfessional = fals
           : say("Είναι κλειστό. Θα μαθαίνεις τα νέα μόνο όταν μπαίνεις στο Trustia, οπότε μπορεί να χάσεις κάποια απάντηση.", "It is off. You will only hear the news when you visit Trustia, so you may miss an answer.")}
       </p>
       {failed && (
-        <p role="alert" style={{ margin: "0.5rem 0 0", fontSize: "0.8125rem", color: "var(--color-danger)" }}>
+        <p role="alert" style={{ margin: "0.5rem 0 0", fontSize: "0.8125rem", color: "var(--color-danger-text)" }}>
           {say("Δεν αποθηκεύτηκε. Δοκίμασε ξανά.", "Not saved. Please try again.")}
         </p>
       )}

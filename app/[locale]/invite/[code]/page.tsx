@@ -53,7 +53,7 @@ export default async function InvitePage({ params }: { params: PageParams }) {
           style={{
             maxWidth:        "420px",
             width:           "100%",
-            backgroundColor: "#fff",
+            backgroundColor: "var(--color-bg-elevated)",
             border:          "1.5px solid var(--color-border)",
             borderRadius:    "16px",
             padding:         "2.5rem 2rem",
@@ -87,7 +87,7 @@ export default async function InvitePage({ params }: { params: PageParams }) {
               display:         "inline-flex",
               alignItems:      "center",
               padding:         "0.625rem 1.5rem",
-              backgroundColor: "var(--color-primary)",
+              backgroundColor: "var(--color-primary-fill)",
               color:           "#fff",
               borderRadius:    "10px",
               fontWeight:      700,

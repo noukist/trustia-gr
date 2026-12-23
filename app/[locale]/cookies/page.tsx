@@ -47,10 +47,10 @@ export default async function CookiesPage({
         }}
       >
         <div style={{ flexShrink: 0 }}><ObjectPicture name="cone" size={56} /></div>
-        <p style={{ fontSize: "0.875rem", color: "#92400E", margin: 0, lineHeight: 1.6 }}>
+        <p style={{ fontSize: "0.875rem", color: "var(--color-warning-text)", margin: 0, lineHeight: 1.6 }}>
           Η πλήρης Πολιτική Cookies βρίσκεται σε επεξεργασία.
           Για ερωτήσεις:{" "}
-          <a href="mailto:info@trustia.gr" style={{ color: "#92400E", fontWeight: 700 }}>
+          <a href="mailto:info@trustia.gr" style={{ color: "var(--color-warning-text)", fontWeight: 700 }}>
             info@trustia.gr
           </a>
         </p>
@@ -58,7 +58,7 @@ export default async function CookiesPage({
 
       {locale === "en" && (
         <p lang="en" style={{ fontSize: "0.9375rem", color: "var(--color-text-muted)", margin: "0 0 1.5rem" }}>
-          This text is available only in Greek for now. Questions? <Link href="/contact" style={{ color: "var(--color-primary)" }}>Contact us</Link>.
+          This text is available only in Greek for now. Questions? <Link href="/contact" style={{ color: "var(--color-primary-text)" }}>Contact us</Link>.
         </p>
       )}
       <section style={{ lineHeight: 1.8, color: "var(--color-text)", fontSize: "0.9375rem" }}>
@@ -84,7 +84,7 @@ export default async function CookiesPage({
       </section>
 
       <div style={{ marginTop: "2.5rem", paddingTop: "1.5rem", borderTop: "1px solid var(--color-border)" }}>
-        <Link href="/" style={{ color: "var(--color-primary)", fontWeight: 600, fontSize: "0.9rem", textDecoration: "none" }}>
+        <Link href="/" style={{ color: "var(--color-primary-text)", fontWeight: 600, fontSize: "0.9rem", textDecoration: "none" }}>
           ← Αρχική
         </Link>
       </div>

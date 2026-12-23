@@ -84,7 +84,7 @@ function SectionHeading({
           style={{
             display:         "inline-block",
             backgroundColor: "var(--color-primary-bg)",
-            color:           "var(--color-primary)",
+            color:           "var(--color-primary-text)",
             borderRadius:    "999px",
             padding:         "0.25rem 1rem",
             fontSize:        "0.8125rem",
@@ -134,7 +134,7 @@ function Hero() {
   return (
     <section
       style={{
-        background:    "linear-gradient(145deg, #1a5f5f 0%, var(--color-primary) 50%, #2ab8b8 100%)",
+        background:    "linear-gradient(145deg, var(--color-deep) 0%, var(--color-primary-dark) 100%)",
         padding:       "5rem 1.5rem 4rem",
         color:         "#fff",
         position:      "relative",
@@ -175,7 +175,7 @@ function Hero() {
         <span
           style={{
             display:        "inline-block",
-            backgroundColor: "rgba(255,255,255,0.15)",
+            backgroundColor: "rgba(255,255,255,0.1)",
             border:          "1px solid rgba(255,255,255,0.3)",
             borderRadius:    "999px",
             padding:         "0.3rem 1rem",
@@ -200,7 +200,7 @@ function Hero() {
         >
           {t("heroHeadline1")}
           <br />
-          <span style={{ color: "#D4F0F0" }}>{t("heroHeadline2")}</span>
+          <span style={{ color: "color-mix(in srgb, var(--color-primary-light) 22%, white)" }}>{t("heroHeadline2")}</span>
         </h1>
 
         {/* Value props */}
@@ -208,7 +208,7 @@ function Hero() {
           style={{
             fontSize:   "clamp(1rem, 2.5vw, 1.25rem)",
             lineHeight: 1.6,
-            opacity:    0.92,
+            opacity:    0.95,
             margin:     "0 0 2.25rem",
           }}
         >
@@ -272,17 +272,17 @@ function Hero() {
             gap:            "2rem",
             flexWrap:       "wrap",
             marginTop:      "2.5rem",
-            opacity:        0.85,
+            opacity:        0.95,
           }}
         >
           {[
             { n: String(count), label: t("heroStat1Label") },
             { n: "0%",  label: t("heroStat2Label") },
-            { n: "3",   label: t("heroStat3Label") },
+            { n: "6",   label: t("heroStat3Label") },
           ].map(({ n, label }) => (
             <div key={label} style={{ textAlign: "center" }}>
               <p style={{ fontSize: "1.75rem", fontWeight: 800, margin: 0, lineHeight: 1 }}>{n}</p>
-              <p style={{ fontSize: "0.8rem", margin: "0.2rem 0 0", opacity: 0.85 }}>{label}</p>
+              <p style={{ fontSize: "0.8rem", margin: "0.2rem 0 0", opacity: 0.95 }}>{label}</p>
             </div>
           ))}
         </div>
@@ -329,7 +329,7 @@ function ComparisonSection() {
             width:           "100%",
             borderCollapse:  "separate",
             borderSpacing:   0,
-            backgroundColor: "#fff",
+            backgroundColor: "var(--color-bg-elevated)",
             borderRadius:    "16px",
             overflow:        "hidden",
             border:          "1.5px solid var(--color-border)",
@@ -354,15 +354,15 @@ function ComparisonSection() {
               <th
                 style={{
                   ...headerCell,
-                  backgroundColor: "#FEF2F2",
-                  color:           "#991B1B",
+                  backgroundColor: "var(--color-danger-bg)",
+                  color:           "var(--color-danger-text)",
                   borderBottom:    "1.5px solid var(--color-border)",
                   borderLeft:      "1px solid var(--color-border)",
                 }}
               >
                 {t("compThemHeader")}
                 <br />
-                <span style={{ fontWeight: 400, fontSize: "0.75rem", opacity: 0.8 }}>
+                <span style={{ fontWeight: 400, fontSize: "0.75rem" }}>
                   {t("compThemSub")}
                 </span>
               </th>
@@ -370,7 +370,7 @@ function ComparisonSection() {
               <th
                 style={{
                   ...headerCell,
-                  backgroundColor: "var(--color-primary)",
+                  backgroundColor: "var(--color-primary-fill)",
                   color:           "#fff",
                   borderBottom:    "1.5px solid var(--color-primary)",
                   borderLeft:      "1px solid rgba(255,255,255,0.2)",
@@ -378,7 +378,7 @@ function ComparisonSection() {
               >
                 {t("compUsHeader")}
                 <br />
-                <span style={{ fontWeight: 400, fontSize: "0.75rem", opacity: 0.9 }}>
+                <span style={{ fontWeight: 400, fontSize: "0.75rem" }}>
                   {t("compUsSub")}
                 </span>
               </th>
@@ -390,7 +390,7 @@ function ComparisonSection() {
               <tr
                 key={i}
                 style={{
-                  backgroundColor: i % 2 === 0 ? "#fff" : "var(--color-bg-light)",
+                  backgroundColor: i % 2 === 0 ? "var(--color-bg-elevated)" : "var(--color-bg-light)",
                 }}
               >
                 {/* Row label */}
@@ -410,13 +410,13 @@ function ComparisonSection() {
                   style={{
                     padding:      "0.875rem 1.25rem",
                     textAlign:    "center",
-                    color:        "#991B1B",
+                    color:        "var(--color-danger-text)",
                     borderBottom: i < rows.length - 1 ? "1px solid var(--color-border)" : "none",
                     borderLeft:   "1px solid var(--color-border)",
                   }}
                 >
                   <span style={{ display: "inline-flex", alignItems: "center", gap: "0.375rem" }}>
-                    <X size={15} style={{ flexShrink: 0, color: "#E74C3C" }} />
+                    <X size={15} style={{ flexShrink: 0, color: "var(--color-danger-text)" }} />
                     {row.them}
                   </span>
                 </td>
@@ -427,14 +427,14 @@ function ComparisonSection() {
                     padding:         "0.875rem 1.25rem",
                     textAlign:       "center",
                     fontWeight:      700,
-                    color:           "#166534",
-                    backgroundColor: i % 2 === 0 ? "rgba(39,174,96,0.04)" : "rgba(39,174,96,0.07)",
-                    borderBottom:    i < rows.length - 1 ? "1px solid rgba(39,174,96,0.15)" : "none",
-                    borderLeft:      "1px solid rgba(39,174,96,0.15)",
+                    color:           "var(--color-success-text)",
+                    backgroundColor: i % 2 === 0 ? "var(--color-success-bg)" : "var(--color-success-bg)",
+                    borderBottom:    i < rows.length - 1 ? "1px solid var(--color-success-border)" : "none",
+                    borderLeft:      "1px solid var(--color-success-border)",
                   }}
                 >
                   <span style={{ display: "inline-flex", alignItems: "center", gap: "0.375rem" }}>
-                    <Check size={15} style={{ flexShrink: 0, color: "#27AE60" }} />
+                    <Check size={15} style={{ flexShrink: 0, color: "var(--color-success-text)" }} />
                     {row.us}
                   </span>
                 </td>
@@ -469,7 +469,7 @@ function PricingSection() {
       {/* Free trial banner */}
       <div
         style={{
-          background:   "linear-gradient(90deg, var(--color-primary) 0%, #2ab8b8 100%)",
+          background:   "linear-gradient(90deg, var(--color-primary-dark) 0%, var(--color-primary-fill) 100%)",
           borderRadius: "14px",
           padding:      "1.125rem 1.5rem",
           textAlign:    "center",
@@ -484,7 +484,7 @@ function PricingSection() {
           style={{
             display:         "inline-block",
             marginLeft:      "0.75rem",
-            backgroundColor: "rgba(255,255,255,0.2)",
+            backgroundColor: "rgba(0,0,0,0.18)",
             borderRadius:    "999px",
             padding:         "0.15rem 0.75rem",
             fontSize:        "0.8125rem",
@@ -520,7 +520,7 @@ function PricingSection() {
         }}
       >
         <div style={{ flexShrink: 0 }}><ObjectPicture name="trophy" size={56} /></div>
-        <p style={{ margin: 0, fontSize: "0.9rem", color: "#92400E", fontWeight: 600, lineHeight: 1.4 }}>
+        <p style={{ margin: 0, fontSize: "0.9rem", color: "var(--color-warning-text)", fontWeight: 600, lineHeight: 1.4 }}>
           {t("pricingFoundingNote")}
         </p>
       </div>
@@ -559,7 +559,7 @@ function HowItWorksSection() {
           <div
             key={step.n}
             style={{
-              backgroundColor: "#fff",
+              backgroundColor: "var(--color-bg-elevated)",
               borderRadius:    "14px",
               padding:         "1.75rem",
               border:          "1.5px solid var(--color-border)",
@@ -572,7 +572,7 @@ function HowItWorksSection() {
                 width:           "36px",
                 height:          "36px",
                 borderRadius:    "10px",
-                backgroundColor: "var(--color-primary)",
+                backgroundColor: "var(--color-primary-fill)",
                 color:           "#fff",
                 fontWeight:      800,
                 fontSize:        "1rem",
@@ -667,7 +667,7 @@ function FeaturesSection() {
               display:         "flex",
               gap:             "1rem",
               padding:         "1.375rem",
-              backgroundColor: "#fff",
+              backgroundColor: "var(--color-bg-elevated)",
               border:          "1.5px solid var(--color-border)",
               borderRadius:    "12px",
               alignItems:      "flex-start",
@@ -711,7 +711,7 @@ function FinalCTA() {
   return (
     <section
       style={{
-        background:  "linear-gradient(145deg, #1a5f5f 0%, var(--color-primary) 100%)",
+        background:  "linear-gradient(145deg, var(--color-deep) 0%, var(--color-primary-dark) 100%)",
         padding:     "5rem 1.5rem",
         textAlign:   "center",
         color:       "#fff",
@@ -732,7 +732,7 @@ function FinalCTA() {
         <p
           style={{
             fontSize:   "1.0625rem",
-            opacity:    0.9,
+            opacity:    0.95,
             margin:     "0 0 2rem",
             lineHeight: 1.6,
           }}
@@ -763,7 +763,7 @@ function FinalCTA() {
           <ArrowRight size={20} />
         </Link>
 
-        <p style={{ opacity: 0.75, fontSize: "0.8125rem", margin: "0.75rem 0 0" }}>
+        <p style={{ opacity: 0.92, fontSize: "0.8125rem", margin: "0.75rem 0 0" }}>
           {t("finalCtaNote")}
         </p>
       </div>

@@ -164,7 +164,7 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
       {ordered.length === 0 ? (
         <div
           style={{
-            backgroundColor: "#fff",
+            backgroundColor: "var(--color-bg-elevated)",
             border:          "1.5px solid var(--color-border)",
             borderRadius:    "16px",
             padding:         "3rem 2rem",
@@ -173,7 +173,7 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
         >
           <CalendarDays
             size={44}
-            style={{ color: "var(--color-primary)", opacity: 0.4, marginBottom: "1rem" }}
+            style={{ color: "var(--color-primary-text)", opacity: 0.4, marginBottom: "1rem" }}
           />
           <h2
             style={{
@@ -202,7 +202,7 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
               alignItems:      "center",
               gap:             "0.5rem",
               padding:         "0.625rem 1.5rem",
-              backgroundColor: "var(--color-primary)",
+              backgroundColor: "var(--color-primary-fill)",
               color:           "#fff",
               borderRadius:    "10px",
               fontWeight:      700,
@@ -223,8 +223,8 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
               style={{
                 fontSize:        "0.8125rem",
                 fontWeight:      700,
-                color:           "#D97706",
-                backgroundColor: "#FEF3C7",
+                color:           "var(--color-warning-text)",
+                backgroundColor: "var(--color-warning-bg)",
                 display:         "inline-flex",
                 padding:         "0.25rem 0.875rem",
                 borderRadius:    "99px",
@@ -259,9 +259,9 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
               <div
                 key={booking.id}
                 style={{
-                  backgroundColor: "#fff",
+                  backgroundColor: "var(--color-bg-elevated)",
                   border:          isPending
-                    ? "1.5px solid #FCD34D"
+                    ? "1.5px solid var(--color-warning-border)"
                     : "1.5px solid var(--color-border)",
                   borderRadius:    "14px",
                   padding:         "1.25rem",
@@ -289,7 +289,7 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
                           style={{
                             fontWeight:     700,
                             fontSize:       "0.975rem",
-                            color:          "var(--color-primary)",
+                            color:          "var(--color-primary-text)",
                             textDecoration: "none",
                           }}
                         >
@@ -402,7 +402,7 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
                         style={{
                           fontSize:   "0.85rem",
                           fontWeight: 700,
-                          color:      "var(--color-primary)",
+                          color:      "var(--color-primary-text)",
                           margin:     "0.4rem 0 0",
                         }}
                       >
@@ -459,7 +459,7 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
                   </p>
 
                   <div style={{ display: "flex", flexWrap: "wrap", gap: "0.75rem", alignItems: "center" }}>
-                    <Link href={`/bookings/${booking.id}`} style={{ fontSize: "0.875rem", fontWeight: 700, color: "var(--color-primary-dark)" }}>
+                    <Link href={`/bookings/${booking.id}`} style={{ fontSize: "0.875rem", fontWeight: 700, color: "var(--color-primary-text)" }}>
                       {say("Δες το ραντεβού", "See the appointment")}
                     </Link>
                     {/* Review — only for completed bookings where we have a pro */}

@@ -168,8 +168,8 @@ export default async function BookingPage({ params }: { params: PageParams }) {
     details: `https://www.trustia.gr${en ? "/en" : ""}/bookings/${b.id}`,
   })}`;
 
-  const card: React.CSSProperties = { backgroundColor: "var(--color-bg)", border: "1.5px solid var(--color-border)", borderRadius: "16px", padding: "1.25rem" };
-  const link: React.CSSProperties = { color: "var(--color-primary-dark)", fontWeight: 600, textDecoration: "none" };
+  const card: React.CSSProperties = { backgroundColor: "var(--color-bg-elevated)", border: "1.5px solid var(--color-border)", borderRadius: "16px", padding: "1.25rem" };
+  const link: React.CSSProperties = { color: "var(--color-primary-text)", fontWeight: 600, textDecoration: "none" };
   const badge = STATUS_STYLE[b.status] ?? STATUS_STYLE.pending;
 
   return (
@@ -189,10 +189,10 @@ export default async function BookingPage({ params }: { params: PageParams }) {
               const done = i < reached, current = i === reached;
               return (
                 <li key={name} aria-current={current ? "step" : undefined} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "0.375rem", position: "relative", textAlign: "center" }}>
-                  {i > 0 && <span aria-hidden="true" style={{ position: "absolute", top: "13px", right: "50%", width: "100%", height: "2px", backgroundColor: i <= reached ? "var(--color-primary)" : "var(--color-border)" }} />}
+                  {i > 0 && <span aria-hidden="true" style={{ position: "absolute", top: "13px", right: "50%", width: "100%", height: "2px", backgroundColor: i <= reached ? "var(--color-primary-fill)" : "var(--color-border)" }} />}
                   <span aria-hidden="true" style={{
                     position: "relative", zIndex: 1 /* above the line of the next step */, width: "28px", height: "28px", borderRadius: "50%", display: "grid", placeItems: "center", fontSize: "0.8125rem", fontWeight: 700,
-                    backgroundColor: done ? "var(--color-primary)" : "var(--color-bg)", color: done ? "#fff" : current ? "var(--color-primary-dark)" : "var(--color-text-muted)",
+                    backgroundColor: done ? "var(--color-primary-fill)" : "var(--color-bg)", color: done ? "#fff" : current ? "var(--color-primary-text)" : "var(--color-text-muted)",
                     border: `2px solid ${done || current ? "var(--color-primary)" : "var(--color-border)"}`,
                   }}>
                     {done ? <Check size={15} /> : i + 1}

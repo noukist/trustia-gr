@@ -61,17 +61,17 @@ export default function BeforeAfterForm({ types, check, save, onClose }: {
         .baf { display: grid; gap: 1rem; margin-bottom: 1.5rem; padding: 1.25rem; border-radius: 12px; background: var(--color-bg-light); }
         .baf p { margin: 0; line-height: 1.5; font-size: 0.875rem; color: var(--color-text-muted); }
         .baf-sides { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
-        .baf-side { position: relative; display: grid; place-items: center; align-content: center; gap: 0.375rem; aspect-ratio: 4 / 3; border-radius: 10px; border: 2px dashed var(--color-border); background: #fff center / cover; overflow: hidden; cursor: pointer; font-size: 0.875rem; font-weight: 700; color: var(--color-primary); }
+        .baf-side { position: relative; display: grid; place-items: center; align-content: center; gap: 0.375rem; aspect-ratio: 4 / 3; border-radius: 10px; border: 2px dashed var(--color-border); background: var(--color-bg-elevated) center / cover; overflow: hidden; cursor: pointer; font-size: 0.875rem; font-weight: 700; color: var(--color-primary-text); }
         .baf-side:hover { border-color: var(--color-primary); }
         .baf-side:has(input:focus-visible) { outline: 3px solid var(--color-accent); outline-offset: 2px; }
         .baf-side input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
-        .baf-side span { padding: 0.25rem 0.625rem; border-radius: 999px; background: #fff; }
-        .baf-caption { width: 100%; min-height: 44px; padding: 0.5rem 0.75rem; border: 1.5px solid var(--color-border); border-radius: 8px; font: inherit; font-size: 1rem; color: var(--color-text); background: #fff; }
+        .baf-side span { padding: 0.25rem 0.625rem; border-radius: 999px; background: var(--color-bg-elevated); }
+        .baf-caption { width: 100%; min-height: 44px; padding: 0.5rem 0.75rem; border: 1.5px solid var(--color-border); border-radius: 8px; font: inherit; font-size: 1rem; color: var(--color-text); background: var(--color-bg-elevated); }
         .baf-row { display: flex; flex-wrap: wrap; gap: 0.625rem; }
-        .baf-row button { display: inline-flex; align-items: center; gap: 0.375rem; min-height: 44px; padding: 0 1.125rem; border-radius: 8px; border: 1.5px solid var(--color-primary); background: var(--color-primary); color: #fff; font: inherit; font-size: 0.875rem; font-weight: 700; cursor: pointer; }
+        .baf-row button { display: inline-flex; align-items: center; gap: 0.375rem; min-height: 44px; padding: 0 1.125rem; border-radius: 8px; border: 1.5px solid var(--color-primary); background: var(--color-primary-fill); color: #fff; font: inherit; font-size: 0.875rem; font-weight: 700; cursor: pointer; }
         .baf-row button:disabled { opacity: 0.5; cursor: not-allowed; }
-        .baf-row button.quiet { background: none; color: var(--color-primary); }
-        .baf .baf-error { color: #991B1B; font-weight: 600; }
+        .baf-row button.quiet { background: none; color: var(--color-primary-text); }
+        .baf .baf-error { color: var(--color-danger-text); font-weight: 600; }
         .baf label.name { display: grid; gap: 0.375rem; font-size: 0.875rem; font-weight: 600; color: var(--color-text); }
       `}</style>
 

@@ -216,7 +216,7 @@ export default function PortfolioEditor({ professionalId, userId }: PortfolioEdi
   }
 
   // ── Shared style helpers ───────────────────────────────────
-  const actionBtn = (bg = "var(--color-primary)"): React.CSSProperties => ({
+  const actionBtn = (bg = "var(--color-primary-fill)"): React.CSSProperties => ({
     display:         "inline-flex",
     alignItems:      "center",
     gap:             "0.35rem",
@@ -254,7 +254,7 @@ export default function PortfolioEditor({ professionalId, userId }: PortfolioEdi
     <div
       style={{
         marginTop:       "1.5rem",
-        backgroundColor: "#fff",
+        backgroundColor: "var(--color-bg-elevated)",
         border:          "1.5px solid var(--color-border)",
         borderRadius:    "14px",
         padding:         "1.5rem",
@@ -293,7 +293,7 @@ export default function PortfolioEditor({ professionalId, userId }: PortfolioEdi
                   padding:         "0.15rem 0.5rem",
                   borderRadius:    "99px",
                   backgroundColor: "var(--color-primary-bg)",
-                  color:           "var(--color-primary)",
+                  color:           "var(--color-primary-text)",
                 }}
               >
                 {t("photoCount", { count: photos.length })}
@@ -309,7 +309,7 @@ export default function PortfolioEditor({ professionalId, userId }: PortfolioEdi
         {/* Before/after pair */}
         {!atLimit && !pairOpen && (
           <button type="button" onClick={() => { setPairOpen(true); setGlobalError(""); }} disabled={uploading}
-            style={{ ...actionBtn("#fff"), color: "var(--color-primary)", border: "1.5px solid var(--color-primary)" }}>
+            style={{ ...actionBtn("var(--color-bg-elevated)"), color: "var(--color-primary-text)", border: "1.5px solid var(--color-primary)" }}>
             <Columns2 size={14} />
             {say("Πριν και μετά", "Before and after")}
           </button>
@@ -363,7 +363,7 @@ export default function PortfolioEditor({ professionalId, userId }: PortfolioEdi
             backgroundColor: "color-mix(in srgb, var(--color-accent) 8%, transparent)",
             border:          "1px solid color-mix(in srgb, var(--color-accent) 35%, transparent)",
             borderRadius:    "8px",
-            color:           "#92650a",
+            color:           "var(--color-warning-text)",
             fontSize:        "0.8125rem",
             marginBottom:    "1rem",
           }}
@@ -381,10 +381,10 @@ export default function PortfolioEditor({ professionalId, userId }: PortfolioEdi
             alignItems:      "center",
             gap:             "0.5rem",
             padding:         "0.625rem 0.875rem",
-            backgroundColor: "rgba(231,76,60,0.08)",
-            border:          "1px solid rgba(231,76,60,0.3)",
+            backgroundColor: "var(--color-danger-bg)",
+            border:          "1px solid var(--color-danger-border)",
             borderRadius:    "8px",
-            color:           "#991B1B",
+            color:           "var(--color-danger-text)",
             fontSize:        "0.8125rem",
             marginBottom:    "1rem",
           }}
@@ -394,7 +394,7 @@ export default function PortfolioEditor({ professionalId, userId }: PortfolioEdi
           <button
             type="button"
             onClick={() => setGlobalError("")}
-            style={{ marginLeft: "auto", ...ghostBtn("#991B1B") }}
+            style={{ marginLeft: "auto", ...ghostBtn("var(--color-danger-text)") }}
             aria-label="Dismiss"
           >
             <X size={13} />
@@ -407,7 +407,7 @@ export default function PortfolioEditor({ professionalId, userId }: PortfolioEdi
         <div style={{ textAlign: "center", padding: "2.5rem 0" }}>
           <Loader2
             size={28}
-            style={{ color: "var(--color-primary)", animation: "spin 1s linear infinite" }}
+            style={{ color: "var(--color-primary-text)", animation: "spin 1s linear infinite" }}
           />
         </div>
 
@@ -464,9 +464,9 @@ export default function PortfolioEditor({ professionalId, userId }: PortfolioEdi
                 <div
                   style={{
                     aspectRatio:     "1",
-                    border:          "2px solid rgba(220,38,38,0.4)",
+                    border:          "2px solid var(--color-danger-border)",
                     borderRadius:    "10px",
-                    backgroundColor: "rgba(231,76,60,0.05)",
+                    backgroundColor: "var(--color-danger-bg)",
                     display:         "flex",
                     flexDirection:   "column",
                     alignItems:      "center",
@@ -480,7 +480,7 @@ export default function PortfolioEditor({ professionalId, userId }: PortfolioEdi
                     style={{
                       fontSize:   "0.75rem",
                       fontWeight: 600,
-                      color:      "#991B1B",
+                      color:      "var(--color-danger-text)",
                       lineHeight: 1.3,
                     }}
                   >
@@ -490,7 +490,7 @@ export default function PortfolioEditor({ professionalId, userId }: PortfolioEdi
                     type="button"
                     onClick={() => handleDelete(photo.id)}
                     style={{
-                      ...actionBtn("#DC2626"),
+                      ...actionBtn("var(--color-danger-fill)"),
                       padding: "0.35rem 0.6rem",
                       fontSize: "0.75rem",
                     }}
@@ -543,7 +543,7 @@ export default function PortfolioEditor({ professionalId, userId }: PortfolioEdi
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img src={photo.after_photo_url} alt="" loading="lazy"
                           style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", clipPath: "inset(0 0 0 50%)" }} />
-                        <span style={{ position: "absolute", left: "0.375rem", bottom: "0.375rem", padding: "0.125rem 0.5rem", borderRadius: "999px", backgroundColor: "#fff", color: "var(--color-text)", fontSize: "0.72rem", fontWeight: 700 }}>
+                        <span style={{ position: "absolute", left: "0.375rem", bottom: "0.375rem", padding: "0.125rem 0.5rem", borderRadius: "999px", backgroundColor: "var(--color-bg-elevated)", color: "var(--color-text)", fontSize: "0.72rem", fontWeight: 700 }}>
                           {say("Πριν / Μετά", "Before / After")}
                         </span>
                       </>
@@ -609,7 +609,7 @@ export default function PortfolioEditor({ professionalId, userId }: PortfolioEdi
                         <Loader2
                           size={13}
                           style={{
-                            color:     "var(--color-primary)",
+                            color:     "var(--color-primary-text)",
                             animation: "spin 1s linear infinite",
                             alignSelf: "center",
                             flexShrink: 0,

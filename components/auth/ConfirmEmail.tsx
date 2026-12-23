@@ -18,10 +18,10 @@ type State = "checking" | "ok" | "invalid" | "error";
 
 const button: React.CSSProperties = {
   display: "inline-flex", justifyContent: "center", padding: "0.75rem 1.5rem", borderRadius: "10px",
-  border: "1.5px solid var(--color-primary)", backgroundColor: "var(--color-primary)", color: "#fff",
+  border: "1.5px solid var(--color-primary)", backgroundColor: "var(--color-primary-fill)", color: "#fff",
   fontFamily: "inherit", fontSize: "0.9375rem", fontWeight: 700, textDecoration: "none", cursor: "pointer",
 };
-const second: React.CSSProperties = { ...button, backgroundColor: "transparent", color: "var(--color-primary)" };
+const second: React.CSSProperties = { ...button, backgroundColor: "transparent", color: "var(--color-primary-text)" };
 
 export default function ConfirmEmail() {
   const t = useTranslations("auth.confirm");
@@ -52,12 +52,12 @@ export default function ConfirmEmail() {
     <main style={{ minHeight: "calc(100vh - 128px)", display: "flex", alignItems: "center", justifyContent: "center", padding: "2rem 1rem", backgroundColor: "var(--color-bg-light)" }}>
       <div
         role="status"
-        style={{ width: "100%", maxWidth: "420px", backgroundColor: "#fff", borderRadius: "16px", border: "1.5px solid var(--color-border)", padding: "2.5rem 1.5rem", textAlign: "center", boxShadow: "0 4px 24px rgba(0,0,0,0.06)" }}
+        style={{ width: "100%", maxWidth: "420px", backgroundColor: "var(--color-bg-elevated)", borderRadius: "16px", border: "1.5px solid var(--color-border)", padding: "2.5rem 1.5rem", textAlign: "center", boxShadow: "0 4px 24px rgba(0,0,0,0.06)" }}
       >
         <Icon
           size={48}
           className={state === "checking" ? "animate-spin" : undefined}
-          style={{ color: state === "ok" || state === "checking" ? "var(--color-primary)" : "var(--color-accent)", margin: "0 auto 1rem" }}
+          style={{ color: state === "ok" || state === "checking" ? "var(--color-primary-text)" : "var(--color-accent-text)", margin: "0 auto 1rem" }}
         />
         {state === "checking" ? (
           <p style={{ margin: 0, color: "var(--color-text-muted)" }}>{t("checking")}</p>

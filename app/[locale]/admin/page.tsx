@@ -125,17 +125,17 @@ interface DbSetting {
 
 // ── Payment badge style map ───────────────────────────────────
 const PAYMENT_BADGE: Record<string, { bg: string; color: string; label: string }> = {
-  pending:  { bg: "#FEF3C7", color: "#D97706", label: "Εκκρεμεί"     },
-  verified: { bg: "#D1FAE5", color: "#059669", label: "Πληρώθηκε"    },
-  failed:   { bg: "#FEE2E2", color: "#DC2626", label: "Απέτυχε"      },
-  refunded: { bg: "#F3F4F6", color: "#6B7280", label: "Επιστράφηκε"  },
+  pending:  { bg: "var(--color-warning-bg)", color: "var(--color-warning-text)", label: "Εκκρεμεί"     },
+  verified: { bg: "var(--color-success-bg)", color: "var(--color-success-text)", label: "Πληρώθηκε"    },
+  failed:   { bg: "var(--color-danger-bg)", color: "var(--color-danger-text)", label: "Απέτυχε"      },
+  refunded: { bg: "var(--color-neutral-bg)", color: "var(--color-neutral-text)", label: "Επιστράφηκε"  },
 };
 
 const STATUS_BADGE: Record<string, { bg: string; color: string; label: string }> = {
-  pending:  { bg: "#FEF3C7", color: "#D97706", label: "Εκκρεμεί"      },
-  active:   { bg: "#D1FAE5", color: "#059669", label: "Ενεργός"       },
-  inactive: { bg: "#F3F4F6", color: "#6B7280", label: "Ανενεργός"     },
-  banned:   { bg: "#FEE2E2", color: "#DC2626", label: "Αποκλεισμένος" },
+  pending:  { bg: "var(--color-warning-bg)", color: "var(--color-warning-text)", label: "Εκκρεμεί"      },
+  active:   { bg: "var(--color-success-bg)", color: "var(--color-success-text)", label: "Ενεργός"       },
+  inactive: { bg: "var(--color-neutral-bg)", color: "var(--color-neutral-text)", label: "Ανενεργός"     },
+  banned:   { bg: "var(--color-danger-bg)", color: "var(--color-danger-text)", label: "Αποκλεισμένος" },
 };
 
 /** Rows of the professionals table shown at once */
@@ -432,18 +432,18 @@ export default async function AdminPage({
                 }}
               >
                 {[
-                  { on: seesInbox, label: "Νέα μηνύματα",       value: newMessages,   accent: "var(--color-primary)", icon: <Inbox      size={18} /> },
-                  { on: seesPros, label: "Επαγγελματίες",      value: total,         accent: "var(--color-primary)", icon: <Users      size={18} /> },
-                  { on: access.global, label: "Πελάτες",             value: customerCount, accent: "#7C3AED",              icon: <Users      size={18} /> },
-                  { on: access.global, label: "Κρατήσεις",           value: bookingCount,  accent: "#1D4ED8",              icon: <BookOpen   size={18} /> },
-                  { on: can(access, "payments.verify"), label: "Εκκρ. Πληρωμές",     value: pendingCount,  accent: "#D97706",              icon: <Star       size={18} /> },
-                  { on: can(access, "reports.handle"), label: "Εκκρ. Αναφορές",     value: pendingReports, accent: "#DC2626",             icon: <Flag       size={18} /> },
-                  { on: seesPros, label: "Αποκλεισμένοι",      value: bannedCount,   accent: "#6B7280",              icon: <Building2  size={18} /> },
+                  { on: seesInbox, label: "Νέα μηνύματα",       value: newMessages,   accent: "var(--color-primary-text)", icon: <Inbox      size={18} /> },
+                  { on: seesPros, label: "Επαγγελματίες",      value: total,         accent: "var(--color-primary-text)", icon: <Users      size={18} /> },
+                  { on: access.global, label: "Πελάτες",             value: customerCount, accent: "var(--color-violet-text)",              icon: <Users      size={18} /> },
+                  { on: access.global, label: "Κρατήσεις",           value: bookingCount,  accent: "var(--color-info-text)",              icon: <BookOpen   size={18} /> },
+                  { on: can(access, "payments.verify"), label: "Εκκρ. Πληρωμές",     value: pendingCount,  accent: "var(--color-warning-text)",              icon: <Star       size={18} /> },
+                  { on: can(access, "reports.handle"), label: "Εκκρ. Αναφορές",     value: pendingReports, accent: "var(--color-danger-text)",             icon: <Flag       size={18} /> },
+                  { on: seesPros, label: "Αποκλεισμένοι",      value: bannedCount,   accent: "var(--color-neutral-text)",              icon: <Building2  size={18} /> },
                 ].filter((stat) => stat.on).map(({ label, value, accent, icon }) => (
                   <div
                     key={label}
                     style={{
-                      backgroundColor: "#fff",
+                      backgroundColor: "var(--color-bg-elevated)",
                       border:          "1.5px solid var(--color-border)",
                       borderRadius:    "14px",
                       padding:         "1.125rem 1.25rem",
@@ -469,7 +469,7 @@ export default async function AdminPage({
                 </h2>
                 <div
                   style={{
-                    backgroundColor: "#fff",
+                    backgroundColor: "var(--color-bg-elevated)",
                     border:          "1.5px solid var(--color-border)",
                     borderRadius:    "14px",
                     overflow:        "hidden",
@@ -557,7 +557,7 @@ export default async function AdminPage({
                         fontSize:        "0.85rem",
                         fontWeight:      600,
                         textDecoration:  "none",
-                        backgroundColor: active ? "var(--color-primary)" : "#fff",
+                        backgroundColor: active ? "var(--color-primary-fill)" : "var(--color-bg-elevated)",
                         color:           active ? "#fff" : "var(--color-text)",
                         border:          `1.5px solid ${active ? "var(--color-primary)" : "var(--color-border)"}`,
                       }}
@@ -571,7 +571,7 @@ export default async function AdminPage({
               {/* Table */}
               <div
                 style={{
-                  backgroundColor: "#fff",
+                  backgroundColor: "var(--color-bg-elevated)",
                   border:          "1.5px solid var(--color-border)",
                   borderRadius:    "16px",
                   overflow:        "hidden",

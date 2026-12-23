@@ -181,7 +181,7 @@ export default async function FavoritesPage({
           <Heart
             size={24}
             fill="#E74C3C"
-            style={{ color: "#E74C3C", flexShrink: 0 }}
+            style={{ color: "var(--color-danger-text)", flexShrink: 0 }}
           />
           <div>
             <h1
@@ -207,7 +207,7 @@ export default async function FavoritesPage({
             style={{
               textAlign:       "center",
               padding:         "4rem 1.5rem",
-              backgroundColor: "#fff",
+              backgroundColor: "var(--color-bg-elevated)",
               borderRadius:    "16px",
               border:          "1.5px solid var(--color-border)",
             }}
@@ -240,7 +240,7 @@ export default async function FavoritesPage({
                 alignItems:      "center",
                 gap:             "0.375rem",
                 padding:         "0.625rem 1.5rem",
-                backgroundColor: "var(--color-primary)",
+                backgroundColor: "var(--color-primary-fill)",
                 color:           "#fff",
                 borderRadius:    "10px",
                 fontWeight:      700,
@@ -276,7 +276,7 @@ export default async function FavoritesPage({
                 <div
                   key={fav.id}
                   style={{
-                    backgroundColor: "#fff",
+                    backgroundColor: "var(--color-bg-elevated)",
                     border:          "1.5px solid var(--color-border)",
                     borderRadius:    "14px",
                     overflow:        "hidden",
@@ -295,7 +295,7 @@ export default async function FavoritesPage({
                         width:           "28px",
                         height:          "28px",
                         borderRadius:    "50%",
-                        backgroundColor: "rgba(255,255,255,0.9)",
+                        backgroundColor: "color-mix(in srgb, var(--color-bg-elevated) 90%, transparent)",
                         border:          "1px solid var(--color-border)",
                         cursor:          "pointer",
                         display:         "flex",
@@ -339,7 +339,7 @@ export default async function FavoritesPage({
                             width:           "64px",
                             height:          "64px",
                             borderRadius:    "50%",
-                            backgroundColor: "var(--color-primary)",
+                            backgroundColor: "var(--color-primary-fill)",
                             color:           "#fff",
                             display:         "flex",
                             alignItems:      "center",
@@ -490,7 +490,7 @@ export default async function FavoritesPage({
                   >
                     <div
                       style={{
-                        backgroundColor: "#fff",
+                        backgroundColor: "var(--color-bg-elevated)",
                         border:          "1.5px solid var(--color-border)",
                         borderRadius:    "12px",
                         overflow:        "hidden",
@@ -527,7 +527,7 @@ export default async function FavoritesPage({
                             style={{
                               fontSize:   "1rem",
                               fontWeight: 800,
-                              color:      "var(--color-primary)",
+                              color:      "var(--color-primary-text)",
                             }}
                           >
                             {initials}

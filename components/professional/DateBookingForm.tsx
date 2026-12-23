@@ -169,7 +169,7 @@ export default function DateBookingForm({
       <div
         onClick={(e) => e.stopPropagation()}
         style={{
-          backgroundColor: "#fff",
+          backgroundColor: "var(--color-bg-elevated)",
           borderRadius:    "16px",
           padding:         "2rem",
           maxWidth:        "440px",
@@ -237,7 +237,7 @@ export default function DateBookingForm({
                   marginBottom:    "0.875rem",
                 }}
               >
-                <CalendarDays size={22} style={{ color: "var(--color-primary)" }} />
+                <CalendarDays size={22} style={{ color: "var(--color-primary-text)" }} />
               </div>
               <h2
                 style={{
@@ -266,10 +266,10 @@ export default function DateBookingForm({
                     alignItems:      "flex-start",
                     gap:             "0.5rem",
                     padding:         "0.75rem 1rem",
-                    backgroundColor: "rgba(231,76,60,0.08)",
-                    border:          "1px solid rgba(231,76,60,0.3)",
+                    backgroundColor: "var(--color-danger-bg)",
+                    border:          "1px solid var(--color-danger-border)",
                     borderRadius:    "8px",
-                    color:           "#991B1B",
+                    color:           "var(--color-danger-text)",
                     fontSize:        "0.875rem",
                   }}
                 >
@@ -295,7 +295,7 @@ export default function DateBookingForm({
                   required
                   style={{
                     padding:      "0.625rem 0.875rem",
-                    border:       `1.5px solid ${error && !date ? "#E74C3C" : "var(--color-border)"}`,
+                    border:       `1.5px solid ${error && !date ? "var(--color-danger-text)" : "var(--color-border)"}`,
                     borderRadius: "8px",
                     fontSize:     "0.9rem",
                     fontFamily:   "inherit",
@@ -351,7 +351,7 @@ export default function DateBookingForm({
                   gap:             "0.5rem",
                   width:           "100%",
                   padding:         "0.875rem",
-                  backgroundColor: "var(--color-primary)",
+                  backgroundColor: "var(--color-primary-fill)",
                   color:           "#fff",
                   border:          "none",
                   borderRadius:    "10px",

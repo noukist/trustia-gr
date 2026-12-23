@@ -127,7 +127,7 @@ export default function ActionPanel({
     gap:             "0.5rem",
     width:           "100%",
     padding:         "0.875rem",
-    backgroundColor: "var(--color-primary)",
+    backgroundColor: "var(--color-primary-fill)",
     color:           "#fff",
     border:          "none",
     borderRadius:    "10px",
@@ -140,8 +140,8 @@ export default function ActionPanel({
 
   const outlineBtn: React.CSSProperties = {
     ...primaryBtn,
-    backgroundColor: "#fff",
-    color:           "var(--color-primary)",
+    backgroundColor: "var(--color-bg-elevated)",
+    color:           "var(--color-primary-text)",
     border:          "2px solid var(--color-primary)",
   };
 
@@ -187,7 +187,7 @@ export default function ActionPanel({
             style={{
               fontWeight:  700,
               fontSize:    "1.125rem",
-              color:       "var(--color-primary-dark)",
+              color:       "var(--color-primary-text)",
               letterSpacing: "0.03em",
             }}
           >
@@ -199,7 +199,7 @@ export default function ActionPanel({
             style={ghostBtn}
             title={t("copyNumber")}
           >
-            {copied ? <Check size={15} style={{ color: "#27AE60" }} /> : <Copy size={15} />}
+            {copied ? <Check size={15} style={{ color: "var(--color-success-text)" }} /> : <Copy size={15} />}
             {copied ? t("copied") : t("copyAction")}
           </button>
         </div>
@@ -225,7 +225,7 @@ export default function ActionPanel({
           {t("actionCall")}
         </button>
         {(phoneState === "error" || phoneState === "limit") && (
-          <p role="alert" style={{ margin: "0.5rem 0 0", fontSize: "0.8125rem", color: "var(--color-danger)" }}>
+          <p role="alert" style={{ margin: "0.5rem 0 0", fontSize: "0.8125rem", color: "var(--color-danger-text)" }}>
             {t(phoneState === "limit" ? "phoneLimit" : "phoneError")}
           </p>
         )}
@@ -255,7 +255,7 @@ export default function ActionPanel({
   const fullCard = (
     <div
       style={{
-        backgroundColor: "#fff",
+        backgroundColor: "var(--color-bg-elevated)",
         border:          "1.5px solid var(--color-border)",
         borderRadius:    "16px",
         padding:         "1.5rem",
@@ -297,7 +297,7 @@ export default function ActionPanel({
   const mobileBar = (
     <div
       style={{
-        backgroundColor: "#fff",
+        backgroundColor: "var(--color-bg-elevated)",
         borderTop:       "1.5px solid var(--color-border)",
         padding:         "0.75rem 1rem",
         display:         "flex",
@@ -318,7 +318,7 @@ export default function ActionPanel({
               justifyContent:  "center",
               gap:             "0.375rem",
               padding:         "0.75rem",
-              backgroundColor: "var(--color-primary)",
+              backgroundColor: "var(--color-primary-fill)",
               color:           "#fff",
               borderRadius:    "10px",
               fontWeight:      700,

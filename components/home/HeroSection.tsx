@@ -77,17 +77,16 @@ export default function HeroSection() {
         .hero-lens { grid-area: lens; position: relative; aspect-ratio: 1368 / 1184; }
         .hero-lens > * { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
         .hero-lens canvas { touch-action: pan-y; cursor: grab; }
-        .hero h1 { color: var(--color-deep); font-size: clamp(2.125rem, 4.4vw, 3.5rem); font-weight: 800;
+        .hero h1 { color: var(--color-heading); font-size: clamp(2.125rem, 4.4vw, 3.5rem); font-weight: 800;
           letter-spacing: -0.03em; line-height: 1.08; margin: 0 0 0.75rem; text-wrap: balance; }
-        /* gold, darkened until large letters read well on the light background */
-        .hero h1 em { font-style: normal; color: color-mix(in srgb, var(--color-accent-text) 95%, black); }
-        .hero-card { background: #fff; border-radius: 14px; padding: 1.125rem; display: grid; gap: 0.875rem; margin: 1.5rem 0 1rem; }
+        .hero h1 em { font-style: normal; color: var(--color-accent-large); }
+        .hero-card { background: var(--color-bg-elevated); border-radius: 14px; padding: 1.125rem; display: grid; gap: 0.875rem; margin: 1.5rem 0 1rem; }
         .hero-field { width: 100%; height: 50px; padding: 0 1rem; border: 1.5px solid var(--color-border-strong); border-radius: 10px;
-          font: inherit; font-size: 1rem; color: var(--color-text); background: #fff; }
+          font: inherit; font-size: 1rem; color: var(--color-text); background: var(--color-bg-elevated); }
         .hero-field:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 1px; border-color: var(--color-primary); }
         .hero-field::placeholder { color: var(--color-text); opacity: 1; }
         .hero-options { position: absolute; z-index: 20; left: 0; right: 0; top: calc(100% + 4px); max-height: 300px; overflow-y: auto;
-          margin: 0; padding: 0.375rem; list-style: none; background: #fff; border: 1px solid var(--color-border); border-radius: 10px; box-shadow: var(--shadow-lg); }
+          margin: 0; padding: 0.375rem; list-style: none; background: var(--color-bg-elevated); border: 1px solid var(--color-border); border-radius: 10px; box-shadow: var(--shadow-lg); }
         .hero-options li { padding: 0.625rem 0.75rem; border-radius: 6px; font-size: 0.9375rem; cursor: pointer; }
         .hero-options li[data-active] { background: var(--color-primary-bg); }
         .hero-options li[aria-selected="true"] { font-weight: 700; }

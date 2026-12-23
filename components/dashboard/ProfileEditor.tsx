@@ -41,6 +41,7 @@ import LocationAutocomplete     from "@/components/ui/LocationAutocomplete";
 import { useCategories } from "@/components/CategoriesProvider";
 import { findCategory } from "@/lib/categories";
 import type { LocationResult }  from "@/components/ui/LocationAutocomplete";
+import { AVATAR_COLORS } from "@/lib/theme";
 
 // ── Types ──────────────────────────────────────────────────────
 interface InitialData {
@@ -92,7 +93,7 @@ function calcCompletion(data: {
 }
 
 // ── Tiny progress bar ─────────────────────────────────────────
-function ProgressBar({ value, color = "var(--color-primary)" }: { value: number; color?: string }) {
+function ProgressBar({ value, color = "var(--color-primary-text)" }: { value: number; color?: string }) {
   return (
     <div
       style={{
@@ -363,8 +364,7 @@ export default function ProfileEditor({
 
   // ── Initials avatar (fallback) ─────────────────────────────
   const initialsText   = `${form.first_name.charAt(0)}${form.last_name.charAt(0)}`.toUpperCase();
-  const avatarColors   = ["var(--color-primary)", "var(--color-primary-dark)", "var(--color-accent)", "#27AE60", "#8B5CF6"];
-  const avatarColorIdx = (form.first_name.charCodeAt(0) + form.last_name.charCodeAt(0)) % avatarColors.length;
+  const avatarColorIdx = (form.first_name.charCodeAt(0) + form.last_name.charCodeAt(0)) % AVATAR_COLORS.length;
 
   // ── Render ────────────────────────────────────────────────
   return (
@@ -375,7 +375,7 @@ export default function ProfileEditor({
           {/* ── Profile completion indicator ── */}
           <div
             style={{
-              backgroundColor: "#fff",
+              backgroundColor: "var(--color-bg-elevated)",
               border:          "1.5px solid var(--color-border)",
               borderRadius:    "14px",
               padding:         "1.25rem 1.5rem",
@@ -398,7 +398,7 @@ export default function ProfileEditor({
                 style={{
                   fontWeight: 800,
                   fontSize:   "1.25rem",
-                  color:      completion.percent === 100 ? "#27AE60" : "var(--color-primary)",
+                  color:      completion.percent === 100 ? "var(--color-success-text)" : "var(--color-primary-text)",
                 }}
               >
                 {completion.percent}%
@@ -406,7 +406,7 @@ export default function ProfileEditor({
             </div>
             <ProgressBar
               value={completion.percent}
-              color={completion.percent === 100 ? "#27AE60" : "var(--color-primary)"}
+              color={completion.percent === 100 ? "var(--color-success-text)" : "var(--color-primary-text)"}
             />
             {completion.missingKeys.length > 0 && (
               <p style={{ fontSize: "0.8125rem", color: "var(--color-text-muted)", margin: "0.5rem 0 0" }}>
@@ -420,7 +420,7 @@ export default function ProfileEditor({
           {/* ── Photo upload ── */}
           <div
             style={{
-              backgroundColor: "#fff",
+              backgroundColor: "var(--color-bg-elevated)",
               border:          "1.5px solid var(--color-border)",
               borderRadius:    "14px",
               padding:         "1.5rem",
@@ -482,7 +482,7 @@ export default function ProfileEditor({
                       width:           "96px",
                       height:          "96px",
                       borderRadius:    "50%",
-                      backgroundColor: avatarColors[avatarColorIdx],
+                      backgroundColor: AVATAR_COLORS[avatarColorIdx],
                       display:         "flex",
                       alignItems:      "center",
                       justifyContent:  "center",
@@ -528,11 +528,11 @@ export default function ProfileEditor({
                       width:           "28px",
                       height:          "28px",
                       borderRadius:    "50%",
-                      backgroundColor: "var(--color-primary)",
+                      backgroundColor: "var(--color-primary-fill)",
                       display:         "flex",
                       alignItems:      "center",
                       justifyContent:  "center",
-                      border:          "2px solid #fff",
+                      border:          "2px solid var(--color-bg-elevated)",
                     }}
                   >
                     <Camera size={14} color="#fff" />
@@ -553,8 +553,8 @@ export default function ProfileEditor({
                     padding:         "0.5rem 1rem",
                     border:          "1.5px solid var(--color-primary)",
                     borderRadius:    "8px",
-                    backgroundColor: "#fff",
-                    color:           "var(--color-primary)",
+                    backgroundColor: "var(--color-bg-elevated)",
+                    color:           "var(--color-primary-text)",
                     fontWeight:      600,
                     fontSize:        "0.875rem",
                     fontFamily:      "inherit",
@@ -578,7 +578,7 @@ export default function ProfileEditor({
                   {t("uploadHint")}
                 </p>
                 {uploadError && (
-                  <p style={{ fontSize: "0.775rem", color: "#E74C3C", margin: "0.25rem 0 0", display: "flex", alignItems: "center", gap: "0.25rem" }}>
+                  <p style={{ fontSize: "0.775rem", color: "var(--color-danger-text)", margin: "0.25rem 0 0", display: "flex", alignItems: "center", gap: "0.25rem" }}>
                     <AlertCircle size={12} />
                     {uploadError}
                   </p>
@@ -600,7 +600,7 @@ export default function ProfileEditor({
           {/* ── Personal details card ── */}
           <div
             style={{
-              backgroundColor: "#fff",
+              backgroundColor: "var(--color-bg-elevated)",
               border:          "1.5px solid var(--color-border)",
               borderRadius:    "14px",
               padding:         "1.5rem",
@@ -700,7 +700,7 @@ export default function ProfileEditor({
           {/* ── Profile content card ── */}
           <div
             style={{
-              backgroundColor: "#fff",
+              backgroundColor: "var(--color-bg-elevated)",
               border:          "1.5px solid var(--color-border)",
               borderRadius:    "14px",
               padding:         "1.5rem",
@@ -734,7 +734,7 @@ export default function ProfileEditor({
                   style={{
                     width:        "100%",
                     padding:      "0.75rem",
-                    border:       `1.5px solid ${errors.bio ? "#E74C3C" : "var(--color-border)"}`,
+                    border:       `1.5px solid ${errors.bio ? "var(--color-danger-text)" : "var(--color-border)"}`,
                     borderRadius: "8px",
                     fontSize:     "0.9rem",
                     fontFamily:   "inherit",
@@ -752,7 +752,7 @@ export default function ProfileEditor({
                     bottom:    "0.5rem",
                     right:     "0.75rem",
                     fontSize:  "0.75rem",
-                    color:     form.bio.length > 500 ? "#E74C3C" : "var(--color-text-muted)",
+                    color:     form.bio.length > 500 ? "var(--color-danger-text)" : "var(--color-text-muted)",
                     fontWeight: form.bio.length > 500 ? 700 : 400,
                   }}
                 >
@@ -760,7 +760,7 @@ export default function ProfileEditor({
                 </span>
               </div>
               {errors.bio && (
-                <p style={{ fontSize: "0.775rem", color: "#E74C3C", margin: 0 }}>{errors.bio}</p>
+                <p style={{ fontSize: "0.775rem", color: "var(--color-danger-text)", margin: 0 }}>{errors.bio}</p>
               )}
             </FieldGroup>
 
@@ -776,7 +776,7 @@ export default function ProfileEditor({
           {/* ── Booking mode card ── */}
           <div
             style={{
-              backgroundColor: "#fff",
+              backgroundColor: "var(--color-bg-elevated)",
               border:          "1.5px solid var(--color-border)",
               borderRadius:    "14px",
               padding:         "1.5rem",
@@ -810,7 +810,7 @@ export default function ProfileEditor({
                       border:          active
                         ? "2px solid var(--color-primary)"
                         : "1.5px solid var(--color-border)",
-                      backgroundColor: active ? "var(--color-primary-bg)" : "#fff",
+                      backgroundColor: active ? "var(--color-primary-bg)" : "var(--color-bg-elevated)",
                       cursor:          "pointer",
                       transition:      "border-color 0.15s, background-color 0.15s",
                     }}
@@ -842,7 +842,7 @@ export default function ProfileEditor({
                         <p
                           style={{
                             fontSize:   "0.75rem",
-                            color:      "var(--color-accent)",
+                            color:      "var(--color-accent-text)",
                             fontWeight: 600,
                             margin:     "0.2rem 0 0",
                           }}
@@ -860,7 +860,7 @@ export default function ProfileEditor({
           {/* ── Vacation mode ── */}
           <div
             style={{
-              backgroundColor: "#fff",
+              backgroundColor: "var(--color-bg-elevated)",
               border:          "1.5px solid var(--color-border)",
               borderRadius:    "14px",
               padding:         "1.5rem",
@@ -899,7 +899,7 @@ export default function ProfileEditor({
                     borderRadius:    "8px",
                     fontSize:        "0.8375rem",
                     fontWeight:      600,
-                    color:           "#92400E",
+                    color:           "var(--color-warning-text)",
                     marginBottom:    "1rem",
                   }}
                 >
@@ -986,7 +986,7 @@ export default function ProfileEditor({
           {/* ── Category (read-only + change request) ── */}
           <div
             style={{
-              backgroundColor: "#fff",
+              backgroundColor: "var(--color-bg-elevated)",
               border:          "1.5px solid var(--color-border)",
               borderRadius:    "14px",
               padding:         "1.5rem",
@@ -1028,7 +1028,7 @@ export default function ProfileEditor({
                   background:     "none",
                   border:         "none",
                   cursor:         "pointer",
-                  color:          "var(--color-primary)",
+                  color:          "var(--color-primary-text)",
                   fontSize:       "0.8125rem",
                   fontWeight:     600,
                   fontFamily:     "inherit",
@@ -1053,10 +1053,10 @@ export default function ProfileEditor({
                   borderRadius:    "8px",
                 }}
               >
-                <Info size={15} style={{ color: "var(--color-accent)", flexShrink: 0, marginTop: "1px" }} />
-                <p style={{ fontSize: "0.8125rem", color: "#92400E", margin: 0, lineHeight: 1.5 }}>
+                <Info size={15} style={{ color: "var(--color-accent-text)", flexShrink: 0, marginTop: "1px" }} />
+                <p style={{ fontSize: "0.8125rem", color: "var(--color-warning-text)", margin: 0, lineHeight: 1.5 }}>
                   {t("changeCategoryNotePre")}{" "}
-                  <a href="mailto:support@trustia.gr" style={{ color: "#92400E", fontWeight: 700 }}>
+                  <a href="mailto:support@trustia.gr" style={{ color: "var(--color-warning-text)", fontWeight: 700 }}>
                     support@trustia.gr
                   </a>{" "}
                   {t("changeCategoryNotePost")}
@@ -1103,7 +1103,7 @@ export default function ProfileEditor({
             alignItems:      "center",
             gap:             "0.625rem",
             padding:         "0.875rem 1.25rem",
-            backgroundColor: toast === "success" ? "#166534" : "#991B1B",
+            backgroundColor: toast === "success" ? "var(--color-success-fill)" : "var(--color-danger-fill)",
             color:           "#fff",
             borderRadius:    "12px",
             boxShadow:       "0 8px 24px rgba(0,0,0,0.2)",

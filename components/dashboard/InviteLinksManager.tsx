@@ -79,10 +79,10 @@ export default function InviteLinksManager({ professionalId }: { professionalId:
   const now = Date.now();
 
   return (
-    <section style={{ backgroundColor: "var(--color-bg)", border: "1.5px solid var(--color-border)", borderRadius: "14px", padding: "1.25rem", display: "flex", flexDirection: "column", gap: "1rem" }}>
+    <section style={{ backgroundColor: "var(--color-bg-elevated)", border: "1.5px solid var(--color-border)", borderRadius: "14px", padding: "1.25rem", display: "flex", flexDirection: "column", gap: "1rem" }}>
       <div>
         <h3 style={{ margin: 0, fontWeight: 700, fontSize: "1.0625rem", color: "var(--color-text)", display: "flex", alignItems: "center", gap: "0.5rem" }}>
-          <MessageSquareHeart size={18} aria-hidden="true" style={{ color: "var(--color-primary)" }} />
+          <MessageSquareHeart size={18} aria-hidden="true" style={{ color: "var(--color-primary-text)" }} />
           {say("Τελείωσες μια δουλειά; Ζήτα κριτική", "Finished a job? Ask for a review")}
         </h3>
         <p style={{ margin: "0.375rem 0 0", fontSize: "0.875rem", lineHeight: 1.6, color: "var(--color-text-muted)" }}>
@@ -103,7 +103,7 @@ export default function InviteLinksManager({ professionalId }: { professionalId:
       {error && <ActionResult ok={false}>{error}</ActionResult>}
 
       {invites === null ? (
-        <Loader2 size={20} aria-label={say("Φόρτωση", "Loading")} className="ui-btn-spinner" style={{ alignSelf: "center", color: "var(--color-primary)" }} />
+        <Loader2 size={20} aria-label={say("Φόρτωση", "Loading")} className="ui-btn-spinner" style={{ alignSelf: "center", color: "var(--color-primary-text)" }} />
       ) : invites.length > 0 && (
         <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: "0.625rem" }}>
           {invites.map((invite) => {

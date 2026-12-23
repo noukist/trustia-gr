@@ -28,7 +28,7 @@ export default async function BrandStatement() {
   return (
     <section
       style={{
-        backgroundColor: "#ffffff",
+        backgroundColor: "var(--color-bg)",
         padding: "3rem 1.5rem 2rem",
       }}
     >
@@ -46,7 +46,7 @@ export default async function BrandStatement() {
           style={{
             fontSize: "clamp(1.1rem, 2.5vw, 1.375rem)",
             fontWeight: 800,
-            color: "var(--color-primary)",
+            color: "var(--color-primary-text)",
             margin: "0 0 0.875rem",
             letterSpacing: "-0.02em",
             lineHeight: 1.3,
@@ -93,7 +93,7 @@ export default async function BrandStatement() {
             >
               <CheckCircle2
                 size={15}
-                style={{ color: "#27AE60", flexShrink: 0 }}
+                style={{ color: "var(--color-success-text)", flexShrink: 0 }}
                 aria-hidden="true"
               />
               {pillar}

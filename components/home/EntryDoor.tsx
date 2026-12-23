@@ -36,7 +36,7 @@ export default function EntryDoor() {
       <svg id="entry-door" viewBox="-240 -240 600 600" preserveAspectRatio="xMidYMid slice" aria-hidden="true" suppressHydrationWarning>
         <g className="walk">
           <path d={WALL} fillRule="evenodd" fill="var(--color-primary)" />
-          <path d={`${HOUSE_PATH} M43 63V115H77V63z`} fillRule="evenodd" fill="#fff" />
+          <path d={`${HOUSE_PATH} M43 63V115H77V63z`} fillRule="evenodd" fill="var(--color-bg-elevated)" />
           <rect x="28" y="50" width="64" height="13" rx="2" fill="var(--color-primary)" />
           <path className="leaf" d={DOOR_PATH} fill="var(--color-accent)" />
         </g>

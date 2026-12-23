@@ -137,7 +137,7 @@ export default function ReportModal({
           transform:       "translate(-50%, -50%)",
           zIndex:          501,
           width:           "min(460px, 92vw)",
-          backgroundColor: "#fff",
+          backgroundColor: "var(--color-bg-elevated)",
           borderRadius:    "20px",
           boxShadow:       "0 24px 64px rgba(0,0,0,0.2)",
           overflow:        "hidden",
@@ -154,7 +154,7 @@ export default function ReportModal({
           }}
         >
           <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-            <Flag size={18} style={{ color: "#DC2626" }} />
+            <Flag size={18} style={{ color: "var(--color-danger-text)" }} />
             <div>
               <h2
                 style={{
@@ -232,7 +232,7 @@ export default function ReportModal({
                         border:          `1.5px solid ${reason === r ? "var(--color-primary)" : "var(--color-border)"}`,
                         borderRadius:    "10px",
                         cursor:          "pointer",
-                        backgroundColor: reason === r ? "var(--color-primary-bg)" : "#fff",
+                        backgroundColor: reason === r ? "var(--color-primary-bg)" : "var(--color-bg-elevated)",
                         transition:      "border-color 0.1s, background-color 0.1s",
                         fontSize:        "0.9rem",
                         color:           "var(--color-text)",
@@ -253,7 +253,7 @@ export default function ReportModal({
                 </div>
 
                 {validationMsg && (
-                  <p style={{ color: "#DC2626", fontSize: "0.8rem", margin: "0.5rem 0 0" }}>
+                  <p style={{ color: "var(--color-danger-text)", fontSize: "0.8rem", margin: "0.5rem 0 0" }}>
                     {validationMsg}
                   </p>
                 )}
@@ -319,7 +319,7 @@ export default function ReportModal({
                   style={{
                     padding:         "0.7rem 1.75rem",
                     backgroundColor:
-                      status === "saving" || !reason ? "var(--color-border)" : "#DC2626",
+                      status === "saving" || !reason ? "var(--color-border)" : "var(--color-danger-fill)",
                     color:           "#fff",
                     border:          "none",
                     borderRadius:    "10px",
@@ -334,7 +334,7 @@ export default function ReportModal({
                 </button>
 
                 {status === "error" && (
-                  <span style={{ color: "#DC2626", fontWeight: 600, fontSize: "0.875rem" }}>
+                  <span style={{ color: "var(--color-danger-text)", fontWeight: 600, fontSize: "0.875rem" }}>
                     {t("error")}
                   </span>
                 )}

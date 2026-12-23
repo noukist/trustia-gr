@@ -44,9 +44,9 @@ const REVIEW_TYPE_STYLE: Record<
   string,
   { icon: string; bg: string; color: string }
 > = {
-  verified:   { icon: "✓", bg: "#D1FAE5", color: "#059669" },
-  invitation: { icon: "↗", bg: "#FEF3C7", color: "#D97706" },
-  user:       { icon: "★", bg: "#F3F4F6", color: "#6B7280" },
+  verified:   { icon: "✓", bg: "var(--color-success-bg)", color: "var(--color-success-text)" },
+  invitation: { icon: "↗", bg: "var(--color-warning-bg)", color: "var(--color-warning-text)" },
+  user:       { icon: "★", bg: "var(--color-neutral-bg)", color: "var(--color-neutral-text)" },
 };
 
 // ── Star renderer ─────────────────────────────────────────────
@@ -65,7 +65,7 @@ function Stars({
   return (
     <span
       style={{
-        color:         "var(--color-accent)",
+        color:         "var(--color-accent-text)",
         fontSize:       size,
         letterSpacing:  "-1px",
         lineHeight:     1,
@@ -113,7 +113,7 @@ export default async function ReviewsTab({ professionalId }: { professionalId: s
 
         <div
           style={{
-            backgroundColor: "#ffffff",
+            backgroundColor: "var(--color-bg-elevated)",
             border:          "1.5px solid var(--color-border)",
             borderRadius:    "14px",
             padding:         "1.5rem",
@@ -165,7 +165,7 @@ export default async function ReviewsTab({ professionalId }: { professionalId: s
       {/* ── Summary card ── */}
       <div
         style={{
-          backgroundColor: "#ffffff",
+          backgroundColor: "var(--color-bg-elevated)",
           border:          "1.5px solid var(--color-border)",
           borderRadius:    "14px",
           padding:         "1.25rem 1.5rem",
@@ -208,7 +208,7 @@ export default async function ReviewsTab({ professionalId }: { professionalId: s
         <div style={{ display: "flex", gap: "1.5rem", flexWrap: "wrap" }}>
           {countVerified > 0 && (
             <div style={{ textAlign: "center" }}>
-              <p style={{ fontSize: "1.5rem", fontWeight: 800, color: "#059669", margin: "0 0 0.2rem", lineHeight: 1 }}>
+              <p style={{ fontSize: "1.5rem", fontWeight: 800, color: "var(--color-success-text)", margin: "0 0 0.2rem", lineHeight: 1 }}>
                 {countVerified}
               </p>
               <p style={{ fontSize: "0.75rem", color: "var(--color-text-muted)", margin: 0 }}>
@@ -218,7 +218,7 @@ export default async function ReviewsTab({ professionalId }: { professionalId: s
           )}
           {countInvitation > 0 && (
             <div style={{ textAlign: "center" }}>
-              <p style={{ fontSize: "1.5rem", fontWeight: 800, color: "#D97706", margin: "0 0 0.2rem", lineHeight: 1 }}>
+              <p style={{ fontSize: "1.5rem", fontWeight: 800, color: "var(--color-warning-text)", margin: "0 0 0.2rem", lineHeight: 1 }}>
                 {countInvitation}
               </p>
               <p style={{ fontSize: "0.75rem", color: "var(--color-text-muted)", margin: 0 }}>
@@ -228,7 +228,7 @@ export default async function ReviewsTab({ professionalId }: { professionalId: s
           )}
           {countUser > 0 && (
             <div style={{ textAlign: "center" }}>
-              <p style={{ fontSize: "1.5rem", fontWeight: 800, color: "#6B7280", margin: "0 0 0.2rem", lineHeight: 1 }}>
+              <p style={{ fontSize: "1.5rem", fontWeight: 800, color: "var(--color-neutral-text)", margin: "0 0 0.2rem", lineHeight: 1 }}>
                 {countUser}
               </p>
               <p style={{ fontSize: "0.75rem", color: "var(--color-text-muted)", margin: 0 }}>
@@ -252,7 +252,7 @@ export default async function ReviewsTab({ professionalId }: { professionalId: s
             <p style={{ margin: "0 0 0.125rem", fontWeight: 700, color: "var(--color-text)" }}>
               {t("weightedScore")}
             </p>
-            <p style={{ margin: 0, fontSize: "1.1rem", fontWeight: 800, color: "var(--color-primary)" }}>
+            <p style={{ margin: 0, fontSize: "1.1rem", fontWeight: 800, color: "var(--color-primary-text)" }}>
               {weightedAvg.toFixed(1)}
             </p>
           </div>
@@ -272,7 +272,7 @@ export default async function ReviewsTab({ professionalId }: { professionalId: s
           <div
             key={review.id}
             style={{
-              backgroundColor: "#ffffff",
+              backgroundColor: "var(--color-bg-elevated)",
               border:          "1.5px solid var(--color-border)",
               borderRadius:    "14px",
               padding:         "1.25rem",

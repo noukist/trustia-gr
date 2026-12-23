@@ -98,14 +98,14 @@ export default async function PricingPage({ params }: Props) {
         .pr-head { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 2rem; align-items: center; padding-top: 2.5rem; padding-bottom: 2.5rem; }
         .pr-head h1 { margin: 0 0 0.75rem; font-size: clamp(1.75rem, 4.5vw, 2.75rem); font-weight: 800; letter-spacing: -0.025em; line-height: 1.15; color: var(--color-text); text-wrap: balance; }
         .pr-text { margin: 0; max-width: 60ch; line-height: 1.6; color: var(--color-text-muted); }
-        .pr-back { display: inline-block; margin-bottom: 1rem; padding: 0.375rem 0; font-size: 0.9375rem; font-weight: 600; color: var(--color-primary); text-decoration: none; }
+        .pr-back { display: inline-block; margin-bottom: 1rem; padding: 0.375rem 0; font-size: 0.9375rem; font-weight: 600; color: var(--color-primary-text); text-decoration: none; }
         .pr-tier { padding: 3rem 0; scroll-margin-top: 5rem; }
         .pr-tier:nth-of-type(odd) { background: var(--color-bg-light); }
         .pr-tier h2, .pr-policy h2 { margin: 0 0 0.25rem; font-size: clamp(1.375rem, 3vw, 1.75rem); font-weight: 800; letter-spacing: -0.02em; color: var(--color-text); }
         .pr-prices { display: flex; flex-wrap: wrap; gap: 0.375rem 1.5rem; margin: 0 0 1.5rem; padding: 0; list-style: none; color: var(--color-text-muted); }
         .pr-prices b { color: var(--color-text); font-variant-numeric: tabular-nums; }
         .pr-cats { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 0.75rem; margin: 0; padding: 0; list-style: none; }
-        .pr-cat { display: flex; flex-direction: column; align-items: center; gap: 0.5rem; height: 100%; padding: 1rem 0.625rem; border-radius: 14px; border: 1.5px solid var(--color-border); background: #fff; text-align: center; font-size: 0.875rem; font-weight: 600; line-height: 1.3; color: var(--color-text); text-decoration: none; }
+        .pr-cat { display: flex; flex-direction: column; align-items: center; gap: 0.5rem; height: 100%; padding: 1rem 0.625rem; border-radius: 14px; border: 1.5px solid var(--color-border); background: var(--color-bg-elevated); text-align: center; font-size: 0.875rem; font-weight: 600; line-height: 1.3; color: var(--color-text); text-decoration: none; }
         .pr-cat:hover, .pr-cat:focus-visible { border-color: var(--color-primary); }
         .pr-policy { padding: 3.5rem 0 4rem; }
         .pr-policy dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr)); gap: 1.75rem 2.5rem; margin: 1.5rem 0 2rem; }
@@ -115,7 +115,7 @@ export default async function PricingPage({ params }: Props) {
         .pr-policy dd { margin: 0.25rem 0 0; line-height: 1.6; color: var(--color-text-muted); }
         .pr-pay { max-width: 640px; }
         .pr-pay-text { margin-bottom: 1.25rem; }
-        .pr-go { display: inline-block; padding: 0.875rem 1.75rem; border-radius: 12px; background: var(--color-primary); color: #fff; font-weight: 700; text-decoration: none; }
+        .pr-go { display: inline-block; padding: 0.875rem 1.75rem; border-radius: 12px; background: var(--color-primary-fill); color: #fff; font-weight: 700; text-decoration: none; }
         @media (max-width: 760px) { .pr-head { grid-template-columns: minmax(0, 1fr); padding-top: 1.5rem; } .pr-head > :last-child { max-width: 240px !important; } .pr-cats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
       `}</style>
 

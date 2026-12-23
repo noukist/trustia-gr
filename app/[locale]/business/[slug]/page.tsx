@@ -140,7 +140,7 @@ export default async function BusinessPage({ params }: { params: PageParams }) {
         style={{
           width:           "100%",
           height:          "clamp(180px, 28vw, 320px)",
-          backgroundColor: "var(--color-primary)",
+          backgroundColor: "var(--color-primary-fill)",
           backgroundImage: bp.cover_url ? `url(${bp.cover_url})` : undefined,
           backgroundSize:  "cover",
           backgroundPosition: "center",
@@ -158,9 +158,9 @@ export default async function BusinessPage({ params }: { params: PageParams }) {
             alignItems:      "center",
             gap:             "0.375rem",
             padding:         "0.4rem 0.875rem",
-            backgroundColor: "rgba(255,255,255,0.9)",
+            backgroundColor: "color-mix(in srgb, var(--color-bg-elevated) 90%, transparent)",
             backdropFilter:  "blur(4px)",
-            border:          "1px solid rgba(255,255,255,0.6)",
+            border:          "1px solid var(--color-border)",
             borderRadius:    "8px",
             fontSize:        "0.8125rem",
             fontWeight:      600,
@@ -174,7 +174,7 @@ export default async function BusinessPage({ params }: { params: PageParams }) {
       </div>
 
       {/* ── Identity bar ── */}
-      <div style={{ backgroundColor: "#fff", borderBottom: "1px solid var(--color-border)" }}>
+      <div style={{ backgroundColor: "var(--color-bg-elevated)", borderBottom: "1px solid var(--color-border)" }}>
         <div
           style={{
             maxWidth:   "900px",
@@ -193,7 +193,7 @@ export default async function BusinessPage({ params }: { params: PageParams }) {
               width:           "88px",
               height:          "88px",
               borderRadius:    "16px",
-              border:          "3px solid #fff",
+              border:          "3px solid var(--color-bg)",
               backgroundColor: "var(--color-primary-bg)",
               backgroundImage: bp.logo_url ? `url(${bp.logo_url})` : undefined,
               backgroundSize:  "cover",
@@ -254,7 +254,7 @@ export default async function BusinessPage({ params }: { params: PageParams }) {
                 display:         "inline-flex",
                 alignItems:      "center",
                 padding:         "0.625rem 1.25rem",
-                backgroundColor: "var(--color-primary)",
+                backgroundColor: "var(--color-primary-fill)",
                 color:           "#fff",
                 borderRadius:    "10px",
                 fontWeight:      700,
@@ -279,7 +279,7 @@ export default async function BusinessPage({ params }: { params: PageParams }) {
             </h2>
             <div
               style={{
-                backgroundColor: "#fff",
+                backgroundColor: "var(--color-bg-elevated)",
                 border:          "1.5px solid var(--color-border)",
                 borderRadius:    "14px",
                 padding:         "1.25rem 1.5rem",
@@ -298,7 +298,7 @@ export default async function BusinessPage({ params }: { params: PageParams }) {
         {team.length > 0 && (
           <section>
             <h2 style={{ fontSize: "1.0625rem", fontWeight: 700, color: "var(--color-text)", margin: "0 0 0.875rem", display: "flex", alignItems: "center", gap: "0.5rem" }}>
-              <Users size={18} style={{ color: "var(--color-primary)" }} />
+              <Users size={18} style={{ color: "var(--color-primary-text)" }} />
               {t("team")}
             </h2>
             <div
@@ -314,7 +314,7 @@ export default async function BusinessPage({ params }: { params: PageParams }) {
                   <div
                     key={member.id}
                     style={{
-                      backgroundColor: "#fff",
+                      backgroundColor: "var(--color-bg-elevated)",
                       border:          "1.5px solid var(--color-border)",
                       borderRadius:    "14px",
                       padding:         "1.25rem 1rem",
@@ -337,7 +337,7 @@ export default async function BusinessPage({ params }: { params: PageParams }) {
                         justifyContent:  "center",
                         fontSize:        "1.125rem",
                         fontWeight:      700,
-                        color:           "var(--color-primary)",
+                        color:           "var(--color-primary-text)",
                       }}
                     >
                       {!member.photo_url && initials}
@@ -405,7 +405,7 @@ export default async function BusinessPage({ params }: { params: PageParams }) {
         {/* Footer CTA */}
         <div
           style={{
-            backgroundColor: "var(--color-primary)",
+            backgroundColor: "var(--color-primary-fill)",
             borderRadius:    "16px",
             padding:         "2rem",
             textAlign:       "center",
@@ -415,7 +415,7 @@ export default async function BusinessPage({ params }: { params: PageParams }) {
           <p style={{ fontSize: "1.0625rem", fontWeight: 700, margin: "0 0 0.5rem" }}>
             {t("ctaTitle", { name: bp.business_name })}
           </p>
-          <p style={{ fontSize: "0.9rem", opacity: 0.85, margin: "0 0 1.25rem" }}>
+          <p style={{ fontSize: "0.9rem", margin: "0 0 1.25rem" }}>
             {t("ctaSub")}
           </p>
           <Link
@@ -424,8 +424,8 @@ export default async function BusinessPage({ params }: { params: PageParams }) {
               display:         "inline-flex",
               alignItems:      "center",
               padding:         "0.7rem 2rem",
-              backgroundColor: "#fff",
-              color:           "var(--color-primary)",
+              backgroundColor: "var(--color-bg-elevated)",
+              color:           "var(--color-primary-text)",
               borderRadius:    "10px",
               fontWeight:      800,
               fontSize:        "0.9375rem",

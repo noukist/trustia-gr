@@ -94,7 +94,7 @@ export default function GraphicsPanel({ saved: initial, today, onSeason }: {
         <Button onClick={save} loading={busy} disabled={!changed}>Αποθήκευση γραφικών</Button>
       </div>
       {status && (
-        <p role="status" style={{ display: "flex", gap: "0.375rem", alignItems: "center", fontSize: "0.875rem", fontWeight: 600, margin: "0.75rem 0 0", color: status.ok ? "var(--color-text)" : "var(--color-danger)" }}>
+        <p role="status" style={{ display: "flex", gap: "0.375rem", alignItems: "center", fontSize: "0.875rem", fontWeight: 600, margin: "0.75rem 0 0", color: status.ok ? "var(--color-text)" : "var(--color-danger-text)" }}>
           {status.ok && <Check size={16} aria-hidden="true" />}
           {status.text}
         </p>

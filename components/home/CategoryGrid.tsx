@@ -43,7 +43,7 @@ export default async function CategoryGrid() {
           justify-content: center;
           gap: 0.625rem;
           padding: 1rem 0.75rem 1.25rem;
-          background: #ffffff;
+          background: var(--color-bg-elevated);
           border: 1.5px solid var(--color-border);
           border-radius: 14px;
           text-decoration: none;
@@ -89,7 +89,7 @@ export default async function CategoryGrid() {
           <Link
             href="/services"
             style={{
-              color: "var(--color-primary)",
+              color: "var(--color-primary-text)",
               fontWeight: 600,
               fontSize: "0.9rem",
               textDecoration: "none",
@@ -146,7 +146,7 @@ export default async function CategoryGrid() {
               padding: "0.625rem 1.5rem",
               border: "1.5px solid var(--color-primary)",
               borderRadius: "8px",
-              color: "var(--color-primary)",
+              color: "var(--color-primary-text)",
               fontWeight: 600,
               fontSize: "0.9rem",
               textDecoration: "none",

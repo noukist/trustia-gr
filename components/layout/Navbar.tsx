@@ -30,9 +30,11 @@ import { Menu, X, LogIn, LayoutDashboard, LogOut, ChevronDown, User as UserIcon,
 import type { User } from "@supabase/supabase-js";
 import Logo              from "@/components/ui/Logo";
 import Button            from "@/components/ui/Button";
+import ThemeSwitch, { ThemeButton } from "@/components/ui/ThemeSwitch";
 import NotificationBell  from "@/components/ui/NotificationBell";
 import { createClient } from "@/lib/supabase/client";
 import { signOut }      from "@/lib/auth/helpers";
+import { AVATAR_COLORS } from "@/lib/theme";
 
 // ---------------------------------------------------------------
 // Component
@@ -130,7 +132,7 @@ export default function Navbar() {
           position: "sticky",
           top: 0,
           zIndex: 50,
-          backgroundColor: "#ffffff",
+          backgroundColor: "var(--color-bg-elevated)",
           borderBottom: `1px solid ${scrolled ? "var(--color-border)" : "transparent"}`,
           boxShadow: scrolled ? "0 2px 16px rgba(0,0,0,0.07)" : "none",
           transition: "border-color 0.2s ease, box-shadow 0.2s ease",
@@ -172,6 +174,7 @@ export default function Navbar() {
             className="hidden md:flex"
             style={{ alignItems: "center", gap: "0.75rem", flexShrink: 0 }}
           >
+            <ThemeButton />
             <LanguageSwitcher />
             {/* NotificationBell self-hides when user is null */}
             <NotificationBell user={user} />
@@ -217,7 +220,7 @@ export default function Navbar() {
         style={{
           position: "fixed",
           inset: 0,
-          zIndex: 48,
+          zIndex: 58,
           backgroundColor: "rgba(0, 0, 0, 0.35)",
           opacity: drawerOpen ? 1 : 0,
           pointerEvents: drawerOpen ? "auto" : "none",
@@ -235,9 +238,9 @@ export default function Navbar() {
           top: 0,
           right: 0,
           bottom: 0,
-          zIndex: 49,
+          zIndex: 59, // above the header, which hid the first link when an announcement pushed it down
           width: "min(320px, 85vw)",
-          backgroundColor: "#ffffff",
+          backgroundColor: "var(--color-bg-elevated)",
           boxShadow: drawerOpen ? "-4px 0 32px rgba(0, 0, 0, 0.12)" : "none" /* closed, it still showed along the edge of the page */,
           display: "flex",
           flexDirection: "column",
@@ -309,6 +312,9 @@ export default function Navbar() {
           <div style={{ padding: "0.9rem 1.25rem", borderBottom: "1px solid var(--color-bg-light)" }}>
             <LanguageSwitcher />
           </div>
+          <div className="drawer-theme" style={{ padding: "0.5rem 0.625rem" }}>
+            <ThemeSwitch />
+          </div>
         </nav>
 
         {/* Drawer footer: auth-aware CTA */}
@@ -357,6 +363,7 @@ function LanguageSwitcher() {
     <div
       style={{
         display:         "flex",
+        width:           "fit-content",
         alignItems:      "center",
         border:          "1.5px solid var(--color-border)",
         borderRadius:    "999px",
@@ -378,7 +385,7 @@ function LanguageSwitcher() {
             fontFamily:      "inherit",
             fontSize:        "inherit",
             fontWeight:      "inherit",
-            backgroundColor: locale === loc ? "var(--color-primary)" : "transparent",
+            backgroundColor: locale === loc ? "var(--color-primary-fill)" : "transparent",
             color:           locale === loc ? "#fff" : "var(--color-text-muted)",
             transition:      "background-color 0.15s, color 0.15s",
           }}
@@ -442,7 +449,7 @@ function AvatarCircle({ user, size = 34 }: { user: User; size?: number }) {
     );
   }
 
-  const palette = ["var(--color-primary)", "var(--color-primary-dark)", "var(--color-accent)", "#27AE60", "#8B5CF6"];
+  const palette = AVATAR_COLORS;
   const idx     = (initials.charCodeAt(0) + (initials.charCodeAt(1) || 0)) % palette.length;
 
   return (
@@ -540,7 +547,7 @@ function UserMenu({ user, isPro, isAdmin, t }: { user: User; isPro: boolean; isA
             top:             "calc(100% + 8px)",
             right:           0,
             minWidth:        "220px",
-            backgroundColor: "#fff",
+            backgroundColor: "var(--color-bg-elevated)",
             border:          "1.5px solid var(--color-border)",
             borderRadius:    "14px",
             boxShadow:       "0 8px 32px rgba(0,0,0,0.12)",
@@ -628,12 +635,12 @@ function UserMenu({ user, isPro, isAdmin, t }: { user: User; isPro: boolean; isA
                 cursor:          "pointer",
                 fontSize:        "0.875rem",
                 fontFamily:      "inherit",
-                color:           "#E74C3C",
+                color:           "var(--color-danger-text)",
                 fontWeight:      500,
                 textAlign:       "left",
                 transition:      "background-color 0.12s",
               }}
-              onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = "#FEF2F2"; }}
+              onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = "var(--color-danger-bg)"; }}
               onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = "transparent"; }}
             >
               <LogOut size={15} />
@@ -678,7 +685,7 @@ function DropdownItem({
       onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = "var(--color-primary-bg)"; }}
       onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = "transparent"; }}
     >
-      <span style={{ color: "var(--color-primary)", display: "flex" }}>{icon}</span>
+      <span style={{ color: "var(--color-primary-text)", display: "flex" }}>{icon}</span>
       {label}
     </Link>
   );
@@ -761,7 +768,7 @@ function DrawerUserFooter({
           alignItems:      "center",
           gap:             "0.5rem",
           padding:         "0.75rem",
-          backgroundColor: "var(--color-primary)",
+          backgroundColor: "var(--color-primary-fill)",
           color:           "#fff",
           borderRadius:    "10px",
           fontWeight:      700,
@@ -791,7 +798,7 @@ function DrawerUserFooter({
           border:          "1.5px solid var(--color-border)",
         }}
       >
-        <CalendarDays size={15} style={{ color: "var(--color-primary)" }} />
+        <CalendarDays size={15} style={{ color: "var(--color-primary-text)" }} />
         {t("myBookings")}
       </Link>
 
@@ -814,7 +821,7 @@ function DrawerUserFooter({
             border:          "1.5px solid var(--color-border)",
           }}
         >
-          <Heart size={15} style={{ color: "#E74C3C" }} />
+          <Heart size={15} style={{ color: "var(--color-danger-text)" }} />
           {t("favorites")}
         </Link>
       )}
@@ -828,10 +835,10 @@ function DrawerUserFooter({
           justifyContent:  "center",
           gap:             "0.5rem",
           padding:         "0.625rem",
-          border:          "1.5px solid #FECACA",
+          border:          "1.5px solid var(--color-danger-border)",
           borderRadius:    "10px",
-          backgroundColor: "#FEF2F2",
-          color:           "#991B1B",
+          backgroundColor: "var(--color-danger-bg)",
+          color:           "var(--color-danger-text)",
           fontSize:        "0.875rem",
           fontWeight:      600,
           cursor:          "pointer",
@@ -865,7 +872,7 @@ function NavLink({
         transition: "color 0.15s ease",
       }}
       onMouseEnter={(e) => {
-        e.currentTarget.style.color = "var(--color-primary)";
+        e.currentTarget.style.color = "var(--color-primary-text)";
       }}
       onMouseLeave={(e) => {
         e.currentTarget.style.color = "var(--color-text-muted)";

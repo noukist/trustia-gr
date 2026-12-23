@@ -105,7 +105,7 @@ export default async function BookingsTab({
       <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
       <div
         style={{
-          backgroundColor: "#ffffff",
+          backgroundColor: "var(--color-bg-elevated)",
           border:          "1.5px solid var(--color-border)",
           borderRadius:    "14px",
           padding:         "1.5rem",
@@ -165,8 +165,8 @@ export default async function BookingsTab({
             style={{
               display:         "inline-flex",
               padding:         "0.25rem 0.75rem",
-              backgroundColor: "#FEF3C7",
-              color:           "#D97706",
+              backgroundColor: "var(--color-warning-bg)",
+              color:           "var(--color-warning-text)",
               borderRadius:    "99px",
               fontSize:        "0.8rem",
               fontWeight:      700,
@@ -197,9 +197,9 @@ export default async function BookingsTab({
           <div
             key={booking.id}
             style={{
-              backgroundColor: "#ffffff",
+              backgroundColor: "var(--color-bg-elevated)",
               border:          isPending
-                ? "1.5px solid #FCD34D"   // amber highlight for pending
+                ? "1.5px solid var(--color-warning-border)"   // amber highlight for pending
                 : "1.5px solid var(--color-border)",
               borderRadius:    "14px",
               padding:         "1.25rem",
@@ -270,7 +270,7 @@ export default async function BookingsTab({
                 {booking.customer_phone && (
                   <a
                     href={`tel:${booking.customer_phone}`}
-                    style={{ color: "var(--color-primary)", textDecoration: "none", fontWeight: 600 }}
+                    style={{ color: "var(--color-primary-text)", textDecoration: "none", fontWeight: 600 }}
                   >
                     <IconText icon={Phone}>{booking.customer_phone}</IconText>
                   </a>
@@ -278,7 +278,7 @@ export default async function BookingsTab({
                 {booking.customer_email && (
                   <a
                     href={`mailto:${booking.customer_email}`}
-                    style={{ color: "var(--color-primary)", textDecoration: "none" }}
+                    style={{ color: "var(--color-primary-text)", textDecoration: "none" }}
                   >
                     <IconText icon={Mail}>{booking.customer_email}</IconText>
                   </a>
@@ -382,7 +382,7 @@ export default async function BookingsTab({
               canSayDone={canSayHappened(booking.booking_date, booking.start_time)}
               answered={booking.professional_happened}
             />
-            <Link href={`/bookings/${booking.id}`} style={{ alignSelf: "flex-start", fontSize: "0.875rem", fontWeight: 700, color: "var(--color-primary-dark)" }}>
+            <Link href={`/bookings/${booking.id}`} style={{ alignSelf: "flex-start", fontSize: "0.875rem", fontWeight: 700, color: "var(--color-primary-text)" }}>
               {say("Δες το ραντεβού", "See the appointment")}
             </Link>
           </div>

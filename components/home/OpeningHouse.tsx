@@ -111,14 +111,14 @@ export default function OpeningHouse({ season }: { season: Season }) {
         .house-stage { position: sticky; top: 64px; height: calc(100vh - 64px); height: calc(100svh - 64px); overflow: hidden; }
         .house-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
         .house-caps { position: relative; max-width: 1200px; height: 100%; margin: 0 auto; }
-        .house-cap { background: #fff; color: var(--color-text); border-radius: 14px; padding: 1.5rem; }
+        .house-cap { background: var(--color-bg-elevated); color: var(--color-text); border-radius: 14px; padding: 1.5rem; }
         .house-stage .house-cap { position: absolute; left: 1.5rem; top: 50%; width: min(350px, calc(100% - 3rem)); transform: translateY(-50%);
           opacity: 0; visibility: hidden; transition: opacity 0.25s, visibility 0.25s; }
         .house-stage .house-cap[data-on] { opacity: 1; visibility: visible; }
         .house-cap h2, .house-cap h3 { font-size: clamp(1.5rem, 2.6vw, 2rem); font-weight: 800; letter-spacing: -0.025em; line-height: 1.2; margin: 0 0 0.375rem; }
         .house-cap p { margin: 0; line-height: 1.6; color: var(--color-text-muted); }
-        .house-cap a { display: inline-block; margin-top: 1rem; padding: 0.6875rem 1.25rem; border-radius: 10px; background: var(--color-primary); color: #fff; font-weight: 700; text-decoration: none; }
-        .house-skip { position: absolute; z-index: 1; right: 1rem; top: 1rem; padding: 0.5rem 0.875rem; border-radius: 999px; background: #fff; color: var(--color-text); font-size: 0.875rem; font-weight: 600; text-decoration: none; }
+        .house-cap a { display: inline-block; margin-top: 1rem; padding: 0.6875rem 1.25rem; border-radius: 10px; background: var(--color-primary-fill); color: #fff; font-weight: 700; text-decoration: none; }
+        .house-skip { position: absolute; z-index: 1; right: 1rem; top: 1rem; padding: 0.5rem 0.875rem; border-radius: 999px; background: var(--color-bg-elevated); color: var(--color-text); font-size: 0.875rem; font-weight: 600; text-decoration: none; }
         .house a:focus-visible { outline: 3px solid var(--color-accent); outline-offset: 2px; }
         .house-plain { height: auto; padding: 4.5rem 1.5rem; }
         .house-list { max-width: 1200px; margin: 0 auto; display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); }

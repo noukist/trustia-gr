@@ -103,7 +103,7 @@ export default function ShareButton({ proName, categoryEl }: ShareButtonProps) {
           padding:         "0.45rem 0.875rem",
           border:          "1.5px solid var(--color-border)",
           borderRadius:    "8px",
-          backgroundColor: "#fff",
+          backgroundColor: "var(--color-bg-elevated)",
           cursor:          "pointer",
           fontSize:        "0.875rem",
           fontWeight:      500,
@@ -124,7 +124,7 @@ export default function ShareButton({ proName, categoryEl }: ShareButtonProps) {
             top:             "calc(100% + 6px)",
             right:           0,
             minWidth:        "200px",
-            backgroundColor: "#fff",
+            backgroundColor: "var(--color-bg-elevated)",
             border:          "1.5px solid var(--color-border)",
             borderRadius:    "10px",
             boxShadow:       "0 8px 24px rgba(0,0,0,0.12)",
@@ -140,7 +140,7 @@ export default function ShareButton({ proName, categoryEl }: ShareButtonProps) {
             style={itemStyle}
           >
             {copied ? (
-              <Check size={15} style={{ color: "#27AE60" }} />
+              <Check size={15} style={{ color: "var(--color-success-text)" }} />
             ) : (
               <Copy size={15} />
             )}

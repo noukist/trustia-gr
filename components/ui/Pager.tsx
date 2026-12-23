@@ -18,8 +18,8 @@ export function currentPage(raw: string, pages: number): number {
 
 const LINK: CSSProperties = {
   display: "inline-flex", alignItems: "center", gap: "0.25rem", minHeight: "44px", padding: "0 1rem",
-  border: "1.5px solid var(--color-primary)", borderRadius: "10px", backgroundColor: "#fff",
-  color: "var(--color-primary-dark)", fontSize: "0.9375rem", fontWeight: 600, textDecoration: "none",
+  border: "1.5px solid var(--color-primary)", borderRadius: "10px", backgroundColor: "var(--color-bg-elevated)",
+  color: "var(--color-primary-text)", fontSize: "0.9375rem", fontWeight: 600, textDecoration: "none",
 };
 
 export default function Pager({ page, pages, href, labels }: {

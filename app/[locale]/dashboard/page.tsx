@@ -175,7 +175,7 @@ function Card({
   return (
     <div
       style={{
-        backgroundColor: "#fff",
+        backgroundColor: "var(--color-bg-elevated)",
         border:          "1.5px solid var(--color-border)",
         borderRadius:    "14px",
         padding:         "1.5rem",
@@ -219,7 +219,7 @@ function StatCard({
   return (
     <div
       style={{
-        backgroundColor: "#fff",
+        backgroundColor: "var(--color-bg-elevated)",
         border:          "1.5px solid var(--color-border)",
         borderRadius:    "12px",
         padding:         "1.25rem",
@@ -228,7 +228,7 @@ function StatCard({
         gap:             "0.5rem",
       }}
     >
-      <Icon size={20} style={{ color: "var(--color-primary)" }} />
+      <Icon size={20} style={{ color: "var(--color-primary-text)" }} />
       <p style={{ fontSize: "1.75rem", fontWeight: 800, color: "var(--color-text)", margin: 0, lineHeight: 1 }}>
         {value}
       </p>
@@ -236,7 +236,7 @@ function StatCard({
         {label}
       </p>
       {sub && (
-        <p style={{ fontSize: "0.75rem", color: "var(--color-text-muted)", margin: 0, opacity: 0.7 }}>
+        <p style={{ fontSize: "0.75rem", color: "var(--color-text-muted)", margin: 0 }}>
           {sub}
         </p>
       )}
@@ -247,7 +247,7 @@ function StatCard({
 // ── Progress bar ──────────────────────────────────────────────
 function ProgressBar({
   value,
-  color = "var(--color-primary)",
+  color = "var(--color-primary-text)",
   height = 8,
 }: {
   value:   number;
@@ -306,7 +306,7 @@ function OverviewTab({
       {showWelcome && (
         <div
           style={{
-            background:   "linear-gradient(135deg, var(--color-primary) 0%, var(--color-primary-dark) 100%)",
+            background:   "linear-gradient(135deg, var(--color-primary-fill) 0%, var(--color-primary-dark) 100%)",
             borderRadius: "14px",
             padding:      "1.5rem",
             color:        "#fff",
@@ -343,8 +343,8 @@ function OverviewTab({
       {sub && daysLeft !== null && daysLeft <= 14 && (
         <div
           style={{
-            backgroundColor: "rgba(217,119,6,0.08)",
-            border:          "1.5px solid rgba(217,119,6,0.3)",
+            backgroundColor: "var(--color-warning-bg)",
+            border:          "1.5px solid var(--color-warning-border)",
             borderRadius:    "12px",
             padding:         "1rem 1.25rem",
             display:         "flex",
@@ -352,9 +352,9 @@ function OverviewTab({
             gap:             "0.75rem",
           }}
         >
-          <AlertCircle size={20} style={{ color: "#D97706", flexShrink: 0, marginTop: "2px" }} />
+          <AlertCircle size={20} style={{ color: "var(--color-warning-text)", flexShrink: 0, marginTop: "2px" }} />
           <div>
-            <p style={{ fontWeight: 700, color: "#92400E", margin: "0 0 0.25rem", fontSize: "0.9rem" }}>
+            <p style={{ fontWeight: 700, color: "var(--color-warning-text)", margin: "0 0 0.25rem", fontSize: "0.9rem" }}>
               {daysLeft === 0
                 ? say("Η περίοδός σου έληξε.", "Your period has ended.")
                 : sub.payment_status === "verified"
@@ -363,9 +363,9 @@ function OverviewTab({
                     ? t("overview.trialExpiryTomorrow")
                     : t("overview.trialExpiryDays", { days: daysLeft })}
             </p>
-            <p style={{ color: "#92400E", margin: 0, fontSize: "0.8125rem", opacity: 0.85 }}>
+            <p style={{ color: "var(--color-warning-text)", margin: 0, fontSize: "0.8125rem", opacity: 0.85 }}>
               {t("overview.trialPaymentCta")}{" "}
-              <Link href="/dashboard?tab=subscription" style={{ fontWeight: 700, color: "#92400E" }}>
+              <Link href="/dashboard?tab=subscription" style={{ fontWeight: 700, color: "var(--color-warning-text)" }}>
                 {t("overview.trialPaymentLink")}
               </Link>
             </p>
@@ -421,8 +421,8 @@ function OverviewTab({
                 display:         "flex",
                 alignItems:      "center",
                 gap:             "0.25rem",
-                backgroundColor: "rgba(39,174,96,0.1)",
-                color:           "#27AE60",
+                backgroundColor: "var(--color-success-bg)",
+                color:           "var(--color-success-text)",
                 borderRadius:    "6px",
                 padding:         "0.2rem 0.6rem",
                 fontSize:        "0.8rem",
@@ -435,8 +435,8 @@ function OverviewTab({
           ) : (
             <span
               style={{
-                backgroundColor: pro.profile_complete ? "rgba(39,174,96,0.1)" : "rgba(217,119,6,0.1)",
-                color:           pro.profile_complete ? "#27AE60" : "#D97706",
+                backgroundColor: pro.profile_complete ? "var(--color-success-bg)" : "var(--color-warning-bg)",
+                color:           pro.profile_complete ? "var(--color-success-text)" : "var(--color-warning-text)",
                 borderRadius:    "6px",
                 padding:         "0.2rem 0.6rem",
                 fontSize:        "0.8rem",
@@ -450,7 +450,7 @@ function OverviewTab({
 
         <ProgressBar
           value={completion.percent}
-          color={completion.percent === 100 ? "#27AE60" : "var(--color-primary)"}
+          color={completion.percent === 100 ? "var(--color-success-text)" : "var(--color-primary-text)"}
           height={10}
         />
 
@@ -507,7 +507,7 @@ function OverviewTab({
               alignItems:      "center",
               gap:             "0.5rem",
               padding:         "0.625rem 1.25rem",
-              backgroundColor: "var(--color-primary)",
+              backgroundColor: "var(--color-primary-fill)",
               color:           "#fff",
               borderRadius:    "10px",
               fontWeight:      600,
@@ -575,10 +575,10 @@ function SubscriptionTab({
     annual:  t("plans.annual"),
   };
   const PAYMENT_STATUS_LABEL: Record<string, { label: string; color: string }> = {
-    pending:  { label: t("subscription.paymentPending"),  color: "#D97706" },
-    verified: { label: t("subscription.paymentVerified"), color: "#27AE60" },
-    failed:   { label: t("subscription.paymentFailed"),   color: "#E74C3C" },
-    refunded: { label: t("subscription.paymentRefunded"), color: "#6B7280" },
+    pending:  { label: t("subscription.paymentPending"),  color: "var(--color-warning-text)" },
+    verified: { label: t("subscription.paymentVerified"), color: "var(--color-success-text)" },
+    failed:   { label: t("subscription.paymentFailed"),   color: "var(--color-danger-text)" },
+    refunded: { label: t("subscription.paymentRefunded"), color: "var(--color-neutral-text)" },
   };
 
   if (!sub) {
@@ -672,7 +672,7 @@ function SubscriptionTab({
             <p style={{ fontSize: "0.75rem", color: "var(--color-text-muted)", margin: "0 0 0.25rem", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.05em" }}>
               {t("subscription.pricePerMonth")}
             </p>
-            <p style={{ fontWeight: 800, color: "var(--color-primary)", margin: 0, fontSize: "1.25rem" }}>
+            <p style={{ fontWeight: 800, color: "var(--color-primary-text)", margin: 0, fontSize: "1.25rem" }}>
               €{sub.monthly_price.toFixed(2)}
               {sub.is_founding && (
                 <span
@@ -711,9 +711,9 @@ function SubscriptionTab({
               display:         "inline-flex",
               alignItems:      "center",
               gap:             "0.3rem",
-              backgroundColor: `${statusMeta.color}18`,
+              backgroundColor: `color-mix(in srgb, ${statusMeta.color} 10%, transparent)`,
               color:           statusMeta.color,
-              border:          `1px solid ${statusMeta.color}44`,
+              border:          `1px solid color-mix(in srgb, ${statusMeta.color} 30%, transparent)`,
               borderRadius:    "6px",
               padding:         "0.25rem 0.75rem",
               fontSize:        "0.8125rem",
@@ -740,7 +740,7 @@ function SubscriptionTab({
                 alignItems:      "center",
                 gap:             "0.3rem",
                 backgroundColor: "color-mix(in srgb, var(--color-accent) 10%, transparent)",
-                color:           "var(--color-accent)",
+                color:           "var(--color-accent-text)",
                 border:          "1px solid color-mix(in srgb, var(--color-accent) 30%, transparent)",
                 borderRadius:    "6px",
                 padding:         "0.25rem 0.75rem",
@@ -762,12 +762,12 @@ function SubscriptionTab({
 
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: "0.625rem", flexWrap: "wrap", gap: "0.5rem" }}>
           <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-            <Clock size={16} style={{ color: isExpired ? "#E74C3C" : "var(--color-primary)" }} />
+            <Clock size={16} style={{ color: isExpired ? "var(--color-danger-text)" : "var(--color-primary-text)" }} />
             <span
               style={{
                 fontWeight: 700,
                 fontSize:   "1.25rem",
-                color:      isExpired ? "#E74C3C" : "var(--color-text)",
+                color:      isExpired ? "var(--color-danger-text)" : "var(--color-text)",
               }}
             >
               {isExpired
@@ -784,7 +784,7 @@ function SubscriptionTab({
 
         <ProgressBar
           value={progress}
-          color={isExpired ? "#E74C3C" : daysLeft <= 14 ? "#D97706" : "var(--color-primary)"}
+          color={isExpired ? "var(--color-danger-text)" : daysLeft <= 14 ? "var(--color-warning-text)" : "var(--color-primary-text)"}
           height={12}
         />
 
@@ -829,14 +829,14 @@ function SubscriptionTab({
           }}
         >
           <div>
-            <p style={{ fontSize: "0.7rem", color: "var(--color-primary)", margin: "0 0 0.25rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em" }}>
+            <p style={{ fontSize: "0.7rem", color: "var(--color-primary-text)", margin: "0 0 0.25rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em" }}>
               {t("subscription.referenceCode")}
             </p>
             <p
               style={{
                 fontWeight:    800,
                 fontSize:      "clamp(1.1rem, 4vw, 1.5rem)",
-                color:         "var(--color-primary-dark)",
+                color:         "var(--color-primary-text)",
                 letterSpacing: "0.06em",
                 margin:        0,
                 fontVariantNumeric: "tabular-nums",
@@ -981,7 +981,7 @@ function SubscriptionTab({
               }}
             >
               <div style={{ display: "flex", alignItems: "center", gap: "0.625rem", marginBottom: "0.875rem" }}>
-                <Building2 size={20} style={{ color: "var(--color-primary)" }} />
+                <Building2 size={20} style={{ color: "var(--color-primary-text)" }} />
                 <p style={{ fontWeight: 700, color: "var(--color-text)", margin: 0, fontSize: "0.9375rem" }}>
                   {t("subscription.bankTransferTitle")}
                 </p>
@@ -1012,7 +1012,7 @@ function SubscriptionTab({
                       style={{
                         fontSize:   "0.875rem",
                         fontWeight: highlight ? 700 : 500,
-                        color:      highlight ? "var(--color-primary)" : "var(--color-text)",
+                        color:      highlight ? "var(--color-primary-text)" : "var(--color-text)",
                         textAlign:  "right",
                         fontFamily: highlight ? "monospace" : "inherit",
                       }}

@@ -95,7 +95,7 @@ function Stars({ rating }: { rating: number }) {
   const empty = 5 - full - half;
   return (
     <span
-      style={{ color: "var(--color-accent)", fontSize: "0.875rem", letterSpacing: "-1px" }}
+      style={{ color: "var(--color-accent-text)", fontSize: "0.875rem", letterSpacing: "-1px" }}
       aria-label={`Βαθμολογία ${rating} από 5`}
     >
       {"★".repeat(full)}
@@ -114,9 +114,9 @@ function ProfessionalCard({ pro }: { pro: DbProfessional }) {
   const href    = pro.slug ? `/professional/${pro.slug}` : "#";
 
   const MODE_META: Record<string, { color: string; label: string }> = {
-    contact: { color: "#6B7280",              label: en ? "Phone"          : "Τηλέφωνο" },
-    date:    { color: "var(--color-primary)", label: en ? "Appointment"    : "Ραντεβού" },
-    full:    { color: "#1E8449",              label: en ? "Online booking" : "Online κράτηση" },
+    contact: { color: "var(--color-neutral-text)",              label: en ? "Phone"          : "Τηλέφωνο" },
+    date:    { color: "var(--color-primary-text)", label: en ? "Appointment"    : "Ραντεβού" },
+    full:    { color: "var(--color-success-text)",              label: en ? "Online booking" : "Online κράτηση" },
   };
   const modeMeta = MODE_META[pro.booking_mode] ?? MODE_META.contact;
 
@@ -126,7 +126,7 @@ function ProfessionalCard({ pro }: { pro: DbProfessional }) {
       style={{
         display:         "flex",
         flexDirection:   "column",
-        backgroundColor: "#fff",
+        backgroundColor: "var(--color-bg-elevated)",
         border:          "1.5px solid var(--color-border)",
         borderRadius:    "14px",
         overflow:        "hidden",
@@ -136,7 +136,7 @@ function ProfessionalCard({ pro }: { pro: DbProfessional }) {
       }}
     >
       {/* Top accent strip */}
-      <div style={{ height: "4px", backgroundColor: "var(--color-primary)" }} />
+      <div style={{ height: "4px", backgroundColor: "var(--color-primary-fill)" }} />
 
       <div style={{ padding: "1.125rem" }}>
         {/* Avatar + name row */}
@@ -157,7 +157,7 @@ function ProfessionalCard({ pro }: { pro: DbProfessional }) {
                 border: "2px solid var(--color-border)",
               }}
             >
-              <UserCircle2 size={32} style={{ color: "var(--color-primary)" }} />
+              <UserCircle2 size={32} style={{ color: "var(--color-primary-text)" }} />
             </div>
           )}
 
@@ -421,17 +421,17 @@ export default async function SeoLandingPage({ params }: { params: PageParams })
             flexWrap:     "wrap",
           }}
         >
-          <Link href="/" style={{ color: "var(--color-primary)", textDecoration: "none" }}>
+          <Link href="/" style={{ color: "var(--color-primary-text)", textDecoration: "none" }}>
             {isEn ? "Home" : "Αρχική"}
           </Link>
           <span>›</span>
-          <Link href="/services" style={{ color: "var(--color-primary)", textDecoration: "none" }}>
+          <Link href="/services" style={{ color: "var(--color-primary-text)", textDecoration: "none" }}>
             {isEn ? "Services" : "Υπηρεσίες"}
           </Link>
           <span>›</span>
           <Link
             href={`/services?category=${categoryId}`}
-            style={{ color: "var(--color-primary)", textDecoration: "none" }}
+            style={{ color: "var(--color-primary-text)", textDecoration: "none" }}
           >
             {catName}
           </Link>
@@ -450,7 +450,7 @@ export default async function SeoLandingPage({ params }: { params: PageParams })
                 alignItems:      "center",
                 gap:             "0.375rem",
                 backgroundColor: "var(--color-primary-bg)",
-                color:           "var(--color-primary-dark)",
+                color:           "var(--color-primary-text)",
                 border:          "1px solid var(--color-primary)",
                 borderRadius:    "999px",
                 padding:         "0.2rem 0.875rem",
@@ -474,7 +474,7 @@ export default async function SeoLandingPage({ params }: { params: PageParams })
           >
             {catName}
             {" "}
-            <span style={{ color: "var(--color-primary)" }}>
+            <span style={{ color: "var(--color-primary-text)" }}>
               {isEn ? "in" : "–"} {areaName}
             </span>
           </h1>
@@ -637,7 +637,7 @@ export default async function SeoLandingPage({ params }: { params: PageParams })
           {/* Pro recruitment CTA */}
           <div
             style={{
-              background:   "linear-gradient(135deg, var(--color-primary) 0%, var(--color-primary-dark) 100%)",
+              background:   "linear-gradient(135deg, var(--color-primary-fill) 0%, var(--color-primary-dark) 100%)",
               borderRadius: "14px",
               padding:      "1.5rem",
               color:        "#fff",
@@ -658,7 +658,6 @@ export default async function SeoLandingPage({ params }: { params: PageParams })
             <p
               style={{
                 fontSize:     "0.875rem",
-                opacity:      0.9,
                 lineHeight:   1.6,
                 marginBottom: "1.25rem",
               }}
@@ -674,8 +673,8 @@ export default async function SeoLandingPage({ params }: { params: PageParams })
                   display:         "inline-flex",
                   alignItems:      "center",
                   gap:             "0.375rem",
-                  backgroundColor: "#fff",
-                  color:           "var(--color-primary-dark)",
+                  backgroundColor: "var(--color-bg-elevated)",
+                  color:           "var(--color-primary-text)",
                   borderRadius:    "8px",
                   padding:         "0.625rem 1.25rem",
                   fontWeight:      700,

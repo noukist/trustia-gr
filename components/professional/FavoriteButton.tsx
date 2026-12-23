@@ -63,14 +63,14 @@ export default function FavoriteButton({
           height:         "36px",
           borderRadius:   "8px",
           border:         "1.5px solid var(--color-border)",
-          background:     "#fff",
+          background:     "var(--color-bg-elevated)",
           color:          "var(--color-text-muted)",
           textDecoration: "none",
           transition:     "border-color 0.15s, color 0.15s",
         }}
         onMouseEnter={(e) => {
-          e.currentTarget.style.borderColor = "#E74C3C";
-          e.currentTarget.style.color       = "#E74C3C";
+          e.currentTarget.style.borderColor = "var(--color-danger-text)";
+          e.currentTarget.style.color       = "var(--color-danger-text)";
         }}
         onMouseLeave={(e) => {
           e.currentTarget.style.borderColor = "var(--color-border)";
@@ -135,9 +135,9 @@ export default function FavoriteButton({
         width:           "36px",
         height:          "36px",
         borderRadius:    "8px",
-        border:          `1.5px solid ${favorited ? "#E74C3C" : "var(--color-border)"}`,
-        background:      favorited ? "#FFF1F0" : "#fff",
-        color:           favorited ? "#E74C3C" : "var(--color-text-muted)",
+        border:          `1.5px solid ${favorited ? "var(--color-danger-text)" : "var(--color-border)"}`,
+        background:      favorited ? "var(--color-danger-bg)" : "var(--color-bg-elevated)",
+        color:           favorited ? "var(--color-danger-text)" : "var(--color-text-muted)",
         cursor:          loading ? "default" : "pointer",
         transition:      "border-color 0.15s, background-color 0.15s, color 0.15s, transform 0.1s",
         transform:       shake ? "translateX(-3px)" : "translateX(0)",
@@ -145,16 +145,16 @@ export default function FavoriteButton({
       }}
       onMouseEnter={(e) => {
         if (!loading) {
-          e.currentTarget.style.borderColor       = "#E74C3C";
-          e.currentTarget.style.color             = "#E74C3C";
-          e.currentTarget.style.backgroundColor   = "#FFF1F0";
+          e.currentTarget.style.borderColor       = "var(--color-danger-text)";
+          e.currentTarget.style.color             = "var(--color-danger-text)";
+          e.currentTarget.style.backgroundColor   = "var(--color-danger-bg)";
         }
       }}
       onMouseLeave={(e) => {
         if (!loading) {
-          e.currentTarget.style.borderColor       = favorited ? "#E74C3C" : "var(--color-border)";
-          e.currentTarget.style.color             = favorited ? "#E74C3C" : "var(--color-text-muted)";
-          e.currentTarget.style.backgroundColor   = favorited ? "#FFF1F0" : "#fff";
+          e.currentTarget.style.borderColor       = favorited ? "var(--color-danger-text)" : "var(--color-border)";
+          e.currentTarget.style.color             = favorited ? "var(--color-danger-text)" : "var(--color-text-muted)";
+          e.currentTarget.style.backgroundColor   = favorited ? "var(--color-danger-bg)" : "var(--color-bg-elevated)";
         }
       }}
     >

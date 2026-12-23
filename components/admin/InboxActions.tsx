@@ -94,10 +94,10 @@ export default function InboxActions({ message, mine }: { message: InboxMessage;
           {mode === "out" ? "Φεύγει από το δικό σου email, και ο πελάτης βλέπει τη διεύθυνσή σου." : "Τη βλέπει μόνο το προσωπικό, ποτέ ο πελάτης."}
         </p>
         <Button type="submit" loading={busy}>{mode === "out" ? "Αποθήκευση και άνοιγμα στο email μου" : "Αποθήκευση σημείωσης"}</Button>
-        {error && <p role="alert" style={{ marginTop: "0.75rem", fontSize: "0.875rem", fontWeight: 600, color: "var(--color-danger)" }}>{error}</p>}
+        {error && <p role="alert" style={{ marginTop: "0.75rem", fontSize: "0.875rem", fontWeight: 600, color: "var(--color-danger-text)" }}>{error}</p>}
         {done && (
           <p role="status" style={{ marginTop: "0.75rem", fontSize: "0.875rem", lineHeight: 1.5 }}>
-            {done.text} {done.link && <a href={done.link} style={{ color: "var(--color-primary)", fontWeight: 600 }}>Δεν άνοιξε; Πάτα εδώ.</a>}
+            {done.text} {done.link && <a href={done.link} style={{ color: "var(--color-primary-text)", fontWeight: 600 }}>Δεν άνοιξε; Πάτα εδώ.</a>}
           </p>
         )}
       </form>

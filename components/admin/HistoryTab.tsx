@@ -76,9 +76,9 @@ export default function HistoryTab({ rows, area, page, categoryNames }: { rows: 
     <div>
       <style>{`
         .history-areas { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0 0 1.25rem; }
-        .history-areas a { padding: 0.375rem 0.875rem; border: 1.5px solid var(--color-border); border-radius: 99px; background: #fff; color: var(--color-text); font-size: 0.8125rem; font-weight: 600; text-decoration: none; }
-        .history-areas a[aria-current] { background: var(--color-primary); border-color: var(--color-primary); color: #fff; }
-        .history-list { margin: 0; padding: 0; list-style: none; background: #fff; border: 1px solid var(--color-border); border-radius: 12px; }
+        .history-areas a { padding: 0.375rem 0.875rem; border: 1.5px solid var(--color-border); border-radius: 99px; background: var(--color-bg-elevated); color: var(--color-text); font-size: 0.8125rem; font-weight: 600; text-decoration: none; }
+        .history-areas a[aria-current] { background: var(--color-primary-fill); border-color: var(--color-primary); color: #fff; }
+        .history-list { margin: 0; padding: 0; list-style: none; background: var(--color-bg-elevated); border: 1px solid var(--color-border); border-radius: 12px; }
         .history-list li { padding: 0.875rem 1.25rem; font-size: 0.875rem; line-height: 1.5; overflow-wrap: anywhere; }
         .history-list li + li { border-top: 1px solid var(--color-border); }
         .history-list p { margin: 0; }
@@ -93,7 +93,7 @@ export default function HistoryTab({ rows, area, page, categoryNames }: { rows: 
       </nav>
 
       {rows.length === 0 ? (
-        <p style={{ margin: 0, padding: "2.5rem 1.25rem", textAlign: "center", background: "#fff", border: "1px solid var(--color-border)", borderRadius: "12px", color: "var(--color-text-muted)" }}>
+        <p style={{ margin: 0, padding: "2.5rem 1.25rem", textAlign: "center", background: "var(--color-bg-elevated)", border: "1px solid var(--color-border)", borderRadius: "12px", color: "var(--color-text-muted)" }}>
           Δεν υπάρχει καμία αλλαγή ακόμα.
         </p>
       ) : (

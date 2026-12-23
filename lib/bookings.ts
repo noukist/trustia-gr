@@ -17,13 +17,13 @@ export type BookingAction = "accept" | "decline" | "cancel" | "happened" | "not_
 
 /** Badge colours: always dark text on a light tint of the same colour */
 export const STATUS_STYLE: Record<string, { bg: string; color: string }> = {
-  pending:   { bg: "#FEF3C7", color: "#92400E" },
-  confirmed: { bg: "#D1FAE5", color: "#065F46" },
-  completed: { bg: "var(--color-primary-bg)", color: "var(--color-primary-dark)" },
-  declined:  { bg: "#FEE2E2", color: "#B91C1C" },
-  cancelled: { bg: "#F3F4F6", color: "#4B5563" },
-  no_show:   { bg: "#FFF7ED", color: "#9A3412" },
-  expired:   { bg: "#F3F4F6", color: "#4B5563" },
+  pending:   { bg: "var(--color-warning-bg)", color: "var(--color-warning-text)" },
+  confirmed: { bg: "var(--color-success-bg)", color: "var(--color-success-text)" },
+  completed: { bg: "var(--color-primary-bg)", color: "var(--color-primary-text)" },
+  declined:  { bg: "var(--color-danger-bg)", color: "var(--color-danger-text)" },
+  cancelled: { bg: "var(--color-neutral-bg)", color: "var(--color-neutral-text)" },
+  no_show:   { bg: "var(--color-warning-bg)", color: "var(--color-warning-text)" },
+  expired:   { bg: "var(--color-neutral-bg)", color: "var(--color-neutral-text)" },
 };
 
 export function statusLabel(status: string, say: Say): string {

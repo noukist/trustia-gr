@@ -46,7 +46,7 @@ export default async function NotFound() {
         style={{
           fontSize:    "clamp(5rem, 20vw, 10rem)",
           fontWeight:  900,
-          color:       "var(--color-primary)",
+          color:       "var(--color-primary-text)",
           margin:      0,
           lineHeight:  1,
           opacity:     0.15,
@@ -98,7 +98,7 @@ export default async function NotFound() {
           display:         "inline-flex",
           alignItems:      "center",
           padding:         "0.75rem 2rem",
-          backgroundColor: "var(--color-primary)",
+          backgroundColor: "var(--color-primary-fill)",
           color:           "#fff",
           borderRadius:    "10px",
           fontWeight:      700,

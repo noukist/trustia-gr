@@ -39,7 +39,7 @@ export default function Logo({
   onClick,
   className,
 }: LogoProps) {
-  const letters = onDark ? "#ffffff" : "var(--color-deep)";
+  const letters = onDark ? "#ffffff" : "var(--color-heading)";
   const brand   = onDark ? "var(--color-primary-light)" : "var(--color-primary)";
 
   const drawing = (

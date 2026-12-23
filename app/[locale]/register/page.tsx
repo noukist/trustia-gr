@@ -209,7 +209,7 @@ export default function RegisterPage() {
     fontSize: "0.9375rem",
     color: "var(--color-text)",
     outline: "none",
-    backgroundColor: "#fff",
+    backgroundColor: "var(--color-bg-elevated)",
     boxSizing: "border-box",
     transition: "border-color 0.15s",
   };
@@ -235,7 +235,7 @@ export default function RegisterPage() {
           style={{
             width: "100%",
             maxWidth: "420px",
-            backgroundColor: "#ffffff",
+            backgroundColor: "var(--color-bg-elevated)",
             borderRadius: "20px",
             boxShadow: "0 4px 32px rgba(0,0,0,0.09)",
             padding: "2.5rem 2rem",
@@ -256,7 +256,7 @@ export default function RegisterPage() {
               margin: "0 auto 1.25rem",
             }}
           >
-            <Check size={28} style={{ color: "var(--color-primary)" }} strokeWidth={2.5} />
+            <Check size={28} style={{ color: "var(--color-primary-text)" }} strokeWidth={2.5} />
           </div>
 
           <h2
@@ -280,7 +280,7 @@ export default function RegisterPage() {
             {t("successNotArrived")}{" "}
             <button
               onClick={() => { setSuccess(null); setError(null); }}
-              style={{ background: "none", border: "none", cursor: "pointer", color: "var(--color-primary)", fontWeight: 600, padding: 0, fontSize: "inherit" }}
+              style={{ background: "none", border: "none", cursor: "pointer", color: "var(--color-primary-text)", fontWeight: 600, padding: 0, fontSize: "inherit" }}
             >
               {t("successTryAgain")}
             </button>
@@ -297,7 +297,7 @@ export default function RegisterPage() {
               padding: "0.625rem 1.5rem",
               border: "1.5px solid var(--color-primary)",
               borderRadius: "8px",
-              color: "var(--color-primary)",
+              color: "var(--color-primary-text)",
               fontWeight: 600,
               fontSize: "0.9rem",
               textDecoration: "none",
@@ -315,7 +315,7 @@ export default function RegisterPage() {
     <>
       <style>{`
         .auth-input:focus { border-color: var(--color-primary) !important; }
-        .auth-social-btn:hover { background-color: #f5f5f5; }
+        .auth-social-btn:hover { background-color: var(--color-neutral-bg); }
         .auth-checkbox-label:hover { color: var(--color-text); }
         @keyframes spin { to { transform: rotate(360deg); } }
         .spin { animation: spin 0.9s linear infinite; }
@@ -340,7 +340,7 @@ export default function RegisterPage() {
           style={{
             width: "100%",
             maxWidth: "440px",
-            backgroundColor: "#ffffff",
+            backgroundColor: "var(--color-bg-elevated)",
             borderRadius: "20px",
             boxShadow: "0 4px 32px rgba(0,0,0,0.09)",
             padding: "2.5rem 2rem",
@@ -367,13 +367,13 @@ export default function RegisterPage() {
                 display: "flex",
                 alignItems: "flex-start",
                 gap: "0.5rem",
-                backgroundColor: "#FEF2F2",
-                border: "1px solid #FECACA",
+                backgroundColor: "var(--color-danger-bg)",
+                border: "1px solid var(--color-danger-border)",
                 borderRadius: "10px",
                 padding: "0.75rem 1rem",
                 marginBottom: "1.25rem",
                 fontSize: "0.875rem",
-                color: "#B91C1C",
+                color: "var(--color-danger-text)",
               }}
             >
               <AlertCircle size={16} style={{ flexShrink: 0, marginTop: "1px" }} />
@@ -393,7 +393,7 @@ export default function RegisterPage() {
               justifyContent: "center",
               gap: "0.625rem",
               padding: "0.75rem",
-              backgroundColor: "#ffffff",
+              backgroundColor: "var(--color-bg-elevated)",
               border: "1.5px solid var(--color-border)",
               borderRadius: "10px",
               fontSize: "0.9375rem",
@@ -420,7 +420,7 @@ export default function RegisterPage() {
               justifyContent: "center",
               gap: "0.625rem",
               padding: "0.75rem",
-              backgroundColor: "#ffffff",
+              backgroundColor: "var(--color-bg-elevated)",
               border: "1.5px solid var(--color-border)",
               borderRadius: "10px",
               fontSize: "0.9375rem",
@@ -549,14 +549,14 @@ export default function RegisterPage() {
                 />
                 <span>
                   {t("gdprAcceptPrefix")}{" "}
-                  <Link href="/terms" style={{ color: "var(--color-primary)", fontWeight: 600 }} target="_blank">
+                  <Link href="/terms" style={{ color: "var(--color-primary-text)", fontWeight: 600 }} target="_blank">
                     {t("gdprTermsLink")}
                   </Link>{" "}
                   {t("gdprAcceptMiddle")}{" "}
-                  <Link href="/privacy" style={{ color: "var(--color-primary)", fontWeight: 600 }} target="_blank">
+                  <Link href="/privacy" style={{ color: "var(--color-primary-text)", fontWeight: 600 }} target="_blank">
                     {t("gdprPrivacyLink")}
                   </Link>
-                  . <span style={{ color: "var(--color-danger)", fontWeight: 600 }}>*</span>
+                  . <span style={{ color: "var(--color-danger-text)", fontWeight: 600 }}>*</span>
                 </span>
               </label>
 
@@ -589,7 +589,7 @@ export default function RegisterPage() {
               style={{
                 width: "100%",
                 padding: "0.8125rem",
-                backgroundColor: "var(--color-primary)",
+                backgroundColor: "var(--color-primary-fill)",
                 color: "#ffffff",
                 border: "none",
                 borderRadius: "10px",
@@ -616,7 +616,7 @@ export default function RegisterPage() {
               {t("proRegisterCta")}{" "}
               <Link
                 href="/register/professional"
-                style={{ color: "var(--color-accent)", fontWeight: 700, textDecoration: "none" }}
+                style={{ color: "var(--color-accent-text)", fontWeight: 700, textDecoration: "none" }}
               >
                 {t("proRegisterLink")}
               </Link>
@@ -625,7 +625,7 @@ export default function RegisterPage() {
             {/* Login link */}
             <p style={{ fontSize: "0.875rem", color: "var(--color-text-muted)", margin: 0 }}>
               {t("hasAccount")}{" "}
-              <Link href="/login" style={{ color: "var(--color-primary)", fontWeight: 600, textDecoration: "none" }}>
+              <Link href="/login" style={{ color: "var(--color-primary-text)", fontWeight: 600, textDecoration: "none" }}>
                 {t("loginLink")}
               </Link>
             </p>

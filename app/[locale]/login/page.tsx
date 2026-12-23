@@ -175,7 +175,7 @@ export default function LoginPage() {
     fontSize: "0.9375rem",
     color: "var(--color-text)",
     outline: "none",
-    backgroundColor: "#fff",
+    backgroundColor: "var(--color-bg-elevated)",
     boxSizing: "border-box",
     transition: "border-color 0.15s",
   };
@@ -185,7 +185,7 @@ export default function LoginPage() {
     <>
       <style>{`
         .auth-input:focus { border-color: var(--color-primary) !important; }
-        .auth-social-btn:hover { background-color: #f5f5f5; }
+        .auth-social-btn:hover { background-color: var(--color-neutral-bg); }
         .auth-link:hover { text-decoration: underline; }
         @keyframes spin { to { transform: rotate(360deg); } }
         .spin { animation: spin 0.9s linear infinite; }
@@ -211,7 +211,7 @@ export default function LoginPage() {
           style={{
             width: "100%",
             maxWidth: "420px",
-            backgroundColor: "#ffffff",
+            backgroundColor: "var(--color-bg-elevated)",
             borderRadius: "20px",
             boxShadow: "0 4px 32px rgba(0,0,0,0.09)",
             padding: "2.5rem 2rem",
@@ -246,13 +246,13 @@ export default function LoginPage() {
                 display: "flex",
                 alignItems: "flex-start",
                 gap: "0.5rem",
-                backgroundColor: "#FEF2F2",
-                border: "1px solid #FECACA",
+                backgroundColor: "var(--color-danger-bg)",
+                border: "1px solid var(--color-danger-border)",
                 borderRadius: "10px",
                 padding: "0.75rem 1rem",
                 marginBottom: "1.25rem",
                 fontSize: "0.875rem",
-                color: "#B91C1C",
+                color: "var(--color-danger-text)",
               }}
             >
               <AlertCircle size={16} style={{ flexShrink: 0, marginTop: "1px" }} />
@@ -272,7 +272,7 @@ export default function LoginPage() {
               justifyContent: "center",
               gap: "0.625rem",
               padding: "0.75rem",
-              backgroundColor: "#ffffff",
+              backgroundColor: "var(--color-bg-elevated)",
               border: "1.5px solid var(--color-border)",
               borderRadius: "10px",
               fontSize: "0.9375rem",
@@ -303,7 +303,7 @@ export default function LoginPage() {
               justifyContent: "center",
               gap: "0.625rem",
               padding: "0.75rem",
-              backgroundColor: "#ffffff",
+              backgroundColor: "var(--color-bg-elevated)",
               border: "1.5px solid var(--color-border)",
               borderRadius: "10px",
               fontSize: "0.9375rem",
@@ -346,7 +346,7 @@ export default function LoginPage() {
                   style={{
                     textAlign: "center",
                     padding: "1.5rem 0",
-                    color: "var(--color-success)",
+                    color: "var(--color-success-text)",
                     fontSize: "0.9rem",
                     fontWeight: 500,
                   }}
@@ -387,7 +387,7 @@ export default function LoginPage() {
                     style={{
                       width: "100%",
                       padding: "0.75rem",
-                      backgroundColor: "var(--color-primary)",
+                      backgroundColor: "var(--color-primary-fill)",
                       color: "#fff",
                       border: "none",
                       borderRadius: "10px",
@@ -485,7 +485,7 @@ export default function LoginPage() {
                   type="button"
                   onClick={() => { setResetMode(true); setResetEmail(email); setError(null); }}
                   className="auth-link"
-                  style={{ background: "none", border: "none", cursor: "pointer", fontSize: "0.8375rem", color: "var(--color-primary)", fontWeight: 500, padding: 0 }}
+                  style={{ background: "none", border: "none", cursor: "pointer", fontSize: "0.8375rem", color: "var(--color-primary-text)", fontWeight: 500, padding: 0 }}
                 >
                   {t("forgotPassword")}
                 </button>
@@ -498,7 +498,7 @@ export default function LoginPage() {
                 style={{
                   width: "100%",
                   padding: "0.8125rem",
-                  backgroundColor: "var(--color-primary)",
+                  backgroundColor: "var(--color-primary-fill)",
                   color: "#ffffff",
                   border: "none",
                   borderRadius: "10px",
@@ -531,7 +531,7 @@ export default function LoginPage() {
             {t("noAccount")}{" "}
             <Link
               href="/register"
-              style={{ color: "var(--color-primary)", fontWeight: 600, textDecoration: "none" }}
+              style={{ color: "var(--color-primary-text)", fontWeight: 600, textDecoration: "none" }}
             >
               {t("registerLink")}
             </Link>

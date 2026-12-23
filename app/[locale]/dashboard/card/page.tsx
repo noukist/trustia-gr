@@ -49,7 +49,7 @@ export default async function CardPage({ params }: { params: Promise<{ locale: s
       </div>
 
       <div className="card-sheet-frame">
-        <div className="card-sheet">
+        <div className="card-sheet always-light">
           {Array.from({ length: 10 }, (_, i) => (
             // The first one is read out, the other nine are the same
             <div key={i} className="card-sheet-card" aria-hidden={i > 0 || undefined}>

@@ -287,7 +287,7 @@ export default function AvailabilityEditor({
       >
         <Loader2
           size={26}
-          style={{ animation: "spin 1s linear infinite", color: "var(--color-primary)" }}
+          style={{ animation: "spin 1s linear infinite", color: "var(--color-primary-text)" }}
         />
       </div>
     );
@@ -300,7 +300,7 @@ export default function AvailabilityEditor({
       {/* ── Card: Weekly schedule ─────────────────────────── */}
       <div
         style={{
-          backgroundColor: "#fff",
+          backgroundColor: "var(--color-bg-elevated)",
           border:          "1.5px solid var(--color-border)",
           borderRadius:    "14px",
           overflow:        "hidden",
@@ -369,7 +369,7 @@ export default function AvailabilityEditor({
                       height:          "22px",
                       borderRadius:    "999px",
                       backgroundColor: ds.enabled
-                        ? "var(--color-primary)"
+                        ? "var(--color-primary-fill)"
                         : "var(--color-border)",
                       position:        "relative",
                       cursor:          "pointer",
@@ -467,12 +467,12 @@ export default function AvailabilityEditor({
                           }
                           style={{
                             ...timeInputStyle,
-                            borderColor: w.start >= w.end ? "#E74C3C" : undefined,
+                            ...(w.start >= w.end && { border: "1.5px solid var(--color-danger-text)" }),
                           }}
                         />
                         {/* Validation hint */}
                         {w.start >= w.end && (
-                          <span style={{ fontSize: "0.75rem", color: "#E74C3C" }}>
+                          <span style={{ fontSize: "0.75rem", color: "var(--color-danger-text)" }}>
                             {say("Η ώρα λήξης πρέπει να είναι μεταγενέστερη", "The end time must be later than the start")}
                           </span>
                         )}
@@ -503,7 +503,7 @@ export default function AvailabilityEditor({
                         cursor:     "pointer",
                         padding:    "0.25rem 0",
                         fontSize:   "0.8rem",
-                        color:      "var(--color-primary)",
+                        color:      "var(--color-primary-text)",
                         fontWeight: 600,
                         fontFamily: "inherit",
                         width:      "fit-content",
@@ -523,7 +523,7 @@ export default function AvailabilityEditor({
       {/* ── Card: Blocked dates ───────────────────────────── */}
       <div
         style={{
-          backgroundColor: "#fff",
+          backgroundColor: "var(--color-bg-elevated)",
           border:          "1.5px solid var(--color-border)",
           borderRadius:    "14px",
           overflow:        "hidden",
@@ -591,7 +591,7 @@ export default function AvailabilityEditor({
                 gap:             "0.375rem",
                 padding:         "0.45rem 1rem",
                 backgroundColor: newDate
-                  ? "var(--color-primary)"
+                  ? "var(--color-primary-fill)"
                   : "var(--color-border)",
                 color:           "#fff",
                 border:          "none",
@@ -631,11 +631,11 @@ export default function AvailabilityEditor({
                       alignItems:      "center",
                       gap:             "0.375rem",
                       padding:         "0.3rem 0.5rem 0.3rem 0.75rem",
-                      backgroundColor: "#FEF2F2",
-                      border:          "1.5px solid #FECACA",
+                      backgroundColor: "var(--color-danger-bg)",
+                      border:          "1.5px solid var(--color-danger-border)",
                       borderRadius:    "8px",
                       fontSize:        "0.8125rem",
-                      color:           "#991B1B",
+                      color:           "var(--color-danger-text)",
                       fontWeight:      500,
                     }}
                   >
@@ -654,7 +654,7 @@ export default function AvailabilityEditor({
                         cursor:     "pointer",
                         padding:    0,
                         display:    "flex",
-                        color:      "#991B1B",
+                        color:      "var(--color-danger-text)",
                       }}
                     >
                       <X size={12} />
@@ -674,10 +674,10 @@ export default function AvailabilityEditor({
             alignItems:      "center",
             gap:             "0.5rem",
             padding:         "0.75rem 1rem",
-            backgroundColor: "rgba(39,174,96,0.1)",
-            border:          "1.5px solid rgba(39,174,96,0.4)",
+            backgroundColor: "var(--color-success-bg)",
+            border:          "1.5px solid var(--color-success-border)",
             borderRadius:    "10px",
-            color:           "#15803D",
+            color:           "var(--color-success-text)",
             fontSize:        "0.875rem",
             fontWeight:      600,
           }}
@@ -693,10 +693,10 @@ export default function AvailabilityEditor({
             alignItems:      "center",
             gap:             "0.5rem",
             padding:         "0.75rem 1rem",
-            backgroundColor: "#FEF2F2",
-            border:          "1.5px solid #FECACA",
+            backgroundColor: "var(--color-danger-bg)",
+            border:          "1.5px solid var(--color-danger-border)",
             borderRadius:    "10px",
-            color:           "#991B1B",
+            color:           "var(--color-danger-text)",
             fontSize:        "0.875rem",
           }}
         >
@@ -716,7 +716,7 @@ export default function AvailabilityEditor({
           justifyContent:  "center",
           gap:             "0.5rem",
           padding:         "0.75rem 2rem",
-          backgroundColor: "var(--color-primary)",
+          backgroundColor: "var(--color-primary-fill)",
           color:           "#fff",
           border:          "none",
           borderRadius:    "10px",
@@ -750,7 +750,7 @@ const timeInputStyle: React.CSSProperties = {
   color:           "var(--color-text)",
   outline:         "none",
   cursor:          "pointer",
-  backgroundColor: "#fff",
+  backgroundColor: "var(--color-bg-elevated)",
 };
 
 const iconBtnStyle: React.CSSProperties = {

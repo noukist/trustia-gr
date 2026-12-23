@@ -145,7 +145,7 @@ export default async function ProfilePage({
         {/* ── Avatar + name card ── */}
         <div
           style={{
-            backgroundColor: "#ffffff",
+            backgroundColor: "var(--color-bg-elevated)",
             border:          "1.5px solid var(--color-border)",
             borderRadius:    "16px",
             padding:         "1.5rem",
@@ -161,7 +161,7 @@ export default async function ProfilePage({
               width:           "72px",
               height:          "72px",
               borderRadius:    "50%",
-              backgroundColor: "var(--color-primary)",
+              backgroundColor: "var(--color-primary-fill)",
               color:           "#ffffff",
               display:         "flex",
               alignItems:      "center",
@@ -215,7 +215,7 @@ export default async function ProfilePage({
           {/* Bookings count */}
           <div
             style={{
-              backgroundColor: "#ffffff",
+              backgroundColor: "var(--color-bg-elevated)",
               border:          "1.5px solid var(--color-border)",
               borderRadius:    "14px",
               padding:         "1rem 1.25rem",
@@ -225,7 +225,7 @@ export default async function ProfilePage({
               style={{
                 fontSize:   "1.875rem",
                 fontWeight: 800,
-                color:      "var(--color-primary)",
+                color:      "var(--color-primary-text)",
                 margin:     "0 0 0.125rem",
                 lineHeight: 1,
               }}
@@ -247,7 +247,7 @@ export default async function ProfilePage({
           {/* Member since */}
           <div
             style={{
-              backgroundColor: "#ffffff",
+              backgroundColor: "var(--color-bg-elevated)",
               border:          "1.5px solid var(--color-border)",
               borderRadius:    "14px",
               padding:         "1rem 1.25rem",
@@ -284,7 +284,7 @@ export default async function ProfilePage({
             display:         "flex",
             alignItems:      "center",
             justifyContent:  "space-between",
-            backgroundColor: "#ffffff",
+            backgroundColor: "var(--color-bg-elevated)",
             borderRadius:    "14px",
             padding:         "1rem 1.25rem",
             marginBottom:    "1.25rem",
@@ -309,14 +309,14 @@ export default async function ProfilePage({
                 flexShrink:      0,
               }}
             >
-              <CalendarDays size={18} style={{ color: "var(--color-primary)" }} />
+              <CalendarDays size={18} style={{ color: "var(--color-primary-text)" }} />
             </div>
             <span style={{ fontWeight: 600, fontSize: "0.9375rem" }}>
               {t("viewBookings")}
             </span>
           </div>
           {/* Arrow indicator */}
-          <span style={{ color: "var(--color-primary)", fontSize: "1.1rem", fontWeight: 700 }}>
+          <span style={{ color: "var(--color-primary-text)", fontSize: "1.1rem", fontWeight: 700 }}>
             →
           </span>
         </Link>

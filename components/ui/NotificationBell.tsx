@@ -147,7 +147,7 @@ function NotificationBellInner() {
           border:          "none",
           borderRadius:    "50%",
           cursor:          "pointer",
-          color:           open ? "var(--color-primary)" : "var(--color-text-muted)",
+          color:           open ? "var(--color-primary-text)" : "var(--color-text-muted)",
           transition:      "background-color 0.15s, color 0.15s",
         }}
         onMouseEnter={(e) => {
@@ -176,7 +176,7 @@ function NotificationBellInner() {
               minWidth:        "16px",
               height:          "16px",
               padding:         "0 3px",
-              backgroundColor: "#E74C3C",
+              backgroundColor: "var(--color-danger-fill)",
               color:           "#fff",
               borderRadius:    "99px",
               fontSize:        "0.625rem",
@@ -185,7 +185,7 @@ function NotificationBellInner() {
               alignItems:      "center",
               justifyContent:  "center",
               lineHeight:      1,
-              border:          "2px solid #fff",
+              border:          "2px solid var(--color-bg)",
               boxSizing:       "border-box",
             }}
           >
@@ -204,7 +204,7 @@ function NotificationBellInner() {
             top:             "calc(100% + 8px)",
             right:           0,
             width:           "min(320px, calc(100vw - 5.5rem))", // on a phone the menu button stands to its right
-            backgroundColor: "#fff",
+            backgroundColor: "var(--color-bg-elevated)",
             border:          "1.5px solid var(--color-border)",
             borderRadius:    "14px",
             boxShadow:       "0 8px 32px rgba(0,0,0,0.12)",
@@ -307,7 +307,7 @@ function NotificationBellInner() {
                       width:           "7px",
                       height:          "7px",
                       borderRadius:    "50%",
-                      backgroundColor: n.read ? "transparent" : "var(--color-primary)",
+                      backgroundColor: n.read ? "transparent" : "var(--color-primary-fill)",
                       flexShrink:      0,
                       marginTop:       "6px",
                     }}

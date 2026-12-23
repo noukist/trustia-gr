@@ -34,7 +34,7 @@ export function DemoBookingNote() {
         fontSize: "0.8125rem", lineHeight: 1.5, textAlign: "left",
       }}
     >
-      <Info size={17} aria-hidden="true" style={{ flexShrink: 0, marginTop: "0.1rem", color: "var(--color-accent-dark)" }} />
+      <Info size={17} aria-hidden="true" style={{ flexShrink: 0, marginTop: "0.1rem", color: "var(--color-accent-text)" }} />
       <span>
         <strong>{say("Είμαστε ακόμα σε demo, σύντομα κοντά σας!", "We are still a demo, coming soon!")}</strong>{" "}
         {say("Μπορείς να δοκιμάσεις την κράτηση, αλλά δεν είναι πραγματικό ραντεβού.", "You can try the booking, but it is not a real appointment.")}
@@ -89,7 +89,7 @@ export function PhoneField({ value, onChange, disabled }: {
         aria-describedby="booking-phone-hint"
         style={{
           padding: "0.625rem 0.875rem", border: "1.5px solid var(--color-border)", borderRadius: "8px",
-          fontSize: "1rem", fontFamily: "inherit", color: "var(--color-text)", backgroundColor: "#fff",
+          fontSize: "1rem", fontFamily: "inherit", color: "var(--color-text)", backgroundColor: "var(--color-bg-elevated)",
           width: "100%", boxSizing: "border-box",
         }}
       />

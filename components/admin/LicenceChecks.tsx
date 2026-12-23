@@ -79,7 +79,7 @@ export default function LicenceChecks() {
   return (
     <section
       aria-labelledby="licence-checks"
-      style={{ backgroundColor: "#fff", border: "1.5px solid var(--color-border)", borderRadius: "16px", padding: "1.25rem", marginBottom: "1.5rem" }}
+      style={{ backgroundColor: "var(--color-bg-elevated)", border: "1.5px solid var(--color-border)", borderRadius: "16px", padding: "1.25rem", marginBottom: "1.5rem" }}
     >
       <h3 id="licence-checks" style={{ margin: "0 0 0.25rem", fontSize: "1rem", fontWeight: 700, color: "var(--color-text)" }}>
         Άδειες για έλεγχο ({total})
@@ -87,7 +87,7 @@ export default function LicenceChecks() {
       <p style={{ margin: "0 0 0.5rem", fontSize: "0.875rem", lineHeight: 1.55, color: "var(--color-text-muted)" }}>
         Πάτα «Ελέγχθηκε» μόνο αν είδες την άδεια ή το επιβεβαίωσε η υπηρεσία που την έδωσε. Το προφίλ θα το γράφει στους πελάτες.
       </p>
-      {error && <p role="alert" style={{ margin: "0.5rem 0", fontSize: "0.875rem", color: "var(--color-danger)" }}>{error}</p>}
+      {error && <p role="alert" style={{ margin: "0.5rem 0", fontSize: "0.875rem", color: "var(--color-danger-text)" }}>{error}</p>}
 
       {rows.map((row) => {
         const name = row.name;
