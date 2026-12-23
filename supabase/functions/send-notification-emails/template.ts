@@ -1,0 +1,167 @@
+// =============================================================
+// supabase/functions/send-notification-emails/template.ts
+// =============================================================
+// How every email of Trustia looks. One frame for all: picture with
+// the logo, headline, a box with the facts, one button, small print.
+//
+// A NEW KIND OF EMAIL needs an entry in KINDS and a picture in
+// public/email/ (1200 x 440, JPEG). The frame stays as it is.
+//
+// WHY IT IS WRITTEN LIKE 1999
+//   Email programs drop most of CSS: no variables, no flex, no SVG or
+//   WebP. So: tables, inline styles, colours written out, JPEG.
+//   Gmail recolours emails in dark mode and cannot be told not to.
+//   The logo is therefore part of the picture, on a background of its
+//   own, where no recolouring can make it disappear.
+//
+// No imports, so that it also runs outside Supabase, for previews.
+// =============================================================
+
+export interface Notification {
+  title: string;
+  body:  string;
+  link:  string | null;
+  /** What happened. Missing or unknown: the plain look, with title and body as they are */
+  kind?:    string | null;
+  /** The facts. With them the email writes its own text, in the reader's language */
+  details?: Details | null;
+}
+export interface Details {
+  /** The other person: the customer for a professional, the professional for a customer */
+  person?:  string | null;
+  /** 2026-12-28 */
+  date?:    string | null;
+  /** 10:00, only for bookings with a time */
+  time?:    string | null;
+  service?: string | null;
+}
+type Say = (greek: string, english: string) => string;
+
+interface Kind {
+  /** File name in public/email/ */
+  picture: string;
+  title:   (say: Say, person: string) => string;
+  /** One sentence on what happens next */
+  next?:   (say: Say) => string;
+  button:  (say: Say) => string;
+}
+
+const KINDS: Record<string, Kind> = {
+  // To the professional
+  requested: {
+    picture: "request",
+    title:   (say) => say("Έχεις νέα αίτηση για ραντεβού", "You have a new booking request"),
+    next:    (say) => say("Απάντησε όσο πιο γρήγορα μπορείς, γιατί ο πελάτης περιμένει.", "Answer as soon as you can, the customer is waiting."),
+    button:  (say) => say("Απάντησε στην αίτηση", "Answer the request"),
+  },
+  cancelled_by_customer: {
+    picture: "cancelled",
+    title:   (say) => say("Ο πελάτης ακύρωσε το ραντεβού", "The customer cancelled the appointment"),
+    button:  (say) => say("Δες τις κρατήσεις σου", "See your bookings"),
+  },
+  // To the customer
+  confirmed: {
+    picture: "confirmed",
+    title:   (say) => say("Το ραντεβού σου επιβεβαιώθηκε", "Your appointment is confirmed"),
+    next:    (say) => say("Αν αλλάξει κάτι, μπορείς να ακυρώσεις από τις κρατήσεις σου.", "If something changes, you can cancel from your bookings."),
+    button:  (say) => say("Δες το ραντεβού", "See the appointment"),
+  },
+  declined: {
+    picture: "declined",
+    title:   (say, person) => person
+      ? say(`Δεν υπάρχει διαθεσιμότητα: ${person}`, `${person} is not available`)
+      : say("Δεν υπάρχει διαθεσιμότητα", "The professional is not available"),
+    next:    (say) => say("Δες ποιος άλλος μπορεί να σε βοηθήσει στην περιοχή σου.", "See who else can help you nearby."),
+    button:  (say) => say("Δες άλλους επαγγελματίες", "See other professionals"),
+  },
+  completed: {
+    picture: "review",
+    title:   (say) => say("Πώς πήγε η συνεργασία;", "How did it go?"),
+    next:    (say) => say("Γράψε μια κριτική. Έτσι ξεχωρίζουν όσοι το αξίζουν.", "Write a review. It lifts the ones who deserve it."),
+    button:  (say) => say("Γράψε κριτική", "Write a review"),
+  },
+};
+
+/** Text from people (names, notes) must never become HTML */
+function escapeHtml(text: string): string {
+  return text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+}
+
+/** The lines of the box. A fact that is missing leaves no empty line */
+function facts(d: Details, say: Say, en: boolean): { label: string; value: string }[] {
+  const day = d.date ? new Date(`${d.date.slice(0, 10)}T00:00:00Z`) : null;
+  const when = day && !Number.isNaN(day.getTime())
+    ? day.toLocaleDateString(en ? "en-GB" : "el-GR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" })
+    : "";
+  return [
+    { label: say("Με", "With"),          value: d.person ?? "" },
+    { label: say("Υπηρεσία", "Service"), value: d.service ?? "" },
+    { label: say("Ημέρα", "Day"),        value: when },
+    { label: say("Ώρα", "Time"),         value: d.time?.slice(0, 5) ?? "" },
+  ].filter((f) => f.value);
+}
+
+export function notificationEmail(row: Notification, en: boolean, { site, demo: isDemo }: {
+  /** Address of the site, without a slash at the end */
+  site: string;
+  /** Adds the note that Trustia is a demo */
+  demo: boolean;
+}): { subject: string; text: string; html: string } {
+  const say: Say = (greek, english) => (en ? english : greek);
+  const all   = row.details ? facts(row.details, say, en) : [];
+  // Without facts to show, the texts of the notification itself are used
+  const kind  = all.length && row.kind && Object.hasOwn(KINDS, row.kind) ? KINDS[row.kind] : null;
+  const title = kind?.title(say, row.details?.person ?? "") ?? row.title;
+  // A name that the headline already says is not repeated in the box
+  const box   = all.filter((f) => !title.includes(f.value));
+  const next  = kind?.next?.(say) ?? "";
+  const open  = kind?.button(say) ?? say("Δες το στο Trustia", "See it on Trustia");
+
+  // Only links inside the site
+  const path     = row.link?.startsWith("/") && !row.link.startsWith("//") ? row.link : "/my-bookings";
+  const base     = `${site}${en ? "/en" : ""}`;
+  const url      = `${base}${path}`;
+  const settings = `${base}${path.startsWith("/dashboard") ? "/dashboard?tab=bookings" : "/my-bookings"}#booking-emails`;
+
+  const demo = isDemo ? say("Το Trustia είναι ακόμα σε demo. Το ραντεβού δεν είναι πραγματικό.", "Trustia is still a demo. This is not a real appointment.") : "";
+  const why  = say("Το λαμβάνεις επειδή έχεις ανοιχτά τα email για τις κρατήσεις σου.", "You get this because emails about your bookings are on.");
+  const off  = say("Αλλαγή ρύθμισης", "Change this setting");
+  const motto = say("Βρες τον σωστό ειδικό. Κρίνε τον εσύ.", "Find the right expert. You be the judge.");
+
+  const p = (text: string, style: string) => `<p style="margin:0 0 20px;${style}">${escapeHtml(text)}</p>`;
+  const details = kind && box.length
+    ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="box" bgcolor="#EBF7F7" style="margin:0 0 20px;background:#EBF7F7;border-radius:12px"><tr><td style="padding:8px 20px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${box.map((f) => `
+<tr><td width="80" valign="top" class="soft" style="padding:8px 12px 8px 0;font-size:15px;line-height:22px;color:#4B5563">${escapeHtml(f.label)}</td><td valign="top" class="ink" style="padding:8px 0;font-size:16px;line-height:22px;font-weight:bold;color:#1F2937;word-break:break-word">${escapeHtml(f.value)}</td></tr>`).join("")}
+</table></td></tr></table>`
+    : kind ? "" : p(row.body, "font-size:16px;line-height:25px");
+
+  return {
+    subject: title,
+    text: [title, ...(kind ? [box.map((f) => `${f.label}: ${f.value}`).join("\n")] : [row.body]), next, `${open}: ${url}`, demo, `${why} ${off}: ${settings}`]
+      .filter(Boolean).join("\n\n"),
+    html: `<!doctype html>
+<html lang="${en ? "en" : "el"}"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark">
+<title>${escapeHtml(title)}</title>
+<style>
+@media (max-width:480px){.pad{padding:24px 20px 8px!important}.foot{padding:0 20px 24px!important}h1{font-size:23px!important;line-height:29px!important}}
+@media (prefers-color-scheme:dark){.page{background:#10201F!important}.card{background:#182B2A!important}.ink{color:#F3F7F7!important}.soft{color:#B4C5C4!important}.box{background:#21403E!important}.note{background:#40361D!important;color:#F6E7C1!important}.link{color:#7FD0CE!important}.line{border-color:#2C4543!important}}
+</style></head>
+<body class="page" style="margin:0;padding:0;background:#F1F5F5">
+<div style="display:none;max-height:0;overflow:hidden">${escapeHtml(kind ? box.map((f) => f.value).join(", ") || next : row.body)}${"&#847;&zwnj;&nbsp;".repeat(60)}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="page" bgcolor="#F1F5F5" style="background:#F1F5F5"><tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="card" bgcolor="#FFFFFF" style="max-width:560px;background:#FFFFFF;border-radius:16px;overflow:hidden;font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+<tr><td><a href="${escapeHtml(base || site)}" style="text-decoration:none"><img src="${site}/email/${kind?.picture ?? "general"}.jpg" width="560" alt="trustia.gr" style="display:block;width:100%;height:auto;border:0;border-radius:16px 16px 0 0;background:#EBF7F7;font-size:24px;line-height:72px;font-weight:bold;text-align:center;color:#0C5252"></a></td></tr>
+<tr><td class="pad" style="padding:32px 36px 12px">
+<h1 class="ink" style="margin:0 0 20px;font-size:26px;line-height:33px;font-weight:bold;letter-spacing:-0.3px;color:#0C5252;word-break:break-word">${escapeHtml(title)}</h1>
+<div class="ink" style="color:#1F2937">${details}${next ? p(next, "font-size:16px;line-height:25px") : ""}</div>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:4px 0 24px"><tr><td bgcolor="#1A6E6E" style="background:#1A6E6E;border-radius:10px"><a href="${escapeHtml(url)}" style="display:inline-block;padding:14px 26px;font-size:16px;line-height:20px;font-weight:bold;color:#FFFFFF;text-decoration:none">${escapeHtml(open)}</a></td></tr></table>
+${demo ? `<p class="note" style="margin:0 0 24px;padding:12px 16px;background:#FDF6E3;border-radius:10px;font-size:14px;line-height:21px;color:#5C4513">${escapeHtml(demo)}</p>` : ""}
+</td></tr>
+<tr><td class="foot" style="padding:0 36px 28px"><div class="line soft" style="border-top:1px solid #E5E7EB;padding-top:18px;font-size:13px;line-height:20px;color:#5B6472">
+<b>${escapeHtml(motto)}</b><br>${escapeHtml(why)} <a href="${escapeHtml(settings)}" class="link" style="color:#1A6E6E">${escapeHtml(off)}</a></div></td></tr>
+</table></td></tr></table></body></html>`,
+  };
+}
