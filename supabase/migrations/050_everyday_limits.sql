@@ -148,6 +148,7 @@ LANGUAGE plpgsql SECURITY DEFINER
 SET search_path = ''
 AS $$
 BEGIN
+  NEW.created_at := now();  -- not from the browser: an old date would escape the count
   PERFORM pg_advisory_xact_lock(hashtextextended('limit_reports:' || NEW.reporter_id, 0));
   IF EXISTS (SELECT 1 FROM public.reports WHERE reporter_id = NEW.reporter_id
              AND target_type = NEW.target_type AND target_id = NEW.target_id AND status::text = 'pending') THEN

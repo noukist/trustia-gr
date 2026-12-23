@@ -63,6 +63,10 @@ test("Λ4 one open report for each profile", async () => {
   const row = { reporter_id: c.uid, target_type: "professional", target_id: (await pro("pro")).id, reason: "other", status: "pending" };
   expect(await accepted(4, () => c.from("reports").insert(row))).toBe(1);
   expect((await c.from("reports").insert(row)).error?.message).toBe("already_reported");
+  // Ten a day, whatever date the program writes on them
+  await cleanSlate();
+  const many = await accepted(13, () => c.from("reports").insert({ ...row, target_id: crypto.randomUUID(), created_at: "2020-01-01" }));
+  expect(many).toBe(10);
 });
 
 test("Λ5 'notify me' only for a category that exists, ten a day for one address", async () => {
