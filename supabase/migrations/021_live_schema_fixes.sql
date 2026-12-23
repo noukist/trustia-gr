@@ -46,3 +46,12 @@ BEGIN
     CREATE UNIQUE INDEX customers_user_id_unique ON public.customers (user_id);
   END IF;
 END $$;
+
+-- ── 4. is_admin() ─────────────────────────────────────────────
+-- The RLS policies call it on almost every read. On live it had an
+-- empty search_path, so it could not find user_roles and raised an
+-- error, and visitors were not allowed to call it at all. Profile
+-- pages then showed no services and no reviews. For a visitor
+-- without an account it always returns false.
+ALTER FUNCTION public.is_admin() SET search_path = public;
+GRANT EXECUTE ON FUNCTION public.is_admin() TO anon;
