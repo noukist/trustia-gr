@@ -1,0 +1,298 @@
+// =============================================================
+// app/[locale]/bookings/[id]/page.tsx
+// =============================================================
+// The page of ONE booking, for the customer and for the professional.
+// Every notification and email about it opens here. It answers, in this
+// order: what happened, whose turn it is and until when, what can I do.
+//
+// WHO MAY SEE IT
+//   Only the two sides (row level security, plus the check below).
+//   Signed out: to the login page, and from there back here.
+//
+// The rules are in the database (migration 031); the buttons are in
+// components/booking/BookingActions.tsx.
+// =============================================================
+
+import type { Metadata } from "next";
+import { notFound, redirect } from "next/navigation";
+import { setRequestLocale } from "next-intl/server";
+import { CalendarPlus, Check, ChevronLeft, Clock, Mail, MapPin, Phone, User } from "lucide-react";
+import { Link } from "@/i18n/navigation";
+import CategoryLabel from "@/components/ui/CategoryLabel";
+import { IconText, ModeLabel } from "@/components/ui/ServiceIcons";
+import ShareBox from "@/components/qr/ShareBox";
+import BookingActions from "@/components/booking/BookingActions";
+import RefreshWhileWaiting from "@/components/booking/RefreshWhileWaiting";
+import ReviewButton from "@/components/booking/ReviewButton";
+import SimilarProfessionals from "@/components/booking/SimilarProfessionals";
+import { createClient } from "@/lib/supabase/server";
+import { findCategory } from "@/lib/categories";
+import { getCategories } from "@/lib/categories-server";
+import { SITE_IS_DEMO, isDemoProfessional } from "@/lib/demo";
+import {
+  STATUS_STYLE, canSayHappened, dayLabel, greekTime, hasStarted, momentLabel, reasonLabel, statusLabel,
+  type BookingSide,
+} from "@/lib/bookings";
+import type { Say } from "@/lib/say";
+
+type PageParams = Promise<{ locale: string; id: string }>;
+
+interface Booking {
+  id: string; customer_id: string; professional_id: string; status: string; cancelled_by: string | null;
+  booking_date: string; start_time: string | null; end_time: string | null;
+  description: string | null; address: string | null;
+  customer_name: string | null; customer_phone: string | null; customer_email: string | null;
+  decline_reason: string | null; cancel_reason: string | null;
+  services: { name: string; duration: number; price: number }[] | null; total_price: number | null;
+  created_at: string; response_deadline: string | null; repeat_of: string | null;
+  customer_happened: boolean | null; professional_happened: boolean | null;
+  professionals: { user_id: string | null; first_name: string; last_name: string; slug: string | null; category_id: string } | null;
+}
+
+export async function generateMetadata({ params }: { params: PageParams }): Promise<Metadata> {
+  const { locale } = await params;
+  return { title: locale === "en" ? "Your appointment" : "Το ραντεβού σου", robots: { index: false } };
+}
+
+/** The headline and the one sentence under it */
+function story(b: Booking, side: BookingSide, other: string, ask: boolean, reviewed: boolean, say: Say, en: boolean): [string, string] {
+  const customer = side === "customer";
+  const until    = b.response_deadline ? momentLabel(b.response_deadline, en) : "";
+  switch (b.status) {
+    case "pending": return customer
+      ? [say("Στάλθηκε. Περιμένουμε απάντηση.", "Sent. Waiting for an answer."),
+         say(`Απάντηση έως: ${until}. Θα σε ειδοποιήσουμε, δεν χρειάζεται να κάνεις κάτι.`, `Answer by: ${until}. We will let you know, there is nothing you need to do.`)]
+      : [say("Σε περιμένουν. Μπορείς;", "They are waiting for you. Can you?"),
+         say(`Απάντησε έως: ${until}. Μετά το αίτημα κλείνει μόνο του.`, `Answer by: ${until}. After that the request closes by itself.`)];
+    case "confirmed": return ask
+      ? [say("Έγινε η δουλειά;", "Was the job done?"),
+         customer ? say("Πες μας, για να μπορείς να γράψεις κριτική που μετράει.", "Tell us, so that you can write a review that counts.")
+                  : say("Πες μας, για να ζητήσουμε κριτική από τον πελάτη.", "Tell us, so that we ask the customer for a review.")]
+      : [say("Το ραντεβού κλείστηκε", "The appointment is booked"),
+         say("Βάλ' το στο ημερολόγιό σου. Θα σου το θυμίσουμε μία μέρα πριν.", "Add it to your calendar. We will remind you the day before.")];
+    case "completed": return customer
+      ? reviewed
+        ? [say("Ευχαριστούμε για την κριτική!", "Thank you for your review!"), say("Έτσι ξεχωρίζουν όσοι το αξίζουν.", "It lifts the ones who deserve it.")]
+        : [say("Πώς πήγε;", "How did it go?"), say("Γράψε δυο λόγια, καλά ή κακά. Βοηθάς τον επόμενο να διαλέξει.", "Write a few words, good or bad. You help the next person choose.")]
+      : [say("Η δουλειά έγινε", "The job is done"), say("Ζητήσαμε από τον πελάτη μια κριτική.", "We asked the customer for a review.")];
+    case "declined": return customer
+      ? [say("Αυτή τη φορά δεν γίνεται", "Not this time"), say(`Δεν υπάρχει διαθεσιμότητα: ${other}.`, `${other} is not available.`)]
+      : [say("Είπες ότι δεν μπορείς", "You said you can't"), say("Ο πελάτης ειδοποιήθηκε. Δεν χρειάζεται κάτι άλλο.", "The customer was told. Nothing else is needed.")];
+    case "expired": return customer
+      ? [say("Δεν ήρθε απάντηση", "No answer came"), say("Το αίτημα έκλεισε, για να μην περιμένεις άλλο.", "The request closed, so that you do not wait any longer.")]
+      : [say("Το αίτημα έκλεισε", "The request closed"), say("Δεν απαντήθηκε εγκαίρως. Η ώρα είναι πάλι ελεύθερη.", "It was not answered in time. The hour is free again.")];
+    case "no_show": return [say("Δεν έγινε", "It did not happen"),
+      customer ? say("Αν έγινε τελικά, πες το εδώ και θα μπορείς να γράψεις κριτική.", "If it did happen, say so here and you can write a review.")
+               : say("Αν ο πελάτης πει ότι έγινε, θα το κοιτάξουμε.", "If the customer says it did, we will look into it.")];
+    default: return b.cancelled_by === side
+      ? [say("Το ακύρωσες", "You cancelled it"), say("Η άλλη πλευρά ειδοποιήθηκε.", "The other side was told.")]
+      : [say("Το ραντεβού ακυρώθηκε", "The appointment was cancelled"),
+         customer ? say("Λυπόμαστε για την αναστάτωση.", "Sorry about the trouble.") : say("Η ώρα είναι πάλι ελεύθερη.", "The hour is free again.")];
+  }
+}
+
+export default async function BookingPage({ params }: { params: PageParams }) {
+  const { locale, id } = await params;
+  setRequestLocale(locale);
+  const en  = locale === "en";
+  const say: Say = (greek, english) => (en ? english : greek);
+  // An address that is no booking id would be an error in the database
+  if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
+
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) redirect(`/${locale}/login?next=${encodeURIComponent(`${en ? "/en" : ""}/bookings/${id}`)}`);
+
+  const [{ data, error }, { data: customer }, categories] = await Promise.all([
+    supabase.from("bookings").select(
+      "id, customer_id, professional_id, status, cancelled_by, booking_date, start_time, end_time, description, address, " +
+      "customer_name, customer_phone, customer_email, decline_reason, cancel_reason, services, total_price, created_at, " +
+      "response_deadline, repeat_of, customer_happened, professional_happened, " +
+      "professionals(user_id, first_name, last_name, slug, category_id)",
+    ).eq("id", id).maybeSingle(),
+    supabase.from("customers").select("id").eq("user_id", user.id).maybeSingle(),
+    getCategories(),
+  ]);
+  if (error) throw new Error(`[booking] not read: ${error.message}`);
+  const b = data as unknown as Booking | null;
+
+  // Admins can read every booking; this page is only for the two sides
+  const side: BookingSide | null = !b ? null
+    : customer && b.customer_id === customer.id ? "customer"
+    : b.professionals?.user_id === user.id ? "professional" : null;
+  if (!b || !side) notFound();
+
+  const isCustomer = side === "customer";
+  const pro        = b.professionals;
+  const proName    = pro ? `${pro.first_name} ${pro.last_name}` : say("Επαγγελματίας", "Professional");
+  const other      = isCustomer ? proName : b.customer_name?.trim() || say("Πελάτης", "Customer");
+  const category   = pro ? findCategory(categories, pro.category_id) : null;
+  const started    = hasStarted(b.booking_date, b.start_time);
+  const canSayDone = canSayHappened(b.booking_date, b.start_time);
+  const answered   = isCustomer ? b.customer_happened : b.professional_happened;
+  const time       = b.start_time?.slice(0, 5) ?? null;
+
+  const [{ data: phone }, { data: reviews }] = await Promise.all([
+    isCustomer && b.status === "confirmed" ? supabase.rpc("booking_phone", { p_booking_id: b.id }) : { data: null },
+    b.status === "completed"
+      ? supabase.from("reviews").select("id").eq("customer_id", b.customer_id).eq("professional_id", b.professional_id).is("deleted_at", null).limit(1)
+      : { data: null },
+  ]);
+  const reviewed = !!reviews?.length;
+  const ask      = b.status === "confirmed" && started && answered === null;
+  const [title, text] = story(b, side, other, ask, reviewed, say, en);
+  const reason   = reasonLabel(b.status === "declined" ? b.decline_reason : b.cancel_reason, say);
+
+  // Others are offered after a "no", and once half of the time to answer has passed
+  // eslint-disable-next-line react-hooks/purity -- a server component runs once per request
+  const now      = Date.now();
+  const created  = new Date(b.created_at).getTime();
+  const halfTime = !!b.response_deadline && now >= created + (new Date(b.response_deadline).getTime() - created) / 2;
+  const offerOthers = isCustomer && !!pro && !started && (
+    ["declined", "expired"].includes(b.status)
+    || (b.status === "cancelled" && b.cancelled_by !== "customer")
+    || (b.status === "pending" && halfTime));
+
+  // ── The four steps at the top ──
+  const steps = [say("Αίτημα", "Request"), say("Απάντηση", "Answer"), say("Ραντεβού", "Appointment"), say("Κριτική", "Review")];
+  const reached = { pending: 1, confirmed: 2, completed: reviewed ? 4 : 3 }[b.status];
+  const closed  = reached === undefined;
+
+  // ── Google Calendar: a link that the person opens; nothing is sent by us ──
+  const stamp = (at: Date) => at.toISOString().replace(/[-:]|\.\d{3}/g, "");
+  const day   = (plus: number) => new Date(new Date(`${b.booking_date}T00:00:00Z`).getTime() + plus * 86_400_000).toISOString().slice(0, 10).replace(/-/g, "");
+  const from  = time ? greekTime(b.booking_date, time) : null;
+  const to    = from && (b.end_time ? greekTime(b.booking_date, b.end_time) : new Date(from.getTime() + 3_600_000));
+  const google = `https://calendar.google.com/calendar/render?${new URLSearchParams({
+    action: "TEMPLATE", text: `${other} (Trustia)`, dates: from && to ? `${stamp(from)}/${stamp(to)}` : `${day(0)}/${day(1)}`,
+    details: `https://www.trustia.gr${en ? "/en" : ""}/bookings/${b.id}`,
+  })}`;
+
+  const card: React.CSSProperties = { backgroundColor: "var(--color-bg)", border: "1.5px solid var(--color-border)", borderRadius: "16px", padding: "1.25rem" };
+  const link: React.CSSProperties = { color: "var(--color-primary-dark)", fontWeight: 600, textDecoration: "none" };
+  const badge = STATUS_STYLE[b.status] ?? STATUS_STYLE.pending;
+
+  return (
+    <div style={{ maxWidth: "640px", margin: "0 auto", padding: "1.25rem 1rem 4rem", display: "flex", flexDirection: "column", gap: "1rem" }}>
+      <RefreshWhileWaiting waiting={b.status === "pending"} />
+
+      <Link href={isCustomer ? "/my-bookings" : "/dashboard?tab=bookings"} style={{ ...link, display: "inline-flex", alignItems: "center", gap: "0.25rem", fontSize: "0.875rem", alignSelf: "flex-start", padding: "0.375rem 0" }}>
+        <ChevronLeft size={17} aria-hidden="true" />
+        {say("Οι κρατήσεις μου", "My bookings")}
+      </Link>
+
+      {/* ── What happened, whose turn it is ── */}
+      <section style={{ ...card, display: "flex", flexDirection: "column", gap: "1.125rem", padding: "1.5rem 1.25rem" }}>
+        {!closed && (
+          <ol aria-label={say("Πού βρίσκεται το ραντεβού", "Where the appointment stands")} style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gridTemplateColumns: "repeat(4, 1fr)" }}>
+            {steps.map((name, i) => {
+              const done = i < reached, current = i === reached;
+              return (
+                <li key={name} aria-current={current ? "step" : undefined} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "0.375rem", position: "relative", textAlign: "center" }}>
+                  {i > 0 && <span aria-hidden="true" style={{ position: "absolute", top: "13px", right: "50%", width: "100%", height: "2px", backgroundColor: i <= reached ? "var(--color-primary)" : "var(--color-border)" }} />}
+                  <span aria-hidden="true" style={{
+                    position: "relative", zIndex: 1 /* above the line of the next step */, width: "28px", height: "28px", borderRadius: "50%", display: "grid", placeItems: "center", fontSize: "0.8125rem", fontWeight: 700,
+                    backgroundColor: done ? "var(--color-primary)" : "var(--color-bg)", color: done ? "#fff" : current ? "var(--color-primary-dark)" : "var(--color-text-muted)",
+                    border: `2px solid ${done || current ? "var(--color-primary)" : "var(--color-border)"}`,
+                  }}>
+                    {done ? <Check size={15} /> : i + 1}
+                  </span>
+                  <span style={{ fontSize: "0.75rem", fontWeight: current ? 700 : 500, color: done || current ? "var(--color-text)" : "var(--color-text-muted)" }}>{name}</span>
+                </li>
+              );
+            })}
+          </ol>
+        )}
+
+        <div>
+          {closed && (
+            <span style={{ display: "inline-flex", marginBottom: "0.625rem", padding: "0.25rem 0.75rem", borderRadius: "99px", fontSize: "0.8rem", fontWeight: 700, backgroundColor: badge.bg, color: badge.color }}>
+              {statusLabel(b.status, say)}
+            </span>
+          )}
+          <h1 style={{ fontSize: "clamp(1.375rem, 5vw, 1.75rem)", fontWeight: 800, letterSpacing: "-0.02em", lineHeight: 1.25, color: "var(--color-text)", margin: "0 0 0.5rem" }}>{title}</h1>
+          <p style={{ fontSize: "1rem", lineHeight: 1.6, color: "var(--color-text-muted)", margin: 0 }}>{text}</p>
+          {reason && closed && (
+            <p style={{ fontSize: "0.9375rem", color: "var(--color-text)", margin: "0.5rem 0 0" }}><strong>{say("Λόγος:", "Reason:")}</strong> {reason}</p>
+          )}
+        </div>
+
+        {b.status === "completed" && isCustomer && !reviewed && (
+          <div><ReviewButton bookingId={b.id} professionalId={b.professional_id} professionalName={proName} customerId={b.customer_id} /></div>
+        )}
+        {b.status === "confirmed" && !started && (
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "0.625rem", alignItems: "center" }}>
+            {/* A plain link: the phone itself offers to add the file to its calendar */}
+            <a href={`/api/bookings/${b.id}/calendar${en ? "?lang=en" : ""}`} className="ui-btn ui-btn-primary ui-btn-md">
+              <CalendarPlus size={16} aria-hidden="true" />{say("Στο ημερολόγιό μου", "Add to my calendar")}
+            </a>
+            <a href={google} target="_blank" rel="noopener noreferrer" className="ui-btn ui-btn-ghost ui-btn-md">Google Calendar</a>
+          </div>
+        )}
+        <BookingActions
+          bookingId={b.id} side={side} status={b.status} started={started} canSayDone={canSayDone} answered={answered}
+          playable={SITE_IS_DEMO && !!pro && (!pro.user_id || isDemoProfessional(b.professional_id))}
+        />
+      </section>
+
+      {/* ── The code of this one job: the customer opens this same page, says
+             that it was done and writes a verified review ── */}
+      {!isCustomer && !reviewed && (b.status === "completed" || (b.status === "confirmed" && canSayDone)) && (
+        <section style={{ ...card, display: "flex", flexDirection: "column", gap: "1rem" }}>
+          <div>
+            <h2 style={{ fontSize: "1.0625rem", fontWeight: 700, margin: 0, color: "var(--color-text)" }}>{say("Ζήτα την κριτική τώρα", "Ask for the review now")}</h2>
+            <p style={{ margin: "0.375rem 0 0", fontSize: "0.9375rem", lineHeight: 1.6, color: "var(--color-text-muted)" }}>
+              {say("Δείξε το QR στον πελάτη ή στείλε του τον σύνδεσμο. Ανοίγει μόνο με τον δικό του λογαριασμό, και η κριτική μετράει διπλά.", "Show the QR to the customer or send them the link. It only opens with their own account, and the review counts double.")}
+            </p>
+          </div>
+          <ShareBox url={`https://www.trustia.gr${en ? "/en" : ""}/bookings/${b.id}`} label={say("QR για κριτική", "QR for a review")} message={say("Ευχαριστώ για την εμπιστοσύνη! Θα με βοηθούσε πολύ η γνώμη σου, καλή ή κακή:", "Thank you for your trust! Your opinion, good or bad, would help me a lot:")} />
+        </section>
+      )}
+
+      {offerOthers && <SimilarProfessionals bookingId={b.id} categoryId={pro.category_id} time={time} locale={locale} />}
+
+      {/* ── The facts ── */}
+      <section style={{ ...card, display: "flex", flexDirection: "column", gap: "0.875rem", fontSize: "0.9375rem", color: "var(--color-text)" }}>
+        <div>
+          <h2 style={{ fontSize: "1.0625rem", fontWeight: 700, margin: 0 }}>
+            {isCustomer && pro?.slug ? <Link href={`/professional/${pro.slug}`} style={link}>{other}</Link> : <IconText icon={User}>{other}</IconText>}
+          </h2>
+          {isCustomer && category && (
+            <p style={{ margin: "0.25rem 0 0", fontSize: "0.875rem", color: "var(--color-text-muted)" }}>
+              <CategoryLabel id={category.id}>{en ? category.nameEn : category.nameEl}</CategoryLabel>
+            </p>
+          )}
+        </div>
+        <ModeLabel mode="date" size={16}>{dayLabel(b.booking_date, en)}</ModeLabel>
+        {time && <IconText icon={Clock}>{time}{b.end_time ? ` – ${b.end_time.slice(0, 5)}` : ""}</IconText>}
+        {isCustomer && phone && <a href={`tel:${phone}`} style={link}><IconText icon={Phone}>{phone}</IconText></a>}
+        {!isCustomer && b.customer_phone && <a href={`tel:${b.customer_phone}`} style={link}><IconText icon={Phone}>{b.customer_phone}</IconText></a>}
+        {!isCustomer && b.customer_email && <a href={`mailto:${b.customer_email}`} style={{ ...link, overflowWrap: "anywhere" }}><IconText icon={Mail}>{b.customer_email}</IconText></a>}
+        {b.address && <IconText icon={MapPin}>{b.address}</IconText>}
+
+        {!!b.services?.length && (
+          <ul style={{ listStyle: "none", margin: 0, padding: "0.75rem 0.875rem", borderRadius: "10px", backgroundColor: "var(--color-bg-light)", display: "flex", flexDirection: "column", gap: "0.375rem" }}>
+            {b.services.map((s, i) => (
+              <li key={i} style={{ display: "flex", justifyContent: "space-between", gap: "0.75rem" }}>
+                <span>{s.name} <span style={{ color: "var(--color-text-muted)" }}>({s.duration} {say("λεπτά", "minutes")})</span></span>
+                {s.price > 0 && <strong>€{Number(s.price).toFixed(2)}</strong>}
+              </li>
+            ))}
+            {!!b.total_price && (
+              <li style={{ display: "flex", justifyContent: "space-between", borderTop: "1px solid var(--color-border)", paddingTop: "0.375rem", fontWeight: 700 }}>
+                <span>{say("Σύνολο", "Total")}</span><span>€{Number(b.total_price).toFixed(2)}</span>
+              </li>
+            )}
+          </ul>
+        )}
+        {b.description && (
+          <p style={{ margin: 0, padding: "0.625rem 0.875rem", borderRadius: "8px", borderLeft: "3px solid var(--color-border)", backgroundColor: "var(--color-bg-light)", lineHeight: 1.6, whiteSpace: "pre-line", overflowWrap: "anywhere" }}>{b.description}</p>
+        )}
+        <p style={{ margin: 0, fontSize: "0.8125rem", color: "var(--color-text-muted)" }}>
+          {say("Το αίτημα στάλθηκε:", "Request sent:")} {momentLabel(b.created_at, en)}
+          {b.repeat_of && isCustomer && <>. <Link href={`/bookings/${b.repeat_of}`} style={link}>{say("Δες το πρώτο αίτημα", "See the first request")}</Link></>}
+        </p>
+      </section>
+    </div>
+  );
+}

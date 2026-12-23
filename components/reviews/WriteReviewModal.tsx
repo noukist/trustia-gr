@@ -23,6 +23,7 @@ import LandingObjects from "@/components/three/LandingObjects";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { X }                  from "lucide-react";
 import { useTranslations }    from "next-intl";
+import { sendWaitingEmails } from "@/app/actions/send-notification-emails";
 import { createClient }       from "@/lib/supabase/client";
 
 // ── Types ─────────────────────────────────────────────────────
@@ -204,6 +205,7 @@ export default function WriteReviewModal({
       setStatus("error");
     } else {
       setStatus("success");
+      void sendWaitingEmails().catch(() => {}); // the professional is told of a new review
       // Let the stars land, then close and refresh
       setTimeout(() => {
         onSuccess();
@@ -317,7 +319,7 @@ export default function WriteReviewModal({
               color:           isVerified ? "#059669" : "var(--color-primary)",
             }}
           >
-            {isVerified ? `✓ ${t("verifiedBadge")}` : t("userReviewNote")}
+            {isVerified ? t("verifiedBadge") : inviteCode && !existingReview ? t("invitedBadge") : t("userReviewNote")}
           </div>
 
           {/* Star picker */}
