@@ -8,7 +8,7 @@
 
 "use client";
 
-import { useState, useEffect } from "react";
+import { useSyncExternalStore } from "react";
 import { X } from "lucide-react";
 
 interface Props {
@@ -17,25 +17,42 @@ interface Props {
   linkUrl: string | null;
 }
 
+// Whether a bar was closed lives in sessionStorage, and here where that is blocked
+const closed    = new Set<string>();
+const listeners = new Set<() => void>();
+function subscribe(tell: () => void) {
+  listeners.add(tell);
+  return () => { listeners.delete(tell); };
+}
+function isDismissed(key: string): boolean {
+  try { return closed.has(key) || sessionStorage.getItem(key) !== null; } catch { return closed.has(key); }
+}
+
+/** Hides a bar closed earlier in this visit before the first paint, so that does not shift the page either */
+const hideScript = (key: string) =>
+  `try{if(sessionStorage.getItem(${JSON.stringify(key).replace(/</g, "\\u003c")}))document.getElementById("announcement").style.display="none"}catch(e){}`;
+
 export default function AnnouncementBarClient({ id, text, linkUrl }: Props) {
   const storageKey = `announcement_dismissed_${id}`;
-  const [visible, setVisible] = useState(false);
 
-  // Check sessionStorage on mount to avoid flash on revisit
-  useEffect(() => {
-    const dismissed = sessionStorage.getItem(storageKey);
-    if (!dismissed) setVisible(true);
-  }, [storageKey]);
+  // The server always sends the bar. If it only appeared once React had
+  // started, it would push the page down under the visitor's finger, and
+  // a quick first click on "Search" would miss the button.
+  const dismissed = useSyncExternalStore(subscribe, () => isDismissed(storageKey), () => false);
 
   function dismiss() {
-    sessionStorage.setItem(storageKey, "1");
-    setVisible(false);
+    try { sessionStorage.setItem(storageKey, "1"); } catch { /* private mode: closed until reload */ }
+    closed.add(storageKey);
+    listeners.forEach((tell) => tell());
   }
 
-  if (!visible) return null;
+  if (dismissed) return null;
 
   return (
+    <>
     <div
+      id="announcement"
+      suppressHydrationWarning // the script below may have hidden it already
       role="banner"
       style={{
         backgroundColor: "var(--color-accent)",
@@ -90,5 +107,7 @@ export default function AnnouncementBarClient({ id, text, linkUrl }: Props) {
         <X size={16} />
       </button>
     </div>
+    <script dangerouslySetInnerHTML={{ __html: hideScript(storageKey) }} />
+    </>
   );
 }
