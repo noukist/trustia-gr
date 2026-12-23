@@ -122,18 +122,6 @@ const KINDS: Record<string, Kind> = {
     next:    (say) => say("Καλή ή κακή, βοηθάει τον επόμενο να διαλέξει. Δεν θα σε ξαναρωτήσουμε.", "Good or bad, it helps the next person choose. We will not ask again."),
     button:  (say) => say("Γράψε κριτική", "Write a review"),
   },
-  new_review: {
-    picture: "review",
-    title:   (say) => say("Έχεις νέα κριτική", "You have a new review"),
-    next:    (say) => say("Διάβασέ την και απάντησε δημόσια, καλή ή κακή. Όσοι σε ψάχνουν διαβάζουν και την απάντησή σου.", "Read it and answer in public, whether good or bad. People who look you up read your answer too."),
-    button:  (say) => say("Δες την κριτική", "See the review"),
-  },
-  review_reply: {
-    picture: "review",
-    title:   (say) => say("Απάντησαν στην κριτική σου", "Your review got an answer"),
-    next:    (say) => say("Αν άλλαξε κάτι, μπορείς να αλλάξεις την κριτική σου όποτε θέλεις.", "If something changed, you can edit your review whenever you like."),
-    button:  (say) => say("Δες την απάντηση", "See the answer"),
-  },
   // To either side
   day_before: {
     picture: "confirmed",
