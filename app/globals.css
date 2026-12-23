@@ -253,3 +253,16 @@ body {
   .service-row > :nth-child(2) { text-align: left !important; }
   .service-head { display: none; }
 }
+
+/* Top of a public page: text on one side, 3D objects on the other; one centred column on phones */
+.hero-split { max-width: 1080px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 2.5rem; align-items: center; }
+.hero-row { display: flex; }
+@media (max-width: 860px) {
+  .hero-split { grid-template-columns: minmax(0, 1fr); text-align: center; }
+  .hero-split > :last-child { max-width: 250px !important; }
+  .hero-row { justify-content: center; }
+}
+
+/* Title of a white page with a small group of 3D objects next to it */
+.page-top { display: grid; grid-template-columns: minmax(0, 1fr) 210px; gap: 1.5rem; align-items: center; margin-bottom: 2rem; }
+@media (max-width: 560px) { .page-top { grid-template-columns: minmax(0, 1fr) 112px; gap: 0.75rem; } }

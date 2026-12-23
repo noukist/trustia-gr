@@ -874,7 +874,12 @@ export default function ProfessionalRegistrationPage() {
   const refSlug = searchParams.get("ref");
 
   const [step,         setStep]         = useState(1);
-  const [data,         setData]         = useState<WizardData>(INITIAL_DATA);
+  const [data,         setData]         = useState<WizardData>(() => ({
+    ...INITIAL_DATA,
+    // ?plan= and ?category= come from the price pages; anything unknown is ignored
+    billingPlan: PLAN_OPTIONS.find((p) => p.id === searchParams.get("plan"))?.id ?? INITIAL_DATA.billingPlan,
+    categoryId:  CATEGORIES.find((c) => c.id === searchParams.get("category"))?.id ?? INITIAL_DATA.categoryId,
+  }));
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError,  setSubmitError]  = useState<string | null>(null);
   const [thankYou,     setThankYou]     = useState(false);

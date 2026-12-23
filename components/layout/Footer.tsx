@@ -72,7 +72,7 @@ export default function Footer() {
       heading: t("professionalsHeading"),
       links: [
         { label: t("registerPro"), href: "/register/professional" },
-        { label: t("pricing"),     href: "/professionals#pricing" },
+        { label: t("pricing"),     href: "/professionals/pricing" },
         { label: t("loginPro"),    href: "/login" },
       ],
     },
