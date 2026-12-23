@@ -22,6 +22,7 @@ export const NOT_DEMO_FILTER =
  * true shows the notice in the booking forms and lets a customer play
  * the answer of a made-up professional in "My bookings". Set to false
  * when real professionals answer. Payments have their own switch in
- * lib/payments.ts.
+ * lib/payments.ts. The emails have a copy of this switch, because they
+ * are sent from supabase/functions/send-notification-emails.
  */
 export const SITE_IS_DEMO = true;

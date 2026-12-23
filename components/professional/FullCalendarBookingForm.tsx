@@ -27,6 +27,7 @@ import LandingObjects from "@/components/three/LandingObjects";
 import React, { useState, useEffect, useCallback } from "react";
 import { X, ChevronLeft, Loader2 }   from "lucide-react";
 import { useTranslations, useLocale }               from "next-intl";
+import { sendNotificationEmails } from "@/lib/email/notifications";
 import { createClient }                             from "@/lib/supabase/client";
 import { nowInGreece }                              from "@/lib/open-today";
 import { DemoBookingNote, MyBookingsLink, PhoneField, isPhoneOk, useCustomerPhone } from "@/components/professional/BookingExtras";
@@ -329,7 +330,7 @@ export default function FullCalendarBookingForm({
 
       if (bookingErr) throw bookingErr;
       // Email the professional; the booking stands even if this fails
-      fetch("/api/notifications/email", { method: "POST", keepalive: true }).catch(() => {});
+      void sendNotificationEmails(supabase);
       setSuccess(true);
     } catch (err: unknown) {
       console.error("[FullCalendarBookingForm] submit error:", err);

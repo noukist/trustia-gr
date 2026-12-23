@@ -67,7 +67,7 @@ async function cancelBooking(formData: FormData) {
     .eq("customer_id", customer.id)
     .eq("status", "pending"); // only cancel pending bookings
 
-  after(sendNotificationEmails); // the professional also gets it by email
+  after(() => sendNotificationEmails(supabase)); // the professional also gets it by email
 
   revalidatePath("/my-bookings");
   revalidatePath("/el/my-bookings");
@@ -89,7 +89,7 @@ async function tryAnswer(formData: FormData) {
   });
   if (error) throw new Error(`[my-bookings] demo answer not saved: ${error.message}`);
 
-  after(sendNotificationEmails);
+  after(() => sendNotificationEmails(supabase));
 
   revalidatePath("/my-bookings");
   revalidatePath("/el/my-bookings");

@@ -23,6 +23,7 @@ import LandingObjects from "@/components/three/LandingObjects";
 import React, { useState }  from "react";
 import { X, CalendarDays, AlertCircle, Loader2, Clock } from "lucide-react";
 import { useTranslations }   from "next-intl";
+import { sendNotificationEmails } from "@/lib/email/notifications";
 import { createClient }      from "@/lib/supabase/client";
 import { useSay }            from "@/lib/say";
 import { nowInGreece }       from "@/lib/open-today";
@@ -138,7 +139,7 @@ export default function DateBookingForm({
 
       if (bookingErr) throw bookingErr;
       // Email the professional; the booking stands even if this fails
-      fetch("/api/notifications/email", { method: "POST", keepalive: true }).catch(() => {});
+      void sendNotificationEmails(supabase);
 
       setSuccess(true);
     } catch (err: unknown) {

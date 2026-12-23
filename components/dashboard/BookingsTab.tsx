@@ -62,7 +62,7 @@ async function updateBookingStatus(formData: FormData) {
   // Never fail silently: the person would think the customer was told
   if (error) throw new Error(`[BookingsTab] status not saved: ${error.message}`);
 
-  after(sendNotificationEmails); // the customer also gets it by email
+  after(() => sendNotificationEmails(supabase)); // the customer also gets it by email
 
   // Revalidate the dashboard for both locales so the list refreshes
   revalidatePath("/el/dashboard");
