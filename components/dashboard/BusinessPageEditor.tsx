@@ -10,23 +10,28 @@
 //   3. Team        — add / remove team members (name, role, photo)
 //
 // STORAGE
-//   Images upload to the "business" Supabase Storage bucket.
-//   Path: business/{professionalId}/cover.{ext}
-//         business/{professionalId}/logo.{ext}
-//         business/{professionalId}/team/{memberId}.{ext}
+//   Bucket "business", path {userId}/{random}.jpg. The first folder must
+//   be the user's own id, not the professional's: the storage rule refuses
+//   anything else. Every picture gets a new name, so that browsers never
+//   show an old one. Pictures are made smaller first (lib/shrink-photo.ts).
 //
-// UPSERT STRATEGY
-//   business_pages: upsert on professional_id conflict
-//   team_members:   delete-and-reinsert on save
+// SAVING
+//   1. All new pictures. If one fails, nothing else is saved, the picture
+//      stays picked, and the message names it.
+//   2. business_pages: insert or update.
+//   3. team_members: insert the new list, then delete the old one, so that
+//      a failure half way never leaves an empty team.
 // =============================================================
 
 "use client";
 
 import { useSay } from "@/lib/say";
 import { IconText } from "@/components/ui/ServiceIcons";
-import { useState, useEffect, useCallback, useRef } from "react";
-import { Building2, Upload, X, Plus, Loader2, Check, AlertCircle, Users, Link2 } from "lucide-react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { Upload, X, Plus, Loader2, Check, AlertCircle, Users, Link2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { shrinkPhoto } from "@/lib/shrink-photo";
+import { slugify } from "@/lib/slug";
 
 // ── Types ─────────────────────────────────────────────────────
 
@@ -54,24 +59,21 @@ function tempId(): string {
   return Math.random().toString(36).slice(2, 10);
 }
 
-function slugify(text: string): string {
-  return text
-    .toLowerCase()
-    .trim()
-    .replace(/[^\w\s-]/g, "")
-    .replace(/[\s_]+/g, "-")
-    .replace(/^-+|-+$/g, "");
-}
+/** Types the bucket accepts and browsers can open; phones turn HEIC into JPEG for this list */
+const PICTURE_TYPES = ["image/jpeg", "image/png", "image/webp"];
+const MAX_PICTURE   = 25 * 1024 * 1024; // as picked; far smaller after shrinkPhoto
 
 // ── Component ─────────────────────────────────────────────────
 
 export default function BusinessPageEditor({
   professionalId,
+  userId,
 }: {
   professionalId: string;
+  userId:         string; // auth.uid(), the folder for the pictures
 }) {
   const say = useSay();
-  const supabase = createClient();
+  const supabase = useMemo(() => createClient(), []);
 
   const [data,    setData]    = useState<BusinessPageData>({
     id:           null,
@@ -90,8 +92,9 @@ export default function BusinessPageEditor({
 
   const [loading,  setLoading]  = useState(true);
   const [saving,   setSaving]   = useState(false);
-  const [saveStatus, setSaveStatus] = useState<"idle" | "success" | "error">("idle");
-  const [slugTaken, setSlugTaken] = useState(false);
+  const [saved,    setSaved]    = useState(false);
+  const [error,    setError]    = useState("");
+  const [loadFailed, setLoadFailed] = useState(false);
 
   const coverInputRef = useRef<HTMLInputElement>(null);
   const logoInputRef  = useRef<HTMLInputElement>(null);
@@ -99,19 +102,21 @@ export default function BusinessPageEditor({
   // ── Load existing data ────────────────────────────────────
   const load = useCallback(async () => {
     setLoading(true);
-    const { data: bp } = await supabase
+    const { data: bp, error: pageError } = await supabase
       .from("business_pages")
       .select("id, business_name, slug, about, cover_url, logo_url")
       .eq("professional_id", professionalId)
       .maybeSingle();
 
+    let teamError = null;
     let teamMembers: TeamMember[] = [];
     if (bp?.id) {
-      const { data: tm } = await supabase
+      const { data: tm, error } = await supabase
         .from("team_members")
         .select("id, name, role, photo_url, sort_order")
         .eq("business_page_id", bp.id)
         .order("sort_order");
+      teamError = error;
 
       teamMembers = (tm ?? []).map((m) => ({
         tempId:    m.id,
@@ -133,6 +138,8 @@ export default function BusinessPageEditor({
         teamMembers,
       });
     }
+    // Saving over a page we could not read would empty it
+    setLoadFailed(Boolean(pageError || teamError));
     setLoading(false);
   }, [professionalId, supabase]);
 
@@ -148,18 +155,31 @@ export default function BusinessPageEditor({
         ? slugify(name)
         : d.slug,
     }));
-    setSlugTaken(false);
   }
 
-  // ── Image preview on file select ─────────────────────────
+  // ── Picking a picture ────────────────────────────────────
+  /** Says at once when a file cannot be used. Null (picker closed) keeps what was there. */
+  function usable(file: File | null): file is File {
+    if (!file) return false;
+    const problem =
+      !PICTURE_TYPES.includes(file.type) ? say("Η εικόνα πρέπει να είναι JPG, PNG ή WebP.", "The picture must be JPG, PNG or WebP.")
+      : file.size > MAX_PICTURE          ? say("Η εικόνα πρέπει να είναι έως 25 MB.", "The picture must be 25 MB or less.")
+      : "";
+    setSaved(false);
+    setError(problem);
+    return problem === "";
+  }
+
   function handleCoverChange(file: File | null) {
+    if (!usable(file)) return;
     setCoverFile(file);
-    setCoverPreview(file ? URL.createObjectURL(file) : null);
+    setCoverPreview(URL.createObjectURL(file));
   }
 
   function handleLogoChange(file: File | null) {
+    if (!usable(file)) return;
     setLogoFile(file);
-    setLogoPreview(file ? URL.createObjectURL(file) : null);
+    setLogoPreview(URL.createObjectURL(file));
   }
 
   // ── Team member helpers ───────────────────────────────────
@@ -188,127 +208,101 @@ export default function BusinessPageEditor({
   }
 
   // ── Upload helper ─────────────────────────────────────────
-  async function uploadFile(
-    file: File,
-    path: string,
-  ): Promise<string | null> {
-    const { data: up, error } = await supabase.storage
-      .from("business")
-      .upload(path, file, { upsert: true });
-    if (error || !up) { console.error("[BusinessPageEditor] upload:", error); return null; }
-
-    const { data: { publicUrl } } = supabase.storage
-      .from("business")
-      .getPublicUrl(up.path);
-    return publicUrl;
+  async function uploadPicture(file: File): Promise<string> {
+    const bucket = supabase.storage.from("business");
+    const path   = `${userId}/${crypto.randomUUID()}.jpg`;
+    const { error } = await bucket.upload(path, await shrinkPhoto(file), { contentType: "image/jpeg" });
+    if (error) throw error;
+    return bucket.getPublicUrl(path).data.publicUrl;
   }
 
   // ── Save ──────────────────────────────────────────────────
-  const handleSave = useCallback(async () => {
-    if (!data.businessName.trim()) return;
+  async function handleSave() {
+    const slug = slugify(data.slug) || slugify(data.businessName);
+    setSaved(false);
+    if (!slug) {
+      setError(say("Γράψε μια διεύθυνση για τη σελίδα, με λατινικά γράμματα ή αριθμούς.", "Write an address for the page, with letters or numbers."));
+      return;
+    }
+    setError("");
     setSaving(true);
-    setSaveStatus("idle");
-    setSlugTaken(false);
-
     try {
-      // ── 1. Upload cover if changed ──────────────────────
-      let finalCoverUrl = data.coverUrl;
-      if (coverFile) {
-        const ext = coverFile.name.split(".").pop() ?? "jpg";
-        finalCoverUrl = await uploadFile(coverFile, `${professionalId}/cover.${ext}`);
+      // ── 1. Pictures ─────────────────────────────────────
+      const team   = data.teamMembers.filter((m) => m.name.trim());
+      const failed: string[] = [];
+      const upload = async (file: File | null, current: string | null, name: string) => {
+        if (!file) return current;
+        try {
+          return await uploadPicture(file);
+        } catch (err) {
+          console.error("[BusinessPageEditor] upload:", err);
+          failed.push(name);
+          return current;
+        }
+      };
+      const [coverUrl, logoUrl, ...photos] = await Promise.all([
+        upload(coverFile, data.coverUrl, say("εξώφυλλο", "cover")),
+        upload(logoFile,  data.logoUrl,  say("λογότυπο", "logo")),
+        ...team.map((m) => upload(m.photoFile, m.photoUrl, m.name.trim())),
+      ]);
+      if (failed.length > 0) {
+        setError(say(
+          `Δεν ανέβηκε: ${failed.join(", ")}. Δεν αποθηκεύτηκε τίποτα. Δοκίμασε ξανά ή διάλεξε άλλη εικόνα.`,
+          `Not uploaded: ${failed.join(", ")}. Nothing was saved. Try again or choose another picture.`,
+        ));
+        return;
       }
 
-      // ── 2. Upload logo if changed ───────────────────────
-      let finalLogoUrl = data.logoUrl;
-      if (logoFile) {
-        const ext = logoFile.name.split(".").pop() ?? "jpg";
-        finalLogoUrl = await uploadFile(logoFile, `${professionalId}/logo.${ext}`);
-      }
-
-      // ── 3. Upsert business_pages row ────────────────────
-      const slugVal = data.slug.trim() || slugify(data.businessName);
-      const payload = {
+      // ── 2. The page ─────────────────────────────────────
+      const page = {
         professional_id: professionalId,
         business_name:   data.businessName.trim(),
-        slug:            slugVal,
+        slug,
         about:           data.about.trim() || null,
-        cover_url:       finalCoverUrl,
-        logo_url:        finalLogoUrl,
+        cover_url:       coverUrl,
+        logo_url:        logoUrl,
         updated_at:      new Date().toISOString(),
       };
-
-      let bpId = data.id;
-
-      if (bpId) {
-        const { error } = await supabase
-          .from("business_pages")
-          .update(payload)
-          .eq("id", bpId);
-        if (error) {
-          if (error.message.includes("unique") || error.code === "23505") {
-            setSlugTaken(true);
-            setSaveStatus("error");
-            return;
-          }
-          throw error;
-        }
-      } else {
-        const { data: inserted, error } = await supabase
-          .from("business_pages")
-          .insert(payload)
-          .select("id")
-          .single();
-        if (error) {
-          if (error.message.includes("unique") || error.code === "23505") {
-            setSlugTaken(true);
-            setSaveStatus("error");
-            return;
-          }
-          throw error;
-        }
-        bpId = inserted.id;
-        setData((d) => ({ ...d, id: bpId }));
+      const table = supabase.from("business_pages");
+      const { data: row, error: pageError } = await (data.id ? table.update(page).eq("id", data.id) : table.insert(page))
+        .select("id")
+        .single();
+      if (pageError?.code === "23505") {
+        setError(say("Αυτή η διεύθυνση χρησιμοποιείται ήδη. Διάλεξε άλλη.", "This address is already taken. Choose another one."));
+        return;
       }
-
-      // ── 4. Delete-and-reinsert team members ─────────────
-      await supabase.from("team_members").delete().eq("business_page_id", bpId);
-
-      const validMembers = data.teamMembers.filter((m) => m.name.trim());
-      for (let i = 0; i < validMembers.length; i++) {
-        const m = validMembers[i];
-        let photoUrl = m.photoUrl;
-        if (m.photoFile) {
-          const ext = m.photoFile.name.split(".").pop() ?? "jpg";
-          photoUrl = await uploadFile(m.photoFile, `${professionalId}/team/${m.tempId}.${ext}`);
-        }
-        await supabase.from("team_members").insert({
-          business_page_id: bpId,
-          name:             m.name.trim(),
-          role:             m.role.trim() || null,
-          photo_url:        photoUrl,
-          sort_order:       i,
-        });
-      }
-
-      // ── 5. Sync final URLs back to state ─────────────────
-      setData((d) => ({
-        ...d,
-        slug:     slugVal,
-        coverUrl: finalCoverUrl,
-        logoUrl:  finalLogoUrl,
-      }));
+      if (pageError) throw pageError;
+      // Known from here on, so that a second try after a failure updates the page
+      setData((d) => ({ ...d, id: row.id, slug, coverUrl, logoUrl }));
       setCoverFile(null);
       setLogoFile(null);
-      setSaveStatus("success");
-      setTimeout(() => setSaveStatus("idle"), 2500);
 
+      // ── 3. The team ─────────────────────────────────────
+      const { data: before, error: readError } = await supabase.from("team_members").select("id").eq("business_page_id", row.id);
+      if (readError) throw readError;
+      if (team.length > 0) {
+        const { error } = await supabase.from("team_members").insert(team.map((m, i) => ({
+          business_page_id: row.id,
+          name:             m.name.trim(),
+          role:             m.role.trim() || null,
+          photo_url:        photos[i],
+          sort_order:       i,
+        })));
+        if (error) throw error;
+      }
+      if (before.length > 0) {
+        const { error } = await supabase.from("team_members").delete().in("id", before.map((m) => m.id));
+        if (error) throw error;
+      }
+      setData((d) => ({ ...d, teamMembers: team.map((m, i) => ({ ...m, photoUrl: photos[i], photoFile: null })) }));
+      setSaved(true);
     } catch (err) {
-      console.error("[BusinessPageEditor] save error:", err);
-      setSaveStatus("error");
+      console.error("[BusinessPageEditor] save:", err);
+      setError(say("Δεν αποθηκεύτηκαν όλα. Δοκίμασε ξανά.", "Not everything was saved. Please try again."));
     } finally {
       setSaving(false);
     }
-  }, [data, coverFile, logoFile, professionalId, supabase]);
+  }
 
   // ── Loading skeleton ──────────────────────────────────────
   if (loading) {
@@ -319,69 +313,36 @@ export default function BusinessPageEditor({
     );
   }
 
+  if (loadFailed) {
+    return (
+      <p role="alert" style={{ color: "#991B1B", fontSize: "0.9375rem" }}>
+        {say("Δεν μπορέσαμε να φορτώσουμε τη σελίδα σου.", "We could not load your page.")}{" "}
+        <button type="button" onClick={load} style={{ background: "none", border: "none", padding: 0, font: "inherit", fontWeight: 700, color: "var(--color-primary)", cursor: "pointer" }}>
+          {say("Δοκίμασε ξανά", "Try again")}
+        </button>
+      </p>
+    );
+  }
+
   const baseUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://trustia.gr";
-  const publicUrl = data.slug ? `${baseUrl}/business/${data.slug}` : null;
+  const publicUrl = data.id && data.slug ? `${baseUrl}/business/${data.slug}` : null;
 
   // ── Render ────────────────────────────────────────────────
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "1.5rem" }}>
 
-      {/* ── Header ── */}
-      <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: "1rem", flexWrap: "wrap" }}>
-        <div>
-          <h2 style={{ fontSize: "1.125rem", fontWeight: 700, color: "var(--color-text)", margin: "0 0 0.25rem", display: "flex", alignItems: "center", gap: "0.5rem" }}>
-            <Building2 size={20} style={{ color: "var(--color-primary)" }} />
-            {say("Σελίδα Επιχείρησης", "Business page")}
-          </h2>
-          <p style={{ fontSize: "0.875rem", color: "var(--color-text-muted)", margin: 0 }}>
-            {say("Δημιούργησε μια αναλυτική σελίδα για την επιχείρησή σου με εξώφυλλο, λογότυπο και ομάδα.", "Build a full page for your business, with a cover, a logo and your team.")}
-          </p>
-          {publicUrl && (
-            <a href={publicUrl} target="_blank" rel="noopener noreferrer"
-              style={{ fontSize: "0.8rem", color: "var(--color-primary)", marginTop: "0.25rem", display: "inline-block", textDecoration: "none" }}>
-              <IconText icon={Link2} size={14}>{publicUrl}</IconText>
-            </a>
-          )}
-        </div>
-
-        {/* Save button */}
-        <button
-          type="button"
-          onClick={handleSave}
-          disabled={saving || !data.businessName.trim()}
-          style={{
-            display:         "inline-flex",
-            alignItems:      "center",
-            gap:             "0.375rem",
-            padding:         "0.625rem 1.5rem",
-            backgroundColor: saving || !data.businessName.trim() ? "var(--color-border)" : "var(--color-primary)",
-            color:           "#fff",
-            border:          "none",
-            borderRadius:    "10px",
-            fontWeight:      700,
-            fontSize:        "0.9rem",
-            fontFamily:      "inherit",
-            cursor:          saving || !data.businessName.trim() ? "default" : "pointer",
-            flexShrink:      0,
-          }}
-        >
-          {saving ? <Loader2 size={15} style={{ animation: "spin 1s linear infinite" }} /> : <Check size={15} />}
-          {saving ? say("Αποθήκευση…", "Saving…") : say("Αποθήκευση", "Save")}
-        </button>
+      {/* ── Intro (the page above already carries the title) ── */}
+      <div>
+        <p style={{ fontSize: "0.875rem", color: "var(--color-text-muted)", margin: 0 }}>
+          {say("Δημιούργησε μια αναλυτική σελίδα για την επιχείρησή σου με εξώφυλλο, λογότυπο και ομάδα.", "Build a full page for your business, with a cover, a logo and your team.")}
+        </p>
+        {publicUrl && (
+          <a href={publicUrl} target="_blank" rel="noopener noreferrer"
+            style={{ fontSize: "0.8rem", color: "var(--color-primary)", marginTop: "0.25rem", display: "inline-block", textDecoration: "none", overflowWrap: "anywhere" }}>
+            <IconText icon={Link2} size={14}>{publicUrl}</IconText>
+          </a>
+        )}
       </div>
-
-      {/* Status banner */}
-      {saveStatus === "success" && (
-        <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", padding: "0.75rem 1rem", backgroundColor: "rgba(5,150,105,0.08)", border: "1px solid rgba(5,150,105,0.25)", borderRadius: "10px", color: "#059669", fontSize: "0.875rem", fontWeight: 600 }}>
-          <Check size={16} /> {say("Αποθηκεύτηκε επιτυχώς!", "Saved!")}
-        </div>
-      )}
-      {saveStatus === "error" && (
-        <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", padding: "0.75rem 1rem", backgroundColor: "rgba(220,38,38,0.08)", border: "1px solid rgba(220,38,38,0.25)", borderRadius: "10px", color: "#DC2626", fontSize: "0.875rem", fontWeight: 600 }}>
-          <AlertCircle size={16} />
-          {slugTaken ? say("Αυτό το slug χρησιμοποιείται ήδη. Επίλεξε διαφορετικό.", "This address is already taken. Choose another one.") : say("Κάτι πήγε στραβά. Δοκίμασε ξανά.", "Something went wrong. Please try again.")}
-        </div>
-      )}
 
       {/* ── Section 1: Basic info ── */}
       <div style={{ backgroundColor: "#fff", border: "1.5px solid var(--color-border)", borderRadius: "14px", padding: "1.5rem", display: "flex", flexDirection: "column", gap: "1rem" }}>
@@ -410,7 +371,7 @@ export default function BusinessPageEditor({
         {/* Slug */}
         <div>
           <label style={{ display: "block", fontWeight: 600, fontSize: "0.875rem", color: "var(--color-text)", marginBottom: "0.375rem" }}>
-            {say("URL σελίδας", "Page address")}
+            {say("Διεύθυνση σελίδας", "Page address")}
           </label>
           <div style={{ display: "flex", alignItems: "center", border: "1.5px solid var(--color-border)", borderRadius: "8px", overflow: "hidden" }}>
             <span style={{ padding: "0.625rem 0.75rem", backgroundColor: "var(--color-bg-light)", color: "var(--color-text-muted)", fontSize: "0.8rem", borderRight: "1px solid var(--color-border)", whiteSpace: "nowrap" }}>
@@ -419,8 +380,9 @@ export default function BusinessPageEditor({
             <input
               type="text"
               value={data.slug}
-              onChange={(e) => { setData((d) => ({ ...d, slug: slugify(e.target.value) })); setSlugTaken(false); }}
-              placeholder="onoma-epixeirishs"
+              onChange={(e) => { setData((d) => ({ ...d, slug: e.target.value })); }}
+              onBlur={() => setData((d) => ({ ...d, slug: slugify(d.slug) }))}
+              placeholder="kommotirio-athina"
               maxLength={80}
               style={{ flex: 1, padding: "0.625rem 0.75rem", border: "none", outline: "none", fontSize: "0.9rem", fontFamily: "inherit", color: "var(--color-text)" }}
             />
@@ -488,7 +450,7 @@ export default function BusinessPageEditor({
               </div>
             )}
           </div>
-          <input ref={coverInputRef} type="file" accept="image/*" style={{ display: "none" }}
+          <input ref={coverInputRef} type="file" accept={PICTURE_TYPES.join(",")} style={{ display: "none" }}
             onChange={(e) => handleCoverChange(e.target.files?.[0] ?? null)} />
         </div>
 
@@ -515,7 +477,7 @@ export default function BusinessPageEditor({
               {say("Τετράγωνη εικόνα.", "A square picture.")}<br />{say("Εμφανίζεται δίπλα στο όνομα της επιχείρησης.", "Shown next to the business name.")}
             </p>
           </div>
-          <input ref={logoInputRef} type="file" accept="image/*" style={{ display: "none" }}
+          <input ref={logoInputRef} type="file" accept={PICTURE_TYPES.join(",")} style={{ display: "none" }}
             onChange={(e) => handleLogoChange(e.target.files?.[0] ?? null)} />
         </div>
       </div>
@@ -554,8 +516,27 @@ export default function BusinessPageEditor({
             member={member}
             onChange={(patch) => updateMember(member.tempId, patch)}
             onRemove={() => removeMember(member.tempId)}
+            usable={usable}
           />
         ))}
+      </div>
+
+      {/* ── Save bar: always in view, because its message is about any part of the form ── */}
+      <style>{`
+        .biz-save { position: sticky; bottom: 0; z-index: 5; display: flex; align-items: center; justify-content: flex-end; gap: 0.75rem 1rem; flex-wrap: wrap; padding: 0.75rem 1rem; background: #fff; border: 1.5px solid var(--color-border); border-radius: 14px; box-shadow: 0 -6px 18px rgba(0,0,0,0.06); }
+        .biz-save p { flex: 1 1 14rem; display: flex; align-items: center; gap: 0.5rem; margin: 0; font-size: 0.875rem; font-weight: 600; line-height: 1.45; }
+        .biz-save svg { flex-shrink: 0; }
+        .biz-save button { display: inline-flex; align-items: center; justify-content: center; gap: 0.375rem; min-height: 44px; padding: 0 1.5rem; background: var(--color-primary); color: #fff; border: none; border-radius: 10px; font: inherit; font-size: 0.9375rem; font-weight: 700; cursor: pointer; }
+        .biz-save button:disabled { background: var(--color-border); color: var(--color-text-muted); cursor: default; }
+        @media (max-width: 768px) { .biz-save { bottom: 64px; } .biz-save button { flex: 1 1 100%; } }
+      `}</style>
+      <div className="biz-save">
+        {saved && <p role="status" style={{ color: "#15803D" }}><Check size={16} /> {say("Αποθηκεύτηκε!", "Saved!")}</p>}
+        {error && <p role="alert" style={{ color: "#B91C1C" }}><AlertCircle size={16} /> {error}</p>}
+        <button type="button" onClick={handleSave} disabled={saving || !data.businessName.trim()}>
+          {saving ? <Loader2 size={15} style={{ animation: "spin 1s linear infinite" }} /> : <Check size={15} />}
+          {saving ? say("Αποθήκευση…", "Saving…") : say("Αποθήκευση", "Save")}
+        </button>
       </div>
 
     </div>
@@ -568,14 +549,18 @@ function TeamMemberRow({
   member,
   onChange,
   onRemove,
+  usable,
 }: {
   member:   TeamMember;
   onChange: (patch: Partial<TeamMember>) => void;
   onRemove: () => void;
+  /** Checks a picked file and shows what is wrong with it */
+  usable:   (file: File | null) => file is File;
 }) {
   const say = useSay();
   const photoRef = useRef<HTMLInputElement>(null);
-  const preview  = member.photoFile ? URL.createObjectURL(member.photoFile) : member.photoUrl;
+  const picked   = useMemo(() => (member.photoFile ? URL.createObjectURL(member.photoFile) : null), [member.photoFile]);
+  const preview  = picked ?? member.photoUrl;
 
   return (
     <div style={{
@@ -597,8 +582,8 @@ function TeamMemberRow({
       >
         {!preview && <Upload size={14} style={{ color: "var(--color-text-muted)" }} />}
       </div>
-      <input ref={photoRef} type="file" accept="image/*" style={{ display: "none" }}
-        onChange={(e) => onChange({ photoFile: e.target.files?.[0] ?? null })} />
+      <input ref={photoRef} type="file" accept={PICTURE_TYPES.join(",")} style={{ display: "none" }}
+        onChange={(e) => { const file = e.target.files?.[0] ?? null; if (usable(file)) onChange({ photoFile: file }); }} />
 
       {/* Fields */}
       <div style={{ flex: 1, display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
