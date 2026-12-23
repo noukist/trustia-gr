@@ -20,12 +20,15 @@ interface ReportButtonProps {
   professionalName: string;
   /** auth.users.id — null means not logged in → button hidden */
   userId:           string | null;
+  /** Under one review: a small text button, and the report is about that review */
+  reviewId?:        string;
 }
 
 export default function ReportButton({
   professionalId,
   professionalName,
   userId,
+  reviewId,
 }: ReportButtonProps) {
   const t = useTranslations("report");
   const [open, setOpen] = useState(false);
@@ -35,7 +38,19 @@ export default function ReportButton({
 
   return (
     <>
-      <button
+      {reviewId ? (
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          style={{
+            display: "inline-flex", alignItems: "center", gap: "0.375rem", minHeight: "36px", padding: "0.25rem 0",
+            border: "none", background: "none", cursor: "pointer", fontFamily: "inherit", fontSize: "0.8rem", color: "var(--color-text-muted)",
+          }}
+        >
+          <Flag size={13} aria-hidden="true" />
+          {t("btnLabel")}
+        </button>
+      ) : <button
         type="button"
         onClick={() => setOpen(true)}
         title={t("btnLabel")}
@@ -65,13 +80,14 @@ export default function ReportButton({
         }}
       >
         <Flag size={15} />
-      </button>
+      </button>}
 
       {open && (
         <ReportModal
           professionalId={professionalId}
           professionalName={professionalName}
           userId={userId}
+          reviewId={reviewId}
           onClose={() => setOpen(false)}
         />
       )}

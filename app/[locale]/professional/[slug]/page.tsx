@@ -1215,6 +1215,12 @@ export default async function ProfessionalProfilePage({
                           {review.review_replies.text}
                         </p>
                       )}
+                      {/* Not under their own review: that one they can change */}
+                      {user && review.id !== reviewExisting?.id && (
+                        <div style={{ marginTop: "0.375rem" }}>
+                          <ReportButton professionalId={pro.id} professionalName={name} userId={user.id} reviewId={review.id} />
+                        </div>
+                      )}
                     </article>
                   ))}
 

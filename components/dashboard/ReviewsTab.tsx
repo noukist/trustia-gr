@@ -19,6 +19,7 @@
 //   user       (weight 0.5) — standard anonymous — grey badge
 // =============================================================
 
+import ReportButton from "@/components/professional/ReportButton";
 import ReviewFacts from "@/components/reviews/ReviewFacts";
 import type { ReviewFacts as Facts } from "@/lib/review-facts";
 import ObjectPicture from "@/components/three/ObjectPicture";
@@ -88,6 +89,8 @@ export default async function ReviewsTab({ professionalId }: { professionalId: s
 
   // Date locale for Intl.DateTimeFormat
   const dateLocale = locale === "el" ? "el-GR" : "en-GB";
+
+  const userId = (await supabase.auth.getUser()).data.user?.id ?? null; // reports carry the name of who wrote them
 
   // The totals of the one-tap questions, as on the public profile
   const { data: facts } = await supabase
@@ -350,6 +353,7 @@ export default async function ReviewsTab({ professionalId }: { professionalId: s
             )}
 
             <ReviewReply reviewId={review.id} initial={review.review_replies?.text ?? null} />
+            <div><ReportButton professionalId={professionalId} professionalName={locale === "en" ? "In your profile" : "Στο προφίλ σου"} userId={userId} reviewId={review.id} /></div>
           </div>
         );
       })}

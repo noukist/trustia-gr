@@ -1,7 +1,7 @@
 // =============================================================
 // components/admin/ReportsTab.tsx
 // =============================================================
-// Admin tab: professionals flagged by users, and bookings where the
+// Admin tab: professionals and single reviews flagged by users, and bookings where the
 // customer and the professional disagree whether the job was done.
 // Admin can mark each report as reviewed, resolved, or dismissed.
 //
@@ -29,6 +29,10 @@ interface Report {
   /** Only when the report is about a booking */
   booking_date:      string | null;
   booking_customer:  string | null;
+  /** Only when the report is about one review */
+  review_id?:        string | null;
+  review_rating?:    number | null;
+  review_text?:      string | null;
 }
 
 interface ReportsTabProps {
@@ -43,6 +47,8 @@ const REASON_LABELS: Record<string, string> = {
   spam:          "Spam",
   other:         "Άλλο",
   did_it_happen: "Διαφωνούν αν έγινε η δουλειά",
+  not_customer:  "Η δουλειά δεν έγινε ποτέ",
+  personal_info: "Προσωπικά στοιχεία",
 };
 
 // ── Status badge styles ────────────────────────────────────────
@@ -215,6 +221,21 @@ export default function ReportsTab({ reports: initial }: ReportsTabProps) {
                   {report.booking_date && (
                     <p style={{ margin: "0 0 0.25rem", fontSize: "0.8375rem", color: "var(--color-text-muted)" }}>
                       Κράτηση: {report.booking_date.split("-").reverse().join("/")}{report.booking_customer && `, πελάτης ${report.booking_customer}`}
+                    </p>
+                  )}
+
+                  {/* The review, when the report is about one */}
+                  {report.review_id && (
+                    <p style={{ margin: "0 0 0.25rem", fontSize: "0.8375rem", color: "var(--color-text-muted)", overflowWrap: "anywhere" }}>
+                      Κριτική, {report.review_rating} στα 5:{" "}
+                      <Link
+                        href={`/professional/${report.professional_slug}#review-${report.review_id}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        style={{ color: "var(--color-primary-text, var(--color-primary-dark))", fontWeight: 600 }}
+                      >
+                        {report.review_text ? `«${report.review_text}»` : "χωρίς κείμενο"}
+                      </Link>
                     </p>
                   )}
 

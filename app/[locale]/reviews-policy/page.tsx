@@ -2,7 +2,7 @@
 // app/[locale]/reviews-policy/page.tsx
 // =============================================================
 // How reviews work, in plain words. Every sentence here must be true in
-// the database (migrations 022, 031, 036, 085): change both together.
+// the database (migrations 022, 031, 036, 085, 086): change both together.
 // =============================================================
 
 import type { Metadata } from "next";
@@ -53,6 +53,7 @@ export default async function ReviewsPolicyPage({ params }: { params: PageParams
       title: say("Τι μπορεί να κάνει", "What they can do"),
       lines: [
         say("Να απαντήσει δημόσια, μία απάντηση κάτω από κάθε κριτική.", "Answer in public, one answer under each review."),
+        say("Να αναφέρει μια κριτική, όπως κάθε χρήστης. Την κοιτάζει άνθρωπος, και μέχρι τότε η κριτική μένει στη θέση της.", "Report a review, as any user can. A person looks into it, and until then the review stays where it is."),
       ],
     },
     {
