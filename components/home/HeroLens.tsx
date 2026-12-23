@@ -15,11 +15,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import { LENS_RING } from "@/lib/categoryPictures";
-import { readObjectPalette } from "@/lib/three/palette";
+import { onPaletteChange, readObjectPalette, type ObjectPalette } from "@/lib/three/palette";
 
 interface Lens {
   go(index: number): void;
   setPlaying(on: boolean): void;
+  setPalette(palette?: ObjectPalette): void;
   dispose(): void;
 }
 
@@ -64,8 +65,11 @@ export default function HeroLens({ categoryId, paused, onPick, label }: {
       ? window.requestIdleCallback(start, { timeout: 1500 })
       : window.setTimeout(start, 300);
 
+    const offPalette = onPaletteChange((p) => lens.current?.setPalette(p));
+
     return () => {
       gone = true;
+      offPalette();
       if (window.cancelIdleCallback) window.cancelIdleCallback(idle);
       else clearTimeout(idle);
       lens.current?.dispose();

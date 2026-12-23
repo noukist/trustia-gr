@@ -47,3 +47,13 @@ export function readObjectPalette(): ObjectPalette | undefined {
     tint:  mix(primary, "#ffffff", 0.24),
   };
 }
+
+/** Sent inside the preview of the admin panel, where colours change without a reload */
+export const PALETTE_EVENT = "trustia:palette";
+
+/** Runs `redraw` when the colours of an open page change; returns the clean-up */
+export function onPaletteChange(redraw: (palette: ObjectPalette | undefined) => void): () => void {
+  const run = () => redraw(readObjectPalette());
+  window.addEventListener(PALETTE_EVENT, run);
+  return () => window.removeEventListener(PALETTE_EVENT, run);
+}

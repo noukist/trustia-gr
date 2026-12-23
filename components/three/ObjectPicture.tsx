@@ -12,22 +12,23 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { readObjectPalette } from "@/lib/three/palette";
+import { onPaletteChange, readObjectPalette, type ObjectPalette } from "@/lib/three/palette";
 
 // One drawing at a time, and each object only once per visit
 const drawn = new Map<string, Promise<string>>();
 let queue: Promise<unknown> = Promise.resolve();
 
-function draw(name: string): Promise<string> {
-  let url = drawn.get(name);
+function draw(name: string, palette: ObjectPalette): Promise<string> {
+  const key = `${name} ${Object.values(palette).join()}`;
+  let url = drawn.get(key);
   if (!url) {
     url = queue.then(async () => {
       const { applyPalette, picture } = await import("@/lib/three/objects");
-      applyPalette(readObjectPalette());
+      applyPalette(palette);
       return picture(name) as Promise<string>;
     });
     queue = url.catch(() => {}); // one failure must not stop the rest
-    drawn.set(name, url);
+    drawn.set(key, url);
   }
   return url;
 }
@@ -42,11 +43,16 @@ export default function ObjectPicture({ name, size, className }: {
   const [src, setSrc] = useState(ready);
 
   useEffect(() => {
-    if (!readObjectPalette()) return;
-    let gone = false;
-    draw(name).then((url) => { if (!gone) setSrc(url); }).catch(() => {}); // the ready picture stays
-    return () => { gone = true; };
-  }, [name]);
+    let turn = 0; // a newer choice of colours wins over a drawing still under way
+    function show(palette: ObjectPalette | undefined) {
+      const mine = ++turn;
+      if (!palette) { setSrc(ready); return; }
+      draw(name, palette).then((url) => { if (mine === turn) setSrc(url); }).catch(() => {}); // the picture shown stays
+    }
+    if (readObjectPalette()) show(readObjectPalette());
+    const off = onPaletteChange(show);
+    return () => { turn = -1; off(); };
+  }, [name, ready]);
 
   return (
     // eslint-disable-next-line @next/next/no-img-element -- small, pre-sized, and swapped for a blob: URL

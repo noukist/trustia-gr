@@ -4,7 +4,7 @@
 // Admin tab: the site's colours.
 //
 //   1. Pick a ready palette, or set the three colours by hand
-//   2. See the real homepage recoloured on the right, live
+//   2. See the real pages recoloured on the right, live
 //   3. Save: visitors get the new colours on their next page
 //
 // Nothing changes for visitors before "Αποθήκευση". The preview is
@@ -17,6 +17,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Check, Monitor, Smartphone } from "lucide-react";
 import Button from "@/components/ui/Button";
 import { saveTheme } from "@/app/actions/save-theme";
+import { PALETTE_EVENT } from "@/lib/three/palette";
 import {
   THEME_PRESETS, buildTheme, findPreset, isHexColor,
   type ThemeColors,
@@ -28,15 +29,21 @@ const FIELDS: { key: keyof ThemeColors; label: string; hint: string }[] = [
   { key: "deep",    label: "Σκούρο",  hint: "Φόντο αρχικής και κάτω μέρος του site" },
 ];
 
-export default function AppearanceTab({ saved: initial }: { saved: ThemeColors }) {
+export default function AppearanceTab({ saved: initial, sampleSlug }: {
+  saved: ThemeColors;
+  /** A professional whose profile is shown in the preview, if there is one */
+  sampleSlug?: string;
+}) {
   const [saved,  setSaved]  = useState(initial);
   const [colors, setColors] = useState(initial);
   // What is typed in the text boxes; may be half-written, so it is kept apart from `colors`
   const [typed,  setTyped]  = useState(initial);
   const [phone,  setPhone]  = useState(false);
+  const [page,   setPage]   = useState("/");
   const [busy,   setBusy]   = useState(false);
   const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
-  const frame = useRef<HTMLIFrameElement>(null);
+  const frame  = useRef<HTMLIFrameElement>(null);
+  const redraw = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   const { vars, adjusted } = buildTheme(colors);
   const preset  = findPreset(colors);
@@ -49,8 +56,18 @@ export default function AppearanceTab({ saved: initial }: { saved: ThemeColors }
     for (const [name, value] of Object.entries(buildTheme(colors).vars)) {
       root.style.setProperty(name, value);
     }
+    // The 3D drawings follow, once the colour picker rests for a moment
+    clearTimeout(redraw.current);
+    redraw.current = setTimeout(() => frame.current?.contentWindow?.dispatchEvent(new Event(PALETTE_EVENT)), 250);
   }, [colors]);
   useEffect(paint, [paint]);
+  useEffect(() => () => clearTimeout(redraw.current), []);
+
+  const pages = [
+    { path: "/", label: "Αρχική" },
+    { path: "/services?category=plumber", label: "Αποτελέσματα" },
+    ...(sampleSlug ? [{ path: `/professional/${sampleSlug}`, label: "Προφίλ" }] : []),
+  ];
 
   function choose(next: ThemeColors) {
     setColors(next);
@@ -173,10 +190,23 @@ export default function AppearanceTab({ saved: initial }: { saved: ThemeColors }
           )}
         </div>
 
-        {/* ── Right: the real homepage ── */}
+        {/* ── Right: the real pages ── */}
         <div>
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "0.75rem" }}>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "0.5rem", marginBottom: "0.75rem" }}>
             <h3 style={{ fontSize: "1rem", fontWeight: 700, margin: 0 }}>Προεπισκόπηση</h3>
+            <div role="group" aria-label="Σελίδα προεπισκόπησης" style={{ display: "flex", gap: "0.25rem", marginRight: "auto" }}>
+              {pages.map((p) => (
+                <button
+                  key={p.path}
+                  type="button"
+                  aria-pressed={page === p.path}
+                  onClick={() => setPage(p.path)}
+                  style={{ padding: "0.625rem 0.75rem", border: "none", borderRadius: "8px", cursor: "pointer", fontFamily: "inherit", fontSize: "0.8125rem", fontWeight: 600, backgroundColor: page === p.path ? "var(--color-border)" : "transparent", color: "var(--color-text)" }}
+                >
+                  {p.label}
+                </button>
+              ))}
+            </div>
             <div role="group" aria-label="Μέγεθος προεπισκόπησης" style={{ display: "flex", gap: "0.25rem" }}>
               {[{ on: false, label: "Υπολογιστής", Icon: Monitor }, { on: true, label: "Κινητό", Icon: Smartphone }].map(({ on, label, Icon }) => (
                 <button
@@ -194,8 +224,8 @@ export default function AppearanceTab({ saved: initial }: { saved: ThemeColors }
           </div>
           <iframe
             ref={frame}
-            src="/"
-            title="Προεπισκόπηση της αρχικής σελίδας"
+            src={page}
+            title="Προεπισκόπηση του site"
             onLoad={paint}
             style={{ display: "block", width: phone ? "390px" : "100%", maxWidth: "100%", height: "680px", margin: "0 auto", border: "1.5px solid var(--color-border)", borderRadius: "12px", backgroundColor: "#fff" }}
           />

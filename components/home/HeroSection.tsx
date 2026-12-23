@@ -114,7 +114,8 @@ export default function HeroSection() {
         />
 
         <div className="hero-form">
-          <form onSubmit={handleSearch} onFocus={() => setTouched(true)} className="hero-card">
+          {/* The address is for a click that comes before React has started */}
+          <form action={en ? "/en/services" : "/services"} onSubmit={handleSearch} onFocus={() => setTouched(true)} className="hero-card">
             <div>
               <p aria-hidden="true" style={{ margin: "0 0 0.375rem", fontWeight: 600, fontSize: "0.9375rem" }}>{en ? "What do you need?" : "Τι χρειάζεσαι;"}</p>
               <CategoryCombobox value={category} onChange={setCategory} locale={locale} />

@@ -22,8 +22,9 @@
 
 "use client";
 
+import LandingObjects from "@/components/three/LandingObjects";
 import React, { useState, useEffect, useCallback } from "react";
-import { X, CheckCircle2, ChevronLeft, Loader2 }   from "lucide-react";
+import { X, ChevronLeft, Loader2 }   from "lucide-react";
 import { useTranslations, useLocale }               from "next-intl";
 import { createClient }                             from "@/lib/supabase/client";
 
@@ -355,7 +356,7 @@ export default function FullCalendarBookingForm({
       <Overlay onClose={onClose}>
         <Card onClose={onClose}>
           <div style={{ textAlign: "center", padding: "1rem 0" }}>
-            <CheckCircle2 size={56} style={{ color: "var(--color-primary)", marginBottom: "1rem" }} />
+            <LandingObjects name="calendar" size={112} />
             <h2 style={{ fontWeight: 800, fontSize: "1.25rem", color: "var(--color-text)", margin: "0 0 0.5rem" }}>
               {t("bookingFullSuccessTitle")}
             </h2>

@@ -739,7 +739,10 @@ export default async function AdminPage({
               TAB: SETTINGS
           ══════════════════════════════════════════════════ */}
           {tab === "appearance" && (
-            <AppearanceTab saved={(await getThemeColors()) ?? DEFAULT_COLORS} />
+            <AppearanceTab
+              saved={(await getThemeColors()) ?? DEFAULT_COLORS}
+              sampleSlug={professionals.find((p) => p.status === "active" && p.slug)?.slug ?? undefined}
+            />
           )}
 
           {tab === "settings" && (
