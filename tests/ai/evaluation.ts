@@ -15,12 +15,14 @@ import type { TriageAnswer } from "@/lib/ai/triage/types";
 
 export interface Question { request: string; expected: string; alsoOk: string[]; kind: string; set: string }
 
-/** Small CSV reader: quotes, doubled quotes and commas inside them */
+/** The cells of one line of a CSV file: quotes, doubled quotes and commas inside them */
+export const cells = (line: string) =>
+  [...line.matchAll(/("(?:[^"]|"")*"|[^,]*)(?:,|$)/g)].map((m) => m[1].replace(/^"|"$/g, "").replaceAll('""', '"'));
+
 export function readQuestions(): Question[] {
   const text = readFileSync(join(__dirname, "requests.csv"), "utf8");
   return text.trim().split("\n").slice(1).map((line) => {
-    const cells = [...line.matchAll(/("(?:[^"]|"")*"|[^,]*)(?:,|$)/g)].map((m) => m[1].replace(/^"|"$/g, "").replaceAll('""', '"'));
-    const [request, expected, alsoOk, kind, set] = cells;
+    const [request, expected, alsoOk, kind, set] = cells(line);
     return { request, expected, alsoOk: alsoOk ? alsoOk.split("|") : [], kind, set };
   });
 }
