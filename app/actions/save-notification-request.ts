@@ -4,15 +4,10 @@
 // Server Action: persists an "alert me when pros arrive" request
 // from the zero-results state on the services search page.
 //
-// TABLE: notification_requests
-//   INSERT is open to anon + authenticated via RLS policy
-//   (migration 018_notification_requests.sql).
-//
-// DUPLICATES: a plain INSERT. The unique index is on lower(email) and
-//   lower(location), which PostgREST cannot name in an upsert's
-//   onConflict (PostgreSQL answers 42P10 and saves nothing). So the
-//   index rejects a repeated request with 23505, and we count that
-//   as success: the person is already on the list.
+// TABLE: notification_requests, written only by the database function
+//   request_alert() (migration 071). It holds the limits, and gives the
+//   same answer for a new, a repeated and a refused request: otherwise
+//   anybody could find out what the owner of an address is looking for.
 // =============================================================
 
 "use server";
@@ -56,23 +51,19 @@ export async function saveNotificationRequest(
   try {
     const supabase = await createClient();
 
-    const { error } = await supabase
-      .from("notification_requests")
-      .insert({
-        email:       email.trim().toLowerCase(),
-        category_id: categoryId,
-        location, lat, lng,
-        // Which of our areas the place stands for: the same rule as the search
-        area_ids:    location ? areasOfPlace({ name: location, lat, lng }) : [],
-        locale:      input.locale === "en" ? "en" : "el",
-      });
-
-    // 23505 = unique_violation: same email + category + location already saved
-    if (error && error.code !== "23505") throw error;
+    const { error } = await supabase.rpc("request_alert", {
+      p_email:    email.trim(),
+      p_category: categoryId,
+      p_location: location, p_lat: lat, p_lng: lng,
+      // Which of our areas the place stands for: the same rule as the search
+      p_area_ids: location ? areasOfPlace({ name: location, lat, lng }) : [],
+      p_locale:   input.locale === "en" ? "en" : "el",
+    });
+    if (error) throw error;
 
     return { ok: true };
   } catch (err) {
-    console.error("[saveNotificationRequest] DB error:", err);
+    console.error("[saveNotificationRequest] DB error:", err instanceof Error ? err.message : (err as { message?: string })?.message);
     return { ok: false };
   }
 }

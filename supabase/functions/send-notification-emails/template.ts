@@ -30,6 +30,8 @@ export interface Notification {
   kind?:    string | null;
   /** The facts. With them the email writes its own text, in the reader's language */
   details?: Details | null;
+  /** Path of the page that stops these emails, for people without an account */
+  stop?:    string;
 }
 export interface Details {
   /** The other person: the customer for a professional, the professional for a customer */
@@ -269,7 +271,9 @@ export function notificationEmail(row: Notification, en: boolean, { site, demo: 
   const why  = kind?.asked ? say("Το λαμβάνεις επειδή ζήτησες να σε ειδοποιήσουμε. Δεν θα σου ξαναγράψουμε για αυτή την αναζήτηση.", "You get this because you asked us to let you know. We will not write again about this search.")
     : start ? say("Το λαμβάνεις μία φορά, επειδή άνοιξες λογαριασμό στο Trustia.", "You get this once, because you opened an account at Trustia.")
     : say("Το λαμβάνεις επειδή έχεις ανοιχτά τα email για τις κρατήσεις και τις κριτικές σου.", "You get this because emails about your bookings and reviews are on.");
-  const off  = start ? say("Ρυθμίσεις email", "Email settings") : say("Αλλαγή ρύθμισης", "Change this setting");
+  // Somebody without an account has no settings: one page that stops these emails
+  const stop = kind?.asked && row.stop ? `${base}${row.stop}` : "";
+  const off  = stop ? say("Δεν το ζήτησες, ή δεν θέλεις άλλα; Σταμάτησέ τα.", "You did not ask, or want no more? Stop them.") : start ? say("Ρυθμίσεις email", "Email settings") : say("Αλλαγή ρύθμισης", "Change this setting");
   const motto = say("Βρες τον σωστό ειδικό. Κρίνε τον εσύ.", "Find the right expert. You be the judge.");
 
   const p = (text: string, style: string) => `<p style="margin:0 0 20px;${style}">${escapeHtml(text)}</p>`;
@@ -291,7 +295,7 @@ export function notificationEmail(row: Notification, en: boolean, { site, demo: 
     subject: title,
     text: [title, ...(kind ? [box.map((f) => `${f.label}: ${f.value}`).join("\n")] : [row.body]), next,
       steps.map(([name, text, page], i) => `${i + 1}. ${name}\n${text}\n${base}${page}`).join("\n\n"),
-      `${open}: ${url}`, also ? `${also[0]} ${also[1]}: ${base}${also[2]}` : "", demo, kind?.asked ? why : `${why} ${off}: ${settings}`]
+      `${open}: ${url}`, also ? `${also[0]} ${also[1]}: ${base}${also[2]}` : "", demo, kind?.asked && !stop ? why : `${why} ${off}${stop ? "" : ":"} ${stop || settings}`]
       .filter(Boolean).join("\n\n"),
     html: `<!doctype html>
 <html lang="${en ? "en" : "el"}"><head>
@@ -315,7 +319,7 @@ ${also ? `<p class="soft" style="margin:0 0 24px;font-size:15px;line-height:23px
 ${demo ? `<p class="note" style="margin:0 0 24px;padding:12px 16px;background:#FDF6E3;border-radius:10px;font-size:14px;line-height:21px;color:#5C4513">${escapeHtml(demo)}</p>` : ""}
 </td></tr>
 <tr><td style="padding:0 22px 24px"><div class="line soft" style="border-top:1px solid #E5E7EB;padding-top:18px;font-size:13px;line-height:20px;color:#5B6472">
-<b>${escapeHtml(motto)}</b><br>${escapeHtml(why)}${kind?.asked ? "" : ` <a href="${escapeHtml(settings)}" class="link" style="color:#1A6E6E">${escapeHtml(off)}</a>`}</div></td></tr>
+<b>${escapeHtml(motto)}</b><br>${escapeHtml(why)}${kind?.asked && !stop ? "" : ` <a href="${escapeHtml(stop || settings)}" class="link" style="color:#1A6E6E">${escapeHtml(off)}</a>`}</div></td></tr>
 </table></td></tr></table></body></html>`,
   };
 }
