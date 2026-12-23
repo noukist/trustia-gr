@@ -45,7 +45,7 @@ export default function UntilHelp({ categoryId }: { categoryId: string }) {
           ))}
         </ol>
         <p style={{ margin: "1rem 0 0", display: "flex", flexWrap: "wrap", alignItems: "center", gap: "0.625rem" }}>
-          <span>{["Κινδυνεύει κάποιος;", "Is somebody in danger?"][lang]}</span>
+          <span style={{ flexBasis: "100%" }}>{["Κινδυνεύει κάποιος;", "Is somebody in danger?"][lang]}</span>
           <a href="tel:112" style={call}>{["Κλήση 112", "Call 112"][lang]}</a>
           <a href="tel:199" style={call}>{["Κλήση 199", "Call 199"][lang]}</a>
         </p>
