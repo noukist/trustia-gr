@@ -11,6 +11,9 @@
 // Nothing is charged here. The database function
 // choose_subscription_plan() (migration 023) prepares the row to pay
 // for, and the page then shows the payment button.
+//
+// The prices are the person's own (my_subscription_prices, migration 041):
+// a founding member keeps those of the day they joined.
 // =============================================================
 
 "use client";
@@ -18,19 +21,20 @@
 import { useState }       from "react";
 import { useRouter }      from "next/navigation";
 import { createClient }   from "@/lib/supabase/client";
-import { PLAN_OPTIONS }   from "@/lib/constants";
+import type { PlanOption } from "@/lib/pricing";
 import { useSay }         from "@/lib/say";
 import Button             from "@/components/ui/Button";
 
-type PlanId = (typeof PLAN_OPTIONS)[number]["id"];
+type PlanId = PlanOption["id"];
 
 interface PlanChooserProps {
   tier:    "light" | "trades" | "specialists";
+  plans:   PlanOption[];
   /** The plan already saved, or null when a new period must be started */
   current: PlanId | null;
 }
 
-export default function PlanChooser({ tier, current }: PlanChooserProps) {
+export default function PlanChooser({ tier, plans, current }: PlanChooserProps) {
   const say    = useSay();
   const router = useRouter();
   const [picked, setPicked] = useState<PlanId>(current ?? "annual");
@@ -40,14 +44,19 @@ export default function PlanChooser({ tier, current }: PlanChooserProps) {
   async function save() {
     setSaving(true);
     setError("");
-    const plan = PLAN_OPTIONS.find((p) => p.id === picked)!;
+    const plan = plans.find((p) => p.id === picked)!;
     const { error: rpcError } = await createClient().rpc("choose_subscription_plan", {
       p_billing_plan:   picked,
       p_expected_total: plan.total[tier],
     });
     if (rpcError) {
       console.error("[PlanChooser]", rpcError.message);
-      setError(say("Το πλάνο δεν αποθηκεύτηκε. Δοκίμασε ξανά.", "The plan was not saved. Please try again."));
+      if (rpcError.message === "price_changed") {
+        setError(say("Η τιμή μόλις άλλαξε. Δες τη νέα και διάλεξε ξανά.", "The price has just changed. See the new one and choose again."));
+        router.refresh();
+      } else {
+        setError(say("Το πλάνο δεν αποθηκεύτηκε. Δοκίμασε ξανά.", "The plan was not saved. Please try again."));
+      }
     } else {
       router.refresh(); // the server page reads the new row
     }
@@ -61,7 +70,7 @@ export default function PlanChooser({ tier, current }: PlanChooserProps) {
         aria-label={say("Πλάνο συνδρομής", "Subscription plan")}
         style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))", gap: "0.625rem" }}
       >
-        {PLAN_OPTIONS.map((plan) => {
+        {plans.map((plan) => {
           const active = plan.id === picked;
           return (
             <label

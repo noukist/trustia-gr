@@ -5,7 +5,7 @@
 // One choice holds for all three cards, so they can be compared, and
 // it travels to the registration (?plan=...).
 //
-// Prices come only from PLAN_OPTIONS in lib/constants.ts.
+// Prices come from the database, see lib/pricing.ts.
 // Used on /professionals and /professionals/pricing.
 // =============================================================
 
@@ -17,8 +17,8 @@ import { Link } from "@/i18n/navigation";
 import { useSay } from "@/lib/say";
 import { useCategories } from "@/components/CategoriesProvider";
 import ObjectPicture from "@/components/three/ObjectPicture";
-import { PLAN_OPTIONS, type PlanOption } from "@/lib/constants";
-import { TIERS, euros, savedPercent } from "@/lib/pricing";
+import { usePlans } from "@/components/PlansProvider";
+import { TIERS, euros, savedPercent, type PlanOption } from "@/lib/pricing";
 
 export default function PlanCards() {
   const t   = useTranslations("professionals");
@@ -26,7 +26,8 @@ export default function PlanCards() {
   const categories = useCategories();
   const count = (tier: string) => categories.filter((c) => c.tier === tier).length;
   const [chosen, setChosen] = useState<PlanOption["id"]>("annual"); // same default as the registration
-  const plan = PLAN_OPTIONS.find((p) => p.id === chosen)!;
+  const plans = usePlans();
+  const plan = plans.find((p) => p.id === chosen)!;
 
   return (
     <div className="plans">
@@ -77,8 +78,8 @@ export default function PlanCards() {
 
           <fieldset className="plan-options">
             <legend className="sr-only">{say("Διάρκεια", "Duration")}: {t(tier.label)}</legend>
-            {PLAN_OPTIONS.map((option) => {
-              const saved = savedPercent(option, tier.id);
+            {plans.map((option) => {
+              const saved = savedPercent(plans, option, tier.id);
               return (
                 <label key={option.id} className="plan-option">
                   <input type="radio" name={`plan-${tier.id}`} value={option.id} checked={option.id === chosen} onChange={() => setChosen(option.id)} />

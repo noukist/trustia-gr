@@ -61,7 +61,7 @@ function toGrants(d: Draft): Grant[] {
     !p.scoped || d.everywhere
       ? [{ permission: p.id, scopeType: "all", scopeId: "" }]
       : [...d.tiers.map((scopeId): Grant => ({ permission: p.id, scopeType: "tier", scopeId })),
-         ...d.categories.map((scopeId): Grant => ({ permission: p.id, scopeType: "category", scopeId }))]);
+         ...(p.tierOnly ? [] : d.categories).map((scopeId): Grant => ({ permission: p.id, scopeType: "category", scopeId }))]);
 }
 
 export default function StaffTab({ data, categories, me }: {
@@ -112,6 +112,9 @@ export default function StaffTab({ data, categories, me }: {
     if (!draft.name.trim())   { setError("Γράψε όνομα ομάδας."); return; }
     if (!draft.chosen.length) { setError("Διάλεξε τουλάχιστον ένα δικαίωμα."); return; }
     if (hasPlace && !draft.everywhere && !draft.tiers.length && !draft.categories.length) { setError("Διάλεξε σε ποιες κατηγορίες ισχύει."); return; }
+    if (!draft.everywhere && !draft.tiers.length && draft.chosen.some((id) => PERMISSIONS.find((p) => p.id === id)?.tierOnly)) {
+      setError("Η τιμή είναι ίδια για όλη την ομάδα τιμής. Διάλεξε τουλάχιστον μία ομάδα τιμής ή βγάλε το δικαίωμα για τις τιμές."); return;
+    }
     setBusy(true);
     const result = await saveGroup({ id: draft.id, name: draft.name, description: draft.description, grants: toGrants(draft) })
       .catch(() => ({ ok: false as const, message: "Δεν αποθηκεύτηκε. Δοκίμασε ξανά." }));
@@ -272,7 +275,7 @@ export default function StaffTab({ data, categories, me }: {
                 );
               })}
             </div>
-            <p className="staff-hint" style={{ marginTop: "0.5rem", fontSize: "0.75rem" }}>Οι τιμές συνδρομής και ο έλεγχος κριτικών θα προστεθούν όταν φτιαχτούν οι σελίδες τους.</p>
+            <p className="staff-hint" style={{ marginTop: "0.5rem", fontSize: "0.75rem" }}>Ο έλεγχος κριτικών θα προστεθεί όταν φτιαχτεί η σελίδα του.</p>
           </fieldset>
 
           {hasPlace && (

@@ -24,6 +24,8 @@ import { use } from "react";
 import { useTranslations } from "next-intl";
 import { Check, X, ArrowRight } from "lucide-react";
 import { setRequestLocale, getTranslations } from "next-intl/server";
+import { annualOf, euros, type PlanOption } from "@/lib/pricing";
+import { getPlans } from "@/lib/prices-server";
 import { Link } from "@/i18n/navigation";
 
 import PlanCards from "@/components/professionals/PlanCards";
@@ -296,15 +298,17 @@ function Hero() {
 // =============================================================
 // 2. COMPARISON TABLE
 // =============================================================
-function ComparisonSection() {
+function ComparisonSection({ plans }: { plans: PlanOption[] }) {
   const t = useTranslations("professionals");
+
+  const { light, trades } = annualOf(plans).perMonth;
 
   // Build rows inside the component so t() is available
   const rows = [
     { label: t("compRow1Label"), them: t("compRow1Them"), us: t("compRow1Us") },
     { label: t("compRow2Label"), them: t("compRow2Them"), us: t("compRow2Us") },
-    { label: t("compRow3Label"), them: t("compRow3Them"), us: t("compRow3Us") },
-    { label: t("compRow4Label"), them: t("compRow4Them"), us: t("compRow4Us") },
+    { label: t("compRow3Label"), them: t("compRow3Them"), us: t("compRow3Us", { price: euros(light) }) },
+    { label: t("compRow4Label"), them: t("compRow4Them"), us: t("compRow4Us", { price: euros(trades) }) },
   ];
 
   const headerCell: React.CSSProperties = {
@@ -784,7 +788,7 @@ export default async function ProfessionalsPage({
   return (
     <main>
       <Hero />
-      <ComparisonSection />
+      <ComparisonSection plans={await getPlans()} />
       <PricingSection />
       <HowItWorksSection />
       <FeaturesSection />

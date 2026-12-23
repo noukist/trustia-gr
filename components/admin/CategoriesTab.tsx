@@ -19,9 +19,9 @@ import ObjectPicture from "@/components/three/ObjectPicture";
 import { saveCategory, type CategoryInput } from "@/app/actions/save-category";
 import { TIER_NAME, TIER_ORDER, categoryId, pictureOf, type CategoryRow, type Tier } from "@/lib/categories";
 import { PICTURES } from "@/lib/categoryPictures";
-import { PLAN_OPTIONS } from "@/lib/constants";
 import { normalize } from "@/lib/location";
-import { euros } from "@/lib/pricing";
+import { usePlans } from "@/components/PlansProvider";
+import { annualOf, euros } from "@/lib/pricing";
 
 export interface CategoryRequest {
   id:         string;
@@ -30,7 +30,6 @@ export interface CategoryRequest {
   created_at: string;
 }
 
-const yearly = PLAN_OPTIONS.find((p) => p.id === "annual")!;
 const EMPTY: CategoryInput = { nameEl: "", nameEn: "", tier: "trades", picture: "", active: true };
 
 export default function CategoriesTab({ rows: initial, counts, requests, canAdd, canMoveTier }: {
@@ -44,6 +43,7 @@ export default function CategoriesTab({ rows: initial, counts, requests, canAdd,
   /** The price group decides the price: Global admin only */
   canMoveTier: boolean;
 }) {
+  const yearly = annualOf(usePlans());
   const [rows,   setRows]   = useState(initial);
   const [draft,  setDraft]  = useState<CategoryInput | null>(null);
   const [find,   setFind]   = useState("");

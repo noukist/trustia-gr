@@ -21,6 +21,8 @@ import { getMessages, setRequestLocale }     from "next-intl/server";
 import { routing }         from "@/i18n/routing";
 import CategoriesProvider  from "@/components/CategoriesProvider";
 import { getCategories }   from "@/lib/categories-server";
+import PlansProvider       from "@/components/PlansProvider";
+import { getPlans }        from "@/lib/prices-server";
 import Navbar              from "@/components/layout/Navbar";
 import Footer              from "@/components/layout/Footer";
 import AnnouncementBar     from "@/components/layout/AnnouncementBar";
@@ -101,10 +103,12 @@ export default async function LocaleLayout({ children, params }: Props) {
     // client components nested under this layout (e.g. Navbar, forms).
     <NextIntlClientProvider locale={locale} messages={messages}>
       <CategoriesProvider categories={await getCategories()}>
-        <AnnouncementBar locale={locale} />
-        <Navbar />
-        <main style={{ minHeight: "calc(100vh - 64px)" }}>{children}</main>
-        <Footer />
+        <PlansProvider plans={await getPlans()}>
+          <AnnouncementBar locale={locale} />
+          <Navbar />
+          <main style={{ minHeight: "calc(100vh - 64px)" }}>{children}</main>
+          <Footer />
+        </PlansProvider>
       </CategoriesProvider>
     </NextIntlClientProvider>
   );
