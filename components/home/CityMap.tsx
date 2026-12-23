@@ -10,7 +10,8 @@
 // left out.
 // =============================================================
 
-import { createClient } from "@/lib/supabase/server";
+import { createPublicClient } from "@/lib/supabase/public";
+import { fetchAll } from "@/lib/supabase/fetch-all";
 import { boundingBox, DEFAULT_RADIUS_KM, isSamePlace } from "@/lib/location";
 import { CATEGORIES } from "@/lib/constants";
 import GreeceMap, { type MapCity } from "./GreeceMap";
@@ -49,22 +50,24 @@ function km(aLat: number, aLng: number, bLat: number, bLng: number): number {
 }
 
 export default async function CityMap({ locale }: { locale: string }) {
-  const supabase = await createClient();
+  const supabase = createPublicClient();
   const now = new Date();
+  const hour = new Date(Math.floor(now.getTime() / 3_600_000) * 3_600_000); // whole hours, so that the answer can be kept
   const [{ data, error }, { data: expired }] = await Promise.all([
-    supabase
+    fetchAll((from, to) => supabase
       .from("professionals")
       .select("id, slug, first_name, last_name, category_id, city, lat, lng, vacation_start, vacation_end")
       .eq("status",           "active")
       .eq("profile_complete", true)
       .is("deleted_at",       null)
       .order("review_count",  { ascending: false })
-      .limit(1000),
+      .order("id")
+      .range(from, to)),
     supabase
       .from("subscriptions")
       .select("professional_id")
       .eq("payment_status", "verified")
-      .lt("ends_at", now.toISOString()),
+      .lt("ends_at", hour.toISOString()),
   ]);
   if (error) console.error("[CityMap] Supabase error:", error.message);
 

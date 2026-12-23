@@ -3,7 +3,7 @@
 // =============================================================
 // Admin tab: manage announcement bar messages.
 //
-// Simple model: create → live immediately, delete → gone.
+// Simple model: create → live immediately, edit in place, delete → gone.
 // No scheduling, no active toggle.
 // =============================================================
 
@@ -11,7 +11,7 @@
 
 import React, { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { Plus, Trash2, Megaphone } from "lucide-react";
+import { Plus, Trash2, Pencil, Megaphone } from "lucide-react";
 
 // ── Types ──────────────────────────────────────────────────────
 interface Announcement {
@@ -33,39 +33,53 @@ export default function AnnouncementsTab({ announcements: initial }: Announcemen
   const [items, setItems]       = useState<Announcement[]>(initial);
   const [showForm, setShowForm] = useState(false);
   const [form, setForm]         = useState(EMPTY_FORM);
+  const [editing, setEditing]   = useState<string | null>(null); // id being edited; null = new one
   const [saving, setSaving]     = useState(false);
   const [deleting, setDeleting] = useState<string | null>(null);
   const [error, setError]       = useState<string | null>(null);
 
   const supabase = createClient();
 
-  // ── Create ──────────────────────────────────────────────────
-  async function handleCreate(e: React.FormEvent) {
+  function closeForm() {
+    setShowForm(false);
+    setEditing(null);
+    setForm(EMPTY_FORM);
+    setError(null);
+  }
+
+  function openForm(a: Announcement | null) {
+    setEditing(a?.id ?? null);
+    setForm(a ? { text_el: a.text_el, text_en: a.text_en ?? "", link_url: a.link_url ?? "" } : EMPTY_FORM);
+    setError(null);
+    setShowForm(true);
+  }
+
+  // ── Create or update ──────────────────────────────────────────────────
+  async function handleSave(e: React.FormEvent) {
     e.preventDefault();
     if (!form.text_el.trim()) return;
 
     setSaving(true);
     setError(null);
 
-    const payload: Record<string, unknown> = {
-      text_el: form.text_el.trim(),
-      active:  true,
+    const payload = {
+      text_el:  form.text_el.trim(),
+      text_en:  form.text_en.trim() || null,
+      link_url: form.link_url.trim() || null,
     };
-    if (form.text_en.trim())  payload.text_en  = form.text_en.trim();
-    if (form.link_url.trim()) payload.link_url = form.link_url.trim();
 
-    const { data, error: err } = await supabase
-      .from("announcements")
-      .insert(payload)
-      .select()
-      .single();
+    const table = supabase.from("announcements");
+    const { data, error: err } = await (editing
+      ? table.update(payload).eq("id", editing)
+      : table.insert({ ...payload, active: true })
+    ).select().single();
 
     if (err) {
       setError(err.message);
     } else {
-      setItems((prev) => [data as Announcement, ...prev]);
-      setForm(EMPTY_FORM);
-      setShowForm(false);
+      const saved = data as Announcement;
+      setItems((prev) => editing ? prev.map((a) => (a.id === saved.id ? saved : a)) : [saved, ...prev]);
+      closeForm();
     }
 
     setSaving(false);
@@ -106,7 +120,7 @@ export default function AnnouncementsTab({ announcements: initial }: Announcemen
         </div>
         <button
           type="button"
-          onClick={() => setShowForm((v) => !v)}
+          onClick={() => (showForm && !editing ? closeForm() : openForm(null))}
           style={{
             display:         "flex",
             alignItems:      "center",
@@ -130,7 +144,7 @@ export default function AnnouncementsTab({ announcements: initial }: Announcemen
       {/* Create form */}
       {showForm && (
         <form
-          onSubmit={handleCreate}
+          onSubmit={handleSave}
           style={{
             backgroundColor: "#fff",
             border:          "1.5px solid var(--color-primary)",
@@ -140,7 +154,7 @@ export default function AnnouncementsTab({ announcements: initial }: Announcemen
           }}
         >
           <h3 style={{ margin: "0 0 1rem", fontSize: "1rem", fontWeight: 700, color: "var(--color-text)" }}>
-            Νέα Ανακοίνωση
+            {editing ? "Επεξεργασία ανακοίνωσης" : "Νέα Ανακοίνωση"}
           </h3>
 
           {/* Greek text (required) */}
@@ -238,11 +252,11 @@ export default function AnnouncementsTab({ announcements: initial }: Announcemen
                 opacity:         saving ? 0.65 : 1,
               }}
             >
-              {saving ? "Αποθήκευση…" : "Δημιουργία"}
+              {saving ? "Αποθήκευση…" : editing ? "Αποθήκευση" : "Δημιουργία"}
             </button>
             <button
               type="button"
-              onClick={() => { setShowForm(false); setForm(EMPTY_FORM); setError(null); }}
+              onClick={closeForm}
               style={{
                 padding:         "0.55rem 1.25rem",
                 backgroundColor: "transparent",
@@ -323,6 +337,21 @@ export default function AnnouncementsTab({ announcements: initial }: Announcemen
                   {new Date(a.created_at).toLocaleDateString("el-GR")}
                 </p>
               </div>
+
+              {/* Edit action */}
+              <button
+                type="button"
+                onClick={() => openForm(a)}
+                title="Επεξεργασία"
+                aria-label="Επεξεργασία"
+                style={{
+                  display: "flex", alignItems: "center", justifyContent: "center", width: "34px", height: "34px", flexShrink: 0,
+                  border: "1.5px solid var(--color-border)", borderRadius: "8px", backgroundColor: "transparent",
+                  color: "var(--color-primary)", cursor: "pointer",
+                }}
+              >
+                <Pencil size={15} />
+              </button>
 
               {/* Delete action */}
               <button

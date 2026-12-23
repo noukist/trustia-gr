@@ -34,11 +34,17 @@ import { setRequestLocale, getTranslations } from "next-intl/server";
 import { useTranslations, useLocale } from "next-intl"; // useLocale for cat name locale-switch
 
 import { createClient }  from "@/lib/supabase/server";
+import { fetchAll }      from "@/lib/supabase/fetch-all";
 import { CATEGORIES }    from "@/lib/constants";
 import { ANY_DISTANCE, DEFAULT_RADIUS_KM, boundingBox, isSamePlace } from "@/lib/location";
 import FiltersBar        from "@/components/services/FiltersBar";
 import SortSelect        from "@/components/services/SortSelect";
 import Button            from "@/components/ui/Button";
+import Pager, { currentPage } from "@/components/ui/Pager";
+import CategoryObject    from "@/components/three/CategoryObject";
+import ObjectPicture     from "@/components/three/ObjectPicture";
+import { CATEGORY_PICTURE } from "@/lib/categoryPictures";
+import { getGraphics }   from "@/lib/graphics-server";
 import EmailCaptureForm  from "@/components/services/EmailCaptureForm";
 
 // ── Types ──────────────────────────────────────────────────────
@@ -70,6 +76,11 @@ interface ProfessionalWithDistance extends DbProfessional {
   /** First numeric price extracted from price_text (for sorting) */
   parsedPrice: number | null;
 }
+
+/** Cards per page of results */
+const PER_PAGE = 24;
+/** More ids than this make the address of a database request too long */
+const MAX_IDS_IN_URL = 150;
 
 // ── Next.js 16: searchParams is a Promise ─────────────────────
 type PageSearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -518,7 +529,10 @@ function ZeroResults({
 }
 
 // ── Browse Mode (no search params) ───────────────────────────
-function BrowseMode() {
+function BrowseMode({ pictures }: {
+  /** Pictures of the 3D objects instead of emoji (admin setting) */
+  pictures: boolean;
+}) {
   // Display categories grouped by tier with links to /services?category=X
   const t      = useTranslations("services");
   const locale = useLocale();
@@ -602,7 +616,9 @@ function BrowseMode() {
                     transition:      "border-color 0.15s, box-shadow 0.15s",
                   }}
                 >
-                  <span style={{ fontSize: "1.5rem" }}>{cat.emoji}</span>
+                  {pictures && CATEGORY_PICTURE[cat.id]
+                    ? <ObjectPicture name={CATEGORY_PICTURE[cat.id]} size={72} />
+                    : <span style={{ fontSize: "1.5rem" }}>{cat.emoji}</span>}
                   {catName}
                 </Link>
               );
@@ -669,7 +685,7 @@ export default async function ServicesPage({
 
   // ── 2. No params → show browse mode ─────────────────────
   if (!categoryId && !location && !serviceQ) {
-    return <BrowseMode />;
+    return <BrowseMode pictures={(await getGraphics()).category3d} />;
   }
 
   // ── 3. Fetch professionals from Supabase ─────────────────
@@ -681,22 +697,18 @@ export default async function ServicesPage({
   // PostgREST doesn't support OR across different columns in a single call.
   let serviceMatchIds: string[] | null = null;
   if (serviceQ) {
-    const [elResult, enResult] = await Promise.all([
-      supabase
-        .from("professional_services")
-        .select("professional_id")
-        .ilike("name_el", `%${serviceQ}%`)
-        .eq("active", true),
-      supabase
-        .from("professional_services")
-        .select("professional_id")
-        .ilike("name_en", `%${serviceQ}%`)
-        .eq("active", true),
-    ]);
+    const named = (column: "name_el" | "name_en") => fetchAll((from, to) => supabase
+      .from("professional_services")
+      .select("professional_id")
+      .ilike(column, `%${serviceQ}%`)
+      .eq("active", true)
+      .order("id")
+      .range(from, to));
+    const [elResult, enResult] = await Promise.all([named("name_el"), named("name_en")]);
 
     const ids = new Set<string>();
-    for (const row of elResult.data ?? []) ids.add(row.professional_id);
-    for (const row of enResult.data ?? []) ids.add(row.professional_id);
+    for (const row of elResult.data) ids.add(row.professional_id);
+    for (const row of enResult.data) ids.add(row.professional_id);
     serviceMatchIds = [...ids];
   }
 
@@ -713,72 +725,74 @@ export default async function ServicesPage({
 
   const expiredProIds = (expiredSubs ?? []).map((s) => s.professional_id);
 
-  let query = supabase
-    .from("professionals")
-    .select(
-      "id, slug, first_name, last_name, avatar_url, category_id, tier, city, lat, lng, " +
-      "rating, review_count, price_text, booking_mode, booking_enabled, " +
-      "vacation_start, vacation_end",
-    )
-    .eq("status",           "active")
-    .eq("profile_complete", true)
-    .is("deleted_at",       null);
+  // Filters shared by every batch of up to 1000 rows, see fetchAll
+  const buildQuery = () => {
+    let query = supabase
+      .from("professionals")
+      .select(
+        "id, slug, first_name, last_name, avatar_url, category_id, tier, city, lat, lng, " +
+        "rating, review_count, price_text, booking_mode, booking_enabled, " +
+        "vacation_start, vacation_end",
+      )
+      .eq("status",           "active")
+      .eq("profile_complete", true)
+      .is("deleted_at",       null);
 
-  // Exclude pros with an expired paid subscription
-  if (expiredProIds.length > 0) {
-    query = query.not("id", "in", `(${expiredProIds.join(",")})`);
-  }
-
-  // ── DB-level filters (before TypeScript post-processing) ──
-  if (categoryId) {
-    query = query.eq("category_id", categoryId);
-  }
-
-  // When a service text search was performed, limit to matching professionals.
-  // An empty array means no professionals have that service name — return nothing.
-  if (serviceMatchIds !== null) {
-    if (serviceMatchIds.length === 0) {
-      query = query.in("id", ["00000000-0000-0000-0000-000000000000"]); // guaranteed empty
-    } else {
-      query = query.in("id", serviceMatchIds);
+    // Exclude pros with an expired paid subscription
+    if (expiredProIds.length > 0 && expiredProIds.length <= MAX_IDS_IN_URL) {
+      query = query.not("id", "in", `(${expiredProIds.join(",")})`);
     }
-  }
 
-  if (minRating) {
-    query = query.gte("rating", parseFloat(minRating));
-  }
+    // ── DB-level filters (before TypeScript post-processing) ──
+    if (categoryId) {
+      query = query.eq("category_id", categoryId);
+    }
 
-  if (modeFilter) {
-    // "full" booking mode is labeled "Online" in the UI
-    query = query.eq("booking_mode", modeFilter);
-  }
+    // When a service text search was performed, limit to matching professionals.
+    // An empty array means no professionals have that service name — return nothing.
+    if (serviceMatchIds !== null) {
+      if (serviceMatchIds.length === 0) {
+        query = query.in("id", ["00000000-0000-0000-0000-000000000000"]); // guaranteed empty
+      } else if (serviceMatchIds.length <= MAX_IDS_IN_URL) {
+        query = query.in("id", serviceMatchIds);
+      }
+    }
 
-  if (reviewsOnly) {
-    query = query.gt("review_count", 0);
-  }
+    if (minRating) {
+      query = query.gte("rating", parseFloat(minRating));
+    }
 
-  // Default sort at DB level (nearest / price are handled in JS)
-  if (sortBy === "rating") {
-    query = query.order("rating",       { ascending: false });
-  } else {
-    // Default: most reviewed first
-    query = query.order("review_count", { ascending: false });
-  }
+    if (modeFilter) {
+      // "full" booking mode is labeled "Online" in the UI
+      query = query.eq("booking_mode", modeFilter);
+    }
 
-  // Keep the 100-row limit for people who can actually match: a rectangle around
-  // the place, plus those without coordinates (compared by city name below).
-  if (hasLocation && maxKm !== null) {
-    const box = boundingBox(userLat!, userLng!, maxKm);
-    query = query.or(
-      "lat.is.null,lng.is.null," +
-      `and(lat.gte.${box.minLat},lat.lte.${box.maxLat},lng.gte.${box.minLng},lng.lte.${box.maxLng})`,
-    );
-  }
+    if (reviewsOnly) {
+      query = query.gt("review_count", 0);
+    }
 
-  // Limit to prevent over-fetching; distance filter trims further in JS
-  query = query.limit(100);
+    // Default sort at DB level (nearest / price are handled in JS)
+    if (sortBy === "rating") {
+      query = query.order("rating",       { ascending: false });
+    } else {
+      // Default: most reviewed first
+      query = query.order("review_count", { ascending: false });
+    }
 
-  const { data: rawData, error } = await query;
+    // Read only people who can actually match: a rectangle around
+    // the place, plus those without coordinates (compared by city name below).
+    if (hasLocation && maxKm !== null) {
+      const box = boundingBox(userLat!, userLng!, maxKm);
+      query = query.or(
+        "lat.is.null,lng.is.null," +
+        `and(lat.gte.${box.minLat},lat.lte.${box.maxLat},lng.gte.${box.minLng},lng.lte.${box.maxLng})`,
+      );
+    }
+
+    return query.order("id"); // a fixed order between equals, so that batches and pages do not overlap
+  };
+
+  const { data: rawData, error } = await fetchAll((from, to) => buildQuery().range(from, to));
 
   if (error) {
     console.error("[ServicesPage] Supabase error:", error.message);
@@ -788,7 +802,17 @@ export default async function ServicesPage({
   const today = new Date();
 
   // Cast because Supabase can't infer row shape from a complex string select
-  const typedData = (rawData ?? []) as unknown as DbProfessional[];
+  let typedData = rawData as unknown as DbProfessional[];
+
+  // Long lists of ids do not fit in a request, so they are compared here instead
+  if (serviceMatchIds && serviceMatchIds.length > MAX_IDS_IN_URL) {
+    const wanted = new Set(serviceMatchIds);
+    typedData = typedData.filter((p) => wanted.has(p.id));
+  }
+  if (expiredProIds.length > MAX_IDS_IN_URL) {
+    const expired = new Set(expiredProIds);
+    typedData = typedData.filter((p) => !expired.has(p.id));
+  }
 
   let results: ProfessionalWithDistance[] = typedData
     .filter((pro) => {
@@ -837,6 +861,17 @@ export default async function ServicesPage({
     );
   }
 
+  const pages = Math.ceil(results.length / PER_PAGE);
+  const page  = currentPage(str("page"), pages);
+  const shown = results.slice((page - 1) * PER_PAGE, page * PER_PAGE);
+  /** This search on another page */
+  const pageHref = (n: number) => {
+    const q = new URLSearchParams();
+    for (const key of Object.keys(p)) if (key !== "page" && str(key)) q.set(key, str(key));
+    if (n > 1) q.set("page", String(n));
+    return `/services?${q}`;
+  };
+
   // ── 5. Nearby professionals for zero-results state ───────
   // When the main results are empty, fetch professionals in the same
   // category from anywhere in Greece and sort by distance (PRD §9).
@@ -857,7 +892,7 @@ export default async function ServicesPage({
       .order("review_count",  { ascending: false })
       .limit(100); // sorted by distance below; the page shows the closest 6
 
-    if (expiredProIds.length > 0) {
+    if (expiredProIds.length > 0 && expiredProIds.length <= MAX_IDS_IN_URL) {
       nearbyQuery = nearbyQuery.not("id", "in", `(${expiredProIds.join(",")})`);
     }
 
@@ -873,7 +908,7 @@ export default async function ServicesPage({
         parsedPrice: parsePrice(pro.price_text),
       }))
       // Unknown distance is not "nearby"
-      .filter((p) => p.distanceKm !== null && p.distanceKm <= 200)
+      .filter((p) => p.distanceKm !== null && p.distanceKm <= 200 && !expiredProIds.includes(p.id))
       .sort((a, b) => (a.distanceKm ?? Infinity) - (b.distanceKm ?? Infinity));
   }
 
@@ -882,6 +917,8 @@ export default async function ServicesPage({
   // Locale-aware category name (English name when available in EN locale)
   const catNameEl = cat?.nameEl ?? t("professionals");
   const catDispName = locale === "en" && cat?.nameEn ? cat.nameEn : catNameEl;
+  // The large 3D object of the category, unless the admin has switched it off
+  const headerObject = cat && (await getGraphics()).category3d ? CATEGORY_PICTURE[cat.id] : undefined;
   const pageTitle = location
     ? t("catInLocation", { catName: catDispName, location })
     : categoryId
@@ -899,12 +936,13 @@ export default async function ServicesPage({
       {/* ── Page header ── */}
       <div
         style={{
-          backgroundColor: "#fff",
+          backgroundColor: headerObject ? "var(--color-primary-bg)" : "#fff",
           borderBottom:    "1px solid var(--color-border)",
-          padding:         "1.25rem 1.5rem",
+          padding:         headerObject ? "0.75rem 1.5rem" : "1.25rem 1.5rem",
         }}
       >
-        <div style={{ maxWidth: "1200px", margin: "0 auto" }}>
+        <div style={{ maxWidth: "1200px", margin: "0 auto", display: "flex", alignItems: "center", justifyContent: "space-between", gap: "1rem" }}>
+         <div style={{ minWidth: 0 }}>
           {/* Breadcrumb — uses t() keys already present in the services namespace */}
           <p style={{ fontSize: "0.8125rem", color: "var(--color-text-muted)", margin: "0 0 0.375rem" }}>
             <Link href="/" style={{ color: "inherit", textDecoration: "none" }}>{t("breadcrumbHome")}</Link>
@@ -926,7 +964,7 @@ export default async function ServicesPage({
               margin:     0,
             }}
           >
-            {cat && <span style={{ marginRight: "0.4rem" }}>{cat.emoji}</span>}
+            {cat && !headerObject && <span style={{ marginRight: "0.4rem" }}>{cat.emoji}</span>}
             {pageTitle}
           </h1>
 
@@ -936,6 +974,8 @@ export default async function ServicesPage({
               {location && ` ${t("near")} ${location}`}
             </p>
           )}
+         </div>
+         {headerObject && <CategoryObject key={headerObject} name={headerObject} />}
         </div>
       </div>
 
@@ -981,10 +1021,16 @@ export default async function ServicesPage({
                   gap:                 "1rem",
                 }}
               >
-                {results.map((pro) => (
+                {shown.map((pro) => (
                   <ProfessionalCard key={pro.id} pro={pro} />
                 ))}
               </div>
+              <Pager
+                page={page}
+                pages={pages}
+                href={pageHref}
+                labels={{ previous: t("pagePrevious"), next: t("pageNext"), status: t("pageStatus", { page, pages }), nav: t("pageNav") }}
+              />
             </>
           ) : (
             /* Zero results — pass locale-aware name */

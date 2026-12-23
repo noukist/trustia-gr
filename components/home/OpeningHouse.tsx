@@ -14,11 +14,12 @@
 
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import ObjectPicture from "@/components/three/ObjectPicture";
 import { onPaletteChange, readObjectPalette, type ObjectPalette } from "@/lib/three/palette";
+import type { Season } from "@/lib/graphics";
 
 /** One stop of the camera each, in the order of the rooms in lib/three/house.js */
 const STOPS = [
@@ -38,7 +39,10 @@ interface House {
   dispose(): void;
 }
 
-export default function OpeningHouse() {
+/** The sky behind the house at Christmas: dusk, so that snow and lights show */
+const DUSK = 90;
+
+export default function OpeningHouse({ season }: { season: Season }) {
   const t       = useTranslations("home");
   const section = useRef<HTMLElement>(null);
   const canvas  = useRef<HTMLCanvasElement>(null);
@@ -59,7 +63,7 @@ export default function OpeningHouse() {
       house.set(position, jump);
       setStop(Math.abs(position - nearest) < 0.4 ? nearest : -1);
       // The sky darkens with the last stop
-      el.style.setProperty("--night", `${Math.round(Math.max(0, (position - LAST + 0.4) / 0.4) * 100)}%`);
+      el.style.setProperty("--night", `${Math.max(season === "christmas" ? DUSK : 0, Math.round(((position - LAST + 0.4) / 0.4) * 100))}%`);
     }
     const onScroll = () => walk();
 
@@ -71,7 +75,7 @@ export default function OpeningHouse() {
       try {
         const { createHouse } = await import("@/lib/three/house");
         if (gone || !canvas.current) return;
-        house = createHouse(canvas.current, { palette: readObjectPalette() }) as House;
+        house = createHouse(canvas.current, { palette: readObjectPalette(), season }) as House;
         walk(true);
         window.addEventListener("scroll", onScroll, { passive: true });
         window.addEventListener("resize", onScroll);
@@ -91,10 +95,17 @@ export default function OpeningHouse() {
       window.removeEventListener("resize", onScroll);
       house?.dispose();
     };
-  }, []);
+  }, [season]);
+
+  // The first and the last caption have a wish of the season
+  const own = (key: string, part: "Title" | "Text") =>
+    season !== "none" && (key === "Closed" || key === "Night")
+      ? `house${key}${part}_${season}`
+      : `house${key}${part}`;
 
   return (
-    <section ref={section} className={plain ? "house house-plain" : "house"} aria-label={t("houseClosedTitle")}>
+    <section id="house" ref={section} className={plain ? "house house-plain" : "house"}
+      style={{ "--night": season === "christmas" ? `${DUSK}%` : "0%" } as CSSProperties} aria-label={t(own("Closed", "Title"))}>
       <style>{`
         .house { position: relative; height: 640vh; background: color-mix(in srgb, var(--color-deep) var(--night, 0%), var(--color-primary-bg)); }
         .house-stage { position: sticky; top: 64px; height: calc(100vh - 64px); height: calc(100svh - 64px); overflow: hidden; }
@@ -138,8 +149,8 @@ export default function OpeningHouse() {
           <div className="house-caps">
             {STOPS.map((s, i) => (
               <div key={s.key} className="house-cap" data-on={stop === i || undefined}>
-                <h2>{t(`house${s.key}Title`)}</h2>
-                <p>{t(`house${s.key}Text`)}</p>
+                <h2>{t(own(s.key, "Title"))}</h2>
+                <p>{t(own(s.key, "Text"))}</p>
                 {"category" in s && <Link href={`/services?category=${s.category}`}>{t(`house${s.key}Link`)}</Link>}
               </div>
             ))}

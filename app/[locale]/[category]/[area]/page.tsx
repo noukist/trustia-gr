@@ -36,6 +36,9 @@ import { CATEGORIES, REGIONS, getAllAreas } from "@/lib/constants";
 import type { Category, Region }        from "@/lib/constants";
 import { getRegionCityNames }           from "@/lib/location";
 import Button                           from "@/components/ui/Button";
+import CategoryObject                   from "@/components/three/CategoryObject";
+import { CATEGORY_PICTURE }             from "@/lib/categoryPictures";
+import { getGraphics }                  from "@/lib/graphics-server";
 
 // ── Next.js 16: params are a Promise ─────────────────────────
 type PageParams = Promise<{ locale: string; category: string; area: string }>;
@@ -294,6 +297,7 @@ export default async function SeoLandingPage({ params }: { params: PageParams })
   if (!cat || !found) notFound();
 
   const { area, municipality, region } = found;
+  const { category3d: show3d } = await getGraphics();
   const isEn       = locale === "en";
   const catName     = isEn && cat.nameEn ? cat.nameEn : cat.nameEl;
   const areaName    = area.name;
@@ -429,7 +433,8 @@ export default async function SeoLandingPage({ params }: { params: PageParams })
         </nav>
 
         {/* ── Hero section ────────────────────────────────── */}
-        <div style={{ marginBottom: "2rem" }}>
+        <div style={{ marginBottom: "2rem", display: "flex", alignItems: "center", justifyContent: "space-between", gap: "1rem" }}>
+         <div style={{ minWidth: 0 }}>
           {/* Category badge */}
           <div style={{ marginBottom: "0.75rem" }}>
             <span
@@ -500,6 +505,8 @@ export default async function SeoLandingPage({ params }: { params: PageParams })
                 : "Δεν υπάρχουν εγγεγραμμένοι επαγγελματίες ακόμα."
             }
           </p>
+         </div>
+         {show3d && CATEGORY_PICTURE[cat.id] && <CategoryObject name={CATEGORY_PICTURE[cat.id]} />}
         </div>
 
         {/* ── Professionals grid ───────────────────────────── */}

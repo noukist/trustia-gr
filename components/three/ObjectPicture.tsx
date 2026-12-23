@@ -23,7 +23,10 @@ function draw(name: string, palette: ObjectPalette): Promise<string> {
   let url = drawn.get(key);
   if (!url) {
     url = queue.then(async () => {
-      const { applyPalette, picture } = await import("@/lib/three/objects");
+      const [{ applyPalette, picture }] = await Promise.all([
+        import("@/lib/three/objects"),
+        import("@/lib/three/objects-more"), // adds the less common trades to `picture`
+      ]);
       applyPalette(palette);
       return picture(name) as Promise<string>;
     });
