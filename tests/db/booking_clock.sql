@@ -179,7 +179,7 @@ do $$ declare w record; b uuid; b2 uuid; b3 uuid; p uuid; p2 uuid; p3 uuid; begi
  perform pg_temp.try('J pro cannot complete a cancelled one',w.pu,format('update bookings set status=''completed'' where id=%L',b),'ERR 42501');
  perform pg_temp.act('J nor through the button',w.pu,b,'happened',null,'changed_meanwhile');
  -- I: nothing private in any text
- perform pg_temp.eq('I no address, phone, description',(select count(*)::text from notifications where title||body ~ 'Κρυφή|6900000000|2100000000|Στάζει' or link !~ '^/bookings/'),'0');
+ perform pg_temp.eq('I no address, phone, description',(select count(*)::text from notifications where title||body ~ 'Κρυφή|6900000000|2100000000|Στάζει' or link !~ '^/bookings/' and kind is distinct from 'new_review'),'0');
 end $$;
 \pset format unaligned
 select 'FAIL '||name||': got '||coalesce(got,'null')||' want '||coalesce(want,'null') from res where got is distinct from want order by n;

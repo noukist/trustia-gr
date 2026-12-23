@@ -23,6 +23,7 @@ import ObjectPicture from "@/components/three/ObjectPicture";
 import { createClient }              from "@/lib/supabase/server";
 import { getLocale, getTranslations } from "next-intl/server";
 import InviteLinksManager             from "@/components/dashboard/InviteLinksManager";
+import ReviewReply                    from "@/components/dashboard/ReviewReply";
 
 // ── DB row type ───────────────────────────────────────────────
 
@@ -33,6 +34,8 @@ interface DbReview {
   type:       "verified" | "invitation" | "user";
   weight:     number;
   created_at: string;
+  /** The professional's public answer */
+  review_replies: { text: string } | null;
 }
 
 // ── Type color map (labels come from i18n) ────────────────────
@@ -76,13 +79,7 @@ function Stars({
 
 // ── Component ─────────────────────────────────────────────────
 
-export default async function ReviewsTab({
-  professionalId,
-  proSlug,
-}: {
-  professionalId: string;
-  proSlug:        string | null;
-}) {
+export default async function ReviewsTab({ professionalId }: { professionalId: string }) {
   const locale   = await getLocale();
   const t        = await getTranslations({ locale, namespace: "dashboard.reviews" });
   const supabase = await createClient();
@@ -92,7 +89,7 @@ export default async function ReviewsTab({
 
   const { data, error } = await supabase
     .from("reviews")
-    .select("id, rating, text, type, weight, created_at")
+    .select("id, rating, text, type, weight, created_at, review_replies(text)")
     .eq("professional_id", professionalId)
     .is("deleted_at", null)
     .eq("status", "active")
@@ -103,7 +100,7 @@ export default async function ReviewsTab({
     console.error("[ReviewsTab] fetch error:", error.message);
   }
 
-  const rows = (data ?? []) as DbReview[];
+  const rows = (data ?? []) as unknown as DbReview[];
 
   // ── Empty state ───────────────────────────────────────────
 
@@ -112,7 +109,7 @@ export default async function ReviewsTab({
       <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
         {/* Invite links manager always visible so pros can generate links
             even before they have any reviews */}
-        <InviteLinksManager professionalId={professionalId} proSlug={proSlug} />
+        <InviteLinksManager professionalId={professionalId} />
 
         <div
           style={{
@@ -163,7 +160,7 @@ export default async function ReviewsTab({
     <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
 
       {/* ── Invite links manager ── */}
-      <InviteLinksManager professionalId={professionalId} proSlug={proSlug} />
+      <InviteLinksManager professionalId={professionalId} />
 
       {/* ── Summary card ── */}
       <div
@@ -343,6 +340,8 @@ export default async function ReviewsTab({
                 {t("noText")}
               </p>
             )}
+
+            <ReviewReply reviewId={review.id} initial={review.review_replies?.text ?? null} />
           </div>
         );
       })}

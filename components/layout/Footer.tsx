@@ -77,6 +77,7 @@ export default function Footer() {
       id: "legal",
       heading: t("legalHeading"),
       links: [
+        { label: locale === "en" ? "How reviews work" : "Πώς λειτουργούν οι κριτικές", href: "/reviews-policy" },
         { label: t("terms"),   href: "/terms" },
         { label: t("privacy"), href: "/privacy" },
         { label: t("cookies"), href: "/cookies" },
