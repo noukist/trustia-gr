@@ -32,6 +32,8 @@
 import { FACEBOOK_SIGN_IN } from "@/lib/auth/providers";
 import { useState } from "react";
 import { Link, useRouter } from "@/i18n/navigation";
+import { safeNextPath } from "@/lib/auth/next-path";
+import { useNextQuery } from "@/lib/auth/use-next-query";
 import Logo from "@/components/ui/Logo";
 import ObjectPicture from "@/components/three/ObjectPicture";
 import { useLocale, useTranslations } from "next-intl";
@@ -89,6 +91,7 @@ export default function RegisterPage() {
   const [marketingAccepted, setMarketingAccepted] = useState(false);
 
   // Loading flags per button
+  const nextQuery = useNextQuery();
   const [loadingGoogle,   setLoadingGoogle]   = useState(false);
   const [loadingFacebook, setLoadingFacebook] = useState(false);
   const [loadingEmail,    setLoadingEmail]    = useState(false);
@@ -190,6 +193,10 @@ export default function RegisterPage() {
         // Non-fatal — record creation will be retried by /auth/callback
       }
 
+      // The page that asked for the account comes first, as in the sign-in page
+      const next = safeNextPath(new URLSearchParams(window.location.search).get("next"));
+      if (next) { window.location.assign(next); return; }
+
       const role = await getUserRole();
       router.push(role === "professional" ? "/dashboard" : "/");
       router.refresh();
@@ -289,7 +296,7 @@ export default function RegisterPage() {
           </p>
 
           <Link
-            href="/login"
+            href={`/login${nextQuery}`}
             style={{
               display: "inline-flex",
               alignItems: "center",
@@ -628,7 +635,7 @@ export default function RegisterPage() {
             {/* Login link */}
             <p style={{ fontSize: "0.875rem", color: "var(--color-text-muted)", margin: 0 }}>
               {t("hasAccount")}{" "}
-              <Link href="/login" style={{ color: "var(--color-primary)", fontWeight: 600, textDecoration: "none" }}>
+              <Link href={`/login${nextQuery}`} style={{ color: "var(--color-primary)", fontWeight: 600, textDecoration: "none" }}>
                 {t("loginLink")}
               </Link>
             </p>

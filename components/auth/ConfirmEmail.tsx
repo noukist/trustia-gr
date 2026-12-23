@@ -12,6 +12,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { AlertCircle, CheckCircle2, Loader2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
+import { loadDraft } from "@/lib/registration-draft";
 import { createClient } from "@/lib/supabase/client";
 
 type State = "checking" | "ok" | "invalid" | "error";
@@ -72,8 +73,9 @@ export default function ConfirmEmail() {
             <div style={{ display: "flex", flexWrap: "wrap", gap: "0.75rem", justifyContent: "center" }}>
               {state === "ok" && (
                 <>
-                  <Link href="/services" style={button}>{t("okButton")}</Link>
-                  <Link href="/register/professional" style={second}>{t("okPro")}</Link>
+                  {/* Half-way through the professional registration: that one is the main button */}
+                  <Link href="/services" style={loadDraft() ? { ...second, order: 1 } : button}>{t("okButton")}</Link>
+                  <Link href="/register/professional" style={loadDraft() ? button : second}>{t("okPro")}</Link>
                 </>
               )}
               {state === "invalid" && (
