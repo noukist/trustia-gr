@@ -30,6 +30,7 @@ import { notFound }           from "next/navigation";
 import type { Metadata }      from "next";
 import { openToday } from "@/lib/open-today";
 import ObjectPicture from "@/components/three/ObjectPicture";
+import BeforeAfterSlider from "@/components/ui/BeforeAfterSlider";
 import { ArrowLeft, MapPin, Link2, TreePalm, Euro } from "lucide-react";
 
 import { createClient }                        from "@/lib/supabase/server";
@@ -429,7 +430,10 @@ export default async function ProfessionalProfilePage({
   ]);
 
   const services  = (servicesResult.data  ?? []) as unknown as DbService[];
-  const portfolio = (portfolioResult.data ?? []) as unknown as DbPortfolioPhoto[];
+  const say = (greek: string, english: string) => (locale === "en" ? english : greek);
+  // Before/after pairs first: they say the most about the work
+  const portfolio = ((portfolioResult.data ?? []) as unknown as DbPortfolioPhoto[])
+    .sort((a, b) => Number(b.is_before_after) - Number(a.is_before_after) || a.sort_order - b.sort_order);
   const reviews   = (reviewsResult.data   ?? []) as unknown as DbReview[];
 
   // ── 3. Auth context for review CTA ──────────────────────
@@ -976,45 +980,19 @@ export default async function ProfessionalProfilePage({
                 >
                   {portfolio.map((photo) =>
                     photo.is_before_after && photo.after_photo_url ? (
-                      /* Before / after pair */
-                      <div
-                        key={photo.id}
-                        style={{
-                          gridColumn:    "span 2",
-                          display:       "flex",
-                          gap:           "0.25rem",
-                          borderRadius:  "10px",
-                          overflow:      "hidden",
-                          position:      "relative",
-                        }}
-                      >
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={photo.thumbnail_url ?? photo.photo_url}
-                          alt={photo.caption ?? t("beforeAfter").split(" / ")[0]}
-                          style={{ width: "50%", objectFit: "cover", aspectRatio: "1" }}
+                      /* Before / after pair: a full row, with a line to drag */
+                      <figure key={photo.id} style={{ gridColumn: "1 / -1", margin: 0 }}>
+                        <BeforeAfterSlider
+                          before={photo.photo_url}
+                          after={photo.after_photo_url}
+                          beforeAlt={`${say("Πριν", "Before")}${photo.caption ? `: ${photo.caption}` : ""}`}
+                          afterAlt={`${say("Μετά", "After")}${photo.caption ? `: ${photo.caption}` : ""}`}
+                          ratio="4 / 3"
                         />
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={photo.after_photo_url}
-                          alt={t("beforeAfter").split(" / ")[1] ?? "After"}
-                          style={{ width: "50%", objectFit: "cover", aspectRatio: "1" }}
-                        />
-                        <span
-                          style={{
-                            position:        "absolute",
-                            bottom:          "4px",
-                            left:            "4px",
-                            backgroundColor: "rgba(0,0,0,0.55)",
-                            color:           "#fff",
-                            borderRadius:    "4px",
-                            padding:         "2px 6px",
-                            fontSize:        "0.65rem",
-                          }}
-                        >
-                          {t("beforeAfter")}
-                        </span>
-                      </div>
+                        {photo.caption && (
+                          <figcaption style={{ padding: "0.5rem 0.125rem 0", fontSize: "0.875rem", color: "var(--color-text-muted)" }}>{photo.caption}</figcaption>
+                        )}
+                      </figure>
                     ) : (
                       /* Single photo */
                       <div

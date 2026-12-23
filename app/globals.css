@@ -266,3 +266,12 @@ body {
 /* Title of a white page with a small group of 3D objects next to it */
 .page-top { display: grid; grid-template-columns: minmax(0, 1fr) 210px; gap: 1.5rem; align-items: center; margin-bottom: 2rem; }
 @media (max-width: 560px) { .page-top { grid-template-columns: minmax(0, 1fr) 112px; gap: 0.75rem; } }
+
+/* Before/after with a line to drag (components/ui/BeforeAfterSlider.tsx) */
+.ba-frame { position: relative; border-radius: 16px; overflow: hidden; }
+.ba-frame img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.ba-tag { position: absolute; top: 0.875rem; padding: 0.3125rem 0.75rem; border-radius: 999px; background: #fff; color: var(--color-text); font-size: 0.8125rem; font-weight: 700; }
+.ba-line { position: absolute; top: 0; bottom: 0; width: 4px; margin-left: -2px; background: #fff; pointer-events: none; }
+.ba-knob { position: absolute; top: 50%; left: 50%; width: 48px; height: 48px; margin: -24px; border-radius: 50%; background: #fff; color: var(--color-primary); display: grid; place-items: center; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2); }
+.ba-frame input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; touch-action: pan-y; }
+.ba-frame input:focus-visible ~ .ba-line .ba-knob { outline: 3px solid var(--color-accent); outline-offset: 2px; }

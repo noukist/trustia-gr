@@ -26,8 +26,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     title: en ? "Prices and categories for professionals" : "Τιμές και κατηγορίες για επαγγελματίες",
     description: en
-      ? `What each of the ${CATEGORIES.length} categories pays for 3, 6 or 12 months. No commission, first 3 months free.`
-      : `Τι πληρώνει κάθε μία από τις ${CATEGORIES.length} κατηγορίες για 3, 6 ή 12 μήνες. Χωρίς προμήθεια, οι πρώτοι 3 μήνες δωρεάν.`,
+      ? `What each of the ${CATEGORIES.length} categories pays for 3, 6 or 12 months. VAT included, no commission, first 3 months free.`
+      : `Τι πληρώνει κάθε μία από τις ${CATEGORIES.length} κατηγορίες για 3, 6 ή 12 μήνες. Τιμές με ΦΠΑ, χωρίς προμήθεια, οι πρώτοι 3 μήνες δωρεάν.`,
     alternates: { canonical: en ? "/en/professionals/pricing" : "/professionals/pricing", languages: { el: "/professionals/pricing", en: "/en/professionals/pricing" } },
   };
 }
@@ -73,6 +73,11 @@ export default async function PricingPage({ params }: Props) {
       ),
     },
     {
+      picture: "receipt",
+      q: say("Περιλαμβάνεται ο ΦΠΑ;", "Is VAT included?"),
+      a: say("Ναι. Το ποσό που βλέπεις είναι το τελικό.", "Yes. The amount you see is the final one."),
+    },
+    {
       picture: "trophy",
       q: say("Θα ανέβει η τιμή αργότερα;", "Will the price go up later?"),
       a: t("pricingFoundingNote"),
@@ -111,8 +116,8 @@ export default async function PricingPage({ params }: Props) {
           <h1>{say("Τι πληρώνει κάθε επάγγελμα", "What each trade pays")}</h1>
           <p className="pr-text">
             {say(
-              `Οι ${CATEGORIES.length} κατηγορίες χωρίζονται σε τρεις ομάδες, και κάθε ομάδα έχει μία τιμή. Προμήθεια δεν υπάρχει σε καμία.`,
-              `The ${CATEGORIES.length} categories fall into three groups, and each group has one price. None of them pays a commission.`,
+              `Οι ${CATEGORIES.length} κατηγορίες χωρίζονται σε τρεις ομάδες, και κάθε ομάδα έχει μία τιμή. Προμήθεια δεν υπάρχει σε καμία. Όλες οι τιμές περιλαμβάνουν ΦΠΑ.`,
+              `The ${CATEGORIES.length} categories fall into three groups, and each group has one price. None of them pays a commission. All prices include VAT.`,
             )}
           </p>
         </div>
