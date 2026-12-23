@@ -1,10 +1,11 @@
 // =============================================================
 // app/actions/save-category.ts
 // =============================================================
-// Server Action: creates or changes a category (admin only).
+// Server Action: creates or changes a category.
 //
-// TABLE: categories. The policy categories_admin_all lets only admins
-//   write. `icon` holds the name of the 3D object. Categories are never
+// TABLE: categories. Rules of migration 028: Global admins, and staff
+//   with "categories.edit" in their own categories. Only a Global admin
+//   moves one to another price group. `icon` holds the name of the 3D object. Categories are never
 //   deleted, because professionals point to them; they are switched off.
 // =============================================================
 
@@ -70,8 +71,9 @@ export async function saveCategory(input: CategoryInput): Promise<Result> {
       // The names of the first 52 are also in the code; a newer one lives only here,
       // and its professionals would be left without the name of their trade
       if (!CATEGORIES.some((c) => c.id === old.id)) {
-        const { count, error } = await supabase.from("professionals")
-          .select("id", { count: "exact", head: true }).eq("category_id", old.id).is("deleted_at", null);
+        // Counted by the database: staff may not see every professional
+        const { data: counts, error } = await supabase.rpc("staff_category_counts");
+        const count = Number((counts as { category_id: string; professionals: number }[] | null)?.find((c) => c.category_id === old.id)?.professionals ?? 0);
         if (error) return no("Δεν ελέγχθηκε αν έχει επαγγελματίες. Δοκίμασε ξανά.");
         if (count) return no(count === 1 ? "Δεν κλείνει, γιατί έχει 1 επαγγελματία." : `Δεν κλείνει, γιατί έχει ${count} επαγγελματίες.`);
       }
@@ -90,7 +92,9 @@ export async function saveCategory(input: CategoryInput): Promise<Result> {
   const { data: saved, error } = await write.select(CATEGORY_COLUMNS);
   if (error || !saved?.length) {
     console.error("[saveCategory] DB error:", error?.message ?? "no row written");
-    return no("Δεν αποθηκεύτηκε. Χρειάζονται δικαιώματα διαχειριστή.");
+    return no(error?.message === "price_group_is_for_global_admins"
+      ? "Την ομάδα τιμής την αλλάζει μόνο ο Global admin."
+      : "Δεν αποθηκεύτηκε. Δεν έχεις δικαίωμα για αυτή την κατηγορία.");
   }
 
   updateTag(CATEGORIES_CACHE_TAG); // the next page view already has it

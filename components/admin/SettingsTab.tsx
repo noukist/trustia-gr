@@ -64,13 +64,15 @@ export default function SettingsTab({ settings: initial }: SettingsTabProps) {
 
     setSaving((prev) => ({ ...prev, [key]: true }));
 
-    const { error } = await supabase
+    // .select() returns the written row, so a write the rules ignored is not reported as saved
+    const { data, error } = await supabase
       .from("platform_settings")
       .update({ value: parsedValue, updated_at: new Date().toISOString() })
-      .eq("key", key);
+      .eq("key", key)
+      .select("key");
 
-    if (error) {
-      setErrors((prev) => ({ ...prev, [key]: error.message }));
+    if (error || !data?.length) {
+      setErrors((prev) => ({ ...prev, [key]: error?.message ?? "Δεν αποθηκεύτηκε. Δεν έχεις δικαίωμα για αυτό." }));
     } else {
       setSaved((prev) => ({ ...prev, [key]: true }));
       // Clear the saved indicator after 2s

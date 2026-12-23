@@ -123,6 +123,7 @@ export default function ContactForm({ locale }: ContactFormProps) {
             value={name}
             onChange={e => setName(e.target.value)}
             placeholder={label("Το όνομά σας", "Your name")}
+            maxLength={200}
             required
             disabled={loading}
             style={inputStyle}
@@ -154,6 +155,7 @@ export default function ContactForm({ locale }: ContactFormProps) {
           value={subject}
           onChange={e => setSubject(e.target.value)}
           placeholder={label("π.χ. Ερώτηση για εγγραφή", "e.g. Question about registration")}
+          maxLength={200}
           disabled={loading}
           style={inputStyle}
         />
