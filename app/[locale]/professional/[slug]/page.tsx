@@ -110,6 +110,8 @@ interface DbReview {
     display_name: string | null;
     avatar_url:   string | null;
   } | null;
+  /** The professional's public answer (migration 036) */
+  review_replies: { text: string } | null;
 }
 
 // ── Helper functions ──────────────────────────────────────────
@@ -425,7 +427,7 @@ export default async function ProfessionalProfilePage({
       .from("reviews")
       .select(
         "id, rating, text, type, weight, created_at, " +
-        "customer:customer_id(display_name, avatar_url)",
+        "customer:customer_id(display_name, avatar_url), review_replies(text)",
       )
       .eq("professional_id", pro.id)
       .eq("status", "active")
@@ -632,6 +634,19 @@ export default async function ProfessionalProfilePage({
 
       {/* ── Page content ── */}
       <div style={{ maxWidth: "1100px", margin: "0 auto", padding: "1.5rem 1.5rem 0" }}>
+
+        {/* ── Came from the professional's QR or link, but is signed out: say why they are here ── */}
+        {inviteCode && !user && (
+          <section style={{ backgroundColor: "var(--color-primary-bg)", border: "1.5px solid var(--color-primary)", borderRadius: "16px", padding: "1.25rem", marginBottom: "1.25rem" }}>
+            <h2 style={{ margin: "0 0 0.375rem", fontSize: "1.125rem", fontWeight: 700, color: "var(--color-text)" }}>{say("Η γνώμη σου μετράει", "Your opinion counts")}</h2>
+            <p style={{ margin: "0 0 1rem", fontSize: "0.9375rem", lineHeight: 1.6, color: "var(--color-text)" }}>
+              {say(`Σου ζητήθηκε μια κριτική για: ${name}. Χρειάζεται λογαριασμός, για να ξέρουν όλοι ότι τη γράφει αληθινός άνθρωπος.`, `You were asked for a review of ${name}. It needs an account, so that everybody knows a real person wrote it.`)}
+            </p>
+            <a className="ui-btn ui-btn-primary ui-btn-md" href={`${locale === "en" ? "/en" : ""}/login?next=${encodeURIComponent(`${locale === "en" ? "/en" : ""}/professional/${pro.slug ?? slug}?invite=${inviteCode}`)}`}>
+              {say("Σύνδεση και κριτική", "Sign in and review")}
+            </a>
+          </section>
+        )}
 
         {/* ── Profile header card ── */}
         <div
@@ -1060,6 +1075,9 @@ export default async function ProfessionalProfilePage({
 
             {/* Reviews section (PRD §38) */}
             <Section title={t("reviewsSection", { count: pro.review_count })}>
+              <p style={{ margin: "0 0 1rem", fontSize: "0.8125rem" }}>
+                <Link href="/reviews-policy" style={{ color: "var(--color-primary-dark)", fontWeight: 600 }}>{say("Πώς λειτουργούν οι κριτικές;", "How do reviews work?")}</Link>
+              </p>
               {reviews.length === 0 ? (
                 <div style={{ textAlign: "center", padding: "1.5rem 0" }}>
                   <p style={{ fontSize: "0.875rem", color: "var(--color-text-muted)", margin: "0 0 1rem" }}>
@@ -1080,7 +1098,9 @@ export default async function ProfessionalProfilePage({
                   {reviews.map((review) => (
                     <article
                       key={review.id}
+                      id={`review-${review.id}`} // the notification of an answer lands here
                       style={{
+                        scrollMarginTop: "96px",
                         padding:      "1.125rem",
                         borderRadius: "10px",
                         border:       "1px solid var(--color-border)",
@@ -1138,6 +1158,14 @@ export default async function ProfessionalProfilePage({
                           }}
                         >
                           {review.text}
+                        </p>
+                      )}
+
+                      {/* The professional's answer */}
+                      {review.review_replies && (
+                        <p style={{ margin: "0.75rem 0 0", padding: "0.625rem 0.875rem", borderLeft: "3px solid var(--color-primary)", borderRadius: "8px", backgroundColor: "var(--color-primary-bg)", fontSize: "0.875rem", lineHeight: 1.6, color: "var(--color-text)", whiteSpace: "pre-line", overflowWrap: "anywhere" }}>
+                          <strong>{say(`Απάντηση: ${name}`, `Answer: ${name}`)}</strong><br />
+                          {review.review_replies.text}
                         </p>
                       )}
                     </article>

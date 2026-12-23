@@ -248,7 +248,7 @@
     "metaDesc": "{name}, {catName} στο {city}. ★ {rating} βαθμολογία ({reviewCount} κριτικές) στο Trustia.gr.",
     "metaOgDesc": "Επαγγελματίας στο Trustia.gr",
     "featuredBadge": "★ Προβολή Plus",
-    "ratingCount": "{count} αξιολογήσεις",
+    "ratingCount": "{count, plural, one {# αξιολόγηση} other {# αξιολογήσεις}}",
     "availableToday": "✓ Δουλεύει σήμερα",
     "onVacationBadge": "Σε διακοπές",
     "memberSince": "Μέλος από",
@@ -540,7 +540,7 @@
     "reviews": {
       "empty": "Δεν υπάρχουν κριτικές ακόμα",
       "emptyHint": "Οι κριτικές των πελατών σας θα εμφανιστούν εδώ μόλις τις υποβάλουν.",
-      "count": "{count} κριτικές",
+      "count": "{count, plural, one {# κριτική} other {# κριτικές}}",
       "typeVerified": "Επαληθευμένη",
       "typeInvitation": "Μέσω πρόσκλησης",
       "typeUser": "Κοινή κριτική",
