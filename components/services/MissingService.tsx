@@ -63,7 +63,7 @@ export default function MissingService() {
       <h2 style={{ margin: "0 0 0.25rem", fontSize: "1.0625rem", fontWeight: 700 }}>{say("Ποια υπηρεσία λείπει;", "Which service is missing?")}</h2>
       {status === "sent" ? (
         <p role="status" style={{ margin: 0, fontSize: "0.9375rem", lineHeight: 1.6, overflowWrap: "anywhere" }}>
-          {say(`Το κρατήσαμε: «${name.trim()}». Ευχαριστούμε! Όσο πιο πολλοί τη ζητάνε, τόσο πιο γρήγορα την ψάχνουμε.`, `Noted: “${name.trim()}”. Thank you! The more people ask for it, the sooner we look for it.`)}
+          {say(`Το κρατήσαμε: «${name.trim()}». Ευχαριστούμε! Έτσι ξέρουμε τι να προσθέσουμε.`, `Noted: “${name.trim()}”. Thank you! This is how we know what to add.`)}
         </p>
       ) : (
         <form onSubmit={(e) => void send(e)} noValidate>

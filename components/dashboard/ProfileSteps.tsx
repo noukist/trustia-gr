@@ -38,9 +38,10 @@ export default async function ProfileSteps({ pro, en }: Props) {
   const count = (table: string) => supabase.from(table).select("id", { count: "exact", head: true }).eq("professional_id", pro.id);
   const needsLicence = licenceRule(pro.category_id) !== undefined && licenceRule(pro.category_id) !== null;
 
-  const [work, services, hours, licence] = await Promise.all([
+  const [work, services, priced, hours, licence] = await Promise.all([
     count("portfolio_photos").is("deleted_at", null),
     count("professional_services").eq("active", true),
+    count("professional_services").eq("active", true).gt("price", 0), // 0 = no price written
     count("availability_slots").eq("is_blocked", false),
     needsLicence ? supabase.from("professional_licences").select("professional_id", { count: "exact", head: true }).eq("professional_id", pro.id) : null,
   ]);
@@ -62,7 +63,7 @@ export default async function ProfileSteps({ pro, en }: Props) {
     { id: "bio", done: (pro.bio ?? "").trim().length > 5, href: profile,
       title: say("Γράψε δυο λόγια για τη δουλειά σου", "Write a few words about your work"), short: say("περιγραφή", "description"),
       why: say("Τι αναλαμβάνεις και πόσα χρόνια το κάνεις. Δύο προτάσεις φτάνουν.", "What you take on and for how many years. Two sentences are enough."), go: say("Γράψε", "Write") },
-    has(services) !== null && { id: "price", done: !!pro.price_text || has(services)!, href: profile,
+    has(priced) !== null && { id: "price", done: !!pro.price_text || has(priced)!, href: profile,
       title: say("Γράψε από πόσο ξεκινάς", "Say what your prices start from"), short: say("τιμή", "price"),
       why: say("Έτσι σε παίρνουν όσοι ξέρουν ήδη περίπου το κόστος.", "Then the people who call you already know roughly what it costs."), go: say("Γράψε τιμή", "Add a price") },
     has(work) !== null && { id: "work", done: has(work)!, href: profile,
@@ -70,7 +71,7 @@ export default async function ProfileSteps({ pro, en }: Props) {
       why: say("Μία φωτογραφία από δουλειά που τελείωσες. Το πριν και μετά είναι ακόμα καλύτερο.", "One photo of a finished job. Before and after is even better."), go: say("Ανέβασε φωτογραφία", "Upload a photo") },
     licence && has(licence) !== null && { id: "licence", done: has(licence)!, href: profile,
       title: say("Δήλωσε την άδειά σου", "Declare your licence"), short: say("άδεια", "licence"),
-      why: say("Στο επάγγελμά σου οι πελάτες τη ζητάνε.", "In your trade customers ask for it."), go: say("Δήλωσε άδεια", "Declare it") },
+      why: say("Το επάγγελμά σου θέλει άδεια. Στο προφίλ φαίνεται ότι τη δήλωσες, όχι ο αριθμός της.", "Your trade needs a licence. The profile shows that you declared it, not its number."), go: say("Δήλωσε άδεια", "Declare it") },
     { id: "reviews", done: pro.review_count >= FIRST_REVIEWS, href: "/dashboard?tab=reviews",
       title: pro.review_count === 0 ? say("Ζήτησε την πρώτη σου κριτική", "Ask for your first review")
         : say(`Έχεις ${pro.review_count} από τις ${FIRST_REVIEWS} πρώτες κριτικές`, `You have ${pro.review_count} of your first ${FIRST_REVIEWS} reviews`),
