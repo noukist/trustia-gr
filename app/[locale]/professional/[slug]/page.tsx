@@ -23,6 +23,7 @@
 //   Extra bottom padding ensures content is never hidden behind bar.
 // =============================================================
 
+import { jsonLdText } from "@/lib/json-ld";
 import CategoryLabel from "@/components/ui/CategoryLabel";
 import { IconText, ModeLabel } from "@/components/ui/ServiceIcons";
 import React                  from "react";
@@ -559,7 +560,7 @@ export default async function ProfessionalProfilePage({
       {!isDemoProfessional(pro.id) && (
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+          dangerouslySetInnerHTML={{ __html: jsonLdText(jsonLd) }}
         />
       )}
       {/* ── Profile view tracker (client-only, renders null) ── */}

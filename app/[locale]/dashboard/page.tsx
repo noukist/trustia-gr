@@ -1293,7 +1293,7 @@ export default async function DashboardPage({
         ) : tab === "areas" ? (
           <AreasEditor professionalId={pro.id} />
         ) : tab === "business" ? (
-          <BusinessPageEditor professionalId={pro.id} />
+          <BusinessPageEditor professionalId={pro.id} userId={user.id} />
         ) : tab === "referrals" ? (
           <ReferralsTab proId={pro.id} proSlug={pro.slug} />
         ) : (

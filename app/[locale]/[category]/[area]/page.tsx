@@ -23,6 +23,7 @@
 //   6. Schema.org JSON-LD
 // =============================================================
 
+import { jsonLdText } from "@/lib/json-ld";
 import ObjectPicture from "@/components/three/ObjectPicture";
 import CategoryLabel from "@/components/ui/CategoryLabel";
 import { ModeLabel } from "@/components/ui/ServiceIcons";
@@ -314,23 +315,43 @@ export default async function SeoLandingPage({ params }: { params: PageParams })
   // ── DB: fetch professionals for this category + region ──────
   const supabase = await createClient();
 
-  // Only professionals of this region. When there are none the page says so,
+  // Whoever chose this area in the dashboard, and those of the region who
+  // chose no areas (lib/areas.ts). When there are none the page says so,
   // instead of listing people from the other end of the country.
   let professionals: DbProfessional[] = [];
 
   {
-    const { data: exact } = await supabase
-      .from("professionals")
-      .select("id, slug, first_name, last_name, avatar_url, category_id, city, rating, review_count, price_text, booking_mode, booking_enabled")
-      .eq("category_id", categoryId)
-      .eq("status", "active")
-      .eq("profile_complete", true)
-      .or(getRegionCityNames(region).map((name) => `city.ilike."%${name}%"`).join(","))
-      .order("rating", { ascending: false })
-      .order("review_count", { ascending: false })
-      .limit(24);
+    const columns = "id, slug, first_name, last_name, avatar_url, category_id, city, rating, review_count, price_text, booking_mode, booking_enabled";
+    const [chosen, inRegion] = await Promise.all([
+      supabase
+        .from("professionals")
+        .select(`${columns}, professional_areas!inner(area_id)`)
+        .eq("professional_areas.area_id", areaId)
+        .eq("category_id", categoryId)
+        .eq("status", "active")
+        .eq("profile_complete", true)
+        .is("deleted_at", null)
+        .order("rating", { ascending: false })
+        .order("review_count", { ascending: false })
+        .limit(24),
+      supabase
+        .from("professionals")
+        .select(`${columns}, professional_areas(area_id)`)
+        .eq("category_id", categoryId)
+        .eq("status", "active")
+        .eq("profile_complete", true)
+        .is("deleted_at", null)
+        .is("professional_areas", null) // chose no areas
+        .or(getRegionCityNames(region).map((name) => `city.ilike."%${name}%"`).join(","))
+        .order("rating", { ascending: false })
+        .order("review_count", { ascending: false })
+        .limit(24),
+    ]);
+    for (const { error } of [chosen, inRegion]) if (error) console.error("[SeoLandingPage] Supabase error:", error.message);
 
-    professionals = (exact ?? []) as DbProfessional[];
+    professionals = ([...(chosen.data ?? []), ...(inRegion.data ?? [])] as DbProfessional[])
+      .sort((a, b) => b.rating - a.rating || b.review_count - a.review_count)
+      .slice(0, 24);
   }
 
   // ── Sibling areas (for "Other areas" section) ─────────────
@@ -396,11 +417,11 @@ export default async function SeoLandingPage({ params }: { params: PageParams })
       {/* ── Schema.org structured data ───────────────────── */}
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(schemaJsonLd) }}
+        dangerouslySetInnerHTML={{ __html: jsonLdText(schemaJsonLd) }}
       />
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
+        dangerouslySetInnerHTML={{ __html: jsonLdText(breadcrumbJsonLd) }}
       />
 
       <div
