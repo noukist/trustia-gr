@@ -612,7 +612,7 @@ export default async function AdminPage({
                           </th>
                           {/* Rating — hidden on mobile */}
                           <th className="hidden md:table-cell" style={{ padding: "0.875rem", textAlign: "left", fontWeight: 700, color: "var(--color-text-muted)", fontSize: "0.725rem", textTransform: "uppercase", letterSpacing: "0.06em", whiteSpace: "nowrap" }}>
-                            Κρατήσεις
+                            Βαθμολογία
                           </th>
                           {/* Date — hidden on mobile */}
                           <th className="hidden md:table-cell" style={{ padding: "0.875rem", textAlign: "left", fontWeight: 700, color: "var(--color-text-muted)", fontSize: "0.725rem", textTransform: "uppercase", letterSpacing: "0.06em", whiteSpace: "nowrap" }}>

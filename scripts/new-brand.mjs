@@ -28,7 +28,7 @@ import { PARTS } from "./parts.mjs";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 
 /** Our own papers and old drafts: not part of what a buyer gets */
-const SKIP = [/^brands\//, /^docs\//, /^old_.*\.txt$/, /\.docx$/, /^(CLAUDE|AGENTS|README)\.md$/, /^scripts\/(new-brand|check-brands|parts)\.mjs$/, /^vercel\.json$/];
+const SKIP = [/^brands\//, /^docs\//, /^old_.*\.txt$/, /\.docx$/, /^(CLAUDE|AGENTS|README)\.md$/, /^scripts\/(new-brand|check-brands|parts|part-bookings)\.mjs$/, /^vercel\.json$/];
 
 /** Pictures that show our name or our house, as pixels: text cannot replace them */
 const PICTURES = [/^public\/email\//, /^public\/brand\//, /^public\/logo\//, /^app\/favicon\.ico$/];
@@ -83,34 +83,108 @@ function rules(b) {
   ];
 }
 
+const indent = (line) => line.length - line.trimStart().length;
+const COMMENT = /^\s*(\/\/|\{?\/\*)/;
+
+/** Last line of the block that opens at `start`, found by how far in it stands. -1: it does not close */
+function blockEnd(lines, start) {
+  const deep = indent(lines[start]);
+  if (!lines[start + 1]?.trim() || indent(lines[start + 1]) <= deep) return start; // one line
+  for (let i = start + 1; i < lines.length; i++) {
+    if (!lines[i].trim() || indent(lines[i]) > deep) continue;
+    if (indent(lines[i]) < deep) return -1;
+    if (/^(<\/|\/>|[)\]}])/.test(lines[i].trim()) && !/[({[]$/.test(lines[i])) return i;
+  }
+  return -1;
+}
+
+/** The text without a block, and how many such blocks there were */
+function dropBlock(text, piece, inside) {
+  const lines = text.split("\n");
+  let n = 0;
+  for (let i = 0; i < lines.length; i++) {
+    if (!lines[i].includes(piece)) continue;
+    let open = i;
+    while (COMMENT.test(lines[open])) open++;
+    const end = blockEnd(lines, open);
+    if (inside && (end < 0 || !lines.slice(open, end + 1).join("\n").includes(inside))) continue;
+    // A larger block may hold the right one: only the smallest is meant
+    if (inside && lines.slice(open + 1, end + 1).some((l, k) => l.includes(piece) &&
+      lines.slice(open + 1 + k, blockEnd(lines, open + 1 + k) + 1).join("\n").includes(inside))) continue;
+    if (end < 0) return { n: -1, text };
+    lines.splice(i, end - i + 1);
+    if (!lines[i]?.trim() && !lines[i - 1]?.trim()) lines.splice(i, 1); // not two empty lines
+    n++; i--;
+  }
+  return { n, text: lines.join("\n") };
+}
+
 /** Files of our code without the parts that were left out: path → text. Throws when a page has changed since */
 function withoutParts(ids, files) {
   const texts = new Map(), gone = new Set();
-  const read = (part, file) => {
-    if (!files.includes(file)) throw new Error(`part "${part}": ${file} is not there any more. Look at scripts/parts.mjs`);
+  const stop = (id, message) => { throw new Error(`part "${id}": ${message}`); };
+  const read = (id, file) => {
+    if (!files.includes(file)) stop(id, `${file} is not there any more. Look at scripts/parts.mjs`);
     return texts.get(file) ?? readFileSync(join(root, file), "utf8");
   };
-  const once = (part, file, text, piece) => {
-    const n = text.split(piece).length - 1;
-    if (n !== 1) throw new Error(`part "${part}": found ${n} times instead of once in ${file}: ${piece}`);
+  const times = (id, file, found, wanted, piece) => {
+    if (found !== wanted) stop(id, found < 0 ? `the block does not close in ${file}: ${piece}` : `found ${found} times instead of ${wanted} in ${file}: ${piece}`);
   };
+  const count = (text, piece) => text.split(piece).length - 1;
   for (const id of ids) {
     const part = PARTS[id];
     for (const path of part.remove ?? []) {
       const hit = files.filter((f) => f === path || f.startsWith(path + "/"));
-      if (!hit.length) throw new Error(`part "${id}": ${path} is not there any more. Look at scripts/parts.mjs`);
+      if (!hit.length) stop(id, `${path} is not there any more. Look at scripts/parts.mjs`);
       hit.forEach((f) => gone.add(f));
     }
-    for (const [file, text] of Object.entries(part.replace ?? {})) { read(id, file); texts.set(file, text); }
-    for (const [file, piece] of part.dropLines ?? []) {
-      const text = read(id, file);
-      once(id, file, text, piece);
-      texts.set(file, text.split("\n").filter((line) => !line.includes(piece)).join("\n"));
+    for (const [file, piece, inside, wanted = 1] of part.drop ?? []) {
+      const r = dropBlock(read(id, file), piece, inside);
+      times(id, file, r.n, wanted, piece);
+      texts.set(file, r.text);
+    }
+    for (const [file, piece, wanted = 1] of part.dropLines ?? []) {
+      const lines = read(id, file).split("\n"), left = lines.filter((line) => !line.includes(piece));
+      times(id, file, lines.length - left.length, wanted, piece);
+      texts.set(file, left.join("\n"));
     }
     for (const [file, from, to] of part.edits ?? []) {
       const text = read(id, file);
-      once(id, file, text, from);
+      times(id, file, count(text, from), 1, from);
       texts.set(file, text.replace(from, () => to));
+    }
+    for (const [language, words] of Object.entries(part.texts ?? {})) {
+      const file = `messages/${language}.json`, all = JSON.parse(read(id, file));
+      for (const [key, value] of Object.entries(words)) {
+        const path = key.split("."), last = path.pop();
+        const group = path.reduce((o, k) => o?.[k], all);
+        if (typeof group?.[last] !== "string") stop(id, `${file} has no text "${key}" any more`);
+        group[last] = value;
+      }
+      texts.set(file, JSON.stringify(all, null, 2) + "\n");
+    }
+  }
+  // Last, so that two parts may touch the same file: one changes it, the other takes its place
+  for (const id of ids) {
+    for (const [file, blocks] of Object.entries(PARTS[id].keepOnly ?? {})) {
+      const lines = read(id, file).split("\n");
+      const kept = blocks.map((piece) => {
+        const at = lines.findIndex((l) => l.includes(piece)), end = at < 0 ? -1 : blockEnd(lines, at);
+        if (end < 0) stop(id, `not found, or does not close, in ${file}: ${piece}`);
+        return lines.slice(at, end + 1).join("\n");
+      }).join("\n\n");
+      // Of the imports only what the kept blocks speak of
+      const imports = lines.filter((l) => /^import .* from /.test(l)).flatMap((l) => {
+        const [, names, from] = l.match(/^import \{(.*)\} from (.*)$/) ?? [];
+        const used = (names ?? "").split(",").map((n) => n.trim()).filter((n) => n && new RegExp(`\\b${n.replace(/^type /, "")}\\b`).test(kept));
+        return used.length ? [`import { ${used.join(", ")} } from ${from}`] : [];
+      });
+      texts.set(file, [...(lines.some((l) => l.startsWith('"use client"')) ? ['"use client";', ""] : []), ...imports, "", kept, ""].join("\n"));
+    }
+    for (const [file, text] of Object.entries(PARTS[id].replace ?? {})) { read(id, file); texts.set(file, text); }
+    for (const [file, text] of Object.entries(PARTS[id].add ?? {})) {
+      if (files.includes(file)) stop(id, `${file} exists already, so it cannot be added`);
+      texts.set(file, text);
     }
   }
   return { texts, gone };
@@ -132,7 +206,7 @@ export function build(brandFolder, out, without) {
   const { texts, gone } = withoutParts(leftOut, files);
   const written = new Set();
   let changed = 0;
-  for (const file of files) {
+  for (const file of new Set([...files, ...texts.keys()])) {
     if (gone.has(file)) continue;
     const bytes = texts.has(file) ? Buffer.from(texts.get(file)) : readFileSync(join(root, file));
     const target = join(out, change(file));

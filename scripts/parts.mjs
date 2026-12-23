@@ -10,21 +10,31 @@
 //
 // Each part says:
 //   remove     files or folders that go
+//   add        new files, path and text
 //   replace    files that others import: a quiet stand-in takes their place
-//   dropLines  one line that goes, found by a piece of its text
-//   edits      [file, from, to], where a line is not enough
+//   keepOnly   a file of which only the named blocks stay, with its imports
+//   dropLines  [file, piece, times], a line that goes, found by a piece of it
+//   drop       [file, piece, inside, times], a whole block: from the line with
+//              the piece (or, for a comment, the line after it) to where it
+//              closes. `inside`: a text that tells it from similar blocks
+//   edits      [file, from, to], where the above are not enough
+//   texts      { el, en }: other words in messages/, by key
 //   gone       words that must not be found in the copy any more
-// A text that is not found exactly once stops everything: the page has
-// changed since, and the part has to be looked at again.
+// A text that is not found exactly once (or `times`) stops everything: the
+// page has changed since, and the part has to be looked at again. `drop` does
+// not mind new colours or sizes inside the block, so prefer it.
 //
 // LOOKED AT AND LEFT IN, because other parts lean on them:
-//   bookings   they decide the profile, the dashboard, search and verified reviews
 //   reviews    the rating is in search, in the profile and in the home texts
 //   inbox      the contact form writes there and nowhere else
 //   payments   the free period and the public profile depend on the subscription
 // =============================================================
 
+import bookings from "./part-bookings.mjs";
+
 export const PARTS = {
+  bookings,
+
   "phone-notifications": {
     name: "Ειδοποιήσεις στο κινητό",
     remove: ["public/sw.js", "tests/e2e/11-phone-notifications.spec.ts"],
