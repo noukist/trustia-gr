@@ -110,6 +110,16 @@ export default function Navbar() {
     return () => subscription.unsubscribe();
   }, []);
 
+  // Emails and notifications are written in customers.language. Nothing used to
+  // set it, so everybody got Greek: now it follows the language of the site.
+  const locale = useLocale();
+  const userId = user?.id;
+  useEffect(() => {
+    if (!userId) return;
+    void createClient().from("customers").update({ language: locale }).eq("user_id", userId).neq("language", locale)
+      .then(({ error }) => { if (error) console.error("[navbar] language not saved:", error.message); });
+  }, [userId, locale]);
+
   const closeDrawer = () => setDrawerOpen(false);
 
   return (

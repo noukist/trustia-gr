@@ -25,6 +25,7 @@
 
 import { useSay } from "@/lib/say";
 import ObjectPicture from "@/components/three/ObjectPicture";
+import { sendWaitingEmails } from "@/app/actions/send-notification-emails";
 import { sendContactMessage } from "@/app/actions/send-contact-message";
 import { CATEGORY_REQUEST_SUBJECT } from "@/lib/categories";
 import { useCategories } from "@/components/CategoriesProvider";
@@ -1076,6 +1077,7 @@ export default function ProfessionalRegistrationPage() {
 
       // 6. The first months are free (migration 026), so there is no payment step.
       // The plan is paid later from the dashboard.
+      void sendWaitingEmails().catch(() => {}); // the welcome that the database just wrote (040)
       router.push("/dashboard?welcome=1");
     } catch (err: unknown) {
       const message =
