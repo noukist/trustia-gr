@@ -9,7 +9,7 @@
 
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { EyeOff, Loader2, Undo2 } from "lucide-react";
 import { restoreReview, takeDownReview } from "@/app/actions/staff";
 import { REVIEW_REASONS, type ReviewReason } from "@/lib/review-reasons";
@@ -37,6 +37,10 @@ export default function ReviewStanding({ reviewId, down, reported, onChange }: P
   const [busy, setBusy]     = useState(false);
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
 
+  // The form closes and the page gets shorter: on a phone the answer would be off the screen
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (result?.ok) box.current?.scrollIntoView({ block: "center" }); }, [result]);
+
   async function takeDown() {
     if (!reason) return setResult({ ok: false, text: "Διάλεξε πρώτα λόγο." });
     setBusy(true); setResult(null);
@@ -58,7 +62,7 @@ export default function ReviewStanding({ reviewId, down, reported, onChange }: P
   }
 
   return (
-    <div style={{ marginTop: "0.625rem", fontSize: "0.8375rem", color: "var(--color-text)" }}>
+    <div ref={box} style={{ marginTop: "0.625rem", fontSize: "0.8375rem", color: "var(--color-text)" }}>
       {down !== null ? (
         <>
           <p style={{ margin: "0 0 0.5rem" }}><b>Η κριτική είναι κατεβασμένη.</b> {REVIEW_REASONS[down as ReviewReason]?.staff}</p>

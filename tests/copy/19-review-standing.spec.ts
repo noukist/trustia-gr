@@ -27,12 +27,13 @@ test("Ζ21 the admin takes a reported review down, the customer learns why, and 
   const before = await count("pro2");
 
   const admin = await as("admin");
+  await admin.setViewportSize({ width: 375, height: 667 });
   await admin.goto("/admin?tab=reports");
   await admin.getByRole("button", { name: "Κατέβασε την κριτική" }).click();
   await expect(admin.getByLabel("Δείχνει προσωπικά στοιχεία")).toBeChecked(); // what the user reported
   await admin.getByLabel(/Σημείωση για το ιστορικό/).fill("Γράφει τηλέφωνο");
   await admin.getByRole("button", { name: "Ναι, κατέβασέ την" }).click();
-  await expect(admin.getByText("Η κριτική κατέβηκε και ο πελάτης ενημερώθηκε.")).toBeVisible();
+  await expect(admin.getByText("Η κριτική κατέβηκε και ο πελάτης ενημερώθηκε.")).toBeInViewport(); // also on a small phone
   expect(await standing(id)).toEqual({ status: "removed", removed_reason: "personal_info" });
   expect(await count("pro2")).toBe(before - 1);
   expect(await must(root.from("reports").select("status").eq("target_id", id))).toEqual([{ status: "resolved" }]);
@@ -134,7 +135,10 @@ test("Π48 the review window says which name will show, and that name shows", as
   await box.getByRole("button", { name: /Δημοσίευση/ }).click();
   const card = page.locator("article", { hasText: "Πολύ καλή δουλειά" });
   await expect(card.getByText("Μαρία Π.")).toBeVisible();
-  expect(await page.content()).not.toContain("Μαρία Πελάτη</p>"); // the full name is nowhere in the review
+  // What a stranger gets: the short name, and the full name nowhere in the page or its data
+  const html = await (await fetch(page.url())).text();
+  expect(html).toContain("Μαρία Π.");
+  expect(html).not.toContain("Μαρία Πελάτη");
 });
 
 test("Χ62 nobody chooses the name, contact details never become one, and it goes with the account", async () => {

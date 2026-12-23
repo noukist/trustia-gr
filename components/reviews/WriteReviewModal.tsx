@@ -284,6 +284,7 @@ export default function WriteReviewModal({
           boxShadow:       "0 24px 64px rgba(0,0,0,0.2)",
           maxHeight:       "94dvh", // on a small phone the window scrolls
           overflowY:       "auto",
+          textAlign:       "left", // the button that opens it sits in centred text
         }}
       >
         {/* Header */}
