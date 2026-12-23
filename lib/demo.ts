@@ -16,3 +16,12 @@ export function isDemoProfessional(id: string): boolean {
 /** PostgREST `.or()` filter that keeps only the real professionals */
 export const NOT_DEMO_FILTER =
   "id.lt.d0000000-0000-0000-0000-000000000000,id.gte.d0000001-0000-0000-0000-000000000000";
+
+/**
+ * The whole site is a demo for now: bookings are not real appointments.
+ * true shows the notice in the booking forms and lets a customer play
+ * the answer of a made-up professional in "My bookings". Set to false
+ * when real professionals answer. Payments have their own switch in
+ * lib/payments.ts.
+ */
+export const SITE_IS_DEMO = true;

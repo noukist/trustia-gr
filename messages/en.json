@@ -297,7 +297,7 @@
     "bookingFullBack": "Back",
     "bookingFullConfirm": "Confirm Booking",
     "bookingFullConfirming": "Booking…",
-    "bookingFullSuccessTitle": "Appointment Confirmed!",
+    "bookingFullSuccessTitle": "Request sent!",
     "bookingFullSuccessDesc": "{firstName} will confirm your appointment shortly.",
     "bookingFullClose": "Close",
     "bookingDateTitle": "Booking Request",
