@@ -645,7 +645,7 @@ function FeaturesSection() {
     { picture: "phone", title: t("feat1Title"), desc: t("feat1Desc") },
     { picture: "star", title: t("feat2Title"), desc: t("feat2Desc") },
     { picture: "calendar", title: t("feat3Title"), desc: t("feat3Desc") },
-    { picture: "bag", title: t("feat4Title"), desc: t("feat4Desc") },
+    { picture: "idcard", title: t("feat4Title"), desc: t("feat4Desc") },
     { picture: "chart", title: t("feat5Title"), desc: t("feat5Desc") },
     { picture: "lock", title: t("feat6Title"), desc: t("feat6Desc") },
   ];
