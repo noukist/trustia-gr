@@ -13,6 +13,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
+import DemoLabel from "@/components/ui/DemoLabel";
 import { onPaletteChange, readObjectPalette, type ObjectPalette } from "@/lib/three/palette";
 
 export interface MapCity {
@@ -21,7 +22,7 @@ export interface MapCity {
   lng:    number;
   count:  number;
   href:   string;
-  people: { slug: string; name: string; work: string }[];
+  people: { id: string; slug: string; name: string; work: string }[];
 }
 
 interface CityMapScene {
@@ -97,7 +98,8 @@ export default function GreeceMap({ cities }: { cities: MapCity[] }) {
         .gmap-card ul { list-style: none; margin: 0 0 1rem; padding: 0; }
         .gmap-card li a { display: flex; justify-content: space-between; gap: 1rem; padding: 0.625rem 0; border-bottom: 1px solid var(--color-border); color: inherit; text-decoration: none; font-weight: 600; }
         .gmap-card li a:hover { color: var(--color-primary-text); }
-        .gmap-card li span { color: var(--color-text-muted); font-weight: 400; text-align: right; }
+        .gmap-card li b { font-weight: inherit; }
+        .gmap-card li i { font-style: normal; color: var(--color-text-muted); font-weight: 400; text-align: right; }
         .gmap-go { display: inline-block; padding: 0.6875rem 1.25rem; border-radius: 10px; background: var(--color-primary-fill); color: #fff; font-weight: 700; text-decoration: none; }
         .gmap-map { position: relative; aspect-ratio: 1.1; }
         .gmap-map canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
@@ -126,7 +128,7 @@ export default function GreeceMap({ cities }: { cities: MapCity[] }) {
             <h3>{t("mapCount", { count: city.count, city: city.name })}</h3>
             <ul>
               {city.people.map((p) => (
-                <li key={p.slug}><Link href={`/professional/${p.slug}`}>{p.name}<span>{p.work}</span></Link></li>
+                <li key={p.slug}><Link href={`/professional/${p.slug}`}><b>{p.name} <DemoLabel id={p.id} /></b><i>{p.work}</i></Link></li>
               ))}
             </ul>
             <Link href={city.href} className="gmap-go">{t("mapGo")}</Link>
