@@ -6,6 +6,7 @@
 --   2. a professional changes category, when it changes nothing else
 --   3. anyone deletes their own account
 --   4. the photos of a deleted account can be removed too
+--   5. a deleted account cannot write any more
 --
 -- Runs before or after 030 and 040-042: what those add is used only if
 -- it exists. Safe to run twice. Nothing existing is changed by it.
@@ -94,6 +95,8 @@ GRANT  EXECUTE ON FUNCTION public.change_my_category(text) TO authenticated;
 --           the contact form, which live in the inbox of the staff.
 -- Open appointments are cancelled first, so that the other side is told.
 -- Staff accounts are refused: a group must not lose its people silently.
+-- So is a professional whom the staff has paused or banned: a new account
+-- with the same address would undo that. They write to us instead.
 CREATE OR REPLACE FUNCTION private.forget_name(p_booking uuid, p_leaving uuid, p_name text, p_instead text)
 RETURNS void
 LANGUAGE sql
@@ -123,6 +126,8 @@ BEGIN
   SELECT email INTO mail FROM auth.users WHERE id = me FOR UPDATE;
   SELECT * INTO cust FROM public.customers     WHERE user_id = me FOR UPDATE;
   SELECT * INTO pro  FROM public.professionals WHERE user_id = me AND deleted_at IS NULL FOR UPDATE;
+
+  IF pro.status::text IN ('banned', 'inactive') THEN RAISE EXCEPTION 'stopped'; END IF;
 
   -- Same buttons, same rules, same messages as when they press them.
   -- An accepted appointment whose hour has passed is history: it stays.
@@ -217,3 +222,47 @@ CREATE POLICY business_user_delete ON storage.objects FOR DELETE
 DROP POLICY IF EXISTS reviews_user_delete ON storage.objects;
 CREATE POLICY reviews_user_delete ON storage.objects FOR DELETE
   USING (bucket_id = 'reviews' AND auth.uid()::text = (storage.foldername(name))[1]);
+
+-- ── 5. After the deletion ─────────────────────────────────────
+-- A token that was given before the deletion keeps working until it
+-- expires, up to an hour. The account may do nothing with it: neither
+-- write for others to read, nor fill its emptied rows again.
+CREATE OR REPLACE FUNCTION private.account_gone()
+RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path = ''
+AS $$
+  SELECT EXISTS (SELECT 1 FROM auth.users WHERE id = auth.uid() AND deleted_at IS NOT NULL);
+$$;
+REVOKE EXECUTE ON FUNCTION private.account_gone() FROM PUBLIC, anon;
+GRANT  EXECUTE ON FUNCTION private.account_gone() TO authenticated; -- the rule for files below asks it
+
+CREATE OR REPLACE FUNCTION private.refuse_gone_account()
+RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER
+SET search_path = ''
+AS $$
+BEGIN
+  IF private.account_gone() THEN RAISE EXCEPTION 'signed_out' USING ERRCODE = '42501'; END IF;
+  RETURN NEW;
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION private.refuse_gone_account() FROM PUBLIC, anon, authenticated;
+
+DO $$
+DECLARE t text;
+BEGIN
+  FOREACH t IN ARRAY ARRAY['reviews', 'review_photos', 'review_replies', 'review_invitations', 'reports', 'bookings', 'customers', 'customer_addresses',
+                           'favorites', 'professionals', 'professional_services', 'professional_areas', 'availability_slots',
+                           'portfolio_photos', 'business_pages', 'push_devices'] LOOP
+    IF to_regclass('public.' || t) IS NOT NULL THEN
+      EXECUTE format('DROP TRIGGER IF EXISTS trg_a_refuse_gone ON public.%I', t);
+      EXECUTE format('CREATE TRIGGER trg_a_refuse_gone BEFORE INSERT OR UPDATE ON public.%I
+                      FOR EACH ROW EXECUTE FUNCTION private.refuse_gone_account()', t);
+    END IF;
+  END LOOP;
+END $$;
+
+DROP POLICY IF EXISTS gone_account_no_upload ON storage.objects;
+CREATE POLICY gone_account_no_upload ON storage.objects AS RESTRICTIVE FOR INSERT TO authenticated
+  WITH CHECK (NOT private.account_gone());

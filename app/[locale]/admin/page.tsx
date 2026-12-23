@@ -206,7 +206,8 @@ export default async function AdminPage({
           id, tier, billing_plan, monthly_price,
           payment_status, is_founding, ends_at
         )
-      `);
+      `)
+      .is("deleted_at", null); // who deleted the account is no longer somebody to manage
     if (!canEverywhere(access, "pros.view")) query = query.in("category_id", everyCategory.filter((c) => canIn(access, "pros.view", c)).map((c) => c.id));
     return query
       .order("created_at", { ascending: false })
@@ -264,7 +265,7 @@ export default async function AdminPage({
   // ── Appearance tab data ────────────────────────────────────
   let sampleSlug: string | undefined;
   if (tab === "appearance") {
-    const { data } = await supabase.from("professionals").select("slug").eq("status", "active").not("slug", "is", null).limit(1);
+    const { data } = await supabase.from("professionals").select("slug").eq("status", "active").is("deleted_at", null).not("slug", "is", null).limit(1);
     sampleSlug = data?.[0]?.slug ?? undefined;
   }
 

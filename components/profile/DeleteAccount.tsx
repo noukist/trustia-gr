@@ -82,6 +82,7 @@ export default function DeleteAccount({ forProfessional = false }: { forProfessi
           {error && (
             <p role="alert" style={{ margin: "0.75rem 0 0", fontWeight: 600, color: "var(--color-danger-text, var(--color-danger))" }}>
               {error === "signed_out" ? say("Η σύνδεσή σου έληξε. Συνδέσου ξανά και δοκίμασε πάλι.", "You were signed out. Sign in and try again.")
+                : error === "stopped" ? say("Το προφίλ σου είναι ανενεργό από εμάς. Γράψε μας από την Επικοινωνία και το κάνουμε μαζί.", "We have made your profile inactive. Write to us from the Contact page and we will do it together.")
                 : error === "staff" ? say("Ο λογαριασμός ανήκει στην ομάδα του Trustia. Πρώτα πρέπει να βγει από τις ομάδες.", "This account belongs to the Trustia staff. It must leave its groups first.")
                 : <>{say("Δεν διαγράφηκε, και δεν άλλαξε τίποτα. Δοκίμασε ξανά ή", "It was not deleted, and nothing changed. Try again or")} <Link href="/contact" style={{ color: "inherit" }}>{say("γράψε μας", "write to us")}</Link>.</>}
             </p>

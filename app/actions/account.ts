@@ -13,10 +13,10 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { sendNotificationEmails } from "@/lib/email/notifications";
 
-export type AccountError = "signed_out" | "staff" | "other_price" | "has_history" | "too_many" | "failed";
+export type AccountError = "signed_out" | "staff" | "stopped" | "other_price" | "has_history" | "too_many" | "failed";
 export type AccountResult = { ok: true } | { ok: false; error: AccountError };
 
-const KNOWN: AccountError[] = ["signed_out", "staff", "other_price", "has_history", "too_many"];
+const KNOWN: AccountError[] = ["signed_out", "staff", "stopped", "other_price", "has_history", "too_many"];
 
 function failure(where: string, message: string): AccountResult {
   const known = KNOWN.find((code) => message === code);

@@ -109,7 +109,7 @@ test("Ε20 another category alone, but not to another price and not with reviews
   }
 });
 
-test("Π20 a customer deletes the account: nothing of the person stays, others keep theirs", async ({ page }) => {
+test("Π30 a customer deletes the account: nothing of the person stays, others keep theirs", async ({ page }) => {
   const name = "Σβησμένη Πελάτισσα";
   const me = await someone(name);
   const p = await pro("pro2");
@@ -192,7 +192,7 @@ test("Ε21 a professional deletes the account: the profile, its files and its re
   expect(await must(visitor().from("professionals").select("id").eq("id", made.id))).toEqual([]);
 });
 
-test("Χ20 nobody deletes staff or somebody else, and a refusal changes nothing", async () => {
+test("Χ40 nobody deletes staff or somebody else, and a refusal changes nothing", async () => {
   expect((await visitor().rpc("delete_my_account")).error).not.toBeNull();
   const admin = await dbAs("admin");
   expect((await admin.rpc("delete_my_account")).error?.message).toBe("staff");
@@ -202,4 +202,26 @@ test("Χ20 nobody deletes staff or somebody else, and a refusal changes nothing"
   await a.db.storage.from("business").upload(`${a.uid}/a.jpg`, DOT, { contentType: "image/jpeg" });
   await b.db.storage.from("business").remove([`${a.uid}/a.jpg`]);
   expect(await files("business", a.uid)).toBe(1);
+});
+
+test("Χ41 a stopped professional cannot start again by deleting, and a deleted account can write nothing", async () => {
+  const me = await someone("Σταματημένος");
+  const mine = await must(root.from("professionals").insert({ user_id: me.uid, first_name: "Σταματημένος", last_name: "Χρήστης", phone: "2108888888",
+    email: me.email, category_id: "plumber", tier: "trades", status: "banned" }).select("id").single());
+  for (const status of ["banned", "inactive"]) {
+    await must(root.from("professionals").update({ status }).eq("id", mine.id).select("id"));
+    expect((await me.db.rpc("delete_my_account")).error?.message, status).toBe("stopped");
+  }
+  expect((await root.auth.admin.getUserById(me.uid)).data.user?.email).toBe(me.email);
+  await must(root.from("professionals").update({ status: "active" }).eq("id", mine.id).select("id"));
+  // The token from before the deletion is still in me.db
+  const other = await pro("pro2");
+  const review = { professional_id: other.id, rating: 1, text: "Μετά τη διαγραφή" };
+  const customer = await must(root.from("customers").select("id").eq("user_id", me.uid).maybeSingle());
+  expect((await me.db.rpc("delete_my_account")).error).toBeNull();
+  expect((await me.db.from("reviews").insert({ ...review, customer_id: customer?.id })).error?.message).toBe("signed_out");
+  expect((await me.db.from("bookings").insert({ professional_id: other.id, customer_id: customer?.id, booking_date: day(3), booking_mode: "date" })).error?.message).toBe("signed_out");
+  await me.db.from("customers").update({ display_name: "Ξανά εδώ" }).eq("user_id", me.uid);
+  expect(JSON.stringify(await must(root.from("customers").select("*").eq("user_id", me.uid)))).not.toContain("Ξανά εδώ");
+  expect((await me.db.storage.from("avatars").upload(`${me.uid}/b.jpg`, DOT, { contentType: "image/jpeg" })).error).not.toBeNull();
 });
