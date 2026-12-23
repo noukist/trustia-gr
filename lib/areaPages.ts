@@ -59,6 +59,11 @@ export function isListed(place: Place, realPros: number): boolean {
   return place.isCity && realPros >= MIN_REAL_PROS;
 }
 
+/** The same rule for the page of a whole category (/services?category=plumber) */
+export function isCategoryListed(realPros: number): boolean {
+  return realPros >= MIN_REAL_PROS;
+}
+
 /** PostgREST `.or()` filter: professionals whose free-text city lies in this region */
 export function regionFilter(region: Region): string {
   return getRegionCityNames(region).map((name) => `city.ilike."%${name}%"`).join(",");

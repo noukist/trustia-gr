@@ -1,6 +1,7 @@
 // app/[locale]/terms/page.tsx — Όροι Χρήσης / Terms of Use
 import ObjectPicture from "@/components/three/ObjectPicture";
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
 import { Link } from "@/i18n/navigation";
 import { setRequestLocale } from "next-intl/server";
 
@@ -10,9 +11,13 @@ export async function generateMetadata({
   params: Promise<{ locale: string }>;
 }): Promise<Metadata> {
   const { locale } = await params;
-  return {
+  return pageMetadata({
+    locale, path: "/terms", greekOnly: true,
     title: locale === "en" ? "Terms of Use" : "Όροι Χρήσης",
-  };
+    description: locale === "en"
+      ? "What applies when you look for, book or offer services on Trustia.gr: account, subscriptions, reviews and responsibilities."
+      : "Τι ισχύει όταν ψάχνεις, κλείνεις ή προσφέρεις υπηρεσίες στο Trustia.gr: λογαριασμός, συνδρομές, κριτικές και ευθύνες.",
+  });
 }
 
 export default async function TermsPage({
@@ -23,7 +28,7 @@ export default async function TermsPage({
   const { locale } = await params;
   setRequestLocale(locale);
   return (
-    <main style={{ maxWidth: "760px", margin: "0 auto", padding: "4rem 1.5rem" }}>
+    <div lang="el" style={{ maxWidth: "760px", margin: "0 auto", padding: "4rem 1.5rem" }}>
       <p style={{ fontSize: "0.8rem", color: "var(--color-text-muted)", marginBottom: "0.5rem", textTransform: "uppercase", letterSpacing: "0.08em", fontWeight: 600 }}>
         Νομικά
       </p>
@@ -107,6 +112,6 @@ export default async function TermsPage({
           ← Αρχική
         </Link>
       </div>
-    </main>
+    </div>
   );
 }

@@ -21,6 +21,7 @@ import ObjectPicture from "@/components/three/ObjectPicture";
 import { IconText } from "@/components/ui/ServiceIcons";
 import React       from "react";
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
 import { use } from "react";
 import { useTranslations } from "next-intl";
 import { getCategories } from "@/lib/categories-server";
@@ -35,10 +36,11 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { locale } = await params;
   const t = await getTranslations({ locale, namespace: "howItWorks" });
-  return {
+  return pageMetadata({
+    locale, path: "/how-it-works",
     title: t("heroTitle1"),   // "Πώς Λειτουργεί" — layout adds "| Trustia.gr"
-    description: t("subtitle"),
-  };
+    description: t("metaDesc"),
+  });
 }
 
 // ── Shared layout helpers ─────────────────────────────────────

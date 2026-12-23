@@ -1,6 +1,7 @@
 // app/[locale]/contact/page.tsx — Επικοινωνία / Contact
 import PictureGroup from "@/components/three/PictureGroup";
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
 import { Link } from "@/i18n/navigation";
 import { Mail, MapPin, Clock } from "lucide-react";
 import { setRequestLocale } from "next-intl/server";
@@ -12,12 +13,13 @@ export async function generateMetadata({
   params: Promise<{ locale: string }>;
 }): Promise<Metadata> {
   const { locale } = await params;
-  return {
+  return pageMetadata({
+    locale, path: "/contact",
     title: locale === "en" ? "Contact" : "Επικοινωνία",
     description: locale === "en"
-      ? "Contact the Trustia.gr team"
-      : "Επικοινωνήστε με την ομάδα του Trustia.gr",
-  };
+      ? "Questions about a booking, your profile or a subscription? Write to the Trustia.gr team."
+      : "Ερώτηση για μια κράτηση, το προφίλ ή τη συνδρομή σου; Γράψε στην ομάδα του Trustia.gr.",
+  });
 }
 
 export default async function ContactPage({

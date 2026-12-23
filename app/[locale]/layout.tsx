@@ -24,6 +24,7 @@ import { getCategories }   from "@/lib/categories-server";
 import Navbar              from "@/components/layout/Navbar";
 import Footer              from "@/components/layout/Footer";
 import AnnouncementBar     from "@/components/layout/AnnouncementBar";
+import { SITE_URL }        from "@/lib/seo";
 import PushKeeper          from "@/components/push/PushKeeper";
 
 // ── Metadata (locale-aware) ───────────────────────────────────
@@ -44,7 +45,7 @@ export async function generateMetadata({
     description: isEl
       ? "Βρες αξιόπιστους επαγγελματίες για κάθε ανάγκη. Υδραυλικός, ηλεκτρολόγος, καθαρισμός, ανακαίνιση και πολλά ακόμα."
       : "Find trusted professionals for every need in Greece. Plumbers, electricians, cleaning, renovation and more.",
-    metadataBase: new URL("https://trustia.gr"),
+    metadataBase: new URL(SITE_URL),
     // The house mark in the palette's colours; favicon.ico is the fallback for old browsers
     icons: {
       icon:  [{ url: "/favicon.ico", sizes: "48x48" }, { url: "/api/icon", type: "image/svg+xml", sizes: "any" }],

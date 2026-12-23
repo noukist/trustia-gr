@@ -15,12 +15,16 @@
 // =============================================================
 
 import ObjectPicture from "@/components/three/ObjectPicture";
+import type { Metadata }                      from "next";
 import { redirect }                          from "next/navigation";
 import { setRequestLocale, getTranslations } from "next-intl/server";
 import { createClient }                      from "@/lib/supabase/server";
 import { Link }                              from "@/i18n/navigation";
 
 type PageParams = Promise<{ locale: string; code: string }>;
+
+// Personal links have no place in search engines
+export const metadata: Metadata = { robots: { index: false, follow: false } };
 
 export default async function InvitePage({ params }: { params: PageParams }) {
   const { locale, code } = await params;

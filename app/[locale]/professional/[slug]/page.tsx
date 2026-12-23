@@ -35,6 +35,7 @@ import ObjectPicture from "@/components/three/ObjectPicture";
 import BeforeAfterSlider from "@/components/ui/BeforeAfterSlider";
 import { ArrowLeft, Building2, MapPin, Link2, TreePalm, Euro } from "lucide-react";
 
+import { pageMetadata, pageUrl }                from "@/lib/seo";
 import { createClient }                        from "@/lib/supabase/server";
 import { setRequestLocale, getTranslations }   from "next-intl/server";
 import { useTranslations, useLocale }          from "next-intl";
@@ -326,30 +327,26 @@ export async function generateMetadata({
 
   if (!data) {
     // Layout template appends "| Trustia.gr" — no manual suffix here
-    return { title: t("metaNotFound") };
+    return { title: t("metaNotFound"), robots: { index: false } };
   }
 
   const cat     = findCategory(await getCategories(), data.category_id);
   const catName = locale === "en" && cat?.nameEn ? cat.nameEn : cat?.nameEl ?? "";
   const name    = `${data.first_name} ${data.last_name}`;
 
-  return {
+  return pageMetadata({
+    locale,
+    path:        `/professional/${slug}`,
     title:       `${name} — ${catName}`,   // layout adds "| Trustia.gr"
-    description: t("metaDesc", {
-      name,
-      catName,
-      city:        data.city ?? "",
-      rating:      data.rating.toFixed(1),
-      reviewCount: data.review_count,
-    }),
-    openGraph: {
-      title:       `${name} — ${catName}`,
-      description: t("metaOgDesc"),
-      type:        "profile",
-    },
+    // Without reviews there is no rating to show: "0.0 (0 reviews)" keeps people away
+    description: data.review_count > 0
+      ? t("metaDesc", { name, catName, city: data.city ?? "Ελλάδα", rating: data.rating.toFixed(1), reviewCount: data.review_count })
+      : t("metaDescNew", { name, catName, city: data.city ?? "Ελλάδα" }),
+    ogType:      "profile",
     // Made-up test profiles stay out of search engines
-    ...(isDemoProfessional(data.id) ? { robots: { index: false, follow: false } } : {}),
-  };
+    index:       !isDemoProfessional(data.id),
+    follow:      !isDemoProfessional(data.id),
+  });
 }
 
 // =============================================================
@@ -536,7 +533,7 @@ export default async function ProfessionalProfilePage({
     "@type":       "LocalBusiness",
     name:          name,
     description:   pro.bio ?? `${catDispName} ${locale === "en" ? "in" : "στο"} ${pro.city ?? "Greece"}`,
-    url:           `https://trustia.gr/${locale === "en" ? "en/" : ""}professional/${pro.slug}`,
+    url:           pageUrl(locale, `/professional/${pro.slug}`),
     address: pro.city
       ? {
           "@type":           "PostalAddress",

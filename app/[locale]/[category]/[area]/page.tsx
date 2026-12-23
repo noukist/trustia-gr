@@ -25,6 +25,7 @@
 // =============================================================
 
 import { jsonLdText } from "@/lib/json-ld";
+import { pageMetadata, pageUrl } from "@/lib/seo";
 import ObjectPicture from "@/components/three/ObjectPicture";
 import CategoryLabel from "@/components/ui/CategoryLabel";
 import { ModeLabel } from "@/components/ui/ServiceIcons";
@@ -138,7 +139,8 @@ function ProfessionalCard({ pro }: { pro: DbProfessional }) {
       {/* Top accent strip */}
       <div style={{ height: "4px", backgroundColor: "var(--color-primary-fill)" }} />
 
-      <div style={{ padding: "1.125rem" }}>
+      {/* Search engines may not quote made-up people */}
+      <div data-nosnippet={isDemoProfessional(pro.id) || undefined} style={{ padding: "1.125rem" }}>
         {/* Avatar + name row */}
         <div style={{ display: "flex", alignItems: "flex-start", gap: "0.875rem", marginBottom: "0.875rem" }}>
           {pro.avatar_url ? (
@@ -239,26 +241,8 @@ export async function generateMetadata({ params }: { params: PageParams }): Prom
     ? `${catName} in ${areaName}: compare professionals by customer reviews, call or book online on Trustia.gr. No commission.`
     : `${catName}, ${areaName}: σύγκρινε επαγγελματίες από τις κριτικές πελατών, κάλεσε ή κλείσε ραντεβού στο Trustia.gr. Μηδέν προμήθεια.`;
 
-  return {
-    title,
-    description,
-    openGraph: {
-      title:       `${title} | Trustia.gr`,  // OG needs the full title with site name
-      description,
-      type:        "website",
-      locale:      locale === "en" ? "en_US" : "el_GR",
-    },
-    // Visitors can open every page; search engines list only the useful ones
-    ...(listed ? {} : { robots: { index: false, follow: true } }),
-    alternates: {
-      // Each language is its own page, so each names itself
-      canonical: `https://trustia.gr/${locale === "en" ? "en/" : ""}${categoryId}/${areaId}`,
-      languages: {
-        "el": `https://trustia.gr/${categoryId}/${areaId}`,
-        "en": `https://trustia.gr/en/${categoryId}/${areaId}`,
-      },
-    },
-  };
+  // Visitors can open every page; search engines list only the useful ones
+  return pageMetadata({ locale, path: `/${categoryId}/${areaId}`, title, description, index: listed });
 }
 
 // ── Static params — the city pages; any other place is made on demand ─
@@ -350,7 +334,7 @@ export default async function SeoLandingPage({ params }: { params: PageParams })
     "description": isEn
       ? `${catName} professionals in ${placeName}`
       : `Επαγγελματίες: ${catName}, ${placeName}`,
-    "url": `https://trustia.gr/${isEn ? "en/" : ""}${categoryId}/${areaId}`,
+    "url": pageUrl(locale, `/${categoryId}/${areaId}`),
     "numberOfItems": listedPros.length,
     "itemListElement": listedPros.slice(0, 10).map((pro, idx) => ({
       "@type": "ListItem",
@@ -358,7 +342,7 @@ export default async function SeoLandingPage({ params }: { params: PageParams })
       "item": {
         "@type": "LocalBusiness",
         "name": `${pro.first_name} ${pro.last_name}`,
-        "url": pro.slug ? `https://trustia.gr/professional/${pro.slug}` : "https://trustia.gr",
+        "url": pageUrl(locale, pro.slug ? `/professional/${pro.slug}` : "/"),
         "address": {
           "@type": "PostalAddress",
           "addressLocality": pro.city ?? regionName,
@@ -382,10 +366,10 @@ export default async function SeoLandingPage({ params }: { params: PageParams })
     "@context": "https://schema.org",
     "@type": "BreadcrumbList",
     "itemListElement": [
-      { "@type": "ListItem", "position": 1, "name": isEn ? "Home" : "Αρχική",       "item": `https://trustia.gr${isEn ? "/en" : ""}` },
-      { "@type": "ListItem", "position": 2, "name": isEn ? "Services" : "Υπηρεσίες", "item": `https://trustia.gr${isEn ? "/en" : ""}/services` },
-      { "@type": "ListItem", "position": 3, "name": catName,                          "item": `https://trustia.gr${isEn ? "/en" : ""}/services?category=${categoryId}` },
-      { "@type": "ListItem", "position": 4, "name": areaName,                         "item": `https://trustia.gr${isEn ? "/en" : ""}/${categoryId}/${areaId}` },
+      { "@type": "ListItem", "position": 1, "name": isEn ? "Home" : "Αρχική",       "item": pageUrl(locale, "/") },
+      { "@type": "ListItem", "position": 2, "name": isEn ? "Services" : "Υπηρεσίες", "item": pageUrl(locale, "/services") },
+      { "@type": "ListItem", "position": 3, "name": catName,                          "item": pageUrl(locale, `/services?category=${categoryId}`) },
+      { "@type": "ListItem", "position": 4, "name": areaName,                         "item": pageUrl(locale, `/${categoryId}/${areaId}`) },
     ],
   };
 

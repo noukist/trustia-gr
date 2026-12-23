@@ -59,7 +59,7 @@ export default function ReferralsTab({ proId, proSlug }: ReferralsTabProps) {
   const supabase = createClient();
 
   // Build the referral link from the professional's slug
-  const origin      = typeof window !== "undefined" ? window.location.origin : "https://trustia.gr";
+  const origin      = typeof window !== "undefined" ? window.location.origin : "https://www.trustia.gr";
   const referralUrl = proSlug
     ? `${origin}/register/professional?ref=${proSlug}`
     : null;

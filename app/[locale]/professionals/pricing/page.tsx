@@ -9,6 +9,7 @@
 // =============================================================
 
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
 import PlanCards from "@/components/professionals/PlanCards";
@@ -26,13 +27,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale } = await params;
   const en = locale === "en";
   const categories = await getCategories();
-  return {
+  return pageMetadata({
+    locale, path: "/professionals/pricing",
     title: en ? "Prices and categories for professionals" : "Τιμές και κατηγορίες για επαγγελματίες",
     description: en
       ? `What each of the ${categories.length} categories pays for 3, 6 or 12 months. VAT included, no commission, first 6 months free.`
       : `Τι πληρώνει κάθε μία από τις ${categories.length} κατηγορίες για 3, 6 ή 12 μήνες. Τιμές με ΦΠΑ, χωρίς προμήθεια, οι πρώτοι 6 μήνες δωρεάν.`,
-    alternates: { canonical: en ? "/en/professionals/pricing" : "/professionals/pricing", languages: { el: "/professionals/pricing", en: "/en/professionals/pricing" } },
-  };
+  });
 }
 
 export default async function PricingPage({ params }: Props) {

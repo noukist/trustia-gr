@@ -91,6 +91,7 @@
     "houseNightText_christmas": "The house is ready for the holidays.",
     "houseNightTitle_easter": "Best wishes!",
     "houseNightText_easter": "The house is ready for the Easter table.",
+    "metaDesc": "Find a plumber, electrician, cleaner, hairdresser and many more near you in Greece. Read customer reviews and call or book directly. Free.",
     "heroTagline": "Find the right expert. <you>You</you> be the judge.",
     "heroSub": "Every review you write lifts the ones who deserve it. You build Trustia, free of charge.",
     "heroCta": "Find a Professional",
@@ -213,8 +214,10 @@
     "browseTierTrades": "Trades & Beauty",
     "browseTierSpecialists": "Specialists",
     "metaDescCatLocation": "Find {catName} in {location}. Professionals with customer reviews, instant booking, 0% commission.",
-    "metaDescCat": "Find {catName} near you. Professionals with customer reviews across Greece.",
-    "metaDesc": "Find the right professional for every need. {count} categories across Greece."
+    "metaTitle": "Home and beauty services in Greece",
+    "metaTitleCat": "{catName}: reviews, prices and booking",
+    "metaDescCat": "{catName} near you in Greece: read customer reviews, compare prices, and call or book directly. Free for customers.",
+    "metaDesc": "{count} categories of professionals across Greece, from plumbers and electricians to hairdressers. Choose by customer reviews."
   },
 
   "profile": {
@@ -245,8 +248,8 @@
       "full": "Online Booking"
     },
     "metaNotFound": "Professional",
-    "metaDesc": "{name}, {catName} in {city}. ★ {rating} rating ({reviewCount} reviews) on Trustia.gr.",
-    "metaOgDesc": "Professional on Trustia.gr",
+    "metaDesc": "{name}, {catName}, {city}. ★ {rating} from {reviewCount, plural, one {# review} other {# reviews}}. See prices and past work, call or book.",
+    "metaDescNew": "{name}, {catName}, {city}. See services and prices, call or book directly on Trustia.gr.",
     "featuredBadge": "★ Featured",
     "ratingCount": "{count, plural, one {# review} other {# reviews}}",
     "availableToday": "✓ Works today",
@@ -695,6 +698,7 @@
     "proCtaBtn": "Register as a Professional",
 
     "heroBadge": "{count} categories · Across Greece",
+    "metaDesc": "How to find and book a professional on Trustia, how reviews work, and how professionals get customers without paying a commission.",
     "heroTitle1": "How It Works",
     "heroTitle2": "on Trustia.gr",
     "heroSub1": "Simple for customers. Fair for professionals.",
@@ -781,6 +785,8 @@
     "ctaBtn": "Register Now",
 
     "heroBadge": "6 months FREE — Intro Price",
+    "metaTitle": "For professionals: new customers, no commission",
+    "metaDesc": "Create your profile on Trustia: first 6 months free, then a flat subscription. Zero commission, you keep 100% of what you earn.",
     "heroHeadline1": "Are you a professional?",
     "heroHeadline2": "Join Trustia.",
     "heroPropLine": "0% commission  •  6 months FREE",

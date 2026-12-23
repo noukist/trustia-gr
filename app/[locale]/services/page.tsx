@@ -36,6 +36,9 @@ import { setRequestLocale, getTranslations } from "next-intl/server";
 import { useTranslations, useLocale } from "next-intl"; // useLocale for cat name locale-switch
 
 import { createClient }  from "@/lib/supabase/server";
+import { pageMetadata }  from "@/lib/seo";
+import { isCategoryListed } from "@/lib/areaPages";
+import { isDemoProfessional, NOT_DEMO_FILTER } from "@/lib/demo";
 import { openToday }     from "@/lib/open-today";
 import { fetchAll }      from "@/lib/supabase/fetch-all";
 import { findCategory } from "@/lib/categories";
@@ -119,22 +122,47 @@ export async function generateMetadata({
   // Note: layout template appends "| Trustia.gr" — do NOT add it manually here
   const t = await getTranslations({ locale, namespace: "services" });
 
+  // Google may list two kinds of address here: the list of services, and the
+  // page of a category that has enough real professionals. Every other
+  // combination of filters, places and pages shows the same people again.
+  const plain = Object.keys(p).every((k) => k === "category" || !str(k));
+
   if (cat && location) {
-    return {
+    return pageMetadata({
+      locale, path: `/services?category=${cat.id}`,
       title:       t("catInLocation", { catName: catName!, location }),
       description: t("metaDescCatLocation", { catName: catName!, location }),
-    };
+      index:       false,
+    });
   }
   if (cat) {
-    return {
-      title:       catName!,
+    return pageMetadata({
+      locale, path: `/services?category=${cat.id}`,
+      title:       t("metaTitleCat", { catName: catName! }),
       description: t("metaDescCat", { catName: catName! }),
-    };
+      index:       plain && isCategoryListed(await countRealPros(cat.id)),
+    });
   }
-  return {
-    title:       t("title"),
+  return pageMetadata({
+    locale, path: "/services",
+    title:       t("metaTitle"),
     description: t("metaDesc", { count: (await getCategories()).length }),
-  };
+    index:       plain && !catId, // an unknown category is an empty page
+  });
+}
+
+/** Real (not demo) professionals of a category: decides whether its page is listed */
+async function countRealPros(categoryId: string): Promise<number> {
+  const supabase = await createClient();
+  const { count } = await supabase
+    .from("professionals")
+    .select("id", { count: "exact", head: true })
+    .eq("category_id", categoryId)
+    .eq("status", "active")
+    .eq("profile_complete", true)
+    .is("deleted_at", null)
+    .or(NOT_DEMO_FILTER);
+  return count ?? 0;
 }
 
 /** Extract the first number from a free-text price string (e.g. "Από €30/ώρα" → 30) */
@@ -214,7 +242,8 @@ function ProfessionalCard({ pro }: { pro: ProfessionalWithDistance }) {
         }}
       />
 
-      <div style={{ padding: "1.125rem" }}>
+      {/* Search engines may not quote made-up people */}
+      <div data-nosnippet={isDemoProfessional(pro.id) || undefined} style={{ padding: "1.125rem" }}>
         {/* ── Avatar + name row ── */}
         <div
           style={{

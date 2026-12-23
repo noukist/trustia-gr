@@ -1,6 +1,7 @@
 // app/[locale]/privacy/page.tsx — Πολιτική Απορρήτου / Privacy Policy
 import ObjectPicture from "@/components/three/ObjectPicture";
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
 import { Link } from "@/i18n/navigation";
 import { setRequestLocale } from "next-intl/server";
 
@@ -10,9 +11,13 @@ export async function generateMetadata({
   params: Promise<{ locale: string }>;
 }): Promise<Metadata> {
   const { locale } = await params;
-  return {
+  return pageMetadata({
+    locale, path: "/privacy", greekOnly: true,
     title: locale === "en" ? "Privacy Policy" : "Πολιτική Απορρήτου",
-  };
+    description: locale === "en"
+      ? "Which of your details Trustia.gr keeps, why, for how long, and how to ask to see or delete them."
+      : "Ποια στοιχεία σου κρατά το Trustia.gr, γιατί, για πόσο, και πώς ζητάς να τα δεις ή να διαγραφούν.",
+  });
 }
 
 export default async function PrivacyPage({
@@ -23,7 +28,7 @@ export default async function PrivacyPage({
   const { locale } = await params;
   setRequestLocale(locale);
   return (
-    <main style={{ maxWidth: "760px", margin: "0 auto", padding: "4rem 1.5rem" }}>
+    <div lang="el" style={{ maxWidth: "760px", margin: "0 auto", padding: "4rem 1.5rem" }}>
       <p style={{ fontSize: "0.8rem", color: "var(--color-text-muted)", marginBottom: "0.5rem", textTransform: "uppercase", letterSpacing: "0.08em", fontWeight: 600 }}>
         Νομικά
       </p>
@@ -101,6 +106,6 @@ export default async function PrivacyPage({
           ← Αρχική
         </Link>
       </div>
-    </main>
+    </div>
   );
 }

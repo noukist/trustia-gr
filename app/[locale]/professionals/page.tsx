@@ -20,6 +20,7 @@
 import ObjectPicture from "@/components/three/ObjectPicture";
 import React       from "react";
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
 import { use } from "react";
 import { useTranslations } from "next-intl";
 import { Check, X, ArrowRight } from "lucide-react";
@@ -37,10 +38,11 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { locale } = await params;
   const t = await getTranslations({ locale, namespace: "professionals" });
-  return {
-    title: t("heroHeadline1"),  // layout adds "| Trustia.gr"
-    description: t("heroSub"),
-  };
+  return pageMetadata({
+    locale, path: "/professionals",
+    title: t("metaTitle"),      // layout adds "| Trustia.gr"
+    description: t("metaDesc"),
+  });
 }
 
 // ── Section wrapper ───────────────────────────────────────────
