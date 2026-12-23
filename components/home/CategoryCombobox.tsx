@@ -5,6 +5,11 @@
 // means all services; typing filters the categories, ignoring accents
 // and capitals and matching Greek and English names.
 //
+// With `ownWords` on, text that is no category's name can also be a
+// description ("τρέχει νερό κάτω από τον νεροχύτη"): the last option of
+// the list asks lib/ai/triage which services fit, and the visitor still
+// chooses. A description of a danger gets safety advice instead.
+//
 // Follows the ARIA combobox pattern: arrows move, Enter chooses,
 // Escape closes.
 // =============================================================
@@ -13,18 +18,26 @@
 
 import CategoryLabel from "@/components/ui/CategoryLabel";
 import { IconText } from "@/components/ui/ServiceIcons";
-import { House } from "lucide-react";
 import { useId, useRef, useState } from "react";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, House, Search, TriangleAlert } from "lucide-react";
 import { useCategories } from "@/components/CategoriesProvider";
 import type { SiteCategory } from "@/lib/categories";
 import { normalize } from "@/lib/location";
+import { findService } from "@/app/actions/triage";
+import { ADVICE } from "@/lib/ai/triage/advice";
+import { MAX_LETTERS } from "@/lib/ai/triage/guard";
+import type { TriageAnswer } from "@/lib/ai/triage/types";
 
-export default function CategoryCombobox({ value, onChange, locale }: {
+/** Value of the option that asks for a match; no category has this id */
+const ASK = "?";
+
+export default function CategoryCombobox({ value, onChange, locale, ownWords }: {
   /** Category id, or "" for all services */
   value:    string;
   onChange: (id: string) => void;
   locale:   string;
+  /** Offer to match a description with a service */
+  ownWords: boolean;
 }) {
   const categories = useCategories();
   const id     = useId();
@@ -40,10 +53,34 @@ export default function CategoryCombobox({ value, onChange, locale }: {
   const chosen  = categories.find((c) => c.id === value);
   const query   = normalize(typed ?? "");
   const matches = categories.filter((c) => !query || normalize(`${c.nameEl} ${c.nameEn}`).includes(query));
-  const options = [...(query ? [] : [{ id: "", label: all }]),
-                   ...matches.map((c) => ({ id: c.id, label: nameOf(c) }))];
+
+  // The answer to a description. "asking" while it is on its way.
+  const [answer, setAnswer] = useState<TriageAnswer | "asking" | "failed" | null>(null);
+  const question = useRef(0); // an answer that comes after the text has changed is dropped
+  const found    = answer && typeof answer === "object" ? answer : null;
+  const fitting  = found?.kind === "services" ? categories.filter((c) => found.categoryIds.includes(c.id))
+    .sort((a, b) => found.categoryIds.indexOf(a.id) - found.categoryIds.indexOf(b.id)) : [];
+
+  const options = fitting.length
+    ? fitting.map((c) => ({ id: c.id, label: nameOf(c) }))
+    : [...(query ? [] : [{ id: "", label: all }]),
+       ...matches.map((c) => ({ id: c.id, label: nameOf(c) })),
+       ...(ownWords && query.length >= 3 && !matches.length && !answer ? [{ id: ASK, label: en ? "Find the service that fits" : "Βρες ποια υπηρεσία ταιριάζει" }] : [])];
+
+  async function ask() {
+    const mine = ++question.current;
+    setAnswer("asking");
+    const got = await findService(typed ?? "").catch(() => null);
+    if (mine !== question.current) return;
+    setAnswer(got ?? "failed");
+    setActive(0);
+    if (got?.kind === "danger") setOpen(false); // the advice below the field must not be covered
+  }
 
   function choose(next: string) {
+    if (next === ASK) { void ask(); return; }
+    question.current++;
+    setAnswer(null);
     onChange(next);
     setTyped(null);
     setOpen(false);
@@ -53,6 +90,8 @@ export default function CategoryCombobox({ value, onChange, locale }: {
   function leave() {
     setOpen(false);
     if (typed === null) return;
+    question.current++;
+    if (answer && found?.kind !== "danger") setAnswer(null);
     if (!query) onChange("");
     else if (matches.length === 1) onChange(matches[0].id);
     setTyped(null);
@@ -68,61 +107,92 @@ export default function CategoryCombobox({ value, onChange, locale }: {
     if (e.key === "ArrowDown") { e.preventDefault(); move(open ? Math.min(active + 1, options.length - 1) : 0); }
     if (e.key === "ArrowUp")   { e.preventDefault(); move(Math.max(active - 1, 0)); }
     if (e.key === "Escape")    { setOpen(false); setTyped(null); }
+    if (e.key === "Enter" && answer === "asking") { e.preventDefault(); return; } // not a search yet
     if (e.key === "Enter" && open && options[active]) { e.preventDefault(); choose(options[active].id); }
   }
 
   return (
-    <div style={{ position: "relative" }}>
-      <input
-        ref={input}
-        id={`${id}-input`}
-        className="hero-field"
-        role="combobox"
-        aria-label={en ? "What do you need?" : "Τι χρειάζεσαι;"}
-        aria-expanded={open}
-        aria-controls={`${id}-list`}
-        aria-autocomplete="list"
-        aria-activedescendant={open && options[active] ? `${id}-${active}` : undefined}
-        autoComplete="off"
-        placeholder={all}
-        value={typed ?? (chosen ? nameOf(chosen) : "")}
-        onFocus={(e) => { e.target.select(); setActive(0); setOpen(true); }}
-        onClick={() => setOpen(true)}
-        onChange={(e) => { setTyped(e.target.value); setActive(0); setOpen(true); }}
-        onKeyDown={onKeyDown}
-        onBlur={leave}
-        style={{ paddingRight: "2.5rem" }}
-      />
-      <ChevronDown size={18} aria-hidden="true" style={{ position: "absolute", right: "0.875rem", top: "50%", transform: "translateY(-50%)", color: "var(--color-text-muted)", pointerEvents: "none" }} />
+    <>
+      <div style={{ position: "relative" }}>
+        <input
+          ref={input}
+          id={`${id}-input`}
+          className="hero-field"
+          role="combobox"
+          aria-label={en ? "What do you need?" : "Τι χρειάζεσαι;"}
+          aria-expanded={open}
+          aria-controls={`${id}-list`}
+          aria-autocomplete="list"
+          aria-activedescendant={open && options[active] ? `${id}-${active}` : undefined}
+          autoComplete="off"
+          placeholder={all}
+          value={typed ?? (chosen ? nameOf(chosen) : "")}
+          onFocus={(e) => { e.target.select(); setActive(0); setOpen(true); }}
+          onClick={() => setOpen(true)}
+          onChange={(e) => { setTyped(e.target.value); setActive(0); setOpen(true); question.current++; setAnswer(null); }}
+          maxLength={MAX_LETTERS}
+          onKeyDown={onKeyDown}
+          onBlur={leave}
+          style={{ paddingRight: "2.5rem" }}
+        />
+        <ChevronDown size={18} aria-hidden="true" style={{ position: "absolute", right: "0.875rem", top: "50%", transform: "translateY(-50%)", color: "var(--color-text-muted)", pointerEvents: "none" }} />
 
-      {open && (
-        <ul
-          id={`${id}-list`}
-          role="listbox"
-          aria-label={en ? "Services" : "Υπηρεσίες"}
-          onMouseDown={(e) => e.preventDefault()} // keep the focus, or blur would close the list first
-          className="hero-options"
-        >
-          {options.map((o, i) => (
-            <li
-              key={o.id || "all"}
-              id={`${id}-${i}`}
-              role="option"
-              aria-selected={o.id === value}
-              data-active={i === active || undefined}
-              onMouseEnter={() => setActive(i)}
-              onClick={() => choose(o.id)}
-            >
-              {o.id ? <CategoryLabel id={o.id} size={18}>{o.label}</CategoryLabel> : <IconText icon={House} size={18}>{o.label}</IconText>}
-            </li>
-          ))}
-          {options.length === 0 && (
-            <li role="option" aria-selected="false" aria-disabled="true" style={{ color: "var(--color-text-muted)", cursor: "default" }}>
-              {en ? "No service with this name" : "Δεν βρήκαμε υπηρεσία με αυτό το όνομα"}
-            </li>
-          )}
-        </ul>
+        {open && (
+          <ul
+            id={`${id}-list`}
+            role="listbox"
+            aria-label={en ? "Services" : "Υπηρεσίες"}
+            onMouseDown={(e) => e.preventDefault()} // keep the focus, or blur would close the list first
+            className="hero-options"
+          >
+            {fitting.length > 0 && (
+              <li role="presentation" style={{ color: "var(--color-text-muted)", fontSize: "0.8125rem", cursor: "default" }}>
+                {en ? "This probably fits:" : "Μάλλον ταιριάζει:"}
+                {found?.source === "model" && (en ? " (chosen by AI, it can be wrong)" : " (επιλογή AI, μπορεί να κάνει λάθος)")}
+              </li>
+            )}
+            {options.map((o, i) => (
+              <li
+                key={o.id || "all"}
+                id={`${id}-${i}`}
+                role="option"
+                aria-selected={o.id === value}
+                data-active={i === active || undefined}
+                onMouseEnter={() => setActive(i)}
+                onClick={() => choose(o.id)}
+              >
+                {o.id === ASK ? <IconText icon={Search} size={18}>{o.label}</IconText> : o.id ? <CategoryLabel id={o.id} size={18}>{o.label}</CategoryLabel> : <IconText icon={House} size={18}>{o.label}</IconText>}
+              </li>
+            ))}
+            {options.length === 0 && (
+              <li role="option" aria-selected="false" aria-disabled="true" style={{ color: "var(--color-text-muted)", cursor: "default" }}>
+                <span role="status">
+                  {answer === "asking" ? (en ? "Looking…" : "Ψάχνουμε…")
+                    : answer === "failed" ? (en ? "That did not work. Choose from the list." : "Κάτι δεν πήγε καλά. Διάλεξε από τη λίστα.")
+                    : found ? (en ? "We found nothing that fits. Try other words." : "Δεν βρήκαμε κάτι που ταιριάζει. Δοκίμασε με άλλα λόγια.")
+                    : (en ? "No service with this name" : "Δεν βρήκαμε υπηρεσία με αυτό το όνομα")}
+                </span>
+              </li>
+            )}
+          </ul>
+        )}
+      </div>
+
+      {ownWords && found?.kind !== "danger" && (
+        <p style={{ margin: "0.375rem 0 0", fontSize: "0.8125rem", lineHeight: 1.45, color: "var(--color-text-muted)" }}>
+          {en ? "Or say what happened in your own words, without names and phone numbers." : "Ή γράψε τι συμβαίνει με δικά σου λόγια, χωρίς ονόματα και τηλέφωνα."}
+        </p>
       )}
-    </div>
+      {found?.kind === "danger" && (
+        <div role="alert" style={{ marginTop: "0.625rem", padding: "0.875rem", borderRadius: "10px", border: "1.5px solid #B91C1C", background: "#FEF2F2", color: "#7F1D1D", fontSize: "0.9375rem", lineHeight: 1.5 }}>
+          <IconText icon={TriangleAlert} size={18}><strong>{en ? "Safety first" : "Πρώτα η ασφάλεια"}</strong></IconText>
+          <p style={{ margin: "0.375rem 0 0" }}>{ADVICE[found.danger][en ? "en" : "el"]}</p>
+          <p style={{ margin: "0.625rem 0 0", display: "flex", gap: "1rem" }}>
+            <a href="tel:112" style={{ color: "inherit", fontWeight: 700 }}>{en ? "Call 112" : "Κλήση 112"}</a>
+            <a href="tel:199" style={{ color: "inherit", fontWeight: 700 }}>{en ? "Call 199" : "Κλήση 199"}</a>
+          </p>
+        </div>
+      )}
+    </>
   );
 }

@@ -52,6 +52,9 @@ import { seasonOn } from "@/lib/graphics";
 import { fetchAll } from "@/lib/supabase/fetch-all";
 import Pager, { currentPage } from "@/components/ui/Pager";
 import SettingsTab       from "@/components/admin/SettingsTab";
+import TriagePanel       from "@/components/admin/TriagePanel";
+import { TRIAGE_SETTING_KEY, isEnabled } from "@/lib/ai/settings";
+import { connectedModel } from "@/lib/ai/triage/model";
 import ProActions        from "@/components/admin/ProActions";
 import StaffTab, { type StaffOverview } from "@/components/admin/StaffTab";
 import InboxTab          from "@/components/admin/InboxTab";
@@ -239,6 +242,7 @@ export default async function AdminPage({
 
   // ── Settings tab data ──────────────────────────────────────
   let settings: DbSetting[] = [];
+  let triageUsage: { day: number; month: number } | null = null;
   if (tab === "settings") {
     const { data } = await supabase
       .from("platform_settings")
@@ -246,6 +250,7 @@ export default async function AdminPage({
       .not("key", "in", `(${THEME_SETTING_KEY},${GRAPHICS_SETTING_KEY})`) // edited in the "Εμφάνιση" tab, not as raw JSON
       .order("key");
     settings = (data ?? []) as DbSetting[];
+    if (connectedModel()) triageUsage = (await supabase.rpc("ai_usage", { p_feature: "triage" })).data;
   }
 
   // ── Categories tab data ────────────────────────────────────
@@ -778,7 +783,15 @@ export default async function AdminPage({
           )}
 
           {tab === "settings" && (
-            <SettingsTab settings={settings} />
+            <>
+              <TriagePanel
+                enabled={isEnabled(settings.find((s) => s.key === TRIAGE_SETTING_KEY)?.value)}
+                model={connectedModel()?.name ?? null}
+                usage={triageUsage}
+              />
+              {/* The switch above is not repeated as raw JSON */}
+              <SettingsTab settings={settings.filter((s) => s.key !== TRIAGE_SETTING_KEY)} />
+            </>
           )}
 
           {tab === "inbox" && (
