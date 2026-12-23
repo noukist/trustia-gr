@@ -17,6 +17,9 @@
 //   Others    → read-only
 // =============================================================
 
+import { User, Phone, Mail } from "lucide-react";
+import ObjectPicture from "@/components/three/ObjectPicture";
+import { IconText } from "@/components/ui/ServiceIcons";
 import { createClient }    from "@/lib/supabase/server";
 import { revalidatePath }  from "next/cache";
 import { getLocale, getTranslations } from "next-intl/server";
@@ -93,14 +96,14 @@ async function updateBookingStatus(formData: FormData) {
           let body:  string;
 
           if (newStatus === "confirmed") {
-            title = `✅ Η κράτησή σου επιβεβαιώθηκε`;
-            body  = `Ο/Η ${proName} αποδέχτηκε το αίτημά σου${dateLabel ? ` για ${dateLabel}` : ""}. Τα λεπτομέρειες θα συζητηθούν απευθείας.`;
+            title = `Η κράτησή σου επιβεβαιώθηκε`;
+            body  = `Ο/Η ${proName} αποδέχτηκε το αίτημά σου${dateLabel ? ` για ${dateLabel}` : ""}. Οι λεπτομέρειες θα συζητηθούν απευθείας.`;
           } else if (newStatus === "declined") {
-            title = `❌ Η κράτησή σου απορρίφθηκε`;
+            title = `Η κράτησή σου απορρίφθηκε`;
             body  = `Ο/Η ${proName} δεν μπορεί να εξυπηρετήσει το αίτημά σου${dateLabel ? ` για ${dateLabel}` : ""}. Δοκίμασε άλλον επαγγελματία.`;
           } else {
             // completed — prompt for a review
-            title = `⭐ Αξιολόγησε τον/την ${proName}`;
+            title = `Αξιολόγησε τον/την ${proName}`;
             body  = "Πώς πήγε η συνεργασία; Μοιράσου την εμπειρία σου.";
           }
 
@@ -256,7 +259,7 @@ export default async function BookingsTab({
         }}
       >
         <div style={{ textAlign: "center", padding: "3rem 1rem" }}>
-          <p style={{ fontSize: "2.5rem", marginBottom: "1rem" }}>📅</p>
+          <div style={{ display: "flex", justifyContent: "center", marginBottom: "1rem" }}><ObjectPicture name="calendar" size={104} /></div>
           <h2
             style={{
               fontSize:     "1.125rem",
@@ -408,14 +411,14 @@ export default async function BookingsTab({
                 }}
               >
                 {booking.customer_name && (
-                  <span>👤 {booking.customer_name}</span>
+                  <IconText icon={User}>{booking.customer_name}</IconText>
                 )}
                 {booking.customer_phone && (
                   <a
                     href={`tel:${booking.customer_phone}`}
                     style={{ color: "var(--color-primary)", textDecoration: "none", fontWeight: 600 }}
                   >
-                    📞 {booking.customer_phone}
+                    <IconText icon={Phone}>{booking.customer_phone}</IconText>
                   </a>
                 )}
                 {booking.customer_email && (
@@ -423,7 +426,7 @@ export default async function BookingsTab({
                     href={`mailto:${booking.customer_email}`}
                     style={{ color: "var(--color-primary)", textDecoration: "none" }}
                   >
-                    ✉ {booking.customer_email}
+                    <IconText icon={Mail}>{booking.customer_email}</IconText>
                   </a>
                 )}
               </div>

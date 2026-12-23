@@ -9,9 +9,10 @@
 
 "use client";
 
+import { IconText } from "@/components/ui/ServiceIcons";
 import React, { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { Plus, Trash2, Pencil, Megaphone } from "lucide-react";
+import { Plus, Trash2, Pencil, Megaphone, Link2 } from "lucide-react";
 
 // ── Types ──────────────────────────────────────────────────────
 interface Announcement {
@@ -330,7 +331,7 @@ export default function AnnouncementsTab({ announcements: initial }: Announcemen
                 )}
                 {a.link_url && (
                   <p style={{ margin: "0 0 0.25rem", fontSize: "0.775rem", color: "var(--color-primary)" }}>
-                    🔗 {a.link_url}
+                    <IconText icon={Link2} size={13}>{a.link_url}</IconText>
                   </p>
                 )}
                 <p style={{ margin: 0, fontSize: "0.75rem", color: "var(--color-text-muted)" }}>

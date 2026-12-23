@@ -12,6 +12,7 @@
 // branded 404 screen with a link back to the home page.
 // =============================================================
 
+import ObjectPicture from "@/components/three/ObjectPicture";
 import type { Metadata }        from "next";
 import { getLocale, getTranslations } from "next-intl/server";
 import { Link }                  from "@/i18n/navigation";
@@ -58,12 +59,11 @@ export default async function NotFound() {
       {/* ── Brand icon ── */}
       <div
         style={{
-          marginTop:       "-2rem",
+          marginTop:       "-3rem",
           marginBottom:    "1.5rem",
-          fontSize:        "3rem",
         }}
       >
-        🔍
+        <ObjectPicture name="search" size={136} />
       </div>
 
       {/* ── Copy ── */}

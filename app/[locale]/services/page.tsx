@@ -16,7 +16,7 @@
 //   mode=contact|date|full  booking mode filter
 //   reviews=1         only professionals with ≥ 1 review
 //   distance=5|10|30|60|120|any  radius in km (requires lat/lng; 60 when absent)
-//   available=1       "available today" (simplified: contact-mode always available)
+//   available=1       works today, by the calendar (lib/open-today.ts)
 //   sort=reviews|rating|price|nearest
 //
 // Architecture:
@@ -26,6 +26,7 @@
 //   - Professional cards are rendered server-side (good for SEO)
 // =============================================================
 
+import { CategoryLabel, ModeLabel } from "@/components/ui/ServiceIcons";
 import React from "react";
 import { Link }  from "@/i18n/navigation";     // locale-aware Link (auto-prepends /en/ etc.)
 import type { Metadata } from "next";
@@ -34,6 +35,7 @@ import { setRequestLocale, getTranslations } from "next-intl/server";
 import { useTranslations, useLocale } from "next-intl"; // useLocale for cat name locale-switch
 
 import { createClient }  from "@/lib/supabase/server";
+import { openToday }     from "@/lib/open-today";
 import { fetchAll }      from "@/lib/supabase/fetch-all";
 import { CATEGORIES }    from "@/lib/constants";
 import { ANY_DISTANCE, DEFAULT_RADIUS_KM, boundingBox, isSamePlace } from "@/lib/location";
@@ -75,6 +77,8 @@ interface ProfessionalWithDistance extends DbProfessional {
   distanceKm: number | null;
   /** First numeric price extracted from price_text (for sorting) */
   parsedPrice: number | null;
+  /** Has working hours left today */
+  openToday:   boolean;
 }
 
 /** Cards per page of results */
@@ -173,11 +177,11 @@ function Stars({ rating }: { rating: number }) {
 
 // ── Booking mode badge ────────────────────────────────────────
 // Labels are resolved at render time via useTranslations so they
-// switch language automatically. The emoji and color are locale-agnostic.
-const MODE_EMOJI: Record<string, { emoji: string; color: string }> = {
-  contact: { emoji: "📞", color: "#6B7280" },
-  date:    { emoji: "📅", color: "var(--color-primary)" },
-  full:    { emoji: "🗓️", color: "#27AE60" },
+// switch language automatically.
+const MODE_COLOR: Record<string, string> = {
+  contact: "#6B7280",
+  date:    "var(--color-primary)",
+  full:    "#1E8449",
 };
 
 // ── Professional card ─────────────────────────────────────────
@@ -188,7 +192,6 @@ function ProfessionalCard({ pro }: { pro: ProfessionalWithDistance }) {
   const cat      = CATEGORIES.find((c) => c.id === pro.category_id);
   // Show English category name when available and locale is EN
   const catName  = locale === "en" && cat?.nameEn ? cat.nameEn : cat?.nameEl;
-  const modeEmoji = MODE_EMOJI[pro.booking_mode] ?? MODE_EMOJI.contact;
 
   // Booking mode translated label
   const modeLabel: Record<string, string> = {
@@ -196,7 +199,7 @@ function ProfessionalCard({ pro }: { pro: ProfessionalWithDistance }) {
     date:    t("modeDate"),
     full:    t("modeFull"),
   };
-  const modeMeta = { ...modeEmoji, label: modeLabel[pro.booking_mode] ?? pro.booking_mode };
+  const modeMeta = { color: MODE_COLOR[pro.booking_mode] ?? MODE_COLOR.contact, label: modeLabel[pro.booking_mode] ?? pro.booking_mode };
   const href     = pro.slug ? `/professional/${pro.slug}` : "#";
 
   return (
@@ -290,7 +293,7 @@ function ProfessionalCard({ pro }: { pro: ProfessionalWithDistance }) {
                   color:    "var(--color-text-muted)",
                 }}
               >
-                {cat.emoji} {catName}
+                <CategoryLabel id={cat.id}>{catName}</CategoryLabel>
               </p>
             )}
             {pro.city && (
@@ -369,7 +372,7 @@ function ProfessionalCard({ pro }: { pro: ProfessionalWithDistance }) {
               fontWeight:      500,
             }}
           >
-            {modeMeta.emoji} {modeMeta.label}
+            <ModeLabel mode={pro.booking_mode}>{modeMeta.label}</ModeLabel>
           </span>
 
           {/* Price badge */}
@@ -391,8 +394,8 @@ function ProfessionalCard({ pro }: { pro: ProfessionalWithDistance }) {
             </span>
           )}
 
-          {/* Available today badge (simplified: contact-mode = always available) */}
-          {pro.booking_mode === "contact" && (
+          {/* Works today, by the professional's own calendar */}
+          {pro.openToday && (
             <span
               style={{
                 display:         "inline-flex",
@@ -403,7 +406,7 @@ function ProfessionalCard({ pro }: { pro: ProfessionalWithDistance }) {
                 borderRadius:    "6px",
                 padding:         "0.2rem 0.5rem",
                 fontSize:        "0.75rem",
-                color:           "#27AE60",
+                color:           "#1E8449",
                 fontWeight:      500,
               }}
             >
@@ -432,7 +435,7 @@ function ZeroResults({
   return (
     <div style={{ textAlign: "center", padding: "3rem 1rem" }}>
       {/* Primary message */}
-      <p style={{ fontSize: "2rem", marginBottom: "1rem" }}>🔍</p>
+      <div style={{ display: "flex", justifyContent: "center", marginBottom: "1rem" }}><ObjectPicture name="search" size={112} /></div>
       <h2
         style={{
           fontSize:     "1.25rem",
@@ -441,8 +444,7 @@ function ZeroResults({
           marginBottom: "0.5rem",
         }}
       >
-        {t("noResults")} {categoryName}
-        {location ? ` ${t("noResultsIn")} ${location}` : ""}
+        {t("noResults", { catName: categoryName })}{location ? ` · ${location}` : ""}
       </h2>
       <p
         style={{
@@ -508,15 +510,14 @@ function ZeroResults({
             marginBottom: "0.875rem",
           }}
         >
-          {t("notifySub")} {categoryName}
-          {location ? ` ${t("noResultsIn")} ${location}` : ""}.
+          {t("notifySub", { catName: categoryName })}{location ? ` (${location})` : ""}.
         </p>
         <EmailCaptureForm categoryName={categoryName} categoryId={categoryId} location={location} />
       </div>
 
       {/* Pro recruitment CTA */}
       <p style={{ fontSize: "0.875rem", color: "var(--color-text-muted)" }}>
-        {t("proRecruit")} {categoryName}?{" "}
+        {t("proRecruit", { catName: categoryName })}{" "}
         <Link
           href="/register/professional"
           style={{ color: "var(--color-primary)", fontWeight: 600 }}
@@ -618,7 +619,7 @@ function BrowseMode({ pictures }: {
                 >
                   {pictures && CATEGORY_PICTURE[cat.id]
                     ? <ObjectPicture name={CATEGORY_PICTURE[cat.id]} size={72} />
-                    : <span style={{ fontSize: "1.5rem" }}>{cat.emoji}</span>}
+                    : <CategoryLabel id={cat.id} size={24}>{null}</CategoryLabel>}
                   {catName}
                 </Link>
               );
@@ -814,6 +815,10 @@ export default async function ServicesPage({
     typedData = typedData.filter((p) => !expired.has(p.id));
   }
 
+  // Only online booking has a calendar to look at
+  const open = await openToday(supabase);
+  const isOpen = (pro: DbProfessional) => pro.booking_mode === "full" && open.has(pro.id);
+
   let results: ProfessionalWithDistance[] = typedData
     .filter((pro) => {
       // Skip professionals currently on vacation
@@ -831,6 +836,7 @@ export default async function ServicesPage({
           ? haversineKm(userLat!, userLng!, pro.lat, pro.lng)
           : null,
       parsedPrice: parsePrice(pro.price_text),
+      openToday:   isOpen(pro),
     }));
 
   // ── Distance filter (JS level — DB has no PostGIS) ────────
@@ -841,14 +847,8 @@ export default async function ServicesPage({
     );
   }
 
-  // ── Available today filter (simplified) ──────────────────
-  // Contact-only professionals are always reachable → treat as "available".
-  // Full-calendar availability would require checking availability_slots (Phase 2).
-  if (availToday) {
-    results = results.filter(
-      (p) => p.booking_mode === "contact" || p.booking_enabled,
-    );
-  }
+  // ── Works today filter ───────────────────────────────────
+  if (availToday) results = results.filter((p) => p.openToday);
 
   // ── JS sorts ─────────────────────────────────────────────
   if (sortBy === "price") {
@@ -906,6 +906,7 @@ export default async function ServicesPage({
             ? haversineKm(userLat!, userLng!, pro.lat, pro.lng)
             : null,
         parsedPrice: parsePrice(pro.price_text),
+        openToday:   isOpen(pro),
       }))
       // Unknown distance is not "nearby"
       .filter((p) => p.distanceKm !== null && p.distanceKm <= 200 && !expiredProIds.includes(p.id))
@@ -964,14 +965,13 @@ export default async function ServicesPage({
               margin:     0,
             }}
           >
-            {cat && !headerObject && <span style={{ marginRight: "0.4rem" }}>{cat.emoji}</span>}
-            {pageTitle}
+            {cat && !headerObject ? <CategoryLabel id={cat.id} size={24}>{pageTitle}</CategoryLabel> : pageTitle}
           </h1>
 
           {results.length > 0 && (
             <p style={{ fontSize: "0.875rem", color: "var(--color-text-muted)", margin: "0.25rem 0 0" }}>
-              {results.length} {t("professionals")}
-              {location && ` ${t("near")} ${location}`}
+              {t("professionalsCount", { count: results.length })}
+              {location && ` · ${location}`}
             </p>
           )}
          </div>
@@ -1008,7 +1008,7 @@ export default async function ServicesPage({
                 }}
               >
                 <p style={{ fontSize: "0.875rem", color: "var(--color-text-muted)", margin: 0 }}>
-                  {results.length} {t("results")}
+                  {t("resultsCount", { count: results.length })}
                 </p>
                 <SortSelect hasLocation={hasLocation} />
               </div>

@@ -228,3 +228,28 @@ body {
   padding-right: 2.25rem;
 }
 .ui-field-select.ui-field-input-icon { padding-right: 2.25rem; }
+
+/* ── Comparison table on /professionals ───────────────────────
+   On a phone the last column, ours, used to be cut off. The cells have
+   inline styles, so !important is needed to make them smaller here. */
+@media (max-width: 640px) {
+  .compare-table table { table-layout: fixed; font-size: 0.8125rem !important; }
+  .compare-table th,
+  .compare-table td { padding: 0.75rem 0.5rem !important; width: auto !important; overflow-wrap: anywhere; hyphens: auto; }
+  .compare-table td span { flex-direction: column; }
+}
+
+/* ── Card that is a link: outline on hover and keyboard focus ── */
+.hover-outline { border: 1.5px solid var(--color-border); }
+.hover-outline:hover,
+.hover-outline:focus-visible { border-color: var(--color-primary); box-shadow: 0 0 0 3px var(--color-primary-bg); }
+
+/* ── Service list in the professional's dashboard ─────────────
+   On a phone the name takes a line of its own; four columns do not fit. */
+.service-row { display: grid; grid-template-columns: minmax(0, 1fr) 100px 80px 80px; }
+@media (max-width: 640px) {
+  .service-row { grid-template-columns: 1fr auto auto; }
+  .service-row > :first-child { grid-column: 1 / -1; }
+  .service-row > :nth-child(2) { text-align: left !important; }
+  .service-head { display: none; }
+}

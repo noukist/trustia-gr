@@ -139,15 +139,12 @@ test.describe("Special pages — sitemap and robots", () => {
   });
 
   test("non-existent page shows 404 — not 500", async ({ page }) => {
-    await page.goto("/el/this-page-definitely-does-not-exist-xyz789");
-    await page.waitForLoadState("networkidle").catch(() => {});
+    const response = await page.goto("/el/this-page-definitely-does-not-exist-xyz789");
+    expect(response?.status()).toBe(404);
 
+    // Our own page, in the visitor's language: the text used to be looked for with one
+    // locator, which failed as soon as the page said both "404" and "δεν βρέθηκε".
+    await expect(page.getByRole("heading", { name: /δεν βρέθηκε/i })).toBeVisible();
     await expect(page).not.toHaveTitle(/500|internal server error/i);
-
-    const is404 =
-      (await page.getByText(/404|δεν βρέθηκε|not found/i).isVisible({ timeout: 5_000 }).catch(() => false)) ||
-      page.url().includes("404");
-
-    expect(is404).toBeTruthy();
   });
 });

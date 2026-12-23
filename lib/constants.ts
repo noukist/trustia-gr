@@ -50,7 +50,7 @@ export interface Category {
 // PLAN_OPTIONS reflects the correct "Τιμή Γνωριμίας" figures from PRD §49.
 
 // -------------------------------------------------------------
-// CATEGORIES — All 51 service categories
+// CATEGORIES — All 52 service categories
 // Each category is assigned to a tier which determines its price
 // The ID is used in URLs: trustia.gr/services/plumber
 // The emoji is temporary — we'll replace with Lucide icons later

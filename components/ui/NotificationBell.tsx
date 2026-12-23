@@ -17,6 +17,8 @@
 
 "use client";
 
+import { useSay, type Say } from "@/lib/say";
+import ObjectPicture from "@/components/three/ObjectPicture";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { Bell }               from "lucide-react";
 import { useRouter }          from "@/i18n/navigation";
@@ -33,18 +35,19 @@ interface DbNotification {
   created_at: string;
 }
 
-// ── Relative time (Greek short form) ─────────────────────────
-function relTime(iso: string): string {
+// ── Relative time (short form) ─────────────────────────
+function relTime(iso: string, say: Say): string {
   const mins = Math.floor((Date.now() - new Date(iso).getTime()) / 60_000);
-  if (mins < 1)  return "τώρα";
-  if (mins < 60) return `${mins}λ`;
+  if (mins < 1)  return say("τώρα", "now");
+  if (mins < 60) return say(`${mins}λ`, `${mins}m`);
   const hrs = Math.floor(mins / 60);
-  if (hrs < 24)  return `${hrs}ω`;
-  return `${Math.floor(hrs / 24)}μ`;
+  if (hrs < 24)  return say(`${hrs}ω`, `${hrs}h`);
+  return say(`${Math.floor(hrs / 24)}μ`, `${Math.floor(hrs / 24)}d`);
 }
 
 // ── Inner component (hooks always run) ───────────────────────
 function NotificationBellInner() {
+  const say = useSay();
   const router         = useRouter();
   const containerRef   = useRef<HTMLDivElement>(null);
   const [open,          setOpen]          = useState(false);
@@ -128,7 +131,7 @@ function NotificationBellInner() {
       <button
         type="button"
         onClick={handleToggle}
-        aria-label={`Ειδοποιήσεις${unreadCount > 0 ? ` (${unreadCount})` : ""}`}
+        aria-label={`${say("Ειδοποιήσεις", "Notifications")}${unreadCount > 0 ? ` (${unreadCount})` : ""}`}
         aria-expanded={open}
         style={{
           position:        "relative",
@@ -192,7 +195,7 @@ function NotificationBellInner() {
       {open && (
         <div
           role="dialog"
-          aria-label="Ειδοποιήσεις"
+          aria-label={say("Ειδοποιήσεις", "Notifications")}
           style={{
             position:        "absolute",
             top:             "calc(100% + 8px)",
@@ -223,7 +226,7 @@ function NotificationBellInner() {
                 color:      "var(--color-text)",
               }}
             >
-              Ειδοποιήσεις
+              {say("Ειδοποιήσεις", "Notifications")}
             </span>
             <span
               style={{
@@ -234,8 +237,8 @@ function NotificationBellInner() {
               {notifications.length === 0
                 ? ""
                 : unreadCount === 0
-                  ? "Όλες διαβασμένες"
-                  : `${unreadCount} νέες`}
+                  ? say("Όλες διαβασμένες", "All read")
+                  : say(`${unreadCount} νέες`, `${unreadCount} new`)}
             </span>
           </div>
 
@@ -250,11 +253,11 @@ function NotificationBellInner() {
                   fontSize:  "0.875rem",
                 }}
               >
-                Φόρτωση…
+                {say("Φόρτωση…", "Loading…")}
               </div>
             ) : notifications.length === 0 ? (
               <div style={{ padding: "2.5rem 1.5rem", textAlign: "center" }}>
-                <p style={{ fontSize: "2rem", margin: "0 0 0.625rem" }}>🔔</p>
+                <div style={{ display: "flex", justifyContent: "center", marginBottom: "0.75rem" }}><ObjectPicture name="bell" size={88} /></div>
                 <p
                   style={{
                     fontSize:   "0.875rem",
@@ -263,7 +266,7 @@ function NotificationBellInner() {
                     lineHeight: 1.5,
                   }}
                 >
-                  Δεν υπάρχουν ειδοποιήσεις ακόμα
+                  {say("Δεν υπάρχουν ειδοποιήσεις ακόμα", "No notifications yet")}
                 </p>
               </div>
             ) : (
@@ -345,7 +348,7 @@ function NotificationBellInner() {
                       marginTop: "3px",
                     }}
                   >
-                    {relTime(n.created_at)}
+                    {relTime(n.created_at, say)}
                   </span>
                 </button>
               ))

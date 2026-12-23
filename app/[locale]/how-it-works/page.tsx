@@ -16,10 +16,12 @@
 //   6. Dual CTA       — bottom row for customers + professionals
 // =============================================================
 
+import ObjectPicture from "@/components/three/ObjectPicture";
+import { IconText } from "@/components/ui/ServiceIcons";
 import React       from "react";
 import type { Metadata } from "next";
 import { useTranslations } from "next-intl";
-import { ArrowRight, Phone, Calendar, CalendarDays } from "lucide-react";
+import { ArrowRight, Phone, Calendar, CalendarDays, User, Wrench } from "lucide-react";
 import { setRequestLocale, getTranslations } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
 
@@ -101,13 +103,14 @@ function SectionHeading({
 // ── Step card ─────────────────────────────────────────────────
 function StepCard({
   n,
-  emoji,
+  picture,
   title,
   desc,
   isLast,
 }: {
   n:      number;
-  emoji:  string;
+  /** 3D object, see lib/three/ */
+  picture: string;
   title:  string;
   desc:   string;
   isLast: boolean;
@@ -160,7 +163,7 @@ function StepCard({
       </div>
 
       <div style={{ textAlign: "center" }}>
-        <p style={{ fontSize: "2.25rem", margin: "0 0 0.5rem", lineHeight: 1 }}>{emoji}</p>
+        <div style={{ display: "flex", justifyContent: "center", marginBottom: "0.75rem" }}><ObjectPicture name={picture} size={104} /></div>
         <h3
           style={{
             fontWeight: 700,
@@ -265,7 +268,7 @@ function Hero() {
               textDecoration:  "none",
             }}
           >
-            {t("heroForCustomers")}
+            <IconText icon={User}>{t("heroForCustomers")}</IconText>
           </a>
           <a
             href="#professionals"
@@ -280,7 +283,7 @@ function Hero() {
               textDecoration:  "none",
             }}
           >
-            {t("heroForProfessionals")}
+            <IconText icon={Wrench}>{t("heroForProfessionals")}</IconText>
           </a>
         </div>
       </div>
@@ -296,10 +299,10 @@ function CustomerSteps() {
 
   // Built inside the component so t() is available
   const steps = [
-    { emoji: "🔍", title: t("customerStep1Title"), desc: t("customerStep1Desc") },
-    { emoji: "📋", title: t("customerStep2Title"), desc: t("customerStep2Desc") },
-    { emoji: "📞", title: t("customerStep3Title"), desc: t("customerStep3Desc") },
-    { emoji: "⭐", title: t("customerStep4Title"), desc: t("customerStep4Desc") },
+    { picture: "search", title: t("customerStep1Title"), desc: t("customerStep1Desc") },
+    { picture: "list", title: t("customerStep2Title"), desc: t("customerStep2Desc") },
+    { picture: "phone", title: t("customerStep3Title"), desc: t("customerStep3Desc") },
+    { picture: "star", title: t("customerStep4Title"), desc: t("customerStep4Desc") },
   ];
 
   return (
@@ -325,7 +328,7 @@ function CustomerSteps() {
             <StepCard
               key={i}
               n={i + 1}
-              emoji={s.emoji}
+              picture={s.picture}
               title={s.title}
               desc={s.desc}
               isLast={i === steps.length - 1}
@@ -365,10 +368,10 @@ function ProfessionalSteps() {
   const t = useTranslations("howItWorks");
 
   const steps = [
-    { emoji: "✍️", title: t("proPageStep1Title"), desc: t("proPageStep1Desc") },
-    { emoji: "🪪",  title: t("proPageStep2Title"), desc: t("proPageStep2Desc") },
-    { emoji: "📲", title: t("proPageStep3Title"), desc: t("proPageStep3Desc") },
-    { emoji: "💰", title: t("proPageStep4Title"), desc: t("proPageStep4Desc") },
+    { picture: "list", title: t("proPageStep1Title"), desc: t("proPageStep1Desc") },
+    { picture: "idcard", title: t("proPageStep2Title"), desc: t("proPageStep2Desc") },
+    { picture: "phone", title: t("proPageStep3Title"), desc: t("proPageStep3Desc") },
+    { picture: "coins", title: t("proPageStep4Title"), desc: t("proPageStep4Desc") },
   ];
 
   return (
@@ -397,7 +400,7 @@ function ProfessionalSteps() {
             <StepCard
               key={i}
               n={i + 1}
-              emoji={s.emoji}
+              picture={s.picture}
               title={s.title}
               desc={s.desc}
               isLast={i === steps.length - 1}
@@ -729,7 +732,7 @@ function DualCTA() {
               gap:             "1rem",
             }}
           >
-            <span style={{ fontSize: "2.5rem" }}>👤</span>
+            <ObjectPicture name="search" size={104} />
             <div>
               <h3
                 style={{
@@ -792,7 +795,7 @@ function DualCTA() {
               boxShadow:     "0 8px 32px color-mix(in srgb, var(--color-primary) 25%, transparent)",
             }}
           >
-            <span style={{ fontSize: "2.5rem" }}>🔧</span>
+            <ObjectPicture name="toolbox" size={104} />
             <div>
               <h3
                 style={{

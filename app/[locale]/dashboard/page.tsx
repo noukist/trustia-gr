@@ -20,6 +20,9 @@
 //   subscriptions row (latest, for the professional)
 // =============================================================
 
+import { useSay } from "@/lib/say";
+import ObjectPicture from "@/components/three/ObjectPicture";
+import { CategoryLabel, IconText } from "@/components/ui/ServiceIcons";
 import React          from "react";
 import { Link }          from "@/i18n/navigation";   // locale-aware Link
 import { redirect }       from "next/navigation";     // redirect — we prefix locale manually below
@@ -27,13 +30,13 @@ import type { Metadata } from "next";
 import {
   CheckCircle2, AlertCircle, ExternalLink,
   Eye, Phone, Calendar, Star,
-  CreditCard, Clock, Building2,
+  CreditCard, Clock, Building2, Trophy, Lock,
 } from "lucide-react";
 
 import { createClient }  from "@/lib/supabase/server";
 import { CATEGORIES, PLAN_OPTIONS } from "@/lib/constants";
 import { setRequestLocale, getTranslations } from "next-intl/server";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import DashboardNav    from "@/components/dashboard/DashboardNav";
 import Button          from "@/components/ui/Button";
 import ProfileEditor   from "@/components/dashboard/ProfileEditor";
@@ -273,6 +276,7 @@ function OverviewTab({
   bookingsCount: number;
 }) {
   const t          = useTranslations("dashboard");
+  const en         = useLocale() === "en";
   const cat        = CATEGORIES.find((c) => c.id === pro.category_id);
   const completion = calcCompletion(pro);
   const daysLeft   = sub ? daysUntil(sub.ends_at) : null;
@@ -342,8 +346,7 @@ function OverviewTab({
           {t("overview.greeting", { name: pro.first_name })}
         </h1>
         <p style={{ color: "var(--color-text-muted)", margin: "0.25rem 0 0", fontSize: "0.875rem" }}>
-          {cat?.emoji} {cat?.nameEl}
-          {pro.city ? ` · ${pro.city}` : ""}
+          <CategoryLabel id={cat?.id}>{en ? cat?.nameEn : cat?.nameEl}{pro.city ? ` · ${pro.city}` : ""}</CategoryLabel>
         </p>
       </div>
 
@@ -511,6 +514,7 @@ function SubscriptionTab({
   pro: DbProfessional;
   sub: DbSubscription | null;
 }) {
+  const say = useSay();
   const t = useTranslations("dashboard");
 
   // Build label maps from translations (inside component to access t)
@@ -607,7 +611,7 @@ function SubscriptionTab({
                     verticalAlign:   "middle",
                   }}
                 >
-                  {t("subscription.foundingBadge")}
+                  <IconText icon={Trophy} size={12}>{t("subscription.foundingBadge")}</IconText>
                 </span>
               )}
             </p>
@@ -668,7 +672,7 @@ function SubscriptionTab({
                 fontWeight:      600,
               }}
             >
-              {t("subscription.foundingMember")}
+              <IconText icon={Trophy}>{t("subscription.foundingMember")}</IconText>
             </span>
           )}
         </div>
@@ -698,7 +702,7 @@ function SubscriptionTab({
             </span>
           </div>
           <span style={{ fontSize: "0.8125rem", color: "var(--color-text-muted)" }}>
-            {t("subscription.endDate")} {new Date(sub.ends_at).toLocaleDateString("el-GR", { day: "numeric", month: "long", year: "numeric" })}
+            {t("subscription.endDate")} {new Date(sub.ends_at).toLocaleDateString(say("el-GR", "en-GB"), { day: "numeric", month: "long", year: "numeric" })}
           </span>
         </div>
 
@@ -709,7 +713,7 @@ function SubscriptionTab({
         />
 
         <p style={{ fontSize: "0.775rem", color: "var(--color-text-muted)", marginTop: "0.5rem" }}>
-          {t("subscription.startDate")} {new Date(sub.starts_at).toLocaleDateString("el-GR", { day: "numeric", month: "long", year: "numeric" })}
+          {t("subscription.startDate")} {new Date(sub.starts_at).toLocaleDateString(say("el-GR", "en-GB"), { day: "numeric", month: "long", year: "numeric" })}
         </p>
       </Card>
 
@@ -752,7 +756,7 @@ function SubscriptionTab({
               {sub.payment_reference || "TRS-" + new Date().getFullYear() + "-XXXX"}
             </p>
           </div>
-          <span style={{ fontSize: "2rem" }}>🧾</span>
+          <ObjectPicture name="receipt" size={72} />
         </div>
       </Card>
 
@@ -788,14 +792,14 @@ function SubscriptionTab({
                     flexShrink:      0,
                   }}
                 >
-                  💳
+                  <CreditCard size={20} aria-hidden="true" />
                 </div>
                 <div>
                   <p style={{ fontWeight: 700, fontSize: "0.9rem", color: "var(--color-text)", margin: 0 }}>
-                    Κάρτα (Visa / Mastercard / Maestro)
+                    {say("Κάρτα (Visa / Mastercard / Maestro)", "Card (Visa / Mastercard / Maestro)")}
                   </p>
                   <p style={{ fontSize: "0.775rem", color: "var(--color-text-muted)", margin: 0 }}>
-                    Άμεση ενεργοποίηση · Ασφαλής πληρωμή μέσω Stripe
+                    {say("Άμεση ενεργοποίηση · Ασφαλής πληρωμή μέσω Stripe", "Activated at once · Secure payment through Stripe")}
                   </p>
                 </div>
               </div>
@@ -880,7 +884,7 @@ function SubscriptionTab({
               </div>
               <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
                 {[
-                  { label: t("subscription.bankName"),        value: "Εθνική Τράπεζα" },
+                  { label: t("subscription.bankName"),        value: say("Εθνική Τράπεζα", "National Bank of Greece") },
                   { label: "IBAN",                            value: "GR00 0000 0000 0000 0000 0000 000" },
                   { label: t("subscription.bankBeneficiary"), value: "Trustia.gr ΙΚΕ" },
                   { label: t("subscription.bankReference"),   value: sub.payment_reference || "—", highlight: true },
@@ -1000,7 +1004,7 @@ function SubscriptionTab({
         >
           <div>
             <p style={{ fontWeight: 800, fontSize: "1rem", margin: "0 0 0.25rem" }}>
-              {t("subscription.upgradeTitle")}
+              <IconText icon={Lock}>{t("subscription.upgradeTitle")}</IconText>
             </p>
             <p style={{ opacity: 0.9, fontSize: "0.875rem", margin: 0, lineHeight: 1.5 }}>
               {t("subscription.upgradeDesc", { price: annualPlan.perMonth[tierKey].toFixed(2) })}
@@ -1035,15 +1039,16 @@ function SubscriptionTab({
 // PLACEHOLDER TAB
 // =============================================================
 function PlaceholderTab({ label }: { label: string }) {
+  const say = useSay();
   return (
     <Card>
       <div style={{ textAlign: "center", padding: "3rem 1rem" }}>
-        <p style={{ fontSize: "2.5rem", marginBottom: "1rem" }}>🚧</p>
+        <div style={{ display: "flex", justifyContent: "center", marginBottom: "1rem" }}><ObjectPicture name="cone" size={96} /></div>
         <h2 style={{ fontSize: "1.125rem", fontWeight: 700, color: "var(--color-text)", marginBottom: "0.5rem" }}>
           {label}
         </h2>
         <p style={{ fontSize: "0.875rem", color: "var(--color-text-muted)" }}>
-          Αυτή η λειτουργία έρχεται σύντομα.
+          {say("Αυτή η λειτουργία έρχεται σύντομα.", "This feature is coming soon.")}
         </p>
       </div>
     </Card>
@@ -1061,6 +1066,7 @@ export default async function DashboardPage({
   searchParams: PageSearchParams;
 }) {
   const { locale } = await params;
+  const say = (greek: string, english: string) => (locale === "en" ? english : greek);
   setRequestLocale(locale);
 
   const p           = await searchParams;
@@ -1128,9 +1134,10 @@ export default async function DashboardPage({
     profile:      t("tabs.profile"),
     bookings:     t("tabs.bookings"),
     reviews:      t("tabs.reviews"),
-    availability: "Διαθεσιμότητα",
-    business:     "Σελίδα Επιχείρησης",
-    referrals:    "Παραπομπές",
+    availability: say("Διαθεσιμότητα", "Availability"),
+    areas:        say("Περιοχές", "Areas"),
+    business:     say("Σελίδα Επιχείρησης", "Business page"),
+    referrals:    say("Παραπομπές", "Referrals"),
     subscription: t("tabs.subscription"),
   };
 

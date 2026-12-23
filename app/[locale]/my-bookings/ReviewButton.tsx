@@ -11,6 +11,7 @@
 
 "use client";
 
+import { useSay } from "@/lib/say";
 import { useState }         from "react";
 import { Star }             from "lucide-react";
 import WriteReviewModal     from "@/components/reviews/WriteReviewModal";
@@ -28,6 +29,7 @@ export default function ReviewButton({
   professionalName,
   customerId,
 }: ReviewButtonProps) {
+  const say = useSay();
   const [open,    setOpen]    = useState(false);
   const [done,    setDone]    = useState(false);
 
@@ -44,7 +46,7 @@ export default function ReviewButton({
         }}
       >
         <Star size={13} fill="#27AE60" />
-        Η κριτική σου καταχωρήθηκε
+        {say("Η κριτική σου καταχωρήθηκε", "Your review was saved")}
       </span>
     );
   }
@@ -74,7 +76,7 @@ export default function ReviewButton({
         onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = "var(--color-primary-bg)"; e.currentTarget.style.color = "var(--color-primary)"; }}
       >
         <Star size={13} />
-        Γράψε κριτική
+        {say("Γράψε κριτική", "Write a review")}
       </button>
 
       {open && (

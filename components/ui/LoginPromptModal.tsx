@@ -31,7 +31,7 @@
 
 import React, { useEffect, useState } from "react";
 import { Link, usePathname }           from "@/i18n/navigation";
-import { X, Mail, LogIn }              from "lucide-react";
+import { X, Mail, LogIn, Loader2 }              from "lucide-react";
 import { useTranslations }             from "next-intl";
 import { signInWithGoogle, signInWithFacebook } from "@/lib/auth/helpers";
 
@@ -217,7 +217,7 @@ export default function LoginPromptModal({
           >
             {/* Google "G" logo — inline SVG so no extra dependency */}
             {loadingGoogle ? (
-              <span style={{ width: 20, height: 20, display: "inline-block" }}>⏳</span>
+              <Loader2 size={20} style={{ animation: "spin 1s linear infinite" }} aria-hidden="true" />
             ) : (
               <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
                 <path

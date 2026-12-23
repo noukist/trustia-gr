@@ -21,6 +21,7 @@
 // settings) use Client Components that write directly to Supabase.
 // =============================================================
 
+import { CategoryLabel } from "@/components/ui/ServiceIcons";
 import type { Metadata }                     from "next";
 import { redirect }                          from "next/navigation";
 import { revalidatePath }                    from "next/cache";
@@ -562,7 +563,7 @@ export default async function AdminPage({
 
                               {/* Category — hidden on mobile */}
                               <td className="hidden sm:table-cell" style={{ padding: "0.875rem", color: "var(--color-text-muted)", whiteSpace: "nowrap", fontSize: "0.8rem" }}>
-                                {cat?.emoji} {cat?.nameEl ?? pro.category_id}
+                                <CategoryLabel id={cat?.id}>{cat?.nameEl ?? pro.category_id}</CategoryLabel>
                               </td>
 
                               {/* Status badge — always visible */}
