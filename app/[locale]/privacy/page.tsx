@@ -3,6 +3,7 @@ import ObjectPicture from "@/components/three/ObjectPicture";
 import type { Metadata } from "next";
 import { Link } from "@/i18n/navigation";
 import { setRequestLocale } from "next-intl/server";
+import GreekOnlyNote from "@/components/legal/GreekOnlyNote";
 
 export async function generateMetadata({
   params,
@@ -24,6 +25,7 @@ export default async function PrivacyPage({
   setRequestLocale(locale);
   return (
     <main style={{ maxWidth: "760px", margin: "0 auto", padding: "4rem 1.5rem" }}>
+      <GreekOnlyNote locale={locale} />
       <p style={{ fontSize: "0.8rem", color: "var(--color-text-muted)", marginBottom: "0.5rem", textTransform: "uppercase", letterSpacing: "0.08em", fontWeight: 600 }}>
         Νομικά
       </p>
