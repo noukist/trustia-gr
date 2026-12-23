@@ -19,6 +19,7 @@
 //   overview      — platform stats and the person's groups
 //   inbox         — messages of the contact form, shared (migration 029)
 //   professionals — professionals table with status management
+//   coverage      — which services are missing in which big cities (migration 065)
 //   categories    — service categories
 //   reports       — flagged professionals and disputed bookings
 //   announcements — announcement bar CRUD
@@ -57,6 +58,7 @@ import StaffTab, { type StaffOverview } from "@/components/admin/StaffTab";
 import InboxTab          from "@/components/admin/InboxTab";
 import { BOXES, INBOX_PER_PAGE, MESSAGE_COLUMNS, type Box, type InboxEntry, type InboxMessage } from "@/lib/inbox";
 import HistoryTab, { HISTORY_AREAS, HISTORY_PER_PAGE, type HistoryRow } from "@/components/admin/HistoryTab";
+import CoverageTab, { COVERAGE_ROWS, coverageChoice, type Coverage } from "@/components/admin/CoverageTab";
 import Button            from "@/components/ui/Button";
 import { getStaffAccess } from "@/lib/access/server";
 import { can, canEverywhere, canIn, canOpen, groupLabel, isAdminTab, openTabs, type AdminTab } from "@/lib/access/permissions";
@@ -259,6 +261,17 @@ export default async function AdminPage({
     ]);
     categoryRequests = (requests.data ?? []) as CategoryRequest[];
     for (const c of (counts.data ?? []) as { category_id: string; professionals: number }[]) prosPerCategory[c.category_id] = Number(c.professionals);
+  }
+
+  // ── Coverage tab data ──────────────────────────────────────
+  const cover = coverageChoice(sp);
+  let coverage: Coverage | null = null;
+  if (tab === "coverage") {
+    const { data, error } = await supabase.rpc("coverage_gaps", {
+      p_goal: cover.goal, p_km: cover.km, p_demo: cover.demo, p_city: cover.city, p_limit: cover.city ? 60 : COVERAGE_ROWS,
+    });
+    if (error) console.error("[admin] coverage:", error.message);
+    coverage = data as Coverage | null;
   }
 
   // ── Appearance tab data ────────────────────────────────────
@@ -785,6 +798,8 @@ export default async function AdminPage({
             <InboxTab rows={inboxRows} counts={inboxCounts} total={inboxTotal} box={box} page={inboxPage} open={openMessage}
               entries={inboxEntries} others={otherMessages} me={user.id} canReply={can(access, "inbox.reply")} />
           )}
+
+          {tab === "coverage" && <CoverageTab data={coverage} choice={cover} categoryNames={Object.fromEntries(everyCategory.map((c) => [c.id, c.name_el]))} />}
 
           {tab === "staff" && (staff
             ? <StaffTab data={staff} categories={everyCategory} me={user.id} />

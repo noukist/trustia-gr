@@ -12,6 +12,7 @@ import { useRouter, usePathname } from "next/navigation";
 import {
   LayoutDashboard,
   Users,
+  MapPinned,
   Flag,
   Inbox,
   Shapes,
@@ -46,6 +47,7 @@ const NAV_ITEMS: NavItem[] = [
   { id: "overview",       labelEl: "Επισκόπηση",     shortEl: "Αρχική",   icon: LayoutDashboard },
   { id: "inbox",          labelEl: "Εισερχόμενα",    shortEl: "Μηνύμ.",   icon: Inbox           },
   { id: "professionals",  labelEl: "Επαγγελματίες",  shortEl: "Επαγγ.",   icon: Users           },
+  { id: "coverage",       labelEl: "Κάλυψη",         shortEl: "Κάλυψη",   icon: MapPinned       },
   { id: "categories",     labelEl: "Κατηγορίες",     shortEl: "Κατηγ.",   icon: Shapes          },
   { id: "reports",        labelEl: "Αναφορές",       shortEl: "Αναφορές", icon: Flag            },
   { id: "announcements",  labelEl: "Ανακοινώσεις",   shortEl: "Ανακ.",    icon: Megaphone       },
@@ -219,7 +221,7 @@ export default function AdminNav({ tab, tabs, newMessages }: AdminNavProps) {
           borderTop:       "1px solid var(--color-border)",
           alignItems:      "stretch",
           height:          "58px",
-          overflowX:       "auto", // up to ten pages: they scroll sideways instead of shrinking
+          overflowX:       "auto", // all the pages: they scroll sideways instead of shrinking
         }}
       >
         {items.map((item) => {
