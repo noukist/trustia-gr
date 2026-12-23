@@ -10,21 +10,27 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { PushInvite } from "@/components/push/PushSwitch";
-import { isInstalled, refreshPushDevice } from "@/lib/push";
-import { createClient } from "@/lib/supabase/client";
+import dynamic from "next/dynamic";
+import { withSession } from "@/lib/supabase/on-demand";
+
+// Loaded only for people signed in: nobody else has a use for it
+const PushInvite = dynamic(() => import("@/components/push/PushSwitch").then((m) => m.PushInvite));
 
 export default function PushKeeper() {
   const [ask, setAsk] = useState(false);
-  useEffect(() => {
-    const { data: { subscription } } = createClient().auth.onAuthStateChange((_event, session) => {
+  useEffect(() => withSession((supabase) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       const id = session?.user.id;
-      setAsk(!!id && isInstalled());
+      if (!id) { setAsk(false); return; }
       // Not inside this callback: the sign-in is still being written
-      if (id) setTimeout(() => void refreshPushDevice(id), 0);
+      setTimeout(async () => {
+        const { isInstalled, refreshPushDevice } = await import("@/lib/push");
+        setAsk(isInstalled());
+        void refreshPushDevice(id);
+      }, 0);
     });
     return () => subscription.unsubscribe();
-  }, []);
+  }), []);
 
   if (!ask) return null;
   return <div style={{ maxWidth: "640px", margin: "0 auto", padding: "1rem 1rem 0" }}><PushInvite inApp /></div>;

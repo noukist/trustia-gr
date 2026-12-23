@@ -79,6 +79,9 @@ export function generateStaticParams() {
   return routing.locales.map((locale) => ({ locale }));
 }
 
+/** Groups of messages/*.json that no "use client" component of a public page reads */
+const SERVER_ONLY_TEXTS = new Set(["dashboard", "howItWorks", "admin", "legal", "business", "invite", "contact", "notFound", "myBookings"]);
+
 // ── Layout ───────────────────────────────────────────────────
 type Props = {
   children: React.ReactNode;
@@ -97,7 +100,9 @@ export default async function LocaleLayout({ children, params }: Props) {
   setRequestLocale(locale);
 
   // Load the translation messages for this locale
-  const messages = await getMessages();
+  // Only what runs in the browser needs them there. These texts are used by
+  // the server alone, except "dashboard": its page sends its own set.
+  const messages = Object.fromEntries(Object.entries(await getMessages()).filter(([name]) => !SERVER_ONLY_TEXTS.has(name)));
 
   return (
     // NextIntlClientProvider makes messages available to all

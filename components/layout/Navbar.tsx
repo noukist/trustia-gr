@@ -24,6 +24,7 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
+import dynamic from "next/dynamic";
 import { Link, useRouter, usePathname } from "@/i18n/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { Menu, X, LogIn, LayoutDashboard, LogOut, ChevronDown, User as UserIcon, Shield, CalendarDays, Heart } from "lucide-react";
@@ -31,10 +32,18 @@ import type { User } from "@supabase/supabase-js";
 import Logo              from "@/components/ui/Logo";
 import Button            from "@/components/ui/Button";
 import ThemeSwitch, { ThemeButton } from "@/components/ui/ThemeSwitch";
-import NotificationBell  from "@/components/ui/NotificationBell";
-import { createClient } from "@/lib/supabase/client";
-import { signOut }      from "@/lib/auth/helpers";
+import { withSession }   from "@/lib/supabase/on-demand";
 import { AVATAR_COLORS } from "@/lib/theme";
+
+// Only people who are signed in need the bell and the sign-out, so both load
+// with them. See lib/supabase/on-demand.ts.
+const NotificationBell = dynamic(() => import("@/components/ui/NotificationBell"));
+
+async function leave() {
+  const { signOut } = await import("@/lib/auth/helpers");
+  await signOut();
+  window.location.href = "/";
+}
 
 // ---------------------------------------------------------------
 // Component
@@ -74,9 +83,7 @@ export default function Navbar() {
   }, [drawerOpen]);
 
   // ── Auth state ─────────────────────────────────────────────
-  useEffect(() => {
-    const supabase = createClient();
-
+  useEffect(() => withSession((supabase) => {
     async function checkRoles(userId: string) {
       // Check if the user has a professional profile
       const { data: proData } = await supabase
@@ -110,7 +117,7 @@ export default function Navbar() {
     );
 
     return () => subscription.unsubscribe();
-  }, []);
+  }), []);
 
   // Emails and notifications are written in customers.language. Nothing used to
   // set it, so everybody got Greek: now it follows the language of the site.
@@ -118,8 +125,11 @@ export default function Navbar() {
   const userId = user?.id;
   useEffect(() => {
     if (!userId) return;
-    void createClient().from("customers").update({ language: locale }).eq("user_id", userId).neq("language", locale)
-      .then(({ error }) => { if (error) console.error("[navbar] language not saved:", error.message); });
+    return withSession((supabase) => {
+      void supabase.from("customers").update({ language: locale }).eq("user_id", userId).neq("language", locale)
+        .then(({ error }) => { if (error) console.error("[navbar] language not saved:", error.message); });
+      return () => {};
+    });
   }, [userId, locale]);
 
   const closeDrawer = () => setDrawerOpen(false);
@@ -176,8 +186,7 @@ export default function Navbar() {
           >
             <ThemeButton />
             <LanguageSwitcher />
-            {/* NotificationBell self-hides when user is null */}
-            <NotificationBell user={user} />
+            {user && <NotificationBell user={user} />}
             {user ? (
               <UserMenu user={user} isPro={isPro} isAdmin={isAdmin} t={t} />
             ) : (
@@ -189,7 +198,7 @@ export default function Navbar() {
 
           {/* ── Mobile: bell + hamburger button (hidden on desktop) ── */}
           <div className="flex md:hidden" style={{ alignItems: "center", gap: "0.25rem", flexShrink: 0 }}>
-          <NotificationBell user={user} />
+          {user && <NotificationBell user={user} />}
           <button
             aria-label={drawerOpen ? t("closeMenu") : t("openMenu")}
             aria-expanded={drawerOpen}
@@ -504,8 +513,7 @@ function UserMenu({ user, isPro, isAdmin, t }: { user: User; isPro: boolean; isA
 
   async function handleSignOut() {
     setOpen(false);
-    await signOut();
-    window.location.href = "/";
+    await leave();
   }
 
   return (
@@ -709,8 +717,7 @@ function DrawerUserFooter({
 
   async function handleSignOut() {
     onClose();
-    await signOut();
-    window.location.href = "/";
+    await leave();
   }
 
   return (
