@@ -26,6 +26,7 @@ import { useState, useEffect, useCallback } from "react";
 import { X, Flag }                          from "lucide-react";
 import { useTranslations }                  from "next-intl";
 import { createClient }                     from "@/lib/supabase/client";
+import { useSay }                           from "@/lib/say";
 
 // ── Types ─────────────────────────────────────────────────────
 
@@ -58,6 +59,7 @@ export default function ReportModal({
 }: ReportModalProps) {
   const t = useTranslations("report");
 
+  const say = useSay();
   const [reason,  setReason]  = useState<ReasonKey | "">("");
   const [details, setDetails] = useState("");
   const [status,  setStatus]  = useState<"idle" | "saving" | "success" | "error">("idle");
@@ -99,7 +101,13 @@ export default function ReportModal({
       status:       "pending",
     });
 
-    if (error) {
+    if (error?.message === "already_reported" || error?.message === "too_many_today") {
+      // The limits of migration 050
+      setValidationMsg(error.message === "already_reported"
+        ? say("Μας το έχεις ήδη αναφέρει και το εξετάζουμε.", "You have already reported this and we are looking into it.")
+        : say("Έστειλες πολλές αναφορές σήμερα. Δοκίμασε ξανά αύριο.", "You have sent many reports today. Try again tomorrow."));
+      setStatus("idle");
+    } else if (error) {
       console.error("[ReportModal]", error.message);
       setStatus("error");
     } else {
@@ -107,7 +115,7 @@ export default function ReportModal({
       // Auto-close after brief success flash
       setTimeout(onClose, 1800);
     }
-  }, [reason, details, professionalId, userId, t, onClose]);
+  }, [reason, details, professionalId, userId, t, say, onClose]);
 
   // ── Render ────────────────────────────────────────────────
   return (

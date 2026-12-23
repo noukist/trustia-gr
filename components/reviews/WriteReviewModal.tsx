@@ -113,6 +113,7 @@ export default function WriteReviewModal({
   onSuccess,
 }: WriteReviewModalProps) {
   const t = useTranslations("profile");
+  const say = useSay();
 
   const [rating, setRating] = useState(existingReview?.rating ?? 0);
   const [text,   setText]   = useState(existingReview?.text ?? "");
@@ -200,7 +201,11 @@ export default function WriteReviewModal({
       // (trg_count_invitation_use, migration 022).
     }
 
-    if (error) {
+    if (error?.message === "too_many_today") {
+      // Written and deleted several times today (migration 050)
+      setValidationMsg(say("Έγραψες και έσβησες αυτή την κριτική αρκετές φορές σήμερα. Δοκίμασε ξανά αύριο.", "You wrote and deleted this review several times today. Try again tomorrow."));
+      setStatus("idle");
+    } else if (error) {
       console.error("[WriteReviewModal] error:", error.message);
       setStatus("error");
     } else {
@@ -212,7 +217,7 @@ export default function WriteReviewModal({
         onClose();
       }, 1900);
     }
-  }, [rating, text, existingReview, completedBookingId, inviteCode, professionalId, customerId, t, onSuccess, onClose]);
+  }, [rating, text, existingReview, completedBookingId, inviteCode, professionalId, customerId, t, say, onSuccess, onClose]);
 
   // ── Derived UI strings ─────────────────────────────────────
   const title     = existingReview ? t("editReview") : t("writeReview");

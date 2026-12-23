@@ -112,6 +112,9 @@ export function refusalText(err: unknown, say: Say): string | null {
     case "outside_hours": return say("Δεν δουλεύει εκείνη την ώρα. Διάλεξε άλλη.", "Not open at that time. Please choose another one.");
     case "price_changed": return say("Οι υπηρεσίες ή οι τιμές άλλαξαν μόλις τώρα. Ανανέωσε τη σελίδα για να δεις τις σωστές.", "The services or prices have just changed. Reload the page to see the right ones.");
     case "too_long":      return say("Το κείμενο είναι πολύ μεγάλο. Γράψε το πιο σύντομα.", "The text is too long. Please shorten it.");
+    // The limits of migration 050
+    case "too_many_open":  return say("Έχεις ήδη τρία αιτήματα εδώ που περιμένουν απάντηση. Περίμενε να απαντηθούν ή ακύρωσε ένα από τις κρατήσεις σου.", "You already have three requests waiting for an answer here. Wait for an answer, or cancel one in your bookings.");
+    case "too_many_today": return say("Έστειλες πολλά αιτήματα σήμερα. Δοκίμασε ξανά αύριο ή πάρε τηλέφωνο.", "You have sent many requests today. Try again tomorrow, or call.");
     default:              return null;
   }
 }
