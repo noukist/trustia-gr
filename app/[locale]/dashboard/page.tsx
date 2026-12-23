@@ -35,7 +35,6 @@ import {
 } from "lucide-react";
 
 import { createClient }  from "@/lib/supabase/server";
-import { mustRead } from "@/lib/supabase/must-read";
 import { PLAN_OPTIONS } from "@/lib/constants";
 import { findCategory } from "@/lib/categories";
 import { getCategories } from "@/lib/categories-server";
@@ -45,6 +44,7 @@ import DashboardNav    from "@/components/dashboard/DashboardNav";
 import Button          from "@/components/ui/Button";
 import ProfileEditor   from "@/components/dashboard/ProfileEditor";
 import ServicesEditor  from "@/components/dashboard/ServicesEditor";
+import { mustRead } from "@/lib/supabase/must-read";
 import PortfolioEditor from "@/components/dashboard/PortfolioEditor";
 import BookingsTab          from "@/components/dashboard/BookingsTab";
 import ProfileQr from "@/components/dashboard/ProfileQr";
