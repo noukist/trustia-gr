@@ -27,12 +27,14 @@ import Button from "@/components/ui/Button";
 import { createClient }      from "@/lib/supabase/client";
 import { useSay }            from "@/lib/say";
 import { nowInGreece }       from "@/lib/open-today";
-import { DemoBookingNote, BookingSent, refusalText, type SentBooking, PhoneField, isPhoneOk, useCustomerPhone } from "@/components/professional/BookingExtras";
+import { DemoBookingNote, BookingSent, refusalText, type AgainBooking, type SentBooking, PhoneField, isPhoneOk, useCustomerPhone } from "@/components/professional/BookingExtras";
 
 // ── Props ──────────────────────────────────────────────────────
 interface DateBookingFormProps {
   professionalId: string;
   proName:        string;   // full name — "Νίκος Παπαδόπουλος"
+  /** "Book again": what the last booking had */
+  again?:         AgainBooking | null;
   onClose:        () => void;
 }
 
@@ -45,13 +47,14 @@ function todayISO(): string {
 export default function DateBookingForm({
   professionalId,
   proName,
+  again,
   onClose,
 }: DateBookingFormProps) {
   const t          = useTranslations("profile");
   const firstName  = proName.split(" ")[0];
 
   const [date,        setDate]        = useState("");
-  const [description, setDescription] = useState("");
+  const [description, setDescription] = useState(again?.description ?? "");
   const [phone,       setPhone]       = useCustomerPhone();
   const say = useSay();
   const [submitting,  setSubmitting]  = useState(false);

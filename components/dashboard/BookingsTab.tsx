@@ -22,7 +22,7 @@ import { IconText } from "@/components/ui/ServiceIcons";
 import { createClient }    from "@/lib/supabase/server";
 import { Link }            from "@/i18n/navigation";
 import BookingActions      from "@/components/booking/BookingActions";
-import { STATUS_STYLE, canSayHappened, hasStarted, momentLabel, statusLabel } from "@/lib/bookings";
+import { STATUS_STYLE, canSayHappened, hasStarted, momentLabel, statusLabel, type Proposal } from "@/lib/bookings";
 import BookingEmailsSetting from "@/components/profile/BookingEmailsSetting";
 import { PushSetting } from "@/components/push/PushSwitch";
 import { getLocale, getTranslations } from "next-intl/server";
@@ -37,8 +37,10 @@ interface BookingService {
   price:       number;
 }
 
-interface DbBooking {
-  id:             string;
+interface DbBooking extends Proposal {
+  id:              string;
+  professional_id: string;
+  end_time:        string | null;
   booking_date:   string;
   start_time:     string | null;
   booking_mode:   string;
@@ -70,9 +72,10 @@ export default async function BookingsTab({
   const { data, error } = await supabase
     .from("bookings")
     .select(
-      "id, booking_date, start_time, booking_mode, status, " +
+      "id, professional_id, booking_date, start_time, end_time, booking_mode, status, " +
       "description, customer_name, customer_phone, customer_email, " +
-      "total_price, services, created_at, response_deadline, professional_happened",
+      "total_price, services, created_at, response_deadline, professional_happened, " +
+      "proposed_by, proposed_date, proposed_start",
     )
     .eq("professional_id", professionalId)
     .order("booking_date", { ascending: false })
@@ -371,7 +374,7 @@ export default async function BookingsTab({
               </p>
             )}
 
-            {isPending && booking.response_deadline && (
+            {isPending && !booking.proposed_by && booking.response_deadline && (
               <p style={{ fontSize: "0.875rem", color: "var(--color-text-muted)", margin: 0 }}>
                 {say("Απάντησε έως:", "Answer by:")} {momentLabel(booking.response_deadline, locale === "en")}
               </p>
@@ -381,7 +384,7 @@ export default async function BookingsTab({
               bookingId={booking.id} side="professional" status={booking.status}
               started={hasStarted(booking.booking_date, booking.start_time)}
               canSayDone={canSayHappened(booking.booking_date, booking.start_time)}
-              answered={booking.professional_happened}
+              answered={booking.professional_happened} booking={booking}
             />
             <Link href={`/bookings/${booking.id}`} style={{ alignSelf: "flex-start", fontSize: "0.875rem", fontWeight: 700, color: "var(--color-primary-dark)" }}>
               {say("Δες το ραντεβού", "See the appointment")}
