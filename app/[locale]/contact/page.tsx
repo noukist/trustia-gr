@@ -1,4 +1,5 @@
 // app/[locale]/contact/page.tsx — Επικοινωνία / Contact
+import PictureGroup from "@/components/three/PictureGroup";
 import type { Metadata } from "next";
 import { Link } from "@/i18n/navigation";
 import { Mail, MapPin, Clock } from "lucide-react";
@@ -29,15 +30,20 @@ export default async function ContactPage({
   setRequestLocale(locale);
   return (
     <main style={{ maxWidth: "760px", margin: "0 auto", padding: "4rem 1.5rem" }}>
+      <div className="page-top">
+       <div>
       <p style={{ fontSize: "0.8rem", color: "var(--color-text-muted)", marginBottom: "0.5rem", textTransform: "uppercase", letterSpacing: "0.08em", fontWeight: 600 }}>
         {say("Υποστήριξη", "Support")}
       </p>
       <h1 style={{ fontSize: "clamp(1.75rem, 4vw, 2.5rem)", fontWeight: 800, color: "var(--color-text)", margin: "0 0 0.625rem" }}>
         {say("Επικοινωνία", "Contact")}
       </h1>
-      <p style={{ fontSize: "1rem", color: "var(--color-text-muted)", margin: "0 0 3rem", lineHeight: 1.6 }}>
+      <p style={{ fontSize: "1rem", color: "var(--color-text-muted)", margin: 0, lineHeight: 1.6 }}>
         {say("Η ομάδα μας είναι εδώ για να σας βοηθήσει. Στείλτε μας email και θα απαντήσουμε εντός 24 ωρών.", "Our team is here to help. Send us an email and we will reply within 24 hours.")}
       </p>
+       </div>
+       <PictureGroup main="mail" left="phone" right="clock" size={210} />
+      </div>
 
       {/* Contact cards */}
       <div

@@ -44,6 +44,7 @@ import SortSelect        from "@/components/services/SortSelect";
 import Button            from "@/components/ui/Button";
 import Pager, { currentPage } from "@/components/ui/Pager";
 import CategoryObject    from "@/components/three/CategoryObject";
+import PictureGroup      from "@/components/three/PictureGroup";
 import ObjectPicture     from "@/components/three/ObjectPicture";
 import { CATEGORY_PICTURE } from "@/lib/categoryPictures";
 import { getGraphics }   from "@/lib/graphics-server";
@@ -551,6 +552,8 @@ function BrowseMode({ pictures }: {
 
   return (
     <div style={{ maxWidth: "960px", margin: "0 auto", padding: "2rem 1.5rem" }}>
+      <div className="page-top">
+       <div>
       <h1
         style={{
           fontSize:     "clamp(1.5rem, 4vw, 2rem)",
@@ -565,11 +568,14 @@ function BrowseMode({ pictures }: {
         style={{
           fontSize:     "1rem",
           color:        "var(--color-text-muted)",
-          marginBottom: "2.5rem",
+          margin:       0,
         }}
       >
         {t("allServicesSub")}
       </p>
+       </div>
+       <PictureGroup main="electrician" left="painter" right="hairdresser" size={210} />
+      </div>
 
       {tiers.map(({ label, cats }) => (
         <section key={label} style={{ marginBottom: "2.5rem" }}>

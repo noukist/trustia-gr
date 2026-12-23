@@ -29,7 +29,8 @@ import { Link }               from "@/i18n/navigation";  // locale-aware Link
 import { notFound }           from "next/navigation";
 import type { Metadata }      from "next";
 import { openToday } from "@/lib/open-today";
-import { ArrowLeft, MapPin, ImageIcon, Link2, TreePalm, Euro } from "lucide-react";
+import ObjectPicture from "@/components/three/ObjectPicture";
+import { ArrowLeft, MapPin, Link2, TreePalm, Euro } from "lucide-react";
 
 import { createClient }                        from "@/lib/supabase/server";
 import { setRequestLocale, getTranslations }   from "next-intl/server";
@@ -960,7 +961,7 @@ export default async function ProfessionalProfilePage({
                     color:          "var(--color-text-muted)",
                   }}
                 >
-                  <ImageIcon size={32} style={{ opacity: 0.4 }} />
+                  <ObjectPicture name="camera" size={88} />
                   <p style={{ margin: 0, fontSize: "0.875rem" }}>
                     {t("noPortfolio")}
                   </p>

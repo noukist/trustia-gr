@@ -6,8 +6,7 @@
 //
 // i18n: all sub-components are sync Server Components that call
 // useTranslations("professionals") directly.
-// The TIERS array (which contains translatable strings) is built
-// inside PricingSection after t() is available.
+// The price cards are in components/professionals/PlanCards.tsx.
 //
 // SECTIONS
 //   1. Hero          — headline, value props, primary CTA
@@ -18,7 +17,6 @@
 //   6. Final CTA     — repeat signup prompt
 // =============================================================
 
-import { useSay } from "@/lib/say";
 import ObjectPicture from "@/components/three/ObjectPicture";
 import React       from "react";
 import type { Metadata } from "next";
@@ -27,7 +25,9 @@ import { Check, X, ArrowRight } from "lucide-react";
 import { setRequestLocale, getTranslations } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
 
-import { PLAN_OPTIONS, CATEGORIES } from "@/lib/constants";
+import PlanCards from "@/components/professionals/PlanCards";
+import PictureGroup from "@/components/three/PictureGroup";
+import { CATEGORIES } from "@/lib/constants";
 
 export async function generateMetadata({
   params,
@@ -41,35 +41,6 @@ export async function generateMetadata({
     description: t("heroSub"),
   };
 }
-
-// ── Static tier data (non-translatable fields only) ───────────
-// Translatable label/examples are added inside PricingSection via t().
-interface TierBase {
-  id:        "light" | "trades" | "specialists";
-  /** 3D object, see lib/three/ */
-  picture:   string;
-  catCount:  number;
-  highlight?: boolean;
-}
-
-const TIER_BASE: TierBase[] = [
-  {
-    id:       "light",
-    picture:  "cleaning",
-    catCount: CATEGORIES.filter((c) => c.tier === "light").length,
-  },
-  {
-    id:        "trades",
-    picture:   "plumber",
-    catCount:  CATEGORIES.filter((c) => c.tier === "trades").length,
-    highlight: true,
-  },
-  {
-    id:       "specialists",
-    picture:  "renovation",
-    catCount: CATEGORIES.filter((c) => c.tier === "specialists").length,
-  },
-];
 
 // ── Section wrapper ───────────────────────────────────────────
 function Section({
@@ -163,7 +134,6 @@ function Hero() {
       style={{
         background:    "linear-gradient(145deg, #1a5f5f 0%, var(--color-primary) 50%, #2ab8b8 100%)",
         padding:       "5rem 1.5rem 4rem",
-        textAlign:     "center",
         color:         "#fff",
         position:      "relative",
         overflow:      "hidden",
@@ -197,7 +167,8 @@ function Hero() {
         }}
       />
 
-      <div style={{ maxWidth: "720px", margin: "0 auto", position: "relative" }}>
+      <div className="hero-split" style={{ position: "relative" }}>
+       <div>
         {/* Badge */}
         <span
           style={{
@@ -246,9 +217,8 @@ function Hero() {
 
         {/* CTAs */}
         <div
+          className="hero-row"
           style={{
-            display:        "flex",
-            justifyContent: "center",
             gap:            "0.875rem",
             flexWrap:       "wrap",
           }}
@@ -295,9 +265,8 @@ function Hero() {
 
         {/* Social proof strip */}
         <div
+          className="hero-row"
           style={{
-            display:        "flex",
-            justifyContent: "center",
             gap:            "2rem",
             flexWrap:       "wrap",
             marginTop:      "2.5rem",
@@ -315,6 +284,8 @@ function Hero() {
             </div>
           ))}
         </div>
+       </div>
+       <PictureGroup main="toolbox" left="phone" right="star" />
       </div>
     </section>
   );
@@ -491,19 +462,7 @@ function ComparisonSection() {
 // 3. PRICING
 // =============================================================
 function PricingSection() {
-  const say = useSay();
   const t = useTranslations("professionals");
-
-  // Tier label/examples built here so t() is available
-  const tierMeta: Record<string, { label: string; examples: string }> = {
-    light:       { label: t("tierLightLabel"),       examples: t("tierLightExamples") },
-    trades:      { label: t("tierTradesLabel"),      examples: t("tierTradesExamples") },
-    specialists: { label: t("tierSpecialistsLabel"), examples: t("tierSpecialistsExamples") },
-  };
-
-  const annualPlan  = PLAN_OPTIONS.find((p) => p.id === "annual")!;
-  const semiPlan    = PLAN_OPTIONS.find((p) => p.id === "semi")!;
-  const monthlyPlan = PLAN_OPTIONS.find((p) => p.id === "monthly")!;
 
   return (
     <Section id="pricing">
@@ -542,160 +501,8 @@ function PricingSection() {
         sub={t("pricingIntroSub")}
       />
 
-      {/* Tier cards */}
-      <div
-        style={{
-          display:             "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))",
-          gap:                 "1.25rem",
-          marginBottom:        "2rem",
-        }}
-      >
-        {TIER_BASE.map((tier) => {
-          const { label, examples } = tierMeta[tier.id];
-          return (
-            <div
-              key={tier.id}
-              style={{
-                backgroundColor: "#fff",
-                border:          tier.highlight
-                  ? "2px solid var(--color-primary)"
-                  : "1.5px solid var(--color-border)",
-                borderRadius:    "16px",
-                padding:         "1.75rem",
-                position:        "relative",
-                boxShadow:       tier.highlight
-                  ? "0 8px 32px color-mix(in srgb, var(--color-primary) 15%, transparent)"
-                  : "none",
-              }}
-            >
-              {/* "Most Popular" ribbon on Trades tier */}
-              {tier.highlight && (
-                <span
-                  style={{
-                    position:        "absolute",
-                    top:             "-1px",
-                    right:           "1.25rem",
-                    backgroundColor: "var(--color-primary)",
-                    color:           "#fff",
-                    borderRadius:    "0 0 8px 8px",
-                    padding:         "0.25rem 0.875rem",
-                    fontSize:        "0.72rem",
-                    fontWeight:      700,
-                    textTransform:   "uppercase",
-                    letterSpacing:   "0.05em",
-                  }}
-                >
-                  {t("pricingPopular")}
-                </span>
-              )}
-
-              {/* Tier header */}
-              <div style={{ marginBottom: "1.25rem" }}>
-                <div style={{ marginBottom: "0.5rem" }}><ObjectPicture name={tier.picture} size={72} /></div>
-                <h3
-                  style={{
-                    fontWeight: 800,
-                    fontSize:   "1.125rem",
-                    color:      "var(--color-text)",
-                    margin:     "0 0 0.25rem",
-                  }}
-                >
-                  {label}
-                </h3>
-                <p style={{ fontSize: "0.8rem", color: "var(--color-text-muted)", margin: 0 }}>
-                  {examples} &nbsp;·&nbsp; {tier.catCount} {t("pricingCatSuffix")}
-                </p>
-              </div>
-
-              {/* Plan options */}
-              <div style={{ display: "flex", flexDirection: "column", gap: "0.625rem", marginBottom: "1.5rem" }}>
-                {[monthlyPlan, semiPlan, annualPlan].map((plan) => {
-                  const isAnnual   = plan.id === "annual";
-                  const totalPrice = plan.total[tier.id];
-                  const perMonth   = plan.perMonth[tier.id];
-                  return (
-                    <div
-                      key={plan.id}
-                      style={{
-                        display:         "flex",
-                        alignItems:      "center",
-                        justifyContent:  "space-between",
-                        padding:         "0.625rem 0.875rem",
-                        borderRadius:    "10px",
-                        backgroundColor: isAnnual ? "var(--color-primary-bg)" : "var(--color-bg-light)",
-                        border:          isAnnual ? "1.5px solid var(--color-primary)" : "1px solid var(--color-border)",
-                        gap:             "0.5rem",
-                      }}
-                    >
-                      <div>
-                        <p
-                          style={{
-                            fontWeight: isAnnual ? 700 : 500,
-                            fontSize:   "0.875rem",
-                            color:      isAnnual ? "var(--color-primary)" : "var(--color-text)",
-                            margin:     0,
-                          }}
-                        >
-                          {say(plan.labelEl, `${plan.months} months`)}
-                          {isAnnual && (
-                            <span
-                              style={{
-                                marginLeft:    "0.4rem",
-                                backgroundColor: "var(--color-accent)",
-                                color:           "var(--color-on-accent)",
-                                borderRadius:    "4px",
-                                padding:         "0.05rem 0.4rem",
-                                fontSize:        "0.65rem",
-                                fontWeight:      700,
-                                verticalAlign:   "middle",
-                              }}
-                            >
-                              {t("pricingLockBadge")}
-                            </span>
-                          )}
-                        </p>
-                        <p style={{ fontSize: "0.75rem", color: "var(--color-text-muted)", margin: "0.1rem 0 0" }}>
-                          €{perMonth.toFixed(2).replace(/\.00$/, "")} {t("pricingPerMonth")}
-                        </p>
-                      </div>
-                      <span
-                        style={{
-                          fontWeight: 800,
-                          fontSize:   "1rem",
-                          color:      isAnnual ? "var(--color-primary)" : "var(--color-text)",
-                          whiteSpace: "nowrap",
-                        }}
-                      >
-                        €{totalPrice}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-
-              {/* CTA */}
-              <Link
-                href="/register/professional"
-                style={{
-                  display:         "block",
-                  textAlign:       "center",
-                  padding:         "0.8125rem",
-                  backgroundColor: tier.highlight ? "var(--color-primary)" : "#fff",
-                  border:          `2px solid ${tier.highlight ? "var(--color-primary)" : "var(--color-border)"}`,
-                  color:           tier.highlight ? "#fff" : "var(--color-text)",
-                  borderRadius:    "10px",
-                  fontWeight:      700,
-                  fontSize:        "0.9375rem",
-                  textDecoration:  "none",
-                }}
-              >
-                {t("pricingStartFree")}
-              </Link>
-            </div>
-          );
-        })}
-      </div>
+      {/* Selectable 3, 6 or 12 months */}
+      <PlanCards />
 
       {/* Founding member note */}
       <div
