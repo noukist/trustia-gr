@@ -9,6 +9,7 @@
 // =============================================================
 
 import ObjectPicture from "@/components/three/ObjectPicture";
+import BeforeAfterSlider from "@/components/ui/BeforeAfterSlider";
 import { CATEGORY_PICTURE } from "@/lib/categoryPictures";
 import { CategoryLabel } from "@/components/ui/ServiceIcons";
 import type { Metadata }                        from "next";
@@ -74,6 +75,8 @@ interface DbPortfolioPhoto {
   id:        string;
   photo_url: string;
   caption:   string | null;
+  is_before_after: boolean;
+  after_photo_url: string | null;
 }
 
 // ── Page ──────────────────────────────────────────────────────
@@ -113,7 +116,7 @@ export default async function BusinessPage({ params }: { params: PageParams }) {
       .order("sort_order"),
     supabase
       .from("portfolio_photos")
-      .select("id, photo_url, caption")
+      .select("id, photo_url, caption, is_before_after, after_photo_url")
       .eq("professional_id", pro.id)
       .is("deleted_at", null)
       .order("sort_order")
@@ -375,14 +378,19 @@ export default async function BusinessPage({ params }: { params: PageParams }) {
                     overflow:        "hidden",
                     border:          "1.5px solid var(--color-border)",
                     backgroundColor: "var(--color-bg-light)",
+                    gridColumn:      photo.is_before_after ? "1 / -1" : undefined, // a pair needs room for its line
                   }}
                 >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={photo.photo_url}
-                    alt={photo.caption ?? "Portfolio"}
-                    style={{ width: "100%", aspectRatio: "4/3", objectFit: "cover", display: "block" }}
-                  />
+                  {photo.is_before_after && photo.after_photo_url ? (
+                    <BeforeAfterSlider before={photo.photo_url} after={photo.after_photo_url} beforeAlt={photo.caption ?? ""} afterAlt={photo.caption ?? ""} />
+                  ) : (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={photo.photo_url}
+                      alt={photo.caption ?? "Portfolio"}
+                      style={{ width: "100%", aspectRatio: "4/3", objectFit: "cover", display: "block" }}
+                    />
+                  )}
                   {photo.caption && (
                     <p style={{ padding: "0.5rem 0.75rem", fontSize: "0.8rem", color: "var(--color-text-muted)", margin: 0 }}>
                       {photo.caption}

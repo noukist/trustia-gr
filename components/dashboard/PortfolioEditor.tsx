@@ -18,30 +18,35 @@
 //
 // MUTATIONS
 //   Add:    Upload file → Supabase Storage → INSERT portfolio_photos row
+//   Pair:   Two files, one row: photo_url = before, after_photo_url = after
 //   Edit:   UPDATE caption by id
 //   Delete: Soft-delete — UPDATE deleted_at = now()
 //
 // STORAGE
 //   Bucket: "portfolio"
-//   Path:   {userId}/{timestamp}_{random}.{ext}
+//   Path:   {userId}/{random}.jpg
 //   RLS:    first folder segment must equal auth.uid()
 //
 // VALIDATION
 //   - Allowed types: image/jpeg, image/png, image/webp
-//   - Max file size: 5 MB (bucket limit matches)
+//   - Max file size: 25 MB; lib/shrink-photo.ts makes it far smaller than
+//     the 5 MB limit of the bucket before the upload
 //   - Max photos: 20
 // =============================================================
 
 "use client";
 
 import React, { useState, useEffect, useRef, useMemo, useCallback } from "react";
-import { Upload, Trash2, X, Loader2, AlertCircle, ImageIcon } from "lucide-react";
+import { Upload, Trash2, X, Loader2, AlertCircle, Columns2, ImageIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { createClient } from "@/lib/supabase/client";
+import { useSay } from "@/lib/say";
+import { shrinkPhoto } from "@/lib/shrink-photo";
+import BeforeAfterForm from "@/components/dashboard/BeforeAfterForm";
 
 // ── Constants ──────────────────────────────────────────────────
 const MAX_PHOTOS      = 20;
-const MAX_FILE_SIZE   = 5 * 1024 * 1024; // 5 MB in bytes
+const MAX_FILE_SIZE   = 25 * 1024 * 1024; // as picked; photos are shrunk before the upload
 const ALLOWED_TYPES   = ["image/jpeg", "image/png", "image/webp"];
 
 // ── Types ──────────────────────────────────────────────────────
@@ -50,6 +55,8 @@ interface PortfolioPhoto {
   photo_url:     string;
   thumbnail_url: string | null;
   caption:       string | null;
+  is_before_after: boolean;
+  after_photo_url: string | null; // only for a before/after pair
   sort_order:    number;
 }
 
@@ -63,6 +70,7 @@ interface PortfolioEditorProps {
 // =============================================================
 export default function PortfolioEditor({ professionalId, userId }: PortfolioEditorProps) {
   const t        = useTranslations("dashboard.portfolio");
+  const say      = useSay();
   const supabase = useMemo(() => createClient(), []);
 
   // ── File input ref ─────────────────────────────────────────
@@ -73,6 +81,7 @@ export default function PortfolioEditor({ professionalId, userId }: PortfolioEdi
   const [loading,      setLoading]      = useState(true);
   const [uploading,    setUploading]    = useState(false);
   const [globalError,  setGlobalError]  = useState("");
+  const [pairOpen,     setPairOpen]     = useState(false); // the before/after form
 
   // Caption edit state (one at a time)
   const [editCaptionId,    setEditCaptionId]    = useState<string | null>(null);
@@ -86,7 +95,7 @@ export default function PortfolioEditor({ professionalId, userId }: PortfolioEdi
   const fetchPhotos = useCallback(async () => {
     const { data } = await supabase
       .from("portfolio_photos")
-      .select("id, photo_url, thumbnail_url, caption, sort_order")
+      .select("id, photo_url, thumbnail_url, caption, is_before_after, after_photo_url, sort_order")
       .eq("professional_id", professionalId)
       .is("deleted_at", null)
       .order("sort_order")
@@ -98,79 +107,61 @@ export default function PortfolioEditor({ professionalId, userId }: PortfolioEdi
 
   useEffect(() => { fetchPhotos(); }, [fetchPhotos]);
 
-  // ── Upload handler ─────────────────────────────────────────
+  // ── Adding photos ──────────────────────────────────────────
+  /** What is wrong with a picked file, or "" */
+  function fileProblem(file: File): string {
+    if (!ALLOWED_TYPES.includes(file.type)) return t("errorType");
+    if (file.size > MAX_FILE_SIZE) return t("errorSize");
+    return "";
+  }
+
+  /**
+   * Uploads one photo, or a before/after pair, and adds it as one row.
+   * If any part fails, the files already uploaded are removed again.
+   * Returns an error text, or "".
+   */
+  async function addPhotos(files: [File] | [File, File], caption: string | null): Promise<string> {
+    const bucket = supabase.storage.from("portfolio");
+    const paths: string[] = [];
+    try {
+      for (const file of files) {
+        const path = `${userId}/${crypto.randomUUID()}.jpg`; // first folder = own user id (storage policy)
+        const { error } = await bucket.upload(path, await shrinkPhoto(file), { upsert: false, contentType: "image/jpeg" });
+        if (error) throw error;
+        paths.push(path);
+      }
+      const [photoUrl, afterUrl] = paths.map((path) => bucket.getPublicUrl(path).data.publicUrl);
+      const { error } = await supabase.from("portfolio_photos").insert({
+        professional_id: professionalId,
+        photo_url:       photoUrl,
+        thumbnail_url:   photoUrl, // same URL; no server-side thumbnail generation
+        caption,
+        is_before_after: Boolean(afterUrl),
+        after_photo_url: afterUrl ?? null,
+        sort_order:      Math.max(-1, ...photos.map((p) => p.sort_order)) + 1,
+      });
+      if (error) throw error;
+    } catch (error) {
+      console.error("[portfolio] upload failed:", error);
+      if (paths.length > 0) await bucket.remove(paths);
+      return t("errorUpload");
+    }
+    await fetchPhotos();
+    return "";
+  }
+
   async function handleFileSelect(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     // Reset input so the same file can be re-selected if needed
     if (fileInputRef.current) fileInputRef.current.value = "";
     if (!file) return;
 
-    setGlobalError("");
-
-    // Client-side validation
-    if (!ALLOWED_TYPES.includes(file.type)) {
-      setGlobalError(t("errorType"));
-      return;
-    }
-    if (file.size > MAX_FILE_SIZE) {
-      setGlobalError(t("errorSize"));
-      return;
-    }
-    if (photos.length >= MAX_PHOTOS) {
-      setGlobalError(t("maxPhotos"));
-      return;
-    }
+    const problem = fileProblem(file);
+    setGlobalError(problem);
+    if (problem) return;
 
     setUploading(true);
-
-    // Build a unique storage path:
-    // portfolio/{userId}/{timestamp}_{4-char-random}.{ext}
-    const ext       = file.name.split(".").pop()?.toLowerCase() ?? "jpg";
-    const random    = Math.random().toString(36).slice(2, 6);
-    const filename  = `${Date.now()}_${random}.${ext}`;
-    const storagePath = `${userId}/${filename}`;
-
-    // Upload to storage
-    const { error: uploadError } = await supabase.storage
-      .from("portfolio")
-      .upload(storagePath, file, { upsert: false });
-
-    if (uploadError) {
-      setGlobalError(t("errorUpload"));
-      setUploading(false);
-      return;
-    }
-
-    // Get the public URL
-    const { data: urlData } = supabase.storage
-      .from("portfolio")
-      .getPublicUrl(storagePath);
-
-    const photoUrl = urlData.publicUrl;
-
-    // Determine next sort_order
-    const nextOrder = photos.length > 0
-      ? Math.max(...photos.map((p) => p.sort_order)) + 1
-      : 0;
-
-    // Insert row in portfolio_photos
-    const { error: dbError } = await supabase
-      .from("portfolio_photos")
-      .insert({
-        professional_id: professionalId,
-        photo_url:        photoUrl,
-        thumbnail_url:    photoUrl, // same URL; no server-side thumbnail generation
-        caption:          null,
-        is_before_after:  false,
-        sort_order:       nextOrder,
-      });
-
-    if (dbError) {
-      setGlobalError(t("errorUpload"));
-    } else {
-      await fetchPhotos();
-    }
-
+    setGlobalError(await addPhotos([file], null));
     setUploading(false);
   }
 
@@ -314,6 +305,16 @@ export default function PortfolioEditor({ professionalId, userId }: PortfolioEdi
           </p>
         </div>
 
+        <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
+        {/* Before/after pair */}
+        {!atLimit && !pairOpen && (
+          <button type="button" onClick={() => { setPairOpen(true); setGlobalError(""); }} disabled={uploading}
+            style={{ ...actionBtn("#fff"), color: "var(--color-primary)", border: "1.5px solid var(--color-primary)" }}>
+            <Columns2 size={14} />
+            {say("Πριν και μετά", "Before and after")}
+          </button>
+        )}
+
         {/* Upload button */}
         {!atLimit && (
           <button
@@ -334,6 +335,8 @@ export default function PortfolioEditor({ professionalId, userId }: PortfolioEdi
           </button>
         )}
 
+        </div>
+
         {/* Hidden file input */}
         <input
           ref={fileInputRef}
@@ -343,6 +346,11 @@ export default function PortfolioEditor({ professionalId, userId }: PortfolioEdi
           onChange={handleFileSelect}
         />
       </div>
+
+      {pairOpen && !atLimit && (
+        <BeforeAfterForm types={ALLOWED_TYPES} check={fileProblem} onClose={() => setPairOpen(false)}
+          save={(before, after, caption) => addPhotos([before, after], caption || null)} />
+      )}
 
       {/* ── Max photos notice ── */}
       {atLimit && (
@@ -528,6 +536,18 @@ export default function PortfolioEditor({ professionalId, userId }: PortfolioEdi
                         display:    "block",
                       }}
                     />
+
+                    {/* A pair shows its second photo on the right half */}
+                    {photo.is_before_after && photo.after_photo_url && (
+                      <>
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={photo.after_photo_url} alt="" loading="lazy"
+                          style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", clipPath: "inset(0 0 0 50%)" }} />
+                        <span style={{ position: "absolute", left: "0.375rem", bottom: "0.375rem", padding: "0.125rem 0.5rem", borderRadius: "999px", backgroundColor: "#fff", color: "var(--color-text)", fontSize: "0.72rem", fontWeight: 700 }}>
+                          {say("Πριν / Μετά", "Before / After")}
+                        </span>
+                      </>
+                    )}
 
                     {/* Delete button overlay — top-right */}
                     <button

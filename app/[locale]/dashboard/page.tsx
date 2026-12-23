@@ -623,7 +623,7 @@ function SubscriptionTab({
               {t("subscription.totalAmount")}
             </p>
             <p style={{ fontWeight: 700, color: "var(--color-text)", margin: 0, fontSize: "0.9375rem" }}>
-              €{sub.total_amount.toFixed(2)}
+              €{sub.total_amount.toFixed(2)} {say("με ΦΠΑ", "VAT included")}
             </p>
           </div>
         </div>

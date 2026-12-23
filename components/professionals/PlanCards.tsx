@@ -68,7 +68,7 @@ export default function PlanCards() {
           <div aria-live="polite">
             <p className="plan-price">{euros(plan.perMonth[tier.id])} <span>{t("pricingPerMonth")}</span></p>
             <p className="plan-small">
-              {say(`${euros(plan.total[tier.id])} συνολικά για ${plan.months} μήνες`, `${euros(plan.total[tier.id])} in total for ${plan.months} months`)}
+              {say(`${euros(plan.total[tier.id])} συνολικά για ${plan.months} μήνες, με ΦΠΑ`, `${euros(plan.total[tier.id])} in total for ${plan.months} months, VAT included`)}
             </p>
           </div>
 

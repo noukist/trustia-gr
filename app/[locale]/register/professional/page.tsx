@@ -550,6 +550,10 @@ function Step3({
         })}
       </div>
 
+      <p style={{ margin: "1rem 0 0", fontSize: "0.875rem", fontWeight: 600, color: "var(--color-text)", textAlign: "center" }}>
+        {say("Οι τιμές περιλαμβάνουν ΦΠΑ.", "Prices include VAT.")}
+      </p>
+
       {/* Founding note */}
       <p
         style={{
@@ -722,7 +726,7 @@ function Step5({
         </SummaryRow>
         <SummaryRow label={say("Πλάνο", "Plan")}>
           {plan && say(plan.labelEl, `${plan.months} months`)} —{" "}
-          {plan ? fmt(plan.total[tier]) : "—"} {say("(μετά τη δωρεάν περίοδο)", "(after the free period)")}
+          {plan ? fmt(plan.total[tier]) : "—"} {say("με ΦΠΑ (μετά τη δωρεάν περίοδο)", "VAT included (after the free period)")}
         </SummaryRow>
         <SummaryRow label={say("Όνομα", "Name")}>
           {data.firstName} {data.lastName}
