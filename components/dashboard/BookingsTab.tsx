@@ -179,8 +179,10 @@ export default async function BookingsTab({
 
   const rows = (data ?? []) as unknown as DbBooking[];
 
-  // Only the person's own row is readable; a row means the emails are off
-  const { data: off } = await supabase.from("email_unsubscribes").select("id").limit(1);
+  // A row means that this person switched the emails off
+  const { data: { user } } = await supabase.auth.getUser();
+  const { data: off } = await supabase
+    .from("email_unsubscribes").select("id").eq("user_id", user?.id ?? "").limit(1);
   const emailSetting = <BookingEmailsSetting initialOn={!off?.length} forProfessional />;
 
   // Sort: pending → confirmed → all others (newest booking_date first within each group)

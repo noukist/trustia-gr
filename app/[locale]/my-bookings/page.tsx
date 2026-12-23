@@ -184,8 +184,9 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
     }
   }
 
-  // Only the person's own row is readable; a row means the emails are off
-  const { data: emailsOff } = await supabase.from("email_unsubscribes").select("id").limit(1);
+  // A row means that this person switched the emails off
+  const { data: emailsOff } = await supabase
+    .from("email_unsubscribes").select("id").eq("user_id", user.id).limit(1);
 
   // Sort: pending → confirmed → others (Supabase already sorts by created_at desc)
   const pending   = rows.filter((b) => b.status === "pending");

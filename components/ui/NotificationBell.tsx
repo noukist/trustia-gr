@@ -59,9 +59,12 @@ function NotificationBellInner() {
   // ── Fetch ─────────────────────────────────────────────────
   const fetchNotifications = useCallback(async () => {
     const supabase = createClient();
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session) { setLoading(false); return; }
     const { data } = await supabase
       .from("notifications")
       .select("id, title, body, link, read, created_at")
+      .eq("user_id", session.user.id) // an admin may read everybody's
       .order("created_at", { ascending: false })
       .limit(10);
     if (data) setNotifications(data as DbNotification[]);
