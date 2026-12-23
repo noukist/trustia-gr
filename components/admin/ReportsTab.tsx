@@ -236,13 +236,13 @@ export default function ReportsTab({ reports: initial }: ReportsTabProps) {
                   )}
 
                   <p style={{ margin: "0.375rem 0 0", fontSize: "0.75rem", color: "var(--color-text-muted)" }}>
-                    {new Date(report.created_at).toLocaleString("el-GR")}
+                    {new Date(report.created_at).toLocaleString("el-GR", { timeZone: "Europe/Athens", dateStyle: "short", timeStyle: "short" })}
                   </p>
                 </div>
 
                 {/* Actions */}
                 {report.status === "pending" && (
-                  <div style={{ display: "flex", gap: "0.5rem", flexShrink: 0 }}>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
                     <button
                       type="button"
                       onClick={() => updateStatus(report.id, "reviewed")}
