@@ -110,7 +110,7 @@ export default async function PricingPage({ params }: Props) {
         .pr-cat:hover, .pr-cat:focus-visible { border-color: var(--color-primary); }
         .pr-policy { padding: 3.5rem 0 4rem; }
         .pr-policy .list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr)); gap: 1.75rem 2.5rem; margin: 1.5rem 0 2rem; }
-        .pr-policy .list > div { display: grid; grid-template-columns: 72px minmax(0, 1fr); column-gap: 1rem; align-items: start; }
+        .pr-policy .list > div { display: grid; grid-template-columns: 72px minmax(0, 1fr); column-gap: 1rem; grid-template-rows: auto 1fr; align-items: start; }
         .pr-policy .list > div > div { grid-row: span 2; }
         .pr-policy h3 { margin: 0; font-size: 1rem; font-weight: 700; color: var(--color-text); }
         .pr-policy .list p { margin: 0.25rem 0 0; line-height: 1.6; color: var(--color-text-muted); }
