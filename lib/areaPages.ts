@@ -17,6 +17,7 @@
 // so that the two can never disagree.
 // =============================================================
 
+import { placeName } from "@/lib/places";
 import { REGIONS, type Region } from "@/lib/constants";
 import { getRegionCityNames } from "@/lib/location";
 
@@ -38,10 +39,9 @@ const cityPlace = (region: Region): Place =>
 /** One page per region: Thessaloniki, Attica, Kavala… */
 export const CITY_PLACES: Place[] = REGIONS.map(cityPlace);
 
-/** Neighbourhoods have only a Greek name in lib/constants.ts */
 const areaPlaces = (region: Region): Place[] =>
   region.municipalities.flatMap((m) => m.areas)
-    .map((a) => ({ id: a.id, nameEl: a.name, nameEn: a.name, region, isCity: false }));
+    .map((a) => ({ id: a.id, nameEl: a.name, nameEn: placeName(a.name, "en"), region, isCity: false }));
 
 /** The place behind the last part of the address, or undefined for a 404 */
 export function findPlace(id: string): Place | undefined {

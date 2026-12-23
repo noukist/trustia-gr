@@ -43,7 +43,8 @@ import { openToday }     from "@/lib/open-today";
 import { fetchAll }      from "@/lib/supabase/fetch-all";
 import { findCategory } from "@/lib/categories";
 import { getCategories } from "@/lib/categories-server";
-import { ANY_DISTANCE, DEFAULT_RADIUS_KM, boundingBox, isSamePlace, kmBetween } from "@/lib/location";
+import { ANY_DISTANCE, DEFAULT_RADIUS_KM, boundingBox, kmBetween } from "@/lib/location";
+import { isSamePlace, placeName } from "@/lib/places";
 import { areasOfPlace, servesPlace } from "@/lib/areas";
 import FiltersBar        from "@/components/services/FiltersBar";
 import SortSelect        from "@/components/services/SortSelect";
@@ -130,8 +131,8 @@ export async function generateMetadata({
   if (cat && location) {
     return pageMetadata({
       locale, path: `/services?category=${cat.id}`,
-      title:       t("catInLocation", { catName: catName!, location }),
-      description: t("metaDescCatLocation", { catName: catName!, location }),
+      title:       t("catInLocation", { catName: catName!, location: placeName(location, locale) }),
+      description: t("metaDescCatLocation", { catName: catName!, location: placeName(location, locale) }),
       index:       false,
     });
   }
@@ -326,7 +327,7 @@ function ProfessionalCard({ pro }: { pro: ProfessionalWithDistance }) {
                 }}
               >
                 <MapPin size={11} />
-                {pro.city}
+                {placeName(pro.city, locale)}
                 {pro.distanceKm !== null && (
                   <span
                     style={{
@@ -452,6 +453,7 @@ function ZeroResults({
   location:     string;
   nearbyPros:   ProfessionalWithDistance[];
 }) {
+  const locale = useLocale();
   const t = useTranslations("services");
   return (
     <div style={{ textAlign: "center", padding: "3rem 1rem" }}>
@@ -465,7 +467,7 @@ function ZeroResults({
           marginBottom: "0.5rem",
         }}
       >
-        {t("noResults", { catName: categoryName })}{location ? ` · ${location}` : ""}
+        {categoryId ? t("noResults", { catName: categoryName }) : t("noResultsAny")}{location ? ` · ${placeName(location, locale)}` : ""}
       </h2>
       <p
         style={{
@@ -531,14 +533,14 @@ function ZeroResults({
             marginBottom: "0.875rem",
           }}
         >
-          {t("notifySub", { catName: categoryName })}{location ? ` (${location})` : ""}.
+          {categoryId ? t("notifySub", { catName: categoryName }) : t("notifySubAny")}{location ? ` (${placeName(location, locale)})` : ""}.
         </p>
         <EmailCaptureForm categoryName={categoryName} categoryId={categoryId} location={location} />
       </div>
 
       {/* Pro recruitment CTA */}
       <p style={{ fontSize: "0.875rem", color: "var(--color-text-muted)" }}>
-        {t("proRecruit", { catName: categoryName })}{" "}
+        {categoryId ? t("proRecruit", { catName: categoryName }) : t("proRecruitAny")}{" "}
         <Link
           href="/register/professional"
           style={{ color: "var(--color-primary-text)", fontWeight: 600 }}
@@ -963,7 +965,7 @@ export default async function ServicesPage({
   // The large 3D object of the category, unless the admin has switched it off
   const headerObject = cat && (await getGraphics()).category3d ? cat.picture : undefined;
   const pageTitle = location
-    ? t("catInLocation", { catName: catDispName, location })
+    ? t("catInLocation", { catName: catDispName, location: placeName(location, locale) })
     : categoryId
       ? catDispName
       : t("searchResults");
@@ -1013,7 +1015,7 @@ export default async function ServicesPage({
           {results.length > 0 && (
             <p style={{ fontSize: "0.875rem", color: "var(--color-text-muted)", margin: "0.25rem 0 0" }}>
               {t("professionalsCount", { count: results.length })}
-              {location && ` · ${location}`}
+              {location && ` · ${placeName(location, locale)}`}
             </p>
           )}
          </div>

@@ -20,6 +20,7 @@
 //   subscriptions row (latest, for the professional)
 // =============================================================
 
+import { placeName } from "@/lib/places";
 import { useSay } from "@/lib/say";
 import ObjectPicture from "@/components/three/ObjectPicture";
 import CategoryLabel from "@/components/ui/CategoryLabel";
@@ -387,7 +388,7 @@ function OverviewTab({
           {t("overview.greeting", { name: pro.first_name })}
         </h1>
         <p style={{ color: "var(--color-text-muted)", margin: "0.25rem 0 0", fontSize: "0.875rem" }}>
-          <CategoryLabel id={cat?.id}>{en ? cat?.nameEn : cat?.nameEl}{pro.city ? ` · ${pro.city}` : ""}</CategoryLabel>
+          <CategoryLabel id={cat?.id}>{en ? cat?.nameEn : cat?.nameEl}{pro.city ? ` · ${placeName(pro.city, en ? "en" : "el")}` : ""}</CategoryLabel>
         </p>
       </div>
 

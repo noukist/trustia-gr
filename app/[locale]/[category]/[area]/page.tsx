@@ -24,6 +24,7 @@
 //   6. Schema.org JSON-LD
 // =============================================================
 
+import { placeName } from "@/lib/places";
 import { jsonLdText } from "@/lib/json-ld";
 import { pageMetadata, pageUrl } from "@/lib/seo";
 import ObjectPicture from "@/components/three/ObjectPicture";
@@ -176,7 +177,7 @@ function ProfessionalCard({ pro }: { pro: DbProfessional }) {
             {pro.city && (
               <p style={{ display: "flex", alignItems: "center", gap: "0.2rem", margin: "0.2rem 0 0", fontSize: "0.775rem", color: "var(--color-text-muted)" }}>
                 <MapPin size={11} />
-                {pro.city}
+                {placeName(pro.city, locale)}
               </p>
             )}
           </div>
@@ -272,7 +273,7 @@ export default async function SeoLandingPage({ params }: { params: PageParams })
   const areaName    = isEn ? place.nameEn : place.nameEl;
   const regionName  = isEn ? region.nameEn : region.name;
   // "Καλαμαριά, Θεσσαλονίκη", but only "Καβάλα" for the city itself
-  const placeName   = place.isCity ? areaName : `${areaName}, ${regionName}`;
+  const fullPlace   = place.isCity ? areaName : `${areaName}, ${regionName}`;
 
   // ── DB: fetch professionals for this category + region ──────
   const supabase = await createClient();
@@ -333,8 +334,8 @@ export default async function SeoLandingPage({ params }: { params: PageParams })
     "@type": "ItemList",
     "name": `${catName} – ${areaName}`,
     "description": isEn
-      ? `${catName} professionals in ${placeName}`
-      : `Επαγγελματίες: ${catName}, ${placeName}`,
+      ? `${catName} in ${fullPlace}: professionals`
+      : `Επαγγελματίες: ${catName}, ${fullPlace}`,
     "url": pageUrl(locale, `/${categoryId}/${areaId}`),
     "numberOfItems": listedPros.length,
     "itemListElement": listedPros.slice(0, 10).map((pro, idx) => ({
@@ -346,7 +347,7 @@ export default async function SeoLandingPage({ params }: { params: PageParams })
         "url": pageUrl(locale, pro.slug ? `/professional/${pro.slug}` : "/"),
         "address": {
           "@type": "PostalAddress",
-          "addressLocality": pro.city ?? regionName,
+          "addressLocality": pro.city ? placeName(pro.city, locale) : regionName,
           "addressCountry": "GR",
         },
         ...(pro.rating > 0 && {
@@ -475,8 +476,8 @@ export default async function SeoLandingPage({ params }: { params: PageParams })
             }}
           >
             {isEn
-              ? `${catName} professionals in and around ${placeName}. Read customer reviews, call or book directly. Zero commission.`
-              : `Επαγγελματίες στην περιοχή: ${placeName}. Διάβασε κριτικές πελατών, κάλεσε ή κλείσε ραντεβού απευθείας. Μηδέν προμήθεια.`
+              ? `Professionals in and around ${fullPlace}. Read customer reviews, call or book directly. Zero commission.`
+              : `Επαγγελματίες στην περιοχή: ${fullPlace}. Διάβασε κριτικές πελατών, κάλεσε ή κλείσε ραντεβού απευθείας. Μηδέν προμήθεια.`
             }
           </p>
 
@@ -534,7 +535,7 @@ export default async function SeoLandingPage({ params }: { params: PageParams })
               }}
             >
               {isEn
-                ? `No ${catName} professionals in ${areaName} yet`
+                ? `${catName}: nobody in ${areaName} yet`
                 : `Δεν υπάρχουν ακόμα επαγγελματίες: ${catName}, ${areaName}`
               }
             </h2>
@@ -586,7 +587,7 @@ export default async function SeoLandingPage({ params }: { params: PageParams })
                 marginBottom: "0.875rem",
               }}
             >
-              {isEn ? `Why book ${catName.toLowerCase()} on Trustia?` : "Γιατί να ψάξεις στο Trustia;"}
+              {isEn ? "Why look on Trustia?" : "Γιατί να ψάξεις στο Trustia;"}
             </h2>
             <ul
               style={{
@@ -636,7 +637,7 @@ export default async function SeoLandingPage({ params }: { params: PageParams })
               }}
             >
               {isEn
-                ? `Are you a ${catName.toLowerCase()} professional?`
+                ? `${catName}: is this what you do?`
                 : `Είσαι επαγγελματίας ${catName.toLowerCase()};`
               }
             </h2>
@@ -775,7 +776,7 @@ export default async function SeoLandingPage({ params }: { params: PageParams })
             }}
           >
             {isEn
-              ? `Trustia.gr connects customers with professionals across Greece. This page shows ${catName} for ${areaName} and nearby areas.`
+              ? `Trustia.gr connects customers with professionals across Greece. This page lists professionals (${catName}) for ${areaName} and nearby areas.`
               : `Το Trustia.gr συνδέει πελάτες με επαγγελματίες σε όλη την Ελλάδα. Εδώ βλέπεις την κατηγορία ${catName} για ${areaName} και τις γύρω περιοχές.`
             }
           </p>

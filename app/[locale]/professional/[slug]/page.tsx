@@ -23,6 +23,7 @@
 //   Extra bottom padding ensures content is never hidden behind bar.
 // =============================================================
 
+import { placeName } from "@/lib/places";
 import { jsonLdText } from "@/lib/json-ld";
 import CategoryLabel from "@/components/ui/CategoryLabel";
 import { IconText, ModeLabel } from "@/components/ui/ServiceIcons";
@@ -203,7 +204,8 @@ function InitialsAvatar({
 
   return (
     <div
-      aria-label={`Αρχικά: ${initials}`}
+      role="img"
+      aria-label={`${firstName} ${lastName}`}
       style={{
         width:           `${size}px`,
         height:          `${size}px`,
@@ -341,8 +343,8 @@ export async function generateMetadata({
     title:       `${name} — ${catName}`,   // layout adds "| Trustia.gr"
     // Without reviews there is no rating to show: "0.0 (0 reviews)" keeps people away
     description: data.review_count > 0
-      ? t("metaDesc", { name, catName, city: data.city ?? "Ελλάδα", rating: data.rating.toFixed(1), reviewCount: data.review_count })
-      : t("metaDescNew", { name, catName, city: data.city ?? "Ελλάδα" }),
+      ? t("metaDesc", { name, catName, city: placeName(data.city ?? "Ελλάδα", locale), rating: data.rating.toFixed(1), reviewCount: data.review_count })
+      : t("metaDescNew", { name, catName, city: placeName(data.city ?? "Ελλάδα", locale) }),
     ogType:      "profile",
     // Made-up test profiles stay out of search engines
     index:       !isDemoProfessional(data.id),
@@ -533,12 +535,12 @@ export default async function ProfessionalProfilePage({
     "@context":    "https://schema.org",
     "@type":       "LocalBusiness",
     name:          name,
-    description:   pro.bio ?? `${catDispName} ${locale === "en" ? "in" : "στο"} ${pro.city ?? "Greece"}`,
+    description:   pro.bio ?? `${catDispName} ${locale === "en" ? "in" : "στο"} ${placeName(pro.city ?? "Ελλάδα", locale)}`,
     url:           pageUrl(locale, `/professional/${pro.slug}`),
     address: pro.city
       ? {
           "@type":           "PostalAddress",
-          addressLocality:   pro.city,
+          addressLocality:   placeName(pro.city, locale),
           addressCountry:    "GR",
         }
       : undefined,
@@ -742,7 +744,7 @@ export default async function ProfessionalProfilePage({
                 }}
               >
                 <MapPin size={13} />
-                {pro.city}
+                {placeName(pro.city, locale)}
               </p>
             )}
 

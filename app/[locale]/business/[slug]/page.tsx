@@ -8,6 +8,7 @@
 // Fetches: business_pages → professional → team_members → portfolio
 // =============================================================
 
+import { placeName } from "@/lib/places";
 import ObjectPicture from "@/components/three/ObjectPicture";
 import BeforeAfterSlider from "@/components/ui/BeforeAfterSlider";
 import CategoryLabel from "@/components/ui/CategoryLabel";
@@ -236,7 +237,7 @@ export default async function BusinessPage({ params }: { params: PageParams }) {
                 <>
                   <span style={{ color: "var(--color-border)" }}>·</span>
                   <span style={{ display: "flex", alignItems: "center", gap: "0.2rem", fontSize: "0.875rem", color: "var(--color-text-muted)" }}>
-                    <MapPin size={13} /> {pro.city}
+                    <MapPin size={13} /> {placeName(pro.city, locale)}
                   </span>
                 </>
               )}

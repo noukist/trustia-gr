@@ -23,7 +23,8 @@
 import React, { useState } from "react";
 import { useRouter, usePathname } from "@/i18n/navigation";
 import { useSearchParams }        from "next/navigation";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import { placeName } from "@/lib/places";
 import { SlidersHorizontal, X, RotateCcw, Search, MapPin } from "lucide-react";
 import { ANY_DISTANCE, DEFAULT_RADIUS_KM } from "@/lib/location";
 import LocationAutocomplete, { type LocationResult } from "@/components/ui/LocationAutocomplete";
@@ -38,6 +39,7 @@ interface FiltersBarProps {
 
 // ── Component ──────────────────────────────────────────────────
 export default function FiltersBar({ hasLocation, serviceQ = "" }: FiltersBarProps) {
+  const locale      = useLocale();
   const t           = useTranslations("services");
   const router      = useRouter();
   const pathname    = usePathname();
@@ -205,7 +207,7 @@ export default function FiltersBar({ hasLocation, serviceQ = "" }: FiltersBarPro
                 minWidth:     0,
               }}
             >
-              {currentLocation}
+              {placeName(currentLocation, locale)}
             </span>
             <button
               type="button"

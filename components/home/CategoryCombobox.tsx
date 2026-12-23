@@ -119,7 +119,7 @@ export default function CategoryCombobox({ value, onChange, locale }: {
           ))}
           {options.length === 0 && (
             <li role="option" aria-selected="false" aria-disabled="true" style={{ color: "var(--color-text-muted)", cursor: "default" }}>
-              {en ? "No service with this name" : "Δεν βρήκαμε υπηρεσία με αυτό το όνομα"}
+              {en ? "No service by that name" : "Δεν βρήκαμε υπηρεσία με αυτό το όνομα"}
             </li>
           )}
         </ul>

@@ -21,7 +21,7 @@ export default function PageError({ error, unstable_retry }: { error: Error & { 
         {say("Κάτι δεν πήγε καλά", "Something went wrong")}
       </h1>
       <p style={{ color: "var(--color-text-muted)", margin: "0 0 0.75rem", maxWidth: "400px", lineHeight: 1.6 }}>
-        {say("Το λάθος είναι δικό μας. Δοκίμασε ξανά, και αν επιμένει, γράψε μας.", "This is our mistake. Try again, and if it goes on, write to us.")}
+        {say("Το λάθος είναι δικό μας. Δοκίμασε ξανά, και αν επιμένει, γράψε μας.", "This one is on us. Try again, and if it keeps happening, write to us.")}
       </p>
       <div style={{ display: "flex", flexWrap: "wrap", gap: "0.625rem", justifyContent: "center" }}>
         <Button onClick={() => unstable_retry()}>{say("Δοκίμασε ξανά", "Try again")}</Button>

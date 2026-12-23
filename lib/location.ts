@@ -20,17 +20,6 @@ export function normalize(text: string): string {
 }
 
 /**
- * Text comparison, for when coordinates are missing on either side.
- * Only the first part of each value counts:
- * "Γλυφάδα, Αττική, Ελλάδα" is compared as "γλυφαδα".
- */
-export function isSamePlace(city: string | null, location: string): boolean {
-  const a = normalize((city ?? "").split(",")[0]);
-  const b = normalize(location.split(",")[0]);
-  return a !== "" && a === b;
-}
-
-/**
  * City names that belong to a region, for matching the free-text
  * `professionals.city` column. The region's own name is not enough:
  * professionals in "Αττική" write "Αθήνα" or "Γλυφάδα" as their city.

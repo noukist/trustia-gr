@@ -37,7 +37,7 @@ export function DemoBookingNote() {
     >
       <Info size={17} aria-hidden="true" style={{ flexShrink: 0, marginTop: "0.1rem", color: "var(--color-accent-text)" }} />
       <span>
-        <strong>{say("Είμαστε ακόμα σε demo, σύντομα κοντά σας!", "We are still a demo, coming soon!")}</strong>{" "}
+        <strong>{say("Είμαστε ακόμα σε demo, σύντομα κοντά σας!", "We are still a demo. The real thing is coming soon!")}</strong>{" "}
         {say("Μπορείς να δοκιμάσεις την κράτηση, αλλά δεν είναι πραγματικό ραντεβού.", "You can try the booking, but it is not a real appointment.")}
       </span>
     </p>
@@ -109,7 +109,7 @@ export function refusalText(err: unknown, say: Say): string | null {
     case "not_bookable":  return say("Αυτή τη στιγμή δεν δέχεται κρατήσεις από εδώ. Δοκίμασε με τηλέφωνο.", "Bookings are not open here right now. Try by phone.");
     case "past_time":     return say("Αυτή η ώρα πέρασε. Διάλεξε άλλη.", "This time has passed. Please choose another one.");
     case "too_far":       return say("Διάλεξε ημερομηνία μέσα στον επόμενο χρόνο.", "Choose a date within the next year.");
-    case "outside_hours": return say("Δεν δουλεύει εκείνη την ώρα. Διάλεξε άλλη.", "Not open at that time. Please choose another one.");
+    case "outside_hours": return say("Δεν δουλεύει εκείνη την ώρα. Διάλεξε άλλη.", "Not available at that time. Please choose another one.");
     case "price_changed": return say("Οι υπηρεσίες ή οι τιμές άλλαξαν μόλις τώρα. Ανανέωσε τη σελίδα για να δεις τις σωστές.", "The services or prices have just changed. Reload the page to see the right ones.");
     case "too_long":      return say("Το κείμενο είναι πολύ μεγάλο. Γράψε το πιο σύντομα.", "The text is too long. Please shorten it.");
     default:              return null;
