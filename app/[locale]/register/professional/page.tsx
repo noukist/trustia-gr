@@ -42,7 +42,7 @@ import {
 
 import { createClient }            from "@/lib/supabase/client";
 import { PLAN_OPTIONS } from "@/lib/constants";
-import { clearDraft, loadDraft, saveDraft } from "@/lib/registration-draft";
+import { clearDraft, isMine, leaveForLogin, loadDraft, saveDraft, type RegistrationDraft } from "@/lib/registration-draft";
 import { LICENCE_ISSUER_MAX, LICENCE_NUMBER_MAX, licenceRule } from "@/lib/licences";
 import Button                      from "@/components/ui/Button";
 import Input                       from "@/components/ui/Input";
@@ -944,25 +944,38 @@ export default function ProfessionalRegistrationPage() {
   const [restored, setRestored] = useState(false);
   /** Something was answered on this visit, so there is something to keep */
   const touched = useRef(false);
+  /** When the last answer was given, and by which account */
+  const answeredAt = useRef(0);
+  const owner      = useRef<string | null>(null);
+  /** Answers on this device that may belong to somebody else: we ask first */
+  const [found, setFound] = useState<RegistrationDraft<WizardData> | null>(null);
+
+  function restore(draft: RegistrationDraft<WizardData>) {
+    // A category or plan in the address was chosen just now, so it wins
+    // over the kept one, and the person sees the steps from the start
+    const known    = (id?: string) => id === "other" || categories.some((c) => c.id === id);
+    const category = data.categoryId || (known(draft.data.categoryId) ? draft.data.categoryId! : "");
+    const plan     = searchParams.get("plan") ? data.billingPlan : draft.data.billingPlan ?? data.billingPlan;
+    const same     = category !== "" && category === draft.data.categoryId && plan === draft.data.billingPlan;
+    touched.current    = true;
+    answeredAt.current = draft.savedAt;
+    setData((prev) => ({ ...INITIAL_DATA, ...draft.data, email: draft.data.email || prev.email, categoryId: category, billingPlan: plan }));
+    setStep(same ? Math.min(Math.max(1, draft.step), TOTAL_STEPS) : 1);
+    setRefSlug((now) => now ?? draft.ref);
+    setFound(null);
+    setRestored(true);
+  }
 
   // ── Answers of an earlier visit, and the email of the account ──
   useEffect(() => {
     supabase.auth.getUser().then(({ data: { user } }) => {
       setSignedIn(user !== null);
       const draft = touched.current ? null : loadDraft<WizardData>();
-      if (draft) {
-        // A category or plan in the address was chosen just now, so it wins
-        // over the kept one, and the person sees the steps from the start
-        const known    = (id?: string) => id === "other" || categories.some((c) => c.id === id);
-        const category = data.categoryId || (known(draft.data.categoryId) ? draft.data.categoryId! : "");
-        const plan     = searchParams.get("plan") ? data.billingPlan : draft.data.billingPlan ?? data.billingPlan;
-        const same     = category !== "" && category === draft.data.categoryId && plan === draft.data.billingPlan;
-        touched.current = true;
-        setData({ ...INITIAL_DATA, ...draft.data, categoryId: category, billingPlan: plan });
-        setStep(same ? Math.min(Math.max(1, draft.step), TOTAL_STEPS) : 1);
-        setRefSlug((now) => now ?? draft.ref);
-        setRestored(true);
-      }
+      owner.current = user?.id ?? null;
+      const mine = draft && isMine(draft, owner.current);
+      if (mine === "yes") restore(draft!);
+      else if (mine === "ask") setFound(draft);
+      else if (mine === "no") clearDraft();
       if (user?.email) {
         setData((prev) =>
           prev.email ? prev : { ...prev, email: user.email! },
@@ -974,7 +987,7 @@ export default function ProfessionalRegistrationPage() {
 
   // ── Keep the answers on this device (lib/registration-draft.ts) ──
   useEffect(() => {
-    if (touched.current) saveDraft({ data, step, ref: refSlug });
+    if (touched.current) saveDraft({ data, step, ref: refSlug, owner: owner.current, savedAt: answeredAt.current });
   }, [data, step, refSlug]);
 
   /** The registration is done, or the person wants an empty form */
@@ -988,11 +1001,14 @@ export default function ProfessionalRegistrationPage() {
     setData((prev) => ({ ...INITIAL_DATA, email: signedIn ? prev.email : "" }));
     setStep(1);
     setRestored(false);
+    setFound(null);
   }
 
   // ── Partial data update helper ────────────────────────────
   function update(partial: Partial<WizardData>) {
-    touched.current = true;
+    touched.current    = true;
+    answeredAt.current = Date.now();
+    setFound(null);
     setData((prev) => ({ ...prev, ...partial }));
   }
 
@@ -1047,6 +1063,7 @@ export default function ProfessionalRegistrationPage() {
     if (!user) {
       // The answers wait on this device. Not through the router's language, as in the sign-in page
       const back = `${locale === "en" ? "/en" : ""}/register/professional`;
+      leaveForLogin();
       router.push(`/login?next=${encodeURIComponent(back)}`);
       return;
     }
@@ -1268,8 +1285,16 @@ export default function ProfessionalRegistrationPage() {
         </div>
 
         {/* ── Say early that an account is needed, and that nothing gets lost ── */}
-        {(restored || signedIn === false) && (
+        {(found || restored || signedIn === false) && (
           <div role="status" style={styles.notice}>
+            {/* No name here: it may be somebody else's */}
+            {found && (
+              <p style={{ margin: 0 }}>
+                {say("Σε αυτή τη συσκευή υπάρχει μια εγγραφή που δεν τελείωσε. Είναι δική σου;", "There is an unfinished registration on this device. Is it yours?")}{" "}
+                <button type="button" onClick={() => restore(found)} style={styles.noticeButton}>{say("Ναι, συνέχισέ την", "Yes, continue it")}</button>{" "}
+                <button type="button" onClick={startOver} style={styles.noticeButton}>{say("Όχι, σβήσ’ την", "No, delete it")}</button>
+              </p>
+            )}
             {restored && (
               <p style={{ margin: 0 }}>
                 {say("Κρατήσαμε τις απαντήσεις σου.", "We kept your answers.")}{" "}

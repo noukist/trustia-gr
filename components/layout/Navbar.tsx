@@ -35,6 +35,7 @@ import NotificationBell  from "@/components/ui/NotificationBell";
 import { createClient } from "@/lib/supabase/client";
 import { signOut }      from "@/lib/auth/helpers";
 import { AVATAR_COLORS } from "@/lib/theme";
+import { loadDraft }    from "@/lib/registration-draft";
 
 // ---------------------------------------------------------------
 // Component
@@ -72,6 +73,9 @@ export default function Navbar() {
     document.body.style.overflow = drawerOpen ? "hidden" : "";
     return () => { document.body.style.overflow = ""; };
   }, [drawerOpen]);
+
+  // Answers of a registration older than a day are deleted, whatever page is opened
+  useEffect(() => { loadDraft(); }, []);
 
   // ── Auth state ─────────────────────────────────────────────
   useEffect(() => {

@@ -7,6 +7,7 @@ import { test, expect, root, must, cleanSlate, newestEmail, PASSWORD } from "./l
 test.beforeEach(cleanSlate);
 
 const NOTICE = /Στο τέλος θα χρειαστείς έναν δωρεάν λογαριασμό/;
+const ASK    = /υπάρχει μια εγγραφή που δεν τελείωσε/;
 const KEPT   = "Κρατήσαμε τις απαντήσεις σου.";
 
 /** Signed out: all five steps, up to the page that asks who you are */
@@ -63,6 +64,10 @@ test("Ζ21 the answers survive a new account, with the email opened in another t
   await tab.goto((await newestEmail(email, start)).link);
   await tab.getByRole("link", { name: "Είμαι επαγγελματίας" }).click();
   await tab.waitForURL(/register\/professional/);
+  // Another tab: it could be another person, so it asks and shows nothing yet
+  await expect(tab.getByText(ASK)).toBeVisible();
+  await expect(tab.getByText(KEPT)).toHaveCount(0);
+  await tab.getByRole("button", { name: "Ναι, συνέχισέ την" }).click();
   await finish(tab, email, "2100000021");
 });
 
@@ -94,4 +99,46 @@ test("Ζ23 answers older than a day are forgotten", async ({ page }) => {
   await expect(page.getByText(NOTICE)).toBeVisible();
   await expect(page.getByText(KEPT)).toHaveCount(0);
   expect(await page.evaluate(() => localStorage.getItem("trustia_registration"))).toBeNull();
+});
+
+const HOUR = 3_600_000;
+const kept = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem("trustia_registration") ?? "null"));
+const put  = (page: Page, hours: number, owner: string | null = null) => page.evaluate(([savedAt, owner]) => localStorage.setItem("trustia_registration",
+  JSON.stringify({ data: { firstName: "Σάκης", lastName: "Μπογιατζής", phone: "2100000024", categoryId: "painter" }, step: 4, ref: null, owner, savedAt })), [Date.now() - hours * 3_600_000, owner] as const);
+
+test("Ζ24 the day starts at the last answer, and any page deletes older ones", async ({ page }) => {
+  await page.goto("/contact");
+  await put(page, 23);
+  const before = (await kept(page)).savedAt;
+  await page.goto("/register/professional");
+  await page.getByRole("button", { name: "Ναι, συνέχισέ την" }).click();
+  await expect(page.getByLabel("Όνομα *")).toHaveValue("Σάκης");
+  await page.reload();
+  await expect(page.getByLabel("Όνομα *"), "the same tab is not asked again").toHaveValue("Σάκης");
+  expect((await kept(page)).savedAt, "looking is not answering").toBe(before);
+  await page.getByLabel("Όνομα *").fill("Σάκης Β.");
+  await expect.poll(async () => (await kept(page)).savedAt).toBeGreaterThan(before + 22 * HOUR);
+
+  await put(page, 30);
+  await page.goto("/contact");
+  await expect.poll(() => kept(page)).toBeNull();
+});
+
+test("Ζ25 on a shared computer nobody sees the answers of somebody else", async ({ as }) => {
+  // Signed in as another person: asked first, without a name, and "no" deletes them
+  const page = await as("newcomer");
+  await page.goto("/contact");
+  await put(page, 1);
+  await page.goto("/register/professional");
+  await expect(page.getByText(ASK)).toBeVisible();
+  await expect(page.locator("main, body").first()).not.toContainText("Σάκης");
+  await page.getByRole("button", { name: "Όχι, σβήσ’ την" }).click();
+  await expect(page.getByText(ASK)).toHaveCount(0);
+  expect(await kept(page)).toBeNull();
+
+  // The answers of another account are not even offered
+  await put(page, 1, "00000000-0000-4000-8000-000000000000");
+  await page.reload();
+  await expect.poll(() => kept(page)).toBeNull();
+  await expect(page.getByText(ASK)).toHaveCount(0);
 });
