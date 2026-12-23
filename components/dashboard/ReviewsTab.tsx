@@ -317,7 +317,7 @@ export default async function ReviewsTab({ professionalId }: { professionalId: s
 
                 {/* Date */}
                 <span style={{ fontSize: "0.775rem", color: "var(--color-text-muted)" }}>
-                  {new Date(review.created_at).toLocaleDateString(dateLocale)}
+                  {new Date(review.created_at).toLocaleDateString(dateLocale, { timeZone: "Europe/Athens" })}
                 </span>
               </div>
             </div>

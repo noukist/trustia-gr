@@ -315,7 +315,7 @@ export default function ReferralsTab({ proId, proSlug }: ReferralsTabProps) {
                       {refName}
                     </p>
                     <p style={{ margin: 0, fontSize: "0.75rem", color: "var(--color-text-muted)" }}>
-                      {new Date(ref.created_at).toLocaleDateString(say("el-GR", "en-GB"))}
+                      {new Date(ref.created_at).toLocaleDateString(say("el-GR", "en-GB"), { timeZone: "Europe/Athens" })}
                     </p>
                   </div>
 

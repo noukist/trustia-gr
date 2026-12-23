@@ -228,10 +228,13 @@ export function notificationEmail(row: Notification, en: boolean, { site, demo: 
   const url      = `${base}${path}`;
   const settings = `${base}${row.details?.toProfessional || path.startsWith("/dashboard") ? "/dashboard?tab=bookings" : "/my-bookings"}#booking-emails`;
 
-  const demo = !isDemo ? "" : start
-    ? say("Το Trustia είναι ακόμα σε demo. Οι κρατήσεις δεν είναι πραγματικές και δεν χρεώνεται τίποτα.", "Trustia is still a demo. Bookings are not real and nothing is charged.")
+  const review = row.kind === "new_review" || row.kind === "review_reply"; // no appointment to speak of
+  const demo = !isDemo ? ""
+    : start ? say("Το Trustia είναι ακόμα σε demo. Οι κρατήσεις δεν είναι πραγματικές και δεν χρεώνεται τίποτα.", "Trustia is still a demo. Bookings are not real and nothing is charged.")
+    : review ? say("Το Trustia είναι ακόμα σε demo.", "Trustia is still a demo.")
     : say("Το Trustia είναι ακόμα σε demo. Το ραντεβού δεν είναι πραγματικό.", "Trustia is still a demo. This is not a real appointment.");
-  const why  = start ? say("Το λαμβάνεις μία φορά, επειδή άνοιξες λογαριασμό στο Trustia.", "You get this once, because you opened an account at Trustia.") : say("Το λαμβάνεις επειδή έχεις ανοιχτά τα email για τις κρατήσεις σου.", "You get this because emails about your bookings are on.");
+  const why  = start ? say("Το λαμβάνεις μία φορά, επειδή άνοιξες λογαριασμό στο Trustia.", "You get this once, because you opened an account at Trustia.")
+    : say("Το λαμβάνεις επειδή έχεις ανοιχτά τα email για τις κρατήσεις και τις κριτικές σου.", "You get this because emails about your bookings and reviews are on.");
   const off  = start ? say("Ρυθμίσεις email", "Email settings") : say("Αλλαγή ρύθμισης", "Change this setting");
   const motto = say("Βρες τον σωστό ειδικό. Κρίνε τον εσύ.", "Find the right expert. You be the judge.");
 

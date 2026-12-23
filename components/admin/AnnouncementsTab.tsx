@@ -335,7 +335,7 @@ export default function AnnouncementsTab({ announcements: initial }: Announcemen
                   </p>
                 )}
                 <p style={{ margin: 0, fontSize: "0.75rem", color: "var(--color-text-muted)" }}>
-                  {new Date(a.created_at).toLocaleDateString("el-GR")}
+                  {new Date(a.created_at).toLocaleDateString("el-GR", { timeZone: "Europe/Athens" })}
                 </p>
               </div>
 

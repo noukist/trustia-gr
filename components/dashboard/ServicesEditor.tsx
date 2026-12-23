@@ -31,7 +31,7 @@
 
 import { useSay, type Say } from "@/lib/say";
 import ObjectPicture from "@/components/three/ObjectPicture";
-import React, { useState, useEffect, useMemo, useCallback } from "react";
+import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { Plus, Pencil, Trash2, Check, X, Loader2, AlertCircle } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { createClient }    from "@/lib/supabase/client";
@@ -110,6 +110,18 @@ export default function ServicesEditor({ professionalId }: ServicesEditorProps) 
   const [editPrice,    setEditPrice]    = useState("");
   const [editSaving,   setEditSaving]   = useState(false);
 
+  // The price field that is open now (only one form is open at a time)
+  const priceInput = useRef<HTMLInputElement>(null);
+
+  /** The price to save: empty means free (0), null means that it is not a price */
+  function readPrice(text: string): number | null {
+    // The browser hands over "" for letters too: without this they would be saved as free
+    if (priceInput.current?.validity.badInput) return null;
+    const price = text === "" ? 0 : Number(text);
+    return price >= 0 ? price : null;
+  }
+  const priceError = say("Γράψε την τιμή με αριθμό, π.χ. 20. Αν είναι δωρεάν, άφησέ την κενή.", "Write the price as a number, e.g. 20. If it is free, leave it empty.");
+
   // Delete-confirmation state
   const [deleteId, setDeleteId] = useState<string | null>(null);
 
@@ -131,6 +143,8 @@ export default function ServicesEditor({ professionalId }: ServicesEditorProps) 
   // ── Add ────────────────────────────────────────────────────
   async function handleAdd() {
     if (!addName.trim()) return;
+    const price = readPrice(addPrice);
+    if (price === null) { setGlobalError(priceError); return; }
     setAddSaving(true);
     setGlobalError("");
 
@@ -145,7 +159,7 @@ export default function ServicesEditor({ professionalId }: ServicesEditorProps) 
         name_el:          addName.trim(),
         name_en:          addNameEn.trim() || null,
         duration_minutes: addDur,
-        price:            addPrice !== "" ? parseFloat(addPrice) : null,
+        price,
         sort_order:       maxOrder,
         active:           true,
       });
@@ -179,6 +193,8 @@ export default function ServicesEditor({ professionalId }: ServicesEditorProps) 
 
   async function handleSaveEdit() {
     if (!editName.trim() || !editId) return;
+    const price = readPrice(editPrice);
+    if (price === null) { setGlobalError(priceError); return; }
     setEditSaving(true);
     setGlobalError("");
 
@@ -188,7 +204,7 @@ export default function ServicesEditor({ professionalId }: ServicesEditorProps) 
         name_el:          editName.trim(),
         name_en:          editNameEn.trim() || null,
         duration_minutes: editDur,
-        price:            editPrice !== "" ? parseFloat(editPrice) : null,
+        price,
       })
       .eq("id", editId);
 
@@ -252,7 +268,9 @@ export default function ServicesEditor({ professionalId }: ServicesEditorProps) 
 
   // ── Inline name fields (EL required + EN optional) ─────────
   // Used in both add form and edit form to avoid repetition.
-  function NameFields({
+  // Called as a function, not as <NameFields>: a component made in here is new on
+  // every key press, so the field would lose the cursor after one letter.
+  function nameFields({
     elValue, onElChange,
     enValue, onEnChange,
     autoFocusEl,
@@ -432,10 +450,10 @@ export default function ServicesEditor({ professionalId }: ServicesEditorProps) 
               >
                 {/* Name fields (EL + EN) on top, then Duration + Price side by side */}
                 <div style={{ display: "flex", flexDirection: "column", gap: "0.625rem" }}>
-                  <NameFields
-                    elValue={editName}    onElChange={setEditName}
-                    enValue={editNameEn}  onEnChange={setEditNameEn}
-                  />
+                  {nameFields({
+                    elValue: editName,   onElChange: setEditName,
+                    enValue: editNameEn, onEnChange: setEditNameEn,
+                  })}
                   <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.625rem" }}>
                     {/* Duration */}
                     <div style={{ display: "flex", flexDirection: "column", gap: "0.25rem" }}>
@@ -454,7 +472,7 @@ export default function ServicesEditor({ professionalId }: ServicesEditorProps) 
                     <div style={{ display: "flex", flexDirection: "column", gap: "0.25rem" }}>
                       <label style={labelStyle}>{t("services.priceLabel")}</label>
                       <input
-                        type="number" min="0" step="0.50"
+                        ref={priceInput} type="number" min="0" step="0.50"
                         value={editPrice}
                         onChange={(e) => setEditPrice(e.target.value)}
                         placeholder={t("services.pricePlaceholder")}
@@ -631,11 +649,11 @@ export default function ServicesEditor({ professionalId }: ServicesEditorProps) 
         >
           {/* Name fields + Duration + Price */}
           <div style={{ display: "flex", flexDirection: "column", gap: "0.625rem" }}>
-            <NameFields
-              elValue={addName}    onElChange={setAddName}
-              enValue={addNameEn}  onEnChange={setAddNameEn}
-              autoFocusEl
-            />
+            {nameFields({
+              elValue: addName,   onElChange: setAddName,
+              enValue: addNameEn, onEnChange: setAddNameEn,
+              autoFocusEl: true,
+            })}
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.625rem" }}>
               {/* Duration */}
               <div style={{ display: "flex", flexDirection: "column", gap: "0.25rem" }}>
@@ -654,7 +672,7 @@ export default function ServicesEditor({ professionalId }: ServicesEditorProps) 
               <div style={{ display: "flex", flexDirection: "column", gap: "0.25rem" }}>
                 <label style={labelStyle}>{t("services.priceLabel")}</label>
                 <input
-                  type="number" min="0" step="0.50"
+                  ref={priceInput} type="number" min="0" step="0.50"
                   value={addPrice}
                   onChange={(e) => setAddPrice(e.target.value)}
                   placeholder={t("services.pricePlaceholder")}
@@ -703,7 +721,7 @@ export default function ServicesEditor({ professionalId }: ServicesEditorProps) 
   );
 }
 
-// ── Shared label style (used in NameFields + inline forms) ────
+// ── Shared label style (used in nameFields + inline forms) ────
 const labelStyle: React.CSSProperties = {
   fontSize:      "0.72rem",
   fontWeight:    700,

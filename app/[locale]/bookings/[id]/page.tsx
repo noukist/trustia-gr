@@ -22,6 +22,7 @@ import CategoryLabel from "@/components/ui/CategoryLabel";
 import { IconText, ModeLabel } from "@/components/ui/ServiceIcons";
 import ShareBox from "@/components/qr/ShareBox";
 import BookingActions from "@/components/booking/BookingActions";
+import { PushInvite } from "@/components/push/PushSwitch";
 import RefreshWhileWaiting from "@/components/booking/RefreshWhileWaiting";
 import ReviewButton from "@/components/booking/ReviewButton";
 import SimilarProfessionals from "@/components/booking/SimilarProfessionals";
@@ -234,6 +235,11 @@ export default async function BookingPage({ params }: { params: PageParams }) {
           playable={SITE_IS_DEMO && !!pro && (!pro.user_id || isDemoProfessional(b.professional_id))}
         />
       </section>
+
+      {/* ── While there is still news to come ── */}
+      {(b.status === "pending" || (b.status === "confirmed" && !started)) && (
+        <PushInvite reason={!isCustomer ? "requests" : b.status === "pending" ? "answer" : "news"} />
+      )}
 
       {/* ── The code of this one job: the customer opens this same page, says
              that it was done and writes a verified review ── */}

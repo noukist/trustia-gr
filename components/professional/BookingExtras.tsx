@@ -16,6 +16,7 @@ import { useEffect, useState } from "react";
 import { Info } from "lucide-react";
 import { useLocale } from "next-intl";
 import Button from "@/components/ui/Button";
+import { PushInvite } from "@/components/push/PushSwitch";
 import { momentLabel } from "@/lib/bookings";
 import { createClient } from "@/lib/supabase/client";
 import { SITE_IS_DEMO } from "@/lib/demo";
@@ -131,6 +132,7 @@ export function BookingSent({ booking }: { booking: SentBooking }) {
       <div style={{ marginBottom: "0.625rem" }}>
         <Button href={`/bookings/${booking.id}`} fullWidth>{say("Παρακολούθησε το αίτημα", "Follow the request")}</Button>
       </div>
+      <div style={{ marginBottom: "0.625rem" }}><PushInvite reason="answer" /></div>
     </>
   );
 }

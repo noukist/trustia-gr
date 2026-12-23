@@ -33,6 +33,7 @@ import React, { useState, useRef, useCallback } from "react";
 import { Check, AlertCircle, Camera, Loader2, Info, TreePalm } from "lucide-react";
 import { useTranslations }      from "next-intl";
 import { useSay }               from "@/lib/say";
+import { Link }                 from "@/i18n/navigation";
 import { shrinkPhoto } from "@/lib/shrink-photo";
 import { createClient }         from "@/lib/supabase/client";
 import Input                    from "@/components/ui/Input";
@@ -691,6 +692,8 @@ export default function ProfileEditor({
                 placeholder={t("cityPlaceholder")}
                 defaultValue={form.city}
                 onSelect={handleLocationSelect}
+                // Without a pick from the list the typed place counts, as in the registration
+                onTextChange={(text) => setForm((prev) => ({ ...prev, city: text, lat: null, lng: null }))}
                 error={errors.city}
               />
             </FieldGroup>
@@ -1056,9 +1059,10 @@ export default function ProfileEditor({
                 <Info size={15} style={{ color: "var(--color-accent-text)", flexShrink: 0, marginTop: "1px" }} />
                 <p style={{ fontSize: "0.8125rem", color: "var(--color-warning-text)", margin: 0, lineHeight: 1.5 }}>
                   {t("changeCategoryNotePre")}{" "}
-                  <a href="mailto:support@trustia.gr" style={{ color: "var(--color-warning-text)", fontWeight: 700 }}>
-                    support@trustia.gr
-                  </a>{" "}
+                  {/* A new tab, so that unsaved changes of the profile stay */}
+                  <Link href="/contact" target="_blank" style={{ color: "var(--color-warning-text)", fontWeight: 700 }}>
+                    {say("Επικοινωνία", "Contact")}
+                  </Link>{" "}
                   {t("changeCategoryNotePost")}
                 </p>
               </div>
