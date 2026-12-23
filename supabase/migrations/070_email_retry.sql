@@ -14,7 +14,7 @@
 --   • notifications use at most 70 emails a day. The other 30 are for
 --     new accounts, forgotten passwords and answers from the inbox: a
 --     busy day of bookings must not lock out a new customer.
---   • a welcome waits behind news about a booking.
+--   • a welcome and the yearly service reminder wait behind news about a booking.
 -- The day is counted in UTC, as Resend counts it.
 --
 -- ORDER: this file, then the function send-notification-emails.
@@ -64,7 +64,7 @@ BEGIN
       AND w.email_attempts < 5
       AND (w.email_tried_at IS NULL OR w.email_tried_at < now() -
            (ARRAY['0', '5 minutes', '15 minutes', '1 hour', '4 hours'])[w.email_attempts + 1]::interval)
-    ORDER BY coalesce(w.kind LIKE 'welcome%', false), w.created_at, w.id
+    ORDER BY coalesce(w.kind LIKE 'welcome%' OR w.kind = 'service_reminder', false), w.created_at, w.id
     LIMIT 1)
   RETURNING n.id, n.user_id, n.title, n.body, n.link, n.kind, n.booking_id, n.email_attempts;
 END;

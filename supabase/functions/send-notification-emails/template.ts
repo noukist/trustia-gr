@@ -4,8 +4,9 @@
 // How every email of Trustia looks. One frame for all: picture with
 // the logo, headline, a box with the facts, one button, small print.
 //
-// A NEW KIND OF EMAIL needs an entry in KINDS and a picture in
-// public/email/ (1200 x 440, JPEG). The frame stays as it is.
+// A NEW KIND OF EMAIL needs an entry in KINDS, or in PLAIN if the words
+// of the notification are enough, and a picture in public/email/
+// (1200 x 440, JPEG). The frame stays as it is.
 //
 // WHY IT IS WRITTEN LIKE 1999
 //   Email programs drop most of CSS: no variables, no flex, no SVG or
@@ -191,6 +192,28 @@ const KINDS: Record<string, Kind> = {
   },
 };
 
+/**
+ * Kinds whose words come from the notification itself, because it says more than
+ * the facts of the booking do: which other time was proposed, why a review went
+ * down. The database writes them in the reader's language. Here only the look.
+ */
+const PLAIN: Record<string, { picture: string; button: (say: Say) => string; /** Not about an appointment */ other?: boolean }> = {
+  // Another time (migration 041)
+  time_asked:       { picture: "request",   button: (say) => say("Απάντησε στο αίτημα", "Answer the request") },
+  time_proposed:    { picture: "request",   button: (say) => say("Απάντησε στην πρόταση", "Answer the proposal") },
+  time_reminder:    { picture: "request",   button: (say) => say("Απάντησε τώρα", "Answer now") },
+  time_accepted:    { picture: "confirmed", button: (say) => say("Δες το ραντεβού", "See the appointment") },
+  time_refused:     { picture: "general",   button: (say) => say("Δες το ραντεβού", "See the appointment") },
+  time_unanswered:  { picture: "general",   button: (say) => say("Δες το ραντεβού", "See the appointment") },
+  time_closed:      { picture: "cancelled", button: (say) => say("Δες το αίτημα", "See the request") },
+  service_reminder: { picture: "general",   button: (say) => say("Κλείσε ραντεβού", "Book an appointment"), other: true },
+  // Reviews; review_down and review_back come with migration 105
+  new_review:       { picture: "review",    button: (say) => say("Δες την κριτική", "See the review"), other: true },
+  review_reply:     { picture: "review",    button: (say) => say("Δες την απάντηση", "See the reply"), other: true },
+  review_down:      { picture: "general",   button: (say) => say("Δες το προφίλ", "See the profile"), other: true },
+  review_back:      { picture: "review",    button: (say) => say("Δες την κριτική", "See the review"), other: true },
+};
+
 /** Text from people (names, notes) must never become HTML */
 function escapeHtml(text: string): string {
   return text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -225,12 +248,13 @@ export function notificationEmail(row: Notification, en: boolean, { site, demo: 
   // Without facts to show, the texts of the notification itself are used
   const known = row.kind && Object.hasOwn(KINDS, row.kind) ? KINDS[row.kind] : null;
   const kind  = all.length || known?.start ? known : null;
+  const plain = !kind && row.kind && Object.hasOwn(PLAIN, row.kind) ? PLAIN[row.kind] : null;
   const start = kind?.start;
   const title = kind?.title(say, row.details?.person ?? "") ?? row.title;
   // A name that the headline already says is not repeated in the box
   const box   = all.filter((f) => !title.includes(f.value));
   const next  = kind?.next?.(say) ?? "";
-  const open  = kind?.button(say) ?? say("Δες το στο Trustia", "See it on Trustia");
+  const open  = (kind ?? plain)?.button(say) ?? say("Δες το στο Trustia", "See it on Trustia");
 
   // Only links inside the site
   const path     = row.link?.startsWith("/") && !row.link.startsWith("//") ? row.link : "/my-bookings";
@@ -238,10 +262,9 @@ export function notificationEmail(row: Notification, en: boolean, { site, demo: 
   const url      = `${base}${path}`;
   const settings = `${base}${row.details?.toProfessional || path.startsWith("/dashboard") ? "/dashboard?tab=bookings" : "/my-bookings"}#booking-emails`;
 
-  const review = row.kind === "new_review" || row.kind === "review_reply"; // no appointment to speak of
   const demo = !isDemo ? ""
     : start ? say("Το Trustia είναι ακόμα σε demo. Οι κρατήσεις δεν είναι πραγματικές και δεν χρεώνεται τίποτα.", "Trustia is still a demo. Bookings are not real and nothing is charged.")
-    : review || kind?.asked ? say("Το Trustia είναι ακόμα σε demo.", "Trustia is still a demo.")
+    : plain?.other || kind?.asked ? say("Το Trustia είναι ακόμα σε demo.", "Trustia is still a demo.")
     : say("Το Trustia είναι ακόμα σε demo. Το ραντεβού δεν είναι πραγματικό.", "Trustia is still a demo. This is not a real appointment.");
   const why  = kind?.asked ? say("Το λαμβάνεις επειδή ζήτησες να σε ειδοποιήσουμε. Δεν θα σου ξαναγράψουμε για αυτή την αναζήτηση.", "You get this because you asked us to let you know. We will not write again about this search.")
     : start ? say("Το λαμβάνεις μία φορά, επειδή άνοιξες λογαριασμό στο Trustia.", "You get this once, because you opened an account at Trustia.")
@@ -282,7 +305,7 @@ export function notificationEmail(row: Notification, en: boolean, { site, demo: 
 <div style="display:none;max-height:0;overflow:hidden">${escapeHtml(start ? next : kind ? box.map((f) => f.value).join(", ") || next : row.body)}${"&#847;&zwnj;&nbsp;".repeat(60)}</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="page" bgcolor="#F1F5F5" style="background:#F1F5F5"><tr><td align="center" style="padding:24px 12px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="card" bgcolor="#FFFFFF" style="max-width:560px;background:#FFFFFF;border-radius:16px;overflow:hidden;font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
-<tr><td><a href="${escapeHtml(base || site)}" style="text-decoration:none"><img src="${site}/email/${kind?.picture ?? "general"}.jpg" width="560" alt="trustia.gr" style="display:block;width:100%;height:auto;border:0;border-radius:16px 16px 0 0;background:#EBF7F7;font-size:24px;line-height:72px;font-weight:bold;text-align:center;color:#0C5252"></a></td></tr>
+<tr><td><a href="${escapeHtml(base || site)}" style="text-decoration:none"><img src="${site}/email/${(kind ?? plain)?.picture ?? "general"}.jpg" width="560" alt="trustia.gr" style="display:block;width:100%;height:auto;border:0;border-radius:16px 16px 0 0;background:#EBF7F7;font-size:24px;line-height:72px;font-weight:bold;text-align:center;color:#0C5252"></a></td></tr>
 <tr><td style="padding:26px 22px 6px">
 <h1 class="ink" style="margin:0 0 20px;font-size:23px;line-height:30px;font-weight:bold;letter-spacing:-0.3px;color:#0C5252;word-break:break-word">${escapeHtml(title)}</h1>
 <div class="ink" style="color:#1F2937">${start ? "" : details}${next ? p(next, "font-size:16px;line-height:25px") : ""}</div>
