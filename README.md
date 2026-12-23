@@ -46,7 +46,7 @@ flowchart TB
     person --> files
     next --> db
     clock --> db
-    clock -->|"through the site"| next
+    clock -->|"asks it to send what waits"| next
     next -->|"after an action"| sender
     sender --> db
     sender --> out
