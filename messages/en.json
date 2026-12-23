@@ -890,7 +890,7 @@
     "passwordTooShort": "At least 8 characters.",
     "statBookings": "Bookings",
     "statMemberSince": "Member since",
-    "viewBookings": "View your bookings →"
+    "viewBookings": "View your bookings"
   },
 
   "admin": {

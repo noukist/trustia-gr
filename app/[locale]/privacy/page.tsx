@@ -61,6 +61,11 @@ export default async function PrivacyPage({
         </div>
       </div>
 
+      {locale === "en" && (
+        <p lang="en" style={{ fontSize: "0.9375rem", color: "var(--color-text-muted)", margin: "0 0 1.5rem" }}>
+          This text is available only in Greek for now. Questions? <Link href="/contact" style={{ color: "var(--color-primary)" }}>Contact us</Link>.
+        </p>
+      )}
       <section style={{ lineHeight: 1.8, color: "var(--color-text)", fontSize: "0.9375rem" }}>
         <h2 style={{ fontWeight: 700, fontSize: "1.125rem", margin: "0 0 0.75rem" }}>1. Υπεύθυνος Επεξεργασίας</h2>
         <p style={{ marginBottom: "1.5rem" }}>

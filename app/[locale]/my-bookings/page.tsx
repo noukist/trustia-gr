@@ -107,6 +107,7 @@ const STATUS_STYLE: Record<string, { bg: string; color: string }> = {
 // =============================================================
 export default async function MyBookingsPage({ params }: { params: PageParams }) {
   const { locale } = await params;
+  const say = (greek: string, english: string) => (locale === "en" ? english : greek);
   setRequestLocale(locale);
 
   const t          = await getTranslations({ locale, namespace: "myBookings" });
@@ -416,7 +417,7 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
                           margin:   i === 0 ? 0 : "0.2rem 0 0",
                         }}
                       >
-                        • {svc.name} — {svc.duration} λεπτά
+                        • {svc.name} — {svc.duration} {say("λεπτά", "minutes")}
                         {svc.price > 0 && ` · €${Number(svc.price).toFixed(2)}`}
                       </p>
                     ))}
@@ -429,7 +430,7 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
                           margin:     "0.4rem 0 0",
                         }}
                       >
-                        Σύνολο: €{Number(booking.total_price).toFixed(2)}
+                        {say("Σύνολο", "Total")}: €{Number(booking.total_price).toFixed(2)}
                       </p>
                     )}
                   </div>

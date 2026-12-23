@@ -29,6 +29,7 @@
 
 "use client";
 
+import { useSay, type Say } from "@/lib/say";
 import ObjectPicture from "@/components/three/ObjectPicture";
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { Plus, Pencil, Trash2, Check, X, Loader2, AlertCircle } from "lucide-react";
@@ -66,12 +67,12 @@ const inputStyle: React.CSSProperties = {
 };
 
 // ── Format a duration in minutes to a locale-friendly label ───
-function formatDuration(minutes: number): string {
-  if (minutes < 60) return `${minutes} λ.`;
+function formatDuration(minutes: number, say: Say): string {
+  if (minutes < 60) return say(`${minutes} λ.`, `${minutes} min`);
   const h = Math.floor(minutes / 60);
   const m = minutes % 60;
-  if (m === 0) return h === 1 ? "1 ώρα" : `${h} ώρες`;
-  return `${h}:${String(m).padStart(2, "0")} ώρα`;
+  if (m === 0) return h === 1 ? say("1 ώρα", "1 hour") : say(`${h} ώρες`, `${h} hours`);
+  return say(`${h}:${String(m).padStart(2, "0")} ώρα`, `${h} h ${m} min`);
 }
 
 // ── Format a price: null or 0 shows freeLabel ────────────────
@@ -84,6 +85,7 @@ function formatPrice(price: number | null, freeLabel: string): string {
 // MAIN COMPONENT
 // =============================================================
 export default function ServicesEditor({ professionalId }: ServicesEditorProps) {
+  const say = useSay();
   const t        = useTranslations("dashboard");
   const supabase = useMemo(() => createClient(), []);
 
@@ -390,10 +392,8 @@ export default function ServicesEditor({ professionalId }: ServicesEditorProps) 
 
           {/* Table header */}
           {services.length > 0 && (
-            <div
+            <div className="service-row service-head"
               style={{
-                display:             "grid",
-                gridTemplateColumns: "1fr 100px 80px 80px",
                 gap:                 "0.5rem",
                 padding:             "0.375rem 0.5rem 0.5rem",
                 fontSize:            "0.72rem",
@@ -446,7 +446,7 @@ export default function ServicesEditor({ professionalId }: ServicesEditorProps) 
                         style={inputStyle}
                       >
                         {DURATION_OPTIONS.map((d) => (
-                          <option key={d} value={d}>{formatDuration(d)}</option>
+                          <option key={d} value={d}>{formatDuration(d, say)}</option>
                         ))}
                       </select>
                     </div>
@@ -528,11 +528,9 @@ export default function ServicesEditor({ professionalId }: ServicesEditorProps) 
             ) : (
 
               /* ── Normal display row ── */
-              <div
+              <div className="service-row"
                 key={svc.id}
                 style={{
-                  display:             "grid",
-                  gridTemplateColumns: "1fr 100px 80px 80px",
                   gap:                 "0.5rem",
                   padding:             "0.75rem 0.5rem",
                   borderBottom:        "1px solid var(--color-border)",
@@ -575,7 +573,7 @@ export default function ServicesEditor({ professionalId }: ServicesEditorProps) 
 
                 {/* Duration */}
                 <span style={{ fontSize: "0.8125rem", color: "var(--color-text-muted)", textAlign: "center" }}>
-                  {formatDuration(svc.duration_minutes)}
+                  {formatDuration(svc.duration_minutes, say)}
                 </span>
 
                 {/* Price */}
@@ -648,7 +646,7 @@ export default function ServicesEditor({ professionalId }: ServicesEditorProps) 
                   style={inputStyle}
                 >
                   {DURATION_OPTIONS.map((d) => (
-                    <option key={d} value={d}>{formatDuration(d)}</option>
+                    <option key={d} value={d}>{formatDuration(d, say)}</option>
                   ))}
                 </select>
               </div>

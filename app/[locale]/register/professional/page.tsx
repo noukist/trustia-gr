@@ -24,11 +24,12 @@
 
 "use client";
 
+import { useSay } from "@/lib/say";
 import ObjectPicture from "@/components/three/ObjectPicture";
 import { CATEGORY_PICTURE } from "@/lib/categoryPictures";
 import ToolboxProgress from "@/components/professional/ToolboxProgress";
 import React, { useState, useEffect } from "react";
-import { useRouter }        from "@/i18n/navigation";
+import { Link, useRouter }  from "@/i18n/navigation";
 import { useLocale }        from "next-intl";
 import { useSearchParams }  from "next/navigation";
 import {
@@ -91,40 +92,42 @@ const INITIAL_DATA: WizardData = {
 const TOTAL_STEPS = 5;
 
 // ── Category tier metadata ─────────────────────────────────────
-const TIER_META: Record<Tier, { labelEl: string }> = {
-  light:       { labelEl: "Ελαφριές Υπηρεσίες" },
-  trades:      { labelEl: "Τεχνικά & Ομορφιά" },
-  specialists: { labelEl: "Ειδικοί" },
+const TIER_META: Record<Tier, { labelEl: string; labelEn: string }> = {
+  light:       { labelEl: "Ελαφριές Υπηρεσίες", labelEn: "Light services" },
+  trades:      { labelEl: "Τεχνικά & Ομορφιά", labelEn: "Trades and beauty" },
+  specialists: { labelEl: "Ειδικοί", labelEn: "Specialists" },
 };
 
 // ── Booking mode options ───────────────────────────────────────
 const BOOKING_MODES: {
   /** `picture`: a 3D object from public/img/objects, the same as on the homepage */
-  id: BookingMode; picture: string; title: string; desc: string; note?: string;
+  id: BookingMode; picture: string; title: [string, string]; desc: [string, string]; note?: [string, string];
 }[] = [
   {
     id:    "contact",
     picture: "phone",
-    title: "Μόνο Τηλέφωνο",
-    desc:  "Οι πελάτες βλέπουν τα στοιχεία σας και σας καλούν.",
+    title: ["Μόνο Τηλέφωνο", "Phone only"],
+    desc:  ["Οι πελάτες βλέπουν τα στοιχεία σας και σας καλούν.", "Customers see your details and call you."],
   },
   {
     id:    "date",
     picture: "calendar",
-    title: "Κράτηση Ημερομηνίας",
-    desc:  "Οι πελάτες επιλέγουν ημερομηνία, εσείς επιβεβαιώνετε.",
+    title: ["Κράτηση Ημερομηνίας", "Date booking"],
+    desc:  ["Οι πελάτες επιλέγουν ημερομηνία, εσείς επιβεβαιώνετε.", "Customers pick a date and you confirm it."],
   },
   {
     id:    "full",
     picture: "clock",
-    title: "Πλήρες Ημερολόγιο",
-    desc:  "Κατάλογος υπηρεσιών, τιμές, ωράριο.",
-    note:  "Απαιτεί Επιχειρηματική Σελίδα",
+    title: ["Πλήρες Ημερολόγιο", "Full calendar"],
+    desc:  ["Κατάλογος υπηρεσιών, τιμές, ωράριο.", "Your services, prices and hours."],
+    note:  ["Απαιτεί Επιχειρηματική Σελίδα", "Needs a business page"],
   },
 ];
 
 // ── Step titles for the progress indicator ─────────────────────
-const STEP_LABELS = ["Κατηγορία", "Κράτηση", "Πλάνο", "Προφίλ", "Όροι"];
+const STEP_LABELS: [string, string][] = [
+  ["Κατηγορία", "Category"], ["Κράτηση", "Bookings"], ["Πλάνο", "Plan"], ["Προφίλ", "Profile"], ["Όροι", "Terms"],
+];
 
 // ── Format price helper ────────────────────────────────────────
 function fmt(n: number) {
@@ -141,6 +144,7 @@ function Step1({
   data: WizardData;
   onChange: (d: Partial<WizardData>) => void;
 }) {
+  const say = useSay();
   // Categories pre-split by tier so the render stays clean
   const byTier = (tier: Tier) => CATEGORIES.filter((c) => c.tier === tier);
   const [showOther, setShowOther] = useState(data.categoryId === "other");
@@ -157,15 +161,15 @@ function Step1({
 
   return (
     <div>
-      <h2 style={styles.stepTitle}>Τι δουλειά κάνεις;</h2>
+      <h2 style={styles.stepTitle}>{say("Τι δουλειά κάνεις;", "What do you do?")}</h2>
       <p style={styles.stepSubtitle}>
-        Επίλεξε την κύρια κατηγορία υπηρεσιών σου.
+        {say("Επίλεξε την κύρια κατηγορία υπηρεσιών σου.", "Choose your main service category.")}
       </p>
 
       {/* Three tier sections */}
       {(["light", "trades", "specialists"] as Tier[]).map((tier) => (
         <div key={tier} style={{ marginBottom: "1.5rem" }}>
-          <p style={styles.tierLabel}>{TIER_META[tier].labelEl}</p>
+          <p style={styles.tierLabel}>{say(TIER_META[tier].labelEl, TIER_META[tier].labelEn)}</p>
 
           {/* Responsive grid: 3 cols desktop, 2 cols mobile */}
           {/* pro-category-grid class provides the responsive 2→3 column breakpoint */}
@@ -199,7 +203,7 @@ function Step1({
                       textAlign:  "center",
                     }}
                   >
-                    {cat.nameEl}
+                    {say(cat.nameEl, cat.nameEn)}
                   </span>
                 </button>
               );
@@ -226,13 +230,13 @@ function Step1({
         }}
       >
         <ObjectPicture name="home" size={40} />
-        Δεν βρίσκω την κατηγορία μου
+        {say("Δεν βρίσκω την κατηγορία μου", "I can't find my category")}
       </button>
 
       {showOther && (
         <div style={{ marginTop: "0.875rem" }}>
           <textarea
-            placeholder="Περίγραψε σύντομα τι δουλειά κάνεις (π.χ. «Τεχνικός κλιματιστικών ειδικευμένος σε ηλιακά»)…"
+            placeholder={say("Περίγραψε σύντομα τι δουλειά κάνεις (π.χ. «Τεχνικός κλιματιστικών ειδικευμένος σε ηλιακά»)…", "Describe your work in a few words (e.g. “Air conditioning technician, specialised in solar”)…")}
             value={data.categoryOther}
             onChange={(e) =>
               onChange({ categoryOther: e.target.value })
@@ -247,7 +251,7 @@ function Step1({
               margin:   "0.375rem 0 0",
             }}
           >
-            Θα αξιολογήσουμε το αίτημά σου εντός 48 ωρών και θα σε ειδοποιήσουμε.
+            {say("Θα αξιολογήσουμε το αίτημά σου εντός 48 ωρών και θα σε ειδοποιήσουμε.", "We will look at your request within 48 hours and let you know.")}
           </p>
         </div>
       )}
@@ -265,11 +269,12 @@ function Step2({
   data: WizardData;
   onChange: (d: Partial<WizardData>) => void;
 }) {
+  const say = useSay();
   return (
     <div>
-      <h2 style={styles.stepTitle}>Πώς θέλεις να δέχεσαι κρατήσεις;</h2>
+      <h2 style={styles.stepTitle}>{say("Πώς θέλεις να δέχεσαι κρατήσεις;", "How do you want to take bookings?")}</h2>
       <p style={styles.stepSubtitle}>
-        Μπορείς να το αλλάξεις ανά πάσα στιγμή από τον πίνακα ελέγχου.
+        {say("Μπορείς να το αλλάξεις ανά πάσα στιγμή από τον πίνακα ελέγχου.", "You can change this at any time from your dashboard.")}
       </p>
 
       <div style={{ display: "flex", flexDirection: "column", gap: "0.875rem" }}>
@@ -323,7 +328,7 @@ function Step2({
                     color:      "var(--color-text)",
                   }}
                 >
-                  {mode.title}
+                  {say(...mode.title)}
                 </p>
                 <p
                   style={{
@@ -332,7 +337,7 @@ function Step2({
                     color:    "var(--color-text-muted)",
                   }}
                 >
-                  {mode.desc}
+                  {say(...mode.desc)}
                 </p>
                 {mode.note && (
                   <p
@@ -347,7 +352,7 @@ function Step2({
                       fontWeight:      500,
                     }}
                   >
-                    {mode.note}
+                    {say(...mode.note)}
                   </p>
                 )}
               </div>
@@ -371,15 +376,16 @@ function Step3({
   tier:     Tier;
   onChange: (d: Partial<WizardData>) => void;
 }) {
+  const say = useSay();
   return (
     <div>
-      <h2 style={styles.stepTitle}>Επίλεξε πλάνο συνδρομής</h2>
+      <h2 style={styles.stepTitle}>{say("Επίλεξε πλάνο συνδρομής", "Choose a subscription plan")}</h2>
 
       {/* Tier badge */}
       <p style={{ margin: "0 0 1rem", fontSize: "0.875rem", color: "var(--color-text-muted)" }}>
-        Κατηγορία σου:{" "}
+        {say("Κατηγορία σου:", "Your category:")}{" "}
         <strong style={{ color: "var(--color-primary)" }}>
-          {TIER_META[tier].labelEl}
+          {say(TIER_META[tier].labelEl, TIER_META[tier].labelEn)}
         </strong>
         {" · "}
         <span
@@ -392,7 +398,7 @@ function Step3({
             fontWeight:      600,
           }}
         >
-          Τιμή Γνωριμίας ★
+          {say("Τιμή Γνωριμίας ★", "Introductory price ★")}
         </span>
       </p>
 
@@ -412,10 +418,10 @@ function Step3({
         <Sparkles size={22} style={{ flexShrink: 0 }} />
         <div>
           <p style={{ margin: 0, fontWeight: 700, fontSize: "0.9375rem" }}>
-            3 μήνες ΔΩΡΕΑΝ — Ξεκινήστε χωρίς πληρωμή!
+            {say("3 μήνες ΔΩΡΕΑΝ — Ξεκινήστε χωρίς πληρωμή!", "3 months FREE. Start without paying!")}
           </p>
           <p style={{ margin: "0.2rem 0 0", fontSize: "0.8rem", opacity: 0.85 }}>
-            Επιλέξτε το πλάνο που θέλετε μετά τη δωρεάν περίοδο.
+            {say("Επιλέξτε το πλάνο που θέλετε μετά τη δωρεάν περίοδο.", "Choose the plan you want after the free period.")}
           </p>
         </div>
       </div>
@@ -472,7 +478,7 @@ function Step3({
                     whiteSpace:      "nowrap",
                   }}
                 >
-                  Δημοφιλέστερο
+                  {say("Δημοφιλέστερο", "Most popular")}
                 </span>
               )}
 
@@ -486,7 +492,7 @@ function Step3({
                   marginTop:  isAnnual ? "0.5rem" : 0,
                 }}
               >
-                {plan.labelEl}
+                {say(plan.labelEl, `${plan.months} months`)}
               </p>
 
               {/* Total price */}
@@ -496,7 +502,7 @@ function Step3({
 
               {/* Per-month equivalent */}
               <p style={{ margin: 0, fontSize: "0.8rem", color: "var(--color-text-muted)" }}>
-                {fmt(perMo)} / μήνα
+                {fmt(perMo)} {say("/ μήνα", "/ month")}
               </p>
 
               {/* Lock badge for annual */}
@@ -516,7 +522,7 @@ function Step3({
                   }}
                 >
                   <Lock size={10} />
-                  Κλείδωμα Τιμής Γνωριμίας
+                  {say("Κλείδωμα Τιμής Γνωριμίας", "Introductory price locked in")}
                 </span>
               )}
 
@@ -554,7 +560,7 @@ function Step3({
         }}
       >
         <Star size={12} style={{ verticalAlign: "middle", marginRight: "4px", color: "var(--color-accent)" }} />
-        Οι πρώτοι 50 επαγγελματίες κλειδώνουν αυτή την τιμή για πάντα
+        {say("Οι πρώτοι 50 επαγγελματίες κλειδώνουν αυτή την τιμή για πάντα", "The first 50 professionals keep this price for ever")}
       </p>
     </div>
   );
@@ -570,6 +576,7 @@ function Step4({
   data:     WizardData;
   onChange: (d: Partial<WizardData>) => void;
 }) {
+  const say = useSay();
   const BIO_MAX = 500;
 
   function handleLocationSelect(loc: LocationResult) {
@@ -578,23 +585,23 @@ function Step4({
 
   return (
     <div>
-      <h2 style={styles.stepTitle}>Στοιχεία προφίλ</h2>
+      <h2 style={styles.stepTitle}>{say("Στοιχεία προφίλ", "Profile details")}</h2>
       <p style={styles.stepSubtitle}>
-        Αυτά θα εμφανίζονται στο προφίλ σου για τους πελάτες.
+        {say("Αυτά θα εμφανίζονται στο προφίλ σου για τους πελάτες.", "Customers will see these on your profile.")}
       </p>
 
       {/* Name row */}
       <div style={styles.fieldRow}>
         <Input
-          label="Όνομα *"
-          placeholder="Νίκος"
+          label={say("Όνομα *", "First name *")}
+          placeholder={say("Νίκος", "Nikos")}
           value={data.firstName}
           onChange={(e) => onChange({ firstName: e.target.value })}
           autoComplete="given-name"
         />
         <Input
-          label="Επώνυμο *"
-          placeholder="Παπαδόπουλος"
+          label={say("Επώνυμο *", "Last name *")}
+          placeholder={say("Παπαδόπουλος", "Papadopoulos")}
           value={data.lastName}
           onChange={(e) => onChange({ lastName: e.target.value })}
           autoComplete="family-name"
@@ -604,7 +611,7 @@ function Step4({
       {/* Phone + Email */}
       <div style={{ ...styles.fieldRow, marginTop: "0.875rem" }}>
         <Input
-          label="Τηλέφωνο *"
+          label={say("Τηλέφωνο *", "Phone *")}
           placeholder="69XXXXXXXX"
           type="tel"
           value={data.phone}
@@ -624,10 +631,10 @@ function Step4({
 
       {/* City — LocationAutocomplete */}
       <div style={{ marginTop: "0.875rem" }}>
-        <label className="ui-field-label">Πόλη / Περιοχή *</label>
+        <label className="ui-field-label">{say("Πόλη / Περιοχή *", "City / Area *")}</label>
         <div style={{ marginTop: "0.375rem" }}>
           <LocationAutocomplete
-            placeholder="π.χ. Θεσσαλονίκη"
+            placeholder={say("π.χ. Θεσσαλονίκη", "e.g. Thessaloniki")}
             defaultValue={data.city}
             onSelect={handleLocationSelect}
           />
@@ -637,8 +644,8 @@ function Step4({
       {/* Price text (optional) */}
       <div style={{ marginTop: "0.875rem" }}>
         <Input
-          label="Τιμή (προαιρετικό)"
-          placeholder='Από €30/ώρα'
+          label={say("Τιμή (προαιρετικό)", "Price (optional)")}
+          placeholder={say("Από €30/ώρα", "From €30/hour")}
           value={data.priceText}
           onChange={(e) => onChange({ priceText: e.target.value })}
         />
@@ -647,10 +654,10 @@ function Step4({
       {/* Bio textarea */}
       <div style={{ marginTop: "0.875rem" }} className="ui-field">
         <label className="ui-field-label">
-          Βιογραφικό (προαιρετικό)
+          {say("Βιογραφικό (προαιρετικό)", "About you (optional)")}
         </label>
         <textarea
-          placeholder="Λίγα λόγια για σένα, την εμπειρία σου και τις υπηρεσίες που προσφέρεις…"
+          placeholder={say("Λίγα λόγια για σένα, την εμπειρία σου και τις υπηρεσίες που προσφέρεις…", "A few words about you, your experience and the services you offer…")}
           value={data.bio}
           maxLength={BIO_MAX}
           rows={4}
@@ -686,6 +693,7 @@ function Step5({
   onChange:    (d: Partial<WizardData>) => void;
   submitError: string | null;
 }) {
+  const say = useSay();
   // Find the selected category and plan for the summary
   const category = CATEGORIES.find((c) => c.id === data.categoryId);
   const plan     = PLAN_OPTIONS.find((p) => p.id === data.billingPlan);
@@ -694,7 +702,7 @@ function Step5({
 
   return (
     <div>
-      <h2 style={styles.stepTitle}>Επισκόπηση & Αποδοχή</h2>
+      <h2 style={styles.stepTitle}>{say("Επισκόπηση & Αποδοχή", "Review and accept")}</h2>
 
       {/* Summary card */}
       <div
@@ -706,21 +714,21 @@ function Step5({
           fontSize:     "0.875rem",
         }}
       >
-        <SummaryRow label="Κατηγορία">
-          {category ? <WithPicture name={CATEGORY_PICTURE[category.id]}>{category.nameEl}</WithPicture> : data.categoryOther}
+        <SummaryRow label={say("Κατηγορία", "Category")}>
+          {category ? <WithPicture name={CATEGORY_PICTURE[category.id]}>{say(category.nameEl, category.nameEn)}</WithPicture> : data.categoryOther}
         </SummaryRow>
-        <SummaryRow label="Κράτηση">
-          {modeMeta && <WithPicture name={modeMeta.picture}>{modeMeta.title}</WithPicture>}
+        <SummaryRow label={say("Κράτηση", "Bookings")}>
+          {modeMeta && <WithPicture name={modeMeta.picture}>{say(...modeMeta.title)}</WithPicture>}
         </SummaryRow>
-        <SummaryRow label="Πλάνο">
-          {plan?.labelEl} —{" "}
-          {plan ? fmt(plan.total[tier]) : "—"} (μετά τη δωρεάν περίοδο)
+        <SummaryRow label={say("Πλάνο", "Plan")}>
+          {plan && say(plan.labelEl, `${plan.months} months`)} —{" "}
+          {plan ? fmt(plan.total[tier]) : "—"} {say("(μετά τη δωρεάν περίοδο)", "(after the free period)")}
         </SummaryRow>
-        <SummaryRow label="Όνομα">
+        <SummaryRow label={say("Όνομα", "Name")}>
           {data.firstName} {data.lastName}
         </SummaryRow>
-        <SummaryRow label="Τηλέφωνο">{data.phone}</SummaryRow>
-        <SummaryRow label="Πόλη">{data.city}</SummaryRow>
+        <SummaryRow label={say("Τηλέφωνο", "Phone")}>{data.phone}</SummaryRow>
+        <SummaryRow label={say("Πόλη", "City")}>{data.city}</SummaryRow>
 
         {/* Trial reminder */}
         <div
@@ -734,7 +742,7 @@ function Step5({
             fontWeight:      500,
           }}
         >
-          Οι πρώτοι 3 μήνες είναι ΔΩΡΕΑΝ. Δεν απαιτείται πληρωμή σήμερα.
+          {say("Οι πρώτοι 3 μήνες είναι ΔΩΡΕΑΝ. Δεν απαιτείται πληρωμή σήμερα.", "The first 3 months are FREE. No payment is needed today.")}
         </div>
       </div>
 
@@ -747,12 +755,12 @@ function Step5({
           style={{ width: "16px", height: "16px", flexShrink: 0, marginTop: "2px" }}
         />
         <span>
-          Αποδέχομαι τους{" "}
-          <a href="/terms" target="_blank" style={styles.link}>Όρους Χρήσης</a>
-          {" "}και τη{" "}
-          <a href="/terms" target="_blank" style={styles.link}>
-            Συμφωνία Συνδρομής
-          </a>
+          {say("Αποδέχομαι τους", "I accept the")}{" "}
+          <Link href="/terms" target="_blank" style={styles.link}>{say("Όρους Χρήσης", "Terms of Use")}</Link>
+          {" "}{say("και τη", "and the")}{" "}
+          <Link href="/terms" target="_blank" style={styles.link}>
+            {say("Συμφωνία Συνδρομής", "Subscription Agreement")}
+          </Link>
           {" "}
           <span style={{ color: "var(--color-danger)" }}>*</span>
         </span>
@@ -767,8 +775,10 @@ function Step5({
           style={{ width: "16px", height: "16px", flexShrink: 0, marginTop: "2px" }}
         />
         <span style={{ color: "var(--color-text-muted)" }}>
-          Θέλω να λαμβάνω ενημερώσεις, προσφορές και διαφημίσεις από το Trustia.gr
-          και συνεργαζόμενες επιχειρήσεις.
+          {say(
+            "Θέλω να λαμβάνω ενημερώσεις, προσφορές και διαφημίσεις από το Trustia.gr και συνεργαζόμενες επιχειρήσεις.",
+            "I want to receive news, offers and advertising from Trustia.gr and its partners.",
+          )}
         </span>
       </label>
 
@@ -828,18 +838,21 @@ function WithPicture({ name, children }: { name?: string; children: React.ReactN
 
 // ── Thank-you screen for "other" category ─────────────────────
 function ThankYouOther() {
+  const say = useSay();
   const router = useRouter();
   return (
     <div style={{ ...styles.card, textAlign: "center", paddingBlock: "3rem" }}>
       <div style={{ display: "flex", justifyContent: "center", marginBottom: "1rem" }}><ObjectPicture name="phone" size={120} /></div>
       <h2 style={{ fontSize: "1.375rem", fontWeight: 700, marginBottom: "0.75rem" }}>
-        Λάβαμε το αίτημά σου!
+        {say("Λάβαμε το αίτημά σου!", "We have your request!")}
       </h2>
       <p style={{ color: "var(--color-text-muted)", maxWidth: "380px", margin: "0 auto 2rem" }}>
-        Θα αξιολογήσουμε την κατηγορία σου και θα επικοινωνήσουμε μαζί σου
-        εντός 48 ωρών.
+        {say(
+          "Θα αξιολογήσουμε την κατηγορία σου και θα επικοινωνήσουμε μαζί σου εντός 48 ωρών.",
+          "We will look at your category and contact you within 48 hours.",
+        )}
       </p>
-      <Button variant="primary" href="/">Επιστροφή στην Αρχική</Button>
+      <Button variant="primary" href="/">{say("Επιστροφή στην Αρχική", "Back to the homepage")}</Button>
     </div>
   );
 }
@@ -848,6 +861,7 @@ function ThankYouOther() {
 // MAIN COMPONENT
 // =============================================================
 export default function ProfessionalRegistrationPage() {
+  const say = useSay();
   const router       = useRouter();
   const locale       = useLocale();
   const supabase     = createClient();
@@ -977,7 +991,7 @@ export default function ProfessionalRegistrationPage() {
       if (proError) {
         // Handle duplicate registration (unique constraint on user_id)
         if (proError.code === "23505") {
-          throw new Error("Φαίνεται ότι έχεις ήδη λογαριασμό επαγγελματία.");
+          throw new Error(say("Φαίνεται ότι έχεις ήδη λογαριασμό επαγγελματία.", "It looks like you already have a professional account."));
         }
         throw proError;
       }
@@ -1059,7 +1073,7 @@ export default function ProfessionalRegistrationPage() {
       window.location.href = checkoutUrl;
     } catch (err: unknown) {
       const message =
-        err instanceof Error ? err.message : "Σφάλμα εγγραφής. Παρακαλώ δοκιμάστε ξανά.";
+        err instanceof Error ? err.message : say("Σφάλμα εγγραφής. Παρακαλώ δοκιμάστε ξανά.", "Registration failed. Please try again.");
       setSubmitError(message);
       setIsSubmitting(false);
     }
@@ -1109,10 +1123,10 @@ export default function ProfessionalRegistrationPage() {
               marginBottom:    "0.375rem",
             }}
           >
-            Εγγραφή Επαγγελματία
+            {say("Εγγραφή Επαγγελματία", "Professional registration")}
           </p>
           <p style={{ fontSize: "0.8125rem", color: "var(--color-text-muted)", margin: 0 }}>
-            Βήμα {step} από {TOTAL_STEPS} — {STEP_LABELS[step - 1]}
+            {say("Βήμα", "Step")} {step} {say("από", "of")} {TOTAL_STEPS} — {say(...STEP_LABELS[step - 1])}
           </p>
         </div>
 
@@ -1146,7 +1160,8 @@ export default function ProfessionalRegistrationPage() {
             padding:        "0 0.25rem",
           }}
         >
-          {STEP_LABELS.map((label, i) => {
+          {STEP_LABELS.map((names, i) => {
+            const label    = say(...names);
             const n         = i + 1;
             const isDone    = n < step;
             const isCurrent = n === step;
@@ -1226,7 +1241,7 @@ export default function ProfessionalRegistrationPage() {
                 icon={ChevronLeft}
                 onClick={goBack}
               >
-                Πίσω
+                {say("Πίσω", "Back")}
               </Button>
             )}
 
@@ -1239,7 +1254,7 @@ export default function ProfessionalRegistrationPage() {
                 disabled={!isStepValid(step)}
                 onClick={goNext}
               >
-                Επόμενο
+                {say("Επόμενο", "Next")}
               </Button>
             ) : (
               <Button
@@ -1249,7 +1264,7 @@ export default function ProfessionalRegistrationPage() {
                 disabled={!isStepValid(5) || isSubmitting}
                 onClick={handleSubmit}
               >
-                Ολοκλήρωση Εγγραφής
+                {say("Ολοκλήρωση Εγγραφής", "Complete registration")}
               </Button>
             )}
           </div>
@@ -1264,8 +1279,8 @@ export default function ProfessionalRegistrationPage() {
             color:      "var(--color-text-muted)",
           }}
         >
-          Εγγραφή ως πελάτης;{" "}
-          <a href="/register" style={styles.link}>Εδώ →</a>
+          {say("Εγγραφή ως πελάτης;", "Signing up as a customer?")}{" "}
+          <Link href="/register" style={styles.link}>{say("Εδώ →", "Here →")}</Link>
         </p>
       </div>
     </div>

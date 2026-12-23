@@ -18,6 +18,7 @@
 //   6. Final CTA     — repeat signup prompt
 // =============================================================
 
+import { useSay } from "@/lib/say";
 import ObjectPicture from "@/components/three/ObjectPicture";
 import React       from "react";
 import type { Metadata } from "next";
@@ -350,7 +351,8 @@ function ComparisonSection() {
         sub={t("compSub")}
       />
 
-      <div style={{ overflowX: "auto" }}>
+      {/* .compare-table (globals.css) makes all three columns fit on a phone */}
+      <div className="compare-table" style={{ overflowX: "auto" }}>
         <table
           style={{
             width:           "100%",
@@ -489,6 +491,7 @@ function ComparisonSection() {
 // 3. PRICING
 // =============================================================
 function PricingSection() {
+  const say = useSay();
   const t = useTranslations("professionals");
 
   // Tier label/examples built here so t() is available
@@ -634,7 +637,7 @@ function PricingSection() {
                             margin:     0,
                           }}
                         >
-                          {plan.labelEl}
+                          {say(plan.labelEl, `${plan.months} months`)}
                           {isAnnual && (
                             <span
                               style={{

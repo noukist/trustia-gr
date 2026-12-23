@@ -20,6 +20,7 @@
 //   subscriptions row (latest, for the professional)
 // =============================================================
 
+import { useSay } from "@/lib/say";
 import ObjectPicture from "@/components/three/ObjectPicture";
 import { CategoryLabel, IconText } from "@/components/ui/ServiceIcons";
 import React          from "react";
@@ -513,6 +514,7 @@ function SubscriptionTab({
   pro: DbProfessional;
   sub: DbSubscription | null;
 }) {
+  const say = useSay();
   const t = useTranslations("dashboard");
 
   // Build label maps from translations (inside component to access t)
@@ -700,7 +702,7 @@ function SubscriptionTab({
             </span>
           </div>
           <span style={{ fontSize: "0.8125rem", color: "var(--color-text-muted)" }}>
-            {t("subscription.endDate")} {new Date(sub.ends_at).toLocaleDateString("el-GR", { day: "numeric", month: "long", year: "numeric" })}
+            {t("subscription.endDate")} {new Date(sub.ends_at).toLocaleDateString(say("el-GR", "en-GB"), { day: "numeric", month: "long", year: "numeric" })}
           </span>
         </div>
 
@@ -711,7 +713,7 @@ function SubscriptionTab({
         />
 
         <p style={{ fontSize: "0.775rem", color: "var(--color-text-muted)", marginTop: "0.5rem" }}>
-          {t("subscription.startDate")} {new Date(sub.starts_at).toLocaleDateString("el-GR", { day: "numeric", month: "long", year: "numeric" })}
+          {t("subscription.startDate")} {new Date(sub.starts_at).toLocaleDateString(say("el-GR", "en-GB"), { day: "numeric", month: "long", year: "numeric" })}
         </p>
       </Card>
 
@@ -794,10 +796,10 @@ function SubscriptionTab({
                 </div>
                 <div>
                   <p style={{ fontWeight: 700, fontSize: "0.9rem", color: "var(--color-text)", margin: 0 }}>
-                    Κάρτα (Visa / Mastercard / Maestro)
+                    {say("Κάρτα (Visa / Mastercard / Maestro)", "Card (Visa / Mastercard / Maestro)")}
                   </p>
                   <p style={{ fontSize: "0.775rem", color: "var(--color-text-muted)", margin: 0 }}>
-                    Άμεση ενεργοποίηση · Ασφαλής πληρωμή μέσω Stripe
+                    {say("Άμεση ενεργοποίηση · Ασφαλής πληρωμή μέσω Stripe", "Activated at once · Secure payment through Stripe")}
                   </p>
                 </div>
               </div>
@@ -882,7 +884,7 @@ function SubscriptionTab({
               </div>
               <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
                 {[
-                  { label: t("subscription.bankName"),        value: "Εθνική Τράπεζα" },
+                  { label: t("subscription.bankName"),        value: say("Εθνική Τράπεζα", "National Bank of Greece") },
                   { label: "IBAN",                            value: "GR00 0000 0000 0000 0000 0000 000" },
                   { label: t("subscription.bankBeneficiary"), value: "Trustia.gr ΙΚΕ" },
                   { label: t("subscription.bankReference"),   value: sub.payment_reference || "—", highlight: true },
@@ -1037,6 +1039,7 @@ function SubscriptionTab({
 // PLACEHOLDER TAB
 // =============================================================
 function PlaceholderTab({ label }: { label: string }) {
+  const say = useSay();
   return (
     <Card>
       <div style={{ textAlign: "center", padding: "3rem 1rem" }}>
@@ -1045,7 +1048,7 @@ function PlaceholderTab({ label }: { label: string }) {
           {label}
         </h2>
         <p style={{ fontSize: "0.875rem", color: "var(--color-text-muted)" }}>
-          Αυτή η λειτουργία έρχεται σύντομα.
+          {say("Αυτή η λειτουργία έρχεται σύντομα.", "This feature is coming soon.")}
         </p>
       </div>
     </Card>
@@ -1063,6 +1066,7 @@ export default async function DashboardPage({
   searchParams: PageSearchParams;
 }) {
   const { locale } = await params;
+  const say = (greek: string, english: string) => (locale === "en" ? english : greek);
   setRequestLocale(locale);
 
   const p           = await searchParams;
@@ -1130,9 +1134,10 @@ export default async function DashboardPage({
     profile:      t("tabs.profile"),
     bookings:     t("tabs.bookings"),
     reviews:      t("tabs.reviews"),
-    availability: "Διαθεσιμότητα",
-    business:     "Σελίδα Επιχείρησης",
-    referrals:    "Παραπομπές",
+    availability: say("Διαθεσιμότητα", "Availability"),
+    areas:        say("Περιοχές", "Areas"),
+    business:     say("Σελίδα Επιχείρησης", "Business page"),
+    referrals:    say("Παραπομπές", "Referrals"),
     subscription: t("tabs.subscription"),
   };
 

@@ -85,7 +85,7 @@ export default function GraphicsPanel({ saved: initial, today, onSeason }: {
         <span>
           <span style={{ display: "block", fontSize: "0.875rem", fontWeight: 600 }}>3D στις κατηγορίες</span>
           <span style={{ display: "block", fontSize: "0.75rem", lineHeight: 1.45, color: "var(--color-text-muted)" }}>
-            Μεγάλο αντικείμενο στην κορυφή κάθε κατηγορίας. Αν το κλείσεις, μένουν τα emoji.
+            Μεγάλο αντικείμενο στην κορυφή κάθε κατηγορίας. Αν το κλείσεις, μένουν μικρά εικονίδια.
           </span>
         </span>
       </label>

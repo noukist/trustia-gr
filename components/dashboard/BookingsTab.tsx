@@ -97,7 +97,7 @@ async function updateBookingStatus(formData: FormData) {
 
           if (newStatus === "confirmed") {
             title = `Η κράτησή σου επιβεβαιώθηκε`;
-            body  = `Ο/Η ${proName} αποδέχτηκε το αίτημά σου${dateLabel ? ` για ${dateLabel}` : ""}. Τα λεπτομέρειες θα συζητηθούν απευθείας.`;
+            body  = `Ο/Η ${proName} αποδέχτηκε το αίτημά σου${dateLabel ? ` για ${dateLabel}` : ""}. Οι λεπτομέρειες θα συζητηθούν απευθείας.`;
           } else if (newStatus === "declined") {
             title = `Η κράτησή σου απορρίφθηκε`;
             body  = `Ο/Η ${proName} δεν μπορεί να εξυπηρετήσει το αίτημά σου${dateLabel ? ` για ${dateLabel}` : ""}. Δοκίμασε άλλον επαγγελματία.`;

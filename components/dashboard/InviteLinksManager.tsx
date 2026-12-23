@@ -24,6 +24,7 @@
 
 "use client";
 
+import { useSay } from "@/lib/say";
 import React, { useState, useEffect, useCallback } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { Plus, Copy, Trash2, Check, Loader2, Link2 } from "lucide-react";
@@ -61,6 +62,7 @@ export default function InviteLinksManager({
   /** Used to build the full URL shown to the professional */
   proSlug: string | null;
 }) {
+  const say = useSay();
   const [links,     setLinks]     = useState<InviteRow[]>([]);
   const [loading,   setLoading]   = useState(true);
   const [creating,  setCreating]  = useState(false);
@@ -86,7 +88,7 @@ export default function InviteLinksManager({
   // ── Generate a new invite link ───────────────────────────────
   async function handleGenerate() {
     if (links.length >= 30) {
-      setErrMsg("Έφτασες το όριο των 30 συνδέσμων πρόσκλησης.");
+      setErrMsg(say("Έφτασες το όριο των 30 συνδέσμων πρόσκλησης.", "You have reached the limit of 30 invitation links."));
       return;
     }
     setCreating(true);
@@ -120,7 +122,7 @@ export default function InviteLinksManager({
     }
 
     if (!inserted && !errMsg) {
-      setErrMsg("Δεν ήταν δυνατή η δημιουργία συνδέσμου. Δοκίμασε ξανά.");
+      setErrMsg(say("Δεν ήταν δυνατή η δημιουργία συνδέσμου. Δοκίμασε ξανά.", "The link could not be created. Please try again."));
     }
     setCreating(false);
   }
@@ -134,7 +136,7 @@ export default function InviteLinksManager({
       setTimeout(() => setCopiedId(null), 2000);
     } catch {
       // Fallback for browsers that block clipboard
-      window.prompt("Αντίγραψε τον σύνδεσμο:", url);
+      window.prompt(say("Αντίγραψε τον σύνδεσμο:", "Copy the link:"), url);
     }
   }
 
@@ -188,7 +190,7 @@ export default function InviteLinksManager({
             }}
           >
             <Link2 size={16} style={{ color: "var(--color-primary)" }} />
-            Σύνδεσμοι Πρόσκλησης
+            {say("Σύνδεσμοι Πρόσκλησης", "Invitation links")}
           </h3>
           <p
             style={{
@@ -197,7 +199,7 @@ export default function InviteLinksManager({
               color:    "var(--color-text-muted)",
             }}
           >
-            Στείλε σε παλιούς πελάτες για να αφήσουν κριτική (βαρύτητα ×1.0).
+            {say("Στείλε σε παλιούς πελάτες για να αφήσουν κριτική (βαρύτητα ×1.0).", "Send them to past customers so they can leave a review (weight ×1.0).")}
           </p>
         </div>
 
@@ -229,7 +231,7 @@ export default function InviteLinksManager({
             ? <Loader2 size={14} style={{ animation: "spin 1s linear infinite" }} />
             : <Plus size={14} />
           }
-          Νέος Σύνδεσμος
+          {say("Νέος Σύνδεσμος", "New link")}
         </button>
       </div>
 
@@ -256,7 +258,7 @@ export default function InviteLinksManager({
           </div>
         ) : links.length === 0 ? (
           <p style={{ fontSize: "0.8375rem", color: "var(--color-text-muted)", margin: 0, textAlign: "center", padding: "1rem 0" }}>
-            Δεν υπάρχουν σύνδεσμοι ακόμα. Δημιούργησε τον πρώτο!
+            {say("Δεν υπάρχουν σύνδεσμοι ακόμα. Δημιούργησε τον πρώτο!", "No links yet. Create your first one!")}
           </p>
         ) : (
           <div style={{ display: "flex", flexDirection: "column", gap: "0.625rem" }}>
@@ -303,10 +305,10 @@ export default function InviteLinksManager({
                         color:     "var(--color-text-muted)",
                       }}
                     >
-                      {new Date(link.created_at).toLocaleDateString("el-GR")}
+                      {new Date(link.created_at).toLocaleDateString(say("el-GR", "en-GB"))}
                       {" · "}
                       <span style={{ color: usageColor, fontWeight: 600 }}>
-                        {link.used_count}/{link.max_uses} χρήσεις
+                        {link.used_count}/{link.max_uses} {say("χρήσεις", "uses")}
                       </span>
                     </p>
                   </div>
@@ -315,7 +317,7 @@ export default function InviteLinksManager({
                   <button
                     type="button"
                     onClick={() => handleCopy(link.code, link.id)}
-                    aria-label="Αντιγραφή συνδέσμου"
+                    aria-label={say("Αντιγραφή συνδέσμου", "Copy link")}
                     style={{
                       display:         "inline-flex",
                       alignItems:      "center",
@@ -334,7 +336,7 @@ export default function InviteLinksManager({
                     }}
                   >
                     {isCopied ? <Check size={12} /> : <Copy size={12} />}
-                    {isCopied ? "Αντιγράφηκε!" : "Αντιγραφή"}
+                    {isCopied ? say("Αντιγράφηκε!", "Copied!") : say("Αντιγραφή", "Copy")}
                   </button>
 
                   {/* Delete button */}
@@ -342,7 +344,7 @@ export default function InviteLinksManager({
                     type="button"
                     onClick={() => handleDelete(link.id)}
                     disabled={isDeleting}
-                    aria-label="Διαγραφή συνδέσμου"
+                    aria-label={say("Διαγραφή συνδέσμου", "Delete link")}
                     style={{
                       display:         "flex",
                       alignItems:      "center",
@@ -376,7 +378,7 @@ export default function InviteLinksManager({
               textAlign:  "right",
             }}
           >
-            {links.length}/30 σύνδεσμοι
+            {links.length}/30 {say("σύνδεσμοι", "links")}
           </p>
         )}
       </div>

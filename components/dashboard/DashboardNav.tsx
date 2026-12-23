@@ -14,6 +14,7 @@
 
 "use client";
 
+import { useSay } from "@/lib/say";
 import React, { useState }  from "react";
 import Link                  from "next/link";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
@@ -39,6 +40,8 @@ interface NavItem {
   id:          string;
   labelEl:     string;
   shortEl:     string;
+  labelEn:     string;
+  shortEn:     string;
   icon:        React.ComponentType<{ size?: number }>;
   placeholder: boolean;
 }
@@ -56,19 +59,19 @@ interface DashboardNavProps {
 // Returns ALL items; mobile renders only the first 4 + a "More" button.
 function buildNavItems(bookingMode: "contact" | "date" | "full"): NavItem[] {
   const items: NavItem[] = [
-    { id: "overview",  labelEl: "Επισκόπηση", shortEl: "Αρχική",    icon: LayoutDashboard, placeholder: false },
-    { id: "profile",   labelEl: "Προφίλ",      shortEl: "Προφίλ",    icon: User,            placeholder: false },
-    { id: "bookings",  labelEl: "Κρατήσεις",  shortEl: "Κρατήσεις", icon: Calendar,        placeholder: false },
-    { id: "reviews",   labelEl: "Κριτικές",   shortEl: "Κριτικές",  icon: Star,            placeholder: false },
+    { id: "overview", labelEn: "Overview", shortEn: "Home",  labelEl: "Επισκόπηση", shortEl: "Αρχική",    icon: LayoutDashboard, placeholder: false },
+    { id: "profile", labelEn: "Profile", shortEn: "Profile",   labelEl: "Προφίλ",      shortEl: "Προφίλ",    icon: User,            placeholder: false },
+    { id: "bookings", labelEn: "Bookings", shortEn: "Bookings",  labelEl: "Κρατήσεις",  shortEl: "Κρατήσεις", icon: Calendar,        placeholder: false },
+    { id: "reviews", labelEn: "Reviews", shortEn: "Reviews",   labelEl: "Κριτικές",   shortEl: "Κριτικές",  icon: Star,            placeholder: false },
   ];
   if (bookingMode === "full") {
-    items.push({ id: "availability", labelEl: "Διαθεσιμότητα", shortEl: "Ώρες",     icon: Clock,     placeholder: false });
+    items.push({ id: "availability", labelEn: "Availability", shortEn: "Hours", labelEl: "Διαθεσιμότητα", shortEl: "Ώρες",     icon: Clock,     placeholder: false });
   }
   items.push(
-    { id: "areas",        labelEl: "Περιοχές",   shortEl: "Περιοχές", icon: MapPin,    placeholder: false },
-    { id: "business",     labelEl: "Επιχείρηση", shortEl: "Επιχ.",    icon: Building2, placeholder: false },
-    { id: "referrals",    labelEl: "Παραπομπές", shortEl: "Παραπ.",   icon: Share2,    placeholder: false },
-    { id: "subscription", labelEl: "Συνδρομή",   shortEl: "Συνδρομή", icon: CreditCard,placeholder: false },
+    { id: "areas", labelEn: "Areas", shortEn: "Areas",        labelEl: "Περιοχές",   shortEl: "Περιοχές", icon: MapPin,    placeholder: false },
+    { id: "business", labelEn: "Business", shortEn: "Business",     labelEl: "Επιχείρηση", shortEl: "Επιχ.",    icon: Building2, placeholder: false },
+    { id: "referrals", labelEn: "Referrals", shortEn: "Referrals",    labelEl: "Παραπομπές", shortEl: "Παραπ.",   icon: Share2,    placeholder: false },
+    { id: "subscription", labelEn: "Subscription", shortEn: "Plan", labelEl: "Συνδρομή",   shortEl: "Συνδρομή", icon: CreditCard,placeholder: false },
   );
   return items;
 }
@@ -83,6 +86,7 @@ function SidebarItem({
   active:  boolean;
   onClick: () => void;
 }) {
+  const say = useSay();
   const Icon = item.icon;
   return (
     <button
@@ -121,7 +125,7 @@ function SidebarItem({
         />
       )}
       <Icon size={17} />
-      {item.labelEl}
+      {say(item.labelEl, item.labelEn)}
       {item.placeholder && !active && (
         <span
           style={{
@@ -135,7 +139,7 @@ function SidebarItem({
             fontWeight:      500,
           }}
         >
-          Σύντομα
+          {say("Σύντομα", "Soon")}
         </span>
       )}
     </button>
@@ -151,6 +155,7 @@ export default function DashboardNav({
   initials,
   bookingMode,
 }: DashboardNavProps) {
+  const say = useSay();
   const NAV_ITEMS    = buildNavItems(bookingMode);
   const router       = useRouter();
   const pathname     = usePathname();
@@ -254,7 +259,7 @@ export default function DashboardNav({
               {proFirstName}
             </p>
             <p style={{ margin: "0.1rem 0 0", fontSize: "0.7rem", color: "var(--color-text-muted)" }}>
-              Επαγγελματίας
+              {say("Επαγγελματίας", "Professional")}
             </p>
           </div>
         </div>
@@ -281,7 +286,7 @@ export default function DashboardNav({
               style={{ display: "flex", alignItems: "center", gap: "0.75rem", padding: "0.625rem 0.875rem", borderRadius: "10px", color: "var(--color-text-muted)", fontSize: "0.875rem", fontWeight: 500, textDecoration: "none" }}
             >
               <ExternalLink size={16} />
-              Προεπισκόπηση
+              {say("Προεπισκόπηση", "Preview")}
             </Link>
           )}
           <button
@@ -290,7 +295,7 @@ export default function DashboardNav({
             style={{ display: "flex", alignItems: "center", gap: "0.75rem", padding: "0.625rem 0.875rem", borderRadius: "10px", border: "none", cursor: "pointer", backgroundColor: "transparent", color: "var(--color-text-muted)", fontSize: "0.875rem", fontWeight: 500, fontFamily: "inherit", textAlign: "left", width: "100%" }}
           >
             <LogOut size={16} />
-            Αποσύνδεση
+            {say("Αποσύνδεση", "Sign out")}
           </button>
         </div>
       </aside>
@@ -340,7 +345,7 @@ export default function DashboardNav({
             >
               <Icon size={20} />
               <span style={{ fontSize: "0.6rem", fontWeight: active ? 700 : 400, lineHeight: 1 }}>
-                {item.shortEl}
+                {say(item.shortEl, item.shortEn)}
               </span>
             </button>
           );
@@ -369,7 +374,7 @@ export default function DashboardNav({
         >
           <MoreHorizontal size={20} />
           <span style={{ fontSize: "0.6rem", fontWeight: (moreOpen || activeIsOverflow) ? 700 : 400, lineHeight: 1 }}>
-            Περισσότερα
+            {say("Περισσότερα", "More")}
           </span>
           {/* Dot indicator when active tab is hidden in overflow */}
           {activeIsOverflow && !moreOpen && (
@@ -423,7 +428,7 @@ export default function DashboardNav({
             {/* Handle + close */}
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "0.75rem", padding: "0 0.25rem" }}>
               <p style={{ margin: 0, fontSize: "0.75rem", fontWeight: 700, color: "var(--color-text-muted)", textTransform: "uppercase", letterSpacing: "0.07em" }}>
-                Περισσότερα
+                {say("Περισσότερα", "More")}
               </p>
               <button
                 type="button"
@@ -461,7 +466,7 @@ export default function DashboardNav({
                   }}
                 >
                   <Icon size={20} />
-                  {item.labelEl}
+                  {say(item.labelEl, item.labelEn)}
                 </button>
               );
             })}
@@ -476,7 +481,7 @@ export default function DashboardNav({
                   style={{ display: "flex", alignItems: "center", gap: "0.875rem", padding: "0.75rem 0.875rem", borderRadius: "10px", color: "var(--color-text-muted)", fontSize: "0.9375rem", fontWeight: 500, textDecoration: "none" }}
                 >
                   <ExternalLink size={20} />
-                  Προεπισκόπηση προφίλ
+                  {say("Προεπισκόπηση προφίλ", "Preview profile")}
                 </Link>
               )}
               <button
@@ -485,7 +490,7 @@ export default function DashboardNav({
                 style={{ display: "flex", alignItems: "center", gap: "0.875rem", width: "100%", padding: "0.75rem 0.875rem", borderRadius: "10px", border: "none", cursor: "pointer", backgroundColor: "transparent", color: "var(--color-text-muted)", fontSize: "0.9375rem", fontWeight: 500, fontFamily: "inherit", textAlign: "left" }}
               >
                 <LogOut size={20} />
-                Αποσύνδεση
+                {say("Αποσύνδεση", "Sign out")}
               </button>
             </div>
           </div>

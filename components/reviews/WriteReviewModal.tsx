@@ -18,6 +18,7 @@
 
 "use client";
 
+import { useSay } from "@/lib/say";
 import LandingObjects from "@/components/three/LandingObjects";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { X }                  from "lucide-react";
@@ -58,13 +59,14 @@ function StarPicker({
   onChange: (v: number) => void;
   disabled: boolean;
 }) {
+  const say = useSay();
   const [hover, setHover] = useState(0);
   const active = hover || value;
 
   return (
     <div
       role="radiogroup"
-      aria-label="Βαθμολογία"
+      aria-label={say("Βαθμολογία", "Rating")}
       style={{ display: "flex", gap: "0.375rem" }}
     >
       {[1, 2, 3, 4, 5].map((star) => (
@@ -73,7 +75,7 @@ function StarPicker({
           type="button"
           role="radio"
           aria-checked={value === star}
-          aria-label={`${star} αστέρι${star > 1 ? "α" : ""}`}
+          aria-label={say(`${star} αστέρι${star > 1 ? "α" : ""}`, `${star} star${star > 1 ? "s" : ""}`)}
           disabled={disabled}
           onClick={() => onChange(star)}
           onMouseEnter={() => setHover(star)}

@@ -31,6 +31,7 @@ import { CategoryLabel, IconText } from "@/components/ui/ServiceIcons";
 import React, { useState, useRef, useCallback } from "react";
 import { Check, AlertCircle, Camera, Loader2, Info, TreePalm } from "lucide-react";
 import { useTranslations }      from "next-intl";
+import { useSay }               from "@/lib/say";
 import { createClient }         from "@/lib/supabase/client";
 import Input                    from "@/components/ui/Input";
 import Button                   from "@/components/ui/Button";
@@ -146,6 +147,7 @@ export default function ProfileEditor({
   isOAuthAccount,
 }: ProfileEditorProps) {
   const t = useTranslations("dashboard.profile");
+  const say = useSay();
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const supabase     = createClient();
@@ -1013,7 +1015,7 @@ export default function ProfileEditor({
               }}
             >
               <span style={{ fontWeight: 600, color: "var(--color-text)", fontSize: "0.9375rem" }}>
-                <CategoryLabel id={cat?.id} size={18}>{cat?.nameEl ?? initialData.category_id}</CategoryLabel>
+                <CategoryLabel id={cat?.id} size={18}>{(cat && say(cat.nameEl, cat.nameEn)) ?? initialData.category_id}</CategoryLabel>
               </span>
               <button
                 type="button"

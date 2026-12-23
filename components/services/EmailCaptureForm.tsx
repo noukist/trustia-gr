@@ -19,6 +19,7 @@
 
 "use client";
 
+import { useSay } from "@/lib/say";
 import React, { useState }                   from "react";
 import { Mail, Check, Loader2 }              from "lucide-react";
 import { saveNotificationRequest }           from "@/app/actions/save-notification-request";
@@ -37,6 +38,7 @@ export default function EmailCaptureForm({
   categoryId,
   location,
 }: EmailCaptureFormProps) {
+  const say = useSay();
   const [email,     setEmail]     = useState("");
   const [submitted, setSubmitted] = useState(false);
   const [loading,   setLoading]   = useState(false);
@@ -48,7 +50,7 @@ export default function EmailCaptureForm({
 
     // Client-side format guard before hitting the server
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      setError("Παρακαλώ εισάγετε έγκυρο email.");
+      setError(say("Παρακαλώ εισάγετε έγκυρο email.", "Please enter a valid email."));
       return;
     }
 
@@ -63,13 +65,13 @@ export default function EmailCaptureForm({
       });
 
       if (!result.ok) {
-        setError(result.message ?? "Κάτι πήγε στραβά. Δοκιμάστε ξανά.");
+        setError(result.message ?? say("Κάτι πήγε στραβά. Δοκιμάστε ξανά.", "Something went wrong. Please try again."));
         return;
       }
 
       setSubmitted(true);
     } catch {
-      setError("Κάτι πήγε στραβά. Δοκιμάστε ξανά.");
+      setError(say("Κάτι πήγε στραβά. Δοκιμάστε ξανά.", "Something went wrong. Please try again."));
     } finally {
       setLoading(false);
     }
@@ -93,8 +95,8 @@ export default function EmailCaptureForm({
         }}
       >
         <Check size={16} />
-        Θα σας ειδοποιήσουμε μόλις εγγραφεί {categoryName}
-        {location ? ` στο ${location}` : ""}!
+        {say("Θα σας ειδοποιήσουμε μόλις βρεθεί επαγγελματίας", "We will email you as soon as we find a professional")}: {categoryName}
+        {location ? `, ${location}` : ""}
       </div>
     );
   }
@@ -111,7 +113,7 @@ export default function EmailCaptureForm({
           value={email}
           onChange={(e) => { setEmail(e.target.value); setError(""); }}
           placeholder="email@example.com"
-          aria-label="Το email σας"
+          aria-label={say("Το email σας", "Your email")}
           required
           disabled={loading}
           style={{
@@ -149,7 +151,7 @@ export default function EmailCaptureForm({
           ) : (
             <Mail size={14} aria-hidden="true" />
           )}
-          Ειδοποίηση
+          {say("Ειδοποίηση", "Notify me")}
         </button>
       </div>
 

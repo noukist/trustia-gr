@@ -250,7 +250,7 @@ export async function generateMetadata({ params }: { params: PageParams }): Prom
   const title       = `${catName} – ${areaName}`;
   const description = locale === "en"
     ? `Find trusted ${catName.toLowerCase()} professionals near ${areaName}, ${city}. Verified reviews, no commission. Book online on Trustia.gr.`
-    : `Βρες αξιόπιστους επαγγελματίες ${catName.toLowerCase()} κοντά στη ${areaName}. Επαληθευμένες κριτικές, μηδέν προμήθεια. Κλείσε ραντεβού στο Trustia.gr.`;
+    : `${catName}, ${areaName}: βρες αξιόπιστους επαγγελματίες. Επαληθευμένες κριτικές, μηδέν προμήθεια. Κλείσε ραντεβού στο Trustia.gr.`;
 
   return {
     title,
@@ -348,7 +348,7 @@ export default async function SeoLandingPage({ params }: { params: PageParams })
     "name": `${catName} – ${areaName}`,
     "description": isEn
       ? `Trusted ${catName.toLowerCase()} professionals in ${areaName}, ${regionName}`
-      : `Αξιόπιστοι επαγγελματίες ${catName.toLowerCase()} στη ${areaName}`,
+      : `Αξιόπιστοι επαγγελματίες: ${catName}, ${areaName}`,
     "url": `https://trustia.gr/${isEn ? "en/" : ""}${categoryId}/${areaId}`,
     "numberOfItems": listedPros.length,
     "itemListElement": listedPros.slice(0, 10).map((pro, idx) => ({
@@ -490,7 +490,7 @@ export default async function SeoLandingPage({ params }: { params: PageParams })
           >
             {isEn
               ? `Find trusted ${catName.toLowerCase()} professionals near ${areaName}, ${regionName}. Verified reviews, transparent prices. Book directly — zero commission.`
-              : `Βρες αξιόπιστους επαγγελματίες για ${catName.toLowerCase()} στη ${areaName}, ${regionName}. Επαληθευμένες κριτικές, διαφανείς τιμές. Κλείσε ραντεβού απευθείας — μηδέν προμήθεια.`
+              : `Βρες αξιόπιστους επαγγελματίες (${areaName}, ${regionName}). Επαληθευμένες κριτικές, διαφανείς τιμές. Κλείσε ραντεβού απευθείας — μηδέν προμήθεια.`
             }
           </p>
 
@@ -549,7 +549,7 @@ export default async function SeoLandingPage({ params }: { params: PageParams })
             >
               {isEn
                 ? `No ${catName} professionals in ${areaName} yet`
-                : `Δεν υπάρχουν επαγγελματίες ${catName.toLowerCase()} στη ${areaName} ακόμα`
+                : `Δεν υπάρχουν ακόμα επαγγελματίες: ${catName}, ${areaName}`
               }
             </h2>
             <p
@@ -600,7 +600,7 @@ export default async function SeoLandingPage({ params }: { params: PageParams })
                 marginBottom: "0.875rem",
               }}
             >
-              {isEn ? `Why book ${catName.toLowerCase()} on Trustia?` : `Γιατί να βρεις ${catName.toLowerCase()} στο Trustia;`}
+              {isEn ? `Why book ${catName.toLowerCase()} on Trustia?` : "Γιατί να ψάξεις στο Trustia;"}
             </h2>
             <ul
               style={{
@@ -664,7 +664,7 @@ export default async function SeoLandingPage({ params }: { params: PageParams })
             >
               {isEn
                 ? `Join Trustia.gr and get new clients in ${areaName}. Flat monthly fee — zero commission.`
-                : `Εγγράψου στο Trustia.gr και απόκτησε νέους πελάτες στη ${areaName}. Σταθερή μηνιαία συνδρομή — μηδέν προμήθεια.`
+                : `Εγγράψου στο Trustia.gr και απόκτησε νέους πελάτες στην περιοχή σου (${areaName}). Σταθερή μηνιαία συνδρομή — μηδέν προμήθεια.`
               }
             </p>
             <Link href="/register/professional" style={{ textDecoration: "none" }}>
@@ -791,7 +791,7 @@ export default async function SeoLandingPage({ params }: { params: PageParams })
           >
             {isEn
               ? `Trustia.gr connects customers with trusted ${catName.toLowerCase()} professionals across Greece. Find verified professionals with real reviews in ${areaName} and nearby areas.`
-              : `Το Trustia.gr συνδέει πελάτες με αξιόπιστους επαγγελματίες ${catName.toLowerCase()} σε όλη την Ελλάδα. Βρες επαληθευμένους επαγγελματίες με πραγματικές κριτικές στη ${areaName} και τις γύρω περιοχές.`
+              : `Το Trustia.gr συνδέει πελάτες με αξιόπιστους επαγγελματίες σε όλη την Ελλάδα. Εδώ βλέπεις την κατηγορία ${catName} για ${areaName} και τις γύρω περιοχές.`
             }
           </p>
         </div>
