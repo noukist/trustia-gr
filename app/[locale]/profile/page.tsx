@@ -185,7 +185,7 @@ export default async function ProfilePage({
           </div>
 
           {/* Name + email summary */}
-          <div>
+          <div style={{ minWidth: 0, overflowWrap: "anywhere" }}>
             <p
               style={{
                 fontWeight:   700,

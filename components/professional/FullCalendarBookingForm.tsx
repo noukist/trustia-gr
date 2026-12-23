@@ -471,7 +471,7 @@ export default function FullCalendarBookingForm({
                       style={{ width: "16px", height: "16px", accentColor: "var(--color-primary)", flexShrink: 0, cursor: "pointer" }}
                     />
                     <div style={{ flex: 1, minWidth: 0 }}>
-                      <p style={{ fontWeight: 600, fontSize: "0.9rem", color: "var(--color-text)", margin: 0 }}>
+                      <p style={{ fontWeight: 600, fontSize: "0.9rem", color: "var(--color-text)", margin: 0, overflowWrap: "anywhere" }}>
                         {name}
                       </p>
                       <p style={{ fontSize: "0.8rem", color: "var(--color-text-muted)", margin: "0.15rem 0 0" }}>
@@ -656,8 +656,8 @@ export default function FullCalendarBookingForm({
           {selectedServices.map((s) => {
             const name = locale === "en" && s.name_en ? s.name_en : s.name_el;
             return (
-              <div key={s.id} style={{ display: "flex", justifyContent: "space-between", fontSize: "0.875rem" }}>
-                <span style={{ color: "var(--color-text)" }}>{name}</span>
+              <div key={s.id} style={{ display: "flex", justifyContent: "space-between", gap: "0.75rem", fontSize: "0.875rem" }}>
+                <span style={{ color: "var(--color-text)", minWidth: 0, overflowWrap: "anywhere" }}>{name}</span>
                 <span style={{ color: "var(--color-text-muted)" }}>
                   {s.price > 0 ? `€${Number(s.price).toFixed(2)}` : t("bookingFullFree")}
                 </span>

@@ -468,14 +468,14 @@ export default function LocationAutocomplete({
             onClick={handleClear}
             style={{
               position:        "absolute",
-              right:           "0.625rem",
+              right:           "0.25rem",
               background:      "none",
               border:          "none",
               cursor:          "pointer",
               color:           "var(--color-text-muted)",
               display:         "flex",
               alignItems:      "center",
-              padding:         "0.25rem",
+              padding:         "0.625rem",
               borderRadius:    "4px",
             }}
           >

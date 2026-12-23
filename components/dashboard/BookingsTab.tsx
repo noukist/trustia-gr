@@ -383,7 +383,7 @@ export default async function BookingsTab({
               canSayDone={canSayHappened(booking.booking_date, booking.start_time)}
               answered={booking.professional_happened}
             />
-            <Link href={`/bookings/${booking.id}`} style={{ alignSelf: "flex-start", fontSize: "0.875rem", fontWeight: 700, color: "var(--color-primary-text)" }}>
+            <Link href={`/bookings/${booking.id}`} style={{ alignSelf: "flex-start", padding: "0.375rem 0", fontSize: "0.875rem", fontWeight: 700, color: "var(--color-primary-text)" }}>
               {say("Δες το ραντεβού", "See the appointment")}
             </Link>
           </div>

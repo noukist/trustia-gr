@@ -654,9 +654,10 @@ export default async function AdminPage({
                                       href={`/${locale}/professional/${pro.slug}`}
                                       target="_blank"
                                       rel="noopener noreferrer"
-                                      style={{ color: "var(--color-text-muted)", lineHeight: 1 }}
+                                      aria-label={`Προφίλ: ${pro.first_name} ${pro.last_name}`}
+                                      style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: "24px", height: "24px", margin: "-6px 0", color: "var(--color-text-muted)" }}
                                     >
-                                      <ExternalLink size={12} />
+                                      <ExternalLink size={14} aria-hidden="true" />
                                     </a>
                                   )}
                                 </div>

@@ -275,13 +275,13 @@ export default function ResetPasswordForm() {
                   aria-label={showPwd ? t("hidePassword") : t("showPassword")}
                   style={{
                     position:  "absolute",
-                    right:     "0.75rem",
+                    right:     "0.25rem",
                     top:       "50%",
                     transform: "translateY(-50%)",
                     background:"none",
                     border:    "none",
                     cursor:    "pointer",
-                    padding:   0,
+                    padding:   "0.625rem",
                     color:     "var(--color-text-muted)",
                   }}
                 >

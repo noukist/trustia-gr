@@ -113,7 +113,7 @@ export default function AppearanceTab({ saved: initial, graphics, today, sampleS
         Τρία χρώματα αλλάζουν όλο το site. Οι επισκέπτες τα βλέπουν μόνο αφού αποθηκεύσεις.
       </p>
 
-      <div className="grid gap-6 lg:grid-cols-[340px_minmax(0,1fr)]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[340px_minmax(0,1fr)]">
         {/* ── Left: choices ── */}
         <div>
           <h3 style={{ fontSize: "1rem", fontWeight: 700, margin: "0 0 0.75rem" }}>Έτοιμες παλέτες</h3>

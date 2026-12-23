@@ -96,9 +96,9 @@ export default function GreeceMap({ cities }: { cities: MapCity[] }) {
         .gmap-card { background: var(--color-bg-elevated); color: var(--color-text); border-radius: 14px; padding: 1.25rem; }
         .gmap-card h3 { font-size: 1.125rem; font-weight: 800; margin: 0 0 0.625rem; }
         .gmap-card ul { list-style: none; margin: 0 0 1rem; padding: 0; }
-        .gmap-card li a { display: flex; justify-content: space-between; gap: 1rem; padding: 0.625rem 0; border-bottom: 1px solid var(--color-border); color: inherit; text-decoration: none; font-weight: 600; }
+        .gmap-card li a { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; padding: 0.625rem 0; border-bottom: 1px solid var(--color-border); color: inherit; text-decoration: none; font-weight: 600; }
         .gmap-card li a:hover { color: var(--color-primary-text); }
-        .gmap-card li b { font-weight: inherit; }
+        .gmap-card li b { min-width: 0; font-weight: inherit; overflow-wrap: anywhere; } /* a long name puts the trade on its own line */
         .gmap-card li i { font-style: normal; color: var(--color-text-muted); font-weight: 400; text-align: right; }
         .gmap-go { display: inline-block; padding: 0.6875rem 1.25rem; border-radius: 10px; background: var(--color-primary-fill); color: #fff; font-weight: 700; text-decoration: none; }
         .gmap-map { position: relative; aspect-ratio: 1.1; }

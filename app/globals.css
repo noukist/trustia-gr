@@ -149,6 +149,10 @@ body {
   user-select: none;
   white-space: nowrap;
 }
+/* On a phone, with large letters, a long text gets a second line instead of leaving the screen */
+@media (max-width: 480px) {
+  .ui-btn { max-width: 100%; white-space: normal; line-height: 1.2; text-align: center; }
+}
 .ui-btn:focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;
