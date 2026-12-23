@@ -190,8 +190,8 @@ export default function LoginPage() {
           justifyContent: "center",
           padding: "2rem 1rem",
           background: [
-            "radial-gradient(ellipse 70% 50% at 70% 20%, rgba(42,143,143,0.10) 0%, transparent 70%)",
-            "radial-gradient(ellipse 60% 50% at 15% 85%, rgba(212,160,57,0.08) 0%, transparent 65%)",
+            "radial-gradient(ellipse 70% 50% at 70% 20%, color-mix(in srgb, var(--color-primary) 10%, transparent) 0%, transparent 70%)",
+            "radial-gradient(ellipse 60% 50% at 15% 85%, color-mix(in srgb, var(--color-accent) 8%, transparent) 0%, transparent 65%)",
             "var(--color-bg-light)",
           ].join(", "),
         }}

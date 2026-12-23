@@ -284,7 +284,7 @@ function OverviewTab({
       {showWelcome && (
         <div
           style={{
-            background:   "linear-gradient(135deg, var(--color-primary) 0%, #1a6f6f 100%)",
+            background:   "linear-gradient(135deg, var(--color-primary) 0%, var(--color-primary-dark) 100%)",
             borderRadius: "14px",
             padding:      "1.5rem",
             color:        "#fff",
@@ -599,7 +599,7 @@ function SubscriptionTab({
                   style={{
                     marginLeft:      "0.5rem",
                     backgroundColor: "var(--color-accent)",
-                    color:           "#fff",
+                    color:           "var(--color-on-accent)",
                     borderRadius:    "6px",
                     padding:         "0.1rem 0.45rem",
                     fontSize:        "0.65rem",
@@ -659,9 +659,9 @@ function SubscriptionTab({
                 display:         "inline-flex",
                 alignItems:      "center",
                 gap:             "0.3rem",
-                backgroundColor: "rgba(212,160,57,0.1)",
+                backgroundColor: "color-mix(in srgb, var(--color-accent) 10%, transparent)",
                 color:           "var(--color-accent)",
-                border:          "1px solid rgba(212,160,57,0.3)",
+                border:          "1px solid color-mix(in srgb, var(--color-accent) 30%, transparent)",
                 borderRadius:    "6px",
                 padding:         "0.25rem 0.75rem",
                 fontSize:        "0.8125rem",
@@ -743,7 +743,7 @@ function SubscriptionTab({
               style={{
                 fontWeight:    800,
                 fontSize:      "clamp(1.1rem, 4vw, 1.5rem)",
-                color:         "var(--color-primary-dark, #1a6f6f)",
+                color:         "var(--color-primary-dark)",
                 letterSpacing: "0.06em",
                 margin:        0,
                 fontVariantNumeric: "tabular-nums",
@@ -987,7 +987,7 @@ function SubscriptionTab({
       {sub.billing_plan !== "annual" && annualPlan && (
         <div
           style={{
-            background:   "linear-gradient(135deg, var(--color-primary) 0%, #1a6f6f 100%)",
+            background:   "linear-gradient(135deg, var(--color-primary) 0%, var(--color-primary-dark) 100%)",
             borderRadius: "14px",
             padding:      "1.5rem",
             color:        "#fff",

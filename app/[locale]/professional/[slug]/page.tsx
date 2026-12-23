@@ -185,8 +185,8 @@ function InitialsAvatar({
   // Pick one of five brand-harmonious colours deterministically
   const palette = [
     "var(--color-primary)",          // teal
-    "#1A6F6F",                       // deep teal
-    "#D4A039",                       // gold
+    "var(--color-primary-dark)",                       // deep teal
+    "var(--color-accent)",                       // gold
     "#27AE60",                       // green
     "#8B5CF6",                       // purple
   ];
@@ -255,9 +255,9 @@ function ReviewTypeBadge({ type }: { type: DbReview["type"] }) {
           display:         "inline-flex",
           alignItems:      "center",
           gap:             "0.25rem",
-          backgroundColor: "rgba(212,160,57,0.1)",
+          backgroundColor: "color-mix(in srgb, var(--color-accent) 10%, transparent)",
           color:           "var(--color-accent)",
-          border:          "1px solid rgba(212,160,57,0.3)",
+          border:          "1px solid color-mix(in srgb, var(--color-accent) 30%, transparent)",
           borderRadius:    "6px",
           padding:         "0.15rem 0.5rem",
           fontSize:        "0.7rem",
@@ -672,7 +672,7 @@ export default async function ProfessionalProfilePage({
                   style={{
                     marginLeft:      "0.625rem",
                     backgroundColor: "var(--color-accent)",
-                    color:           "#fff",
+                    color:           "var(--color-on-accent)",
                     borderRadius:    "6px",
                     padding:         "0.1rem 0.5rem",
                     fontSize:        "0.7rem",
@@ -778,8 +778,8 @@ export default async function ProfessionalProfilePage({
                     display:         "inline-flex",
                     alignItems:      "center",
                     gap:             "0.3rem",
-                    backgroundColor: "rgba(212,160,57,0.1)",
-                    border:          "1px solid rgba(212,160,57,0.3)",
+                    backgroundColor: "color-mix(in srgb, var(--color-accent) 10%, transparent)",
+                    border:          "1px solid color-mix(in srgb, var(--color-accent) 30%, transparent)",
                     borderRadius:    "8px",
                     padding:         "0.25rem 0.625rem",
                     fontSize:        "0.8125rem",

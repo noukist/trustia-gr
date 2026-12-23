@@ -274,7 +274,7 @@ function Hero() {
               backgroundColor: "var(--color-accent)",
               border:          "1.5px solid var(--color-accent)",
               borderRadius:    "10px",
-              color:           "#fff",
+              color:           "var(--color-on-accent)",
               fontWeight:      600,
               fontSize:        "0.9375rem",
               textDecoration:  "none",
@@ -414,7 +414,7 @@ function ProfessionalSteps() {
               gap:             "0.5rem",
               padding:         "0.8125rem 1.875rem",
               backgroundColor: "var(--color-accent)",
-              color:           "#fff",
+              color:           "var(--color-on-accent)",
               borderRadius:    "10px",
               fontWeight:      700,
               fontSize:        "1rem",
@@ -499,7 +499,7 @@ function BookingModesSection() {
                 padding:         "1.75rem",
                 position:        "relative",
                 boxShadow:       mode.highlight
-                  ? "0 6px 24px rgba(42,143,143,0.12)"
+                  ? "0 6px 24px color-mix(in srgb, var(--color-primary) 12%, transparent)"
                   : "none",
               }}
             >
@@ -789,7 +789,7 @@ function DualCTA() {
               flexDirection: "column",
               alignItems:    "center",
               gap:           "1rem",
-              boxShadow:     "0 8px 32px rgba(42,143,143,0.25)",
+              boxShadow:     "0 8px 32px color-mix(in srgb, var(--color-primary) 25%, transparent)",
             }}
           >
             <span style={{ fontSize: "2.5rem" }}>🔧</span>
@@ -823,7 +823,7 @@ function DualCTA() {
                 gap:             "0.5rem",
                 padding:         "0.8125rem 1.75rem",
                 backgroundColor: "var(--color-accent)",
-                color:           "#fff",
+                color:           "var(--color-on-accent)",
                 borderRadius:    "10px",
                 fontWeight:      700,
                 fontSize:        "0.9375rem",

@@ -355,7 +355,7 @@ export default function ProfileEditor({
 
   // ── Initials avatar (fallback) ─────────────────────────────
   const initialsText   = `${form.first_name.charAt(0)}${form.last_name.charAt(0)}`.toUpperCase();
-  const avatarColors   = ["var(--color-primary)", "#1A6F6F", "#D4A039", "#27AE60", "#8B5CF6"];
+  const avatarColors   = ["var(--color-primary)", "var(--color-primary-dark)", "var(--color-accent)", "#27AE60", "#8B5CF6"];
   const avatarColorIdx = (form.first_name.charCodeAt(0) + form.last_name.charCodeAt(0)) % avatarColors.length;
 
   // ── Render ────────────────────────────────────────────────
@@ -885,8 +885,8 @@ export default function ProfileEditor({
                 <div
                   style={{
                     padding:         "0.625rem 0.875rem",
-                    backgroundColor: "rgba(212,160,57,0.1)",
-                    border:          "1px solid rgba(212,160,57,0.4)",
+                    backgroundColor: "color-mix(in srgb, var(--color-accent) 10%, transparent)",
+                    border:          "1px solid color-mix(in srgb, var(--color-accent) 40%, transparent)",
                     borderRadius:    "8px",
                     fontSize:        "0.8375rem",
                     fontWeight:      600,
@@ -1039,8 +1039,8 @@ export default function ProfileEditor({
                   gap:             "0.5rem",
                   marginTop:       "0.75rem",
                   padding:         "0.875rem",
-                  backgroundColor: "rgba(212,160,57,0.08)",
-                  border:          "1px solid rgba(212,160,57,0.3)",
+                  backgroundColor: "color-mix(in srgb, var(--color-accent) 8%, transparent)",
+                  border:          "1px solid color-mix(in srgb, var(--color-accent) 30%, transparent)",
                   borderRadius:    "8px",
                 }}
               >

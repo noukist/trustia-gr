@@ -81,7 +81,7 @@ export default function HeroSection() {
       style={{
         position: "relative",
         overflow: "hidden",
-        background: "linear-gradient(135deg, #0C5252 0%, #1A7070 45%, #2A8F8F 100%)",
+        background: "linear-gradient(135deg, var(--color-deep) 0%, var(--color-primary-dark) 45%, var(--color-primary) 100%)",
         padding: "5rem 1.5rem 6rem",
       }}
     >

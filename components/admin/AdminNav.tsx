@@ -14,6 +14,7 @@ import {
   Users,
   Flag,
   Megaphone,
+  Palette,
   Settings,
   LogOut,
 } from "lucide-react";
@@ -37,6 +38,7 @@ const NAV_ITEMS: NavItem[] = [
   { id: "professionals",  labelEl: "Επαγγελματίες",  shortEl: "Επαγγ.",   icon: Users           },
   { id: "reports",        labelEl: "Αναφορές",       shortEl: "Αναφορές", icon: Flag            },
   { id: "announcements",  labelEl: "Ανακοινώσεις",   shortEl: "Ανακ.",    icon: Megaphone       },
+  { id: "appearance",     labelEl: "Εμφάνιση",       shortEl: "Χρώματα",  icon: Palette         },
   { id: "settings",       labelEl: "Ρυθμίσεις",      shortEl: "Ρυθμ.",    icon: Settings        },
 ];
 
@@ -186,7 +188,7 @@ export default function AdminNav({ tab }: AdminNavProps) {
           MOBILE BOTTOM TABS
       ══════════════════════════════════════════════════════ */}
       <nav
-        className="md:hidden"
+        className="flex md:hidden" // display must stay a class: inline it would beat md:hidden
         style={{
           position:        "fixed",
           bottom:          0,
@@ -195,7 +197,6 @@ export default function AdminNav({ tab }: AdminNavProps) {
           zIndex:          100,
           backgroundColor: "#fff",
           borderTop:       "1px solid var(--color-border)",
-          display:         "flex",
           alignItems:      "stretch",
           height:          "58px",
         }}

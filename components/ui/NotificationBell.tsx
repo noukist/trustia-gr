@@ -280,7 +280,7 @@ function NotificationBellInner() {
                     borderBottom:    i < notifications.length - 1
                       ? "1px solid var(--color-bg-light)"
                       : "none",
-                    backgroundColor: n.read ? "transparent" : "rgba(42,143,143,0.05)",
+                    backgroundColor: n.read ? "transparent" : "color-mix(in srgb, var(--color-primary) 5%, transparent)",
                     cursor:          n.link ? "pointer" : "default",
                     textAlign:       "left",
                     border:          "none",
@@ -292,7 +292,7 @@ function NotificationBellInner() {
                   }}
                   onMouseLeave={(e) => {
                     e.currentTarget.style.backgroundColor =
-                      n.read ? "transparent" : "rgba(42,143,143,0.05)";
+                      n.read ? "transparent" : "color-mix(in srgb, var(--color-primary) 5%, transparent)";
                   }}
                 >
                   {/* Unread dot */}

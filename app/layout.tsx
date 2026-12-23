@@ -14,6 +14,8 @@ import React          from "react";
 import { headers }    from "next/headers";
 import { Commissioner } from "next/font/google";
 import Script         from "next/script";
+import { getThemeColors } from "@/lib/theme-server";
+import { buildTheme }     from "@/lib/theme";
 import "./globals.css";
 
 // Commissioner has real Greek letters. DM Sans has none ("latin-ext" does not
@@ -35,12 +37,16 @@ export default async function RootLayout({
   const headersList = await headers();
   const locale = headersList.get("x-next-intl-locale") ?? "el";
 
+  // Colours chosen in the admin panel. Set on <html>, so they win over the
+  // defaults of globals.css and arrive with the first paint (no flash).
+  const themeColors = await getThemeColors();
+
   // Google Analytics — only loads when NEXT_PUBLIC_GA_ID is set.
   // Add G-XXXXXXXXXX to Vercel Environment Variables to activate.
   const gaId = process.env.NEXT_PUBLIC_GA_ID;
 
   return (
-    <html lang={locale} className={commissioner.variable} data-scroll-behavior="smooth">
+    <html lang={locale} className={commissioner.variable} style={themeColors ? (buildTheme(themeColors).vars as React.CSSProperties) : undefined} data-scroll-behavior="smooth">
       <body className={`${commissioner.className} antialiased`}>
         {children}
 

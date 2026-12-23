@@ -35,8 +35,8 @@ export default async function PrivacyPage({
 
       <div
         style={{
-          backgroundColor: "rgba(212,160,57,0.08)",
-          border:          "1.5px solid rgba(212,160,57,0.3)",
+          backgroundColor: "color-mix(in srgb, var(--color-accent) 8%, transparent)",
+          border:          "1.5px solid color-mix(in srgb, var(--color-accent) 30%, transparent)",
           borderRadius:    "12px",
           padding:         "1.25rem 1.5rem",
           marginBottom:    "2.5rem",

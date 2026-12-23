@@ -191,7 +191,7 @@ export default function FiltersBar({ hasLocation, serviceQ = "" }: FiltersBarPro
               border:          "1.5px solid var(--color-primary)",
               borderRadius:    "8px",
               fontSize:        "0.8125rem",
-              color:           "var(--color-primary-dark, #1A6F6F)",
+              color:           "var(--color-primary-dark)",
               fontWeight:      500,
             }}
           >

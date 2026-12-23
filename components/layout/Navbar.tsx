@@ -436,7 +436,7 @@ function AvatarCircle({ user, size = 34 }: { user: User; size?: number }) {
     );
   }
 
-  const palette = ["var(--color-primary)", "#1A6F6F", "#D4A039", "#27AE60", "#8B5CF6"];
+  const palette = ["var(--color-primary)", "var(--color-primary-dark)", "var(--color-accent)", "#27AE60", "#8B5CF6"];
   const idx     = (initials.charCodeAt(0) + (initials.charCodeAt(1) || 0)) % palette.length;
 
   return (
@@ -733,9 +733,9 @@ function DrawerUserFooter({
             alignItems:      "center",
             gap:             "0.5rem",
             padding:         "0.625rem 0.75rem",
-            backgroundColor: "rgba(212,160,57,0.12)",
-            border:          "1.5px solid rgba(212,160,57,0.3)",
-            color:           "var(--color-accent-dark, #B8882A)",
+            backgroundColor: "color-mix(in srgb, var(--color-accent) 12%, transparent)",
+            border:          "1.5px solid color-mix(in srgb, var(--color-accent) 30%, transparent)",
+            color:           "var(--color-accent-text)",
             borderRadius:    "10px",
             fontWeight:      600,
             fontSize:        "0.875rem",

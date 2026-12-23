@@ -121,7 +121,7 @@ function ProfessionalCard({ pro }: { pro: DbProfessional }) {
 
   const MODE_EMOJI: Record<string, { emoji: string; color: string; label: string }> = {
     contact: { emoji: "📞", color: "#6B7280", label: "Τηλέφωνο" },
-    date:    { emoji: "📅", color: "#2A8F8F", label: "Ραντεβού" },
+    date:    { emoji: "📅", color: "var(--color-primary)", label: "Ραντεβού" },
     full:    { emoji: "🗓️", color: "#27AE60", label: "Online κράτηση" },
   };
   const modeMeta = MODE_EMOJI[pro.booking_mode] ?? MODE_EMOJI.contact;

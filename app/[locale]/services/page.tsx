@@ -165,7 +165,7 @@ function Stars({ rating }: { rating: number }) {
 // switch language automatically. The emoji and color are locale-agnostic.
 const MODE_EMOJI: Record<string, { emoji: string; color: string }> = {
   contact: { emoji: "📞", color: "#6B7280" },
-  date:    { emoji: "📅", color: "#2A8F8F" },
+  date:    { emoji: "📅", color: "var(--color-primary)" },
   full:    { emoji: "🗓️", color: "#27AE60" },
 };
 

@@ -258,7 +258,7 @@ function Hero() {
               gap:             "0.5rem",
               padding:         "0.9375rem 2rem",
               backgroundColor: "var(--color-accent)",
-              color:           "#fff",
+              color:           "var(--color-on-accent)",
               borderRadius:    "12px",
               fontWeight:      800,
               fontSize:        "1.0625rem",
@@ -560,7 +560,7 @@ function PricingSection() {
                 padding:         "1.75rem",
                 position:        "relative",
                 boxShadow:       tier.highlight
-                  ? "0 8px 32px rgba(42,143,143,0.15)"
+                  ? "0 8px 32px color-mix(in srgb, var(--color-primary) 15%, transparent)"
                   : "none",
               }}
             >
@@ -638,7 +638,7 @@ function PricingSection() {
                               style={{
                                 marginLeft:    "0.4rem",
                                 backgroundColor: "var(--color-accent)",
-                                color:           "#fff",
+                                color:           "var(--color-on-accent)",
                                 borderRadius:    "4px",
                                 padding:         "0.05rem 0.4rem",
                                 fontSize:        "0.65rem",
@@ -699,8 +699,8 @@ function PricingSection() {
           alignItems:      "center",
           justifyContent:  "center",
           gap:             "0.625rem",
-          backgroundColor: "rgba(212,160,57,0.08)",
-          border:          "1.5px solid rgba(212,160,57,0.35)",
+          backgroundColor: "color-mix(in srgb, var(--color-accent) 8%, transparent)",
+          border:          "1.5px solid color-mix(in srgb, var(--color-accent) 35%, transparent)",
           borderRadius:    "12px",
           padding:         "1rem 1.5rem",
           maxWidth:        "580px",
@@ -938,7 +938,7 @@ function FinalCTA() {
             gap:             "0.625rem",
             padding:         "1rem 2.25rem",
             backgroundColor: "var(--color-accent)",
-            color:           "#fff",
+            color:           "var(--color-on-accent)",
             borderRadius:    "12px",
             fontWeight:      800,
             fontSize:        "1.125rem",

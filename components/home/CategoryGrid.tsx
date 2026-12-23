@@ -55,7 +55,7 @@ export default async function CategoryGrid() {
         }
         .trustia-cat-card:hover {
           border-color: var(--color-primary);
-          box-shadow: 0 4px 20px rgba(42, 143, 143, 0.14);
+          box-shadow: 0 4px 20px color-mix(in srgb, var(--color-primary) 14%, transparent);
           transform: translateY(-2px);
         }
         .trustia-cat-card:active {

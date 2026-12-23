@@ -155,7 +155,7 @@ export default function LoginPromptModal({
             width:           "52px",
             height:          "52px",
             borderRadius:    "14px",
-            background:      "linear-gradient(135deg, var(--color-primary), var(--color-primary-dark, #1a6f6f))",
+            background:      "linear-gradient(135deg, var(--color-primary), var(--color-primary-dark))",
             display:         "flex",
             alignItems:      "center",
             justifyContent:  "center",
