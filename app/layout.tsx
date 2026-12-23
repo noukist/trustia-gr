@@ -43,6 +43,8 @@ export default async function RootLayout({
   const mode = parseThemeMode(cookieStore.get(THEME_MODE_COOKIE)?.value);
 
   // Google Analytics — only loads when NEXT_PUBLIC_GA_ID is set.
+  // It is not set today. Before setting it: ask visitors for consent, and
+  // change the cookies page, which says that we have no statistics cookies.
   // Add G-XXXXXXXXXX to Vercel Environment Variables to activate.
   const gaId = process.env.NEXT_PUBLIC_GA_ID;
 
