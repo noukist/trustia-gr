@@ -6,7 +6,7 @@
 // They must be the same, letter for letter.
 // =============================================================
 
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { OFFERS_TEXT } from "../../lib/consent";
