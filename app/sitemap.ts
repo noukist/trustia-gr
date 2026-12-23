@@ -19,6 +19,7 @@
 import type { MetadataRoute } from "next";
 import { createClient }       from "@/lib/supabase/server";
 import { CATEGORIES, getAllAreas } from "@/lib/constants";
+import { NOT_DEMO_FILTER }    from "@/lib/demo";
 
 const BASE = "https://trustia.gr";
 
@@ -65,7 +66,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       .select("slug, updated_at")
       .eq("status", "active")
       .is("deleted_at", null)
-      .not("slug", "is", null);
+      .not("slug", "is", null)
+      .or(NOT_DEMO_FILTER);
 
     proEntries = (professionals ?? []).flatMap((pro) => {
       if (!pro.slug) return [];
