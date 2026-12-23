@@ -1,17 +1,18 @@
 // =============================================================
 // components/admin/ReportsTab.tsx
 // =============================================================
-// Admin tab: lists professional reports (flagged by users).
+// Admin tab: professionals flagged by users, and bookings where the
+// customer and the professional disagree whether the job was done.
 // Admin can mark each report as reviewed, resolved, or dismissed.
 //
-// CLIENT COMPONENT — uses Supabase client for mutations so the
-// list updates optimistically without a full page reload.
+// CLIENT COMPONENT — the list updates at once and goes back if the
+// database refuses the change.
 // =============================================================
 
 "use client";
 
 import React, { useState, useTransition } from "react";
-import { createClient } from "@/lib/supabase/client";
+import { setReportStatus } from "@/app/actions/staff";
 import { Flag, ExternalLink, CheckCircle, XCircle, Eye } from "lucide-react";
 import Link from "next/link";
 
@@ -22,11 +23,12 @@ interface Report {
   details:     string | null;
   status:      "pending" | "reviewed" | "resolved" | "dismissed";
   created_at:  string;
-  target_id:   string;
-  reporter_id: string | null;
   // joined
   professional_name: string | null;
   professional_slug: string | null;
+  /** Only when the report is about a booking */
+  booking_date:      string | null;
+  booking_customer:  string | null;
 }
 
 interface ReportsTabProps {
@@ -40,6 +42,7 @@ const REASON_LABELS: Record<string, string> = {
   scam:          "Απάτη / Scam",
   spam:          "Spam",
   other:         "Άλλο",
+  did_it_happen: "Διαφωνούν αν έγινε η δουλειά",
 };
 
 // ── Status badge styles ────────────────────────────────────────
@@ -56,24 +59,22 @@ export default function ReportsTab({ reports: initial }: ReportsTabProps) {
   const [filter, setFilter]     = useState<"all" | "pending">("pending");
   const [isPending, startTrans] = useTransition();
 
-  const supabase = createClient();
+  const [error, setError]       = useState<string | null>(null);
 
   // Update a report's status optimistically
   async function updateStatus(id: string, status: Report["status"]) {
+    const before = reports.find((r) => r.id === id)?.status;
+    setError(null);
     // Optimistic update
     setReports((prev) =>
       prev.map((r) => (r.id === id ? { ...r, status } : r))
     );
 
     startTrans(async () => {
-      const { error } = await supabase
-        .from("reports")
-        .update({ status })
-        .eq("id", id);
-
-      if (error) {
-        console.error("[ReportsTab] update error:", error.message);
-        // Revert on failure — re-fetch would be cleaner but this is fine for now
+      const result = await setReportStatus(id, status).catch(() => ({ ok: false as const, message: "Δεν αποθηκεύτηκε. Δοκίμασε ξανά." }));
+      if (!result.ok) {
+        setError(result.message);
+        if (before) setReports((prev) => prev.map((r) => (r.id === id ? { ...r, status: before } : r)));
       }
     });
   }
@@ -119,6 +120,8 @@ export default function ReportsTab({ reports: initial }: ReportsTabProps) {
           ))}
         </div>
       </div>
+
+      {error && <p role="alert" style={{ margin: "0 0 1rem", fontSize: "0.875rem", fontWeight: 600, color: "var(--color-danger)" }}>{error}</p>}
 
       {/* Reports list */}
       {visible.length === 0 ? (
@@ -208,6 +211,13 @@ export default function ReportsTab({ reports: initial }: ReportsTabProps) {
                     </p>
                   )}
 
+                  {/* The booking, when the report is about one */}
+                  {report.booking_date && (
+                    <p style={{ margin: "0 0 0.25rem", fontSize: "0.8375rem", color: "var(--color-text-muted)" }}>
+                      Κράτηση: {report.booking_date.split("-").reverse().join("/")}{report.booking_customer && `, πελάτης ${report.booking_customer}`}
+                    </p>
+                  )}
+
                   {/* Details */}
                   {report.details && (
                     <p
@@ -226,13 +236,13 @@ export default function ReportsTab({ reports: initial }: ReportsTabProps) {
                   )}
 
                   <p style={{ margin: "0.375rem 0 0", fontSize: "0.75rem", color: "var(--color-text-muted)" }}>
-                    {new Date(report.created_at).toLocaleString("el-GR")}
+                    {new Date(report.created_at).toLocaleString("el-GR", { timeZone: "Europe/Athens", dateStyle: "short", timeStyle: "short" })}
                   </p>
                 </div>
 
                 {/* Actions */}
                 {report.status === "pending" && (
-                  <div style={{ display: "flex", gap: "0.5rem", flexShrink: 0 }}>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
                     <button
                       type="button"
                       onClick={() => updateStatus(report.id, "reviewed")}

@@ -1,0 +1,85 @@
+// =============================================================
+// app/actions/staff.ts
+// =============================================================
+// Server Actions of the admin panel for staff groups, members and the
+// things staff do to professionals, payments and reports.
+//
+// Each one calls a function of migration 028. That function checks the
+// caller's rights and writes the history, so there is nothing to
+// bypass by calling these directly.
+// =============================================================
+
+"use server";
+
+import { revalidatePath } from "next/cache";
+import type { Grant } from "@/lib/access/permissions";
+import { createClient } from "@/lib/supabase/server";
+
+export type StaffResult = { ok: true } | { ok: false; message: string };
+
+/** What the database functions raise, in words */
+const REASONS: Record<string, string> = {
+  not_allowed:       "Δεν έχεις δικαίωμα για αυτό.",
+  own_profile:       "Είναι το δικό σου προφίλ. Πρέπει να το κάνει κάποιος άλλος.",
+  not_pending:       "Η πληρωμή έχει ήδη αλλάξει. Άνοιξε ξανά τη σελίδα.",
+  not_found:         "Δεν βρέθηκε. Άνοιξε ξανά τη σελίδα.",
+  bad_name:          "Γράψε όνομα ομάδας, έως 40 γράμματα.",
+  name_taken:        "Υπάρχει ήδη ομάδα με αυτό το όνομα.",
+  bad_grant:         "Κάποιο δικαίωμα δεν είναι σωστό. Άνοιξε ξανά τη σελίδα.",
+  bad_email:         "Γράψε ένα σωστό email.",
+  has_members:       "Η ομάδα έχει μέλη. Βγάλε πρώτα τα μέλη και μετά διάγραψέ την.",
+  last_global_admin: "Είναι ο τελευταίος Global admin. Πρόσθεσε πρώτα έναν άλλο.",
+};
+
+async function call(name: string, args: Record<string, unknown>): Promise<{ data: unknown; failed: StaffResult | null }> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc(name, args);
+  if (!error) {
+    revalidatePath("/[locale]/admin", "page");
+    return { data, failed: null };
+  }
+  const message = REASONS[error.message];
+  if (!message) console.error(`[staff] ${name}:`, error.message);
+  return { data: null, failed: { ok: false, message: message ?? "Δεν αποθηκεύτηκε. Δοκίμασε ξανά." } };
+}
+
+// ── Professionals, payments, reports ──────────────────────────
+export async function setProfessionalStatus(id: string, status: "active" | "banned"): Promise<StaffResult> {
+  return (await call("staff_set_professional_status", { p_professional_id: id, p_status: status })).failed ?? { ok: true };
+}
+
+export async function verifyPayment(subscriptionId: string): Promise<StaffResult> {
+  return (await call("staff_verify_payment", { p_subscription_id: subscriptionId })).failed ?? { ok: true };
+}
+
+export async function setReportStatus(id: string, status: "pending" | "reviewed" | "resolved" | "dismissed"): Promise<StaffResult> {
+  return (await call("staff_set_report_status", { p_report_id: id, p_status: status })).failed ?? { ok: true };
+}
+
+// ── Groups and members (Global admin) ─────────────────────────
+export async function saveGroup(input: { id: string | null; name: string; description: string; grants: Grant[] }): Promise<StaffResult> {
+  return (await call("save_staff_group", {
+    p_id: input.id, p_name: input.name, p_description: input.description, p_grants: input.grants,
+  })).failed ?? { ok: true };
+}
+
+export async function deleteGroup(id: string): Promise<StaffResult> {
+  return (await call("delete_staff_group", { p_id: id })).failed ?? { ok: true };
+}
+
+/** "added": has an account already. "invited": gets the rights at the first sign-in. "already": was in this group. */
+export type AddedAs = "added" | "invited" | "already";
+
+export async function addMember(email: string, groupId: string): Promise<{ ok: true; as: AddedAs } | { ok: false; message: string }> {
+  const { data, failed } = await call("add_staff_member", { p_email: email, p_role_id: groupId });
+  if (failed && !failed.ok) return failed;
+  return { ok: true, as: data as AddedAs };
+}
+
+export async function removeMember(userId: string, groupId: string): Promise<StaffResult> {
+  return (await call("remove_staff_member", { p_user_id: userId, p_role_id: groupId })).failed ?? { ok: true };
+}
+
+export async function cancelInvitation(id: string): Promise<StaffResult> {
+  return (await call("cancel_staff_invitation", { p_id: id })).failed ?? { ok: true };
+}
