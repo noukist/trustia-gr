@@ -80,7 +80,7 @@ export default function HeroSection() {
         .hero h1 { color: var(--color-heading); font-size: clamp(2.125rem, 4.4vw, 3.5rem); font-weight: 800;
           letter-spacing: -0.03em; line-height: 1.08; margin: 0 0 0.75rem; text-wrap: balance; }
         .hero h1 em { font-style: normal; color: var(--color-accent-large); }
-        .hero-card { background: var(--color-bg-elevated); border-radius: 14px; padding: 1.125rem; display: grid; gap: 0.875rem; margin: 1.5rem 0 1rem; }
+        .hero-card { background: var(--color-bg-elevated); border-radius: 14px; padding: 1.125rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.875rem; margin: 1.5rem 0 1rem; }
         .hero-field { width: 100%; height: 50px; padding: 0 1rem; border: 1.5px solid var(--color-border-strong); border-radius: 10px;
           font: inherit; font-size: 1rem; color: var(--color-text); background: var(--color-bg-elevated); }
         .hero-field:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 1px; border-color: var(--color-primary); }

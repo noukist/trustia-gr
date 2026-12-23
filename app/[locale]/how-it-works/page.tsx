@@ -867,13 +867,13 @@ export default async function HowItWorksPage({
   const { locale } = await params;
   setRequestLocale(locale);
   return (
-    <main>
+    <div>
       <Hero />
       <CustomerSteps />
       <ProfessionalSteps />
       <BookingModesSection />
       <FAQ />
       <DualCTA />
-    </main>
+    </div>
   );
 }

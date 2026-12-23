@@ -479,7 +479,7 @@ export default function LocationAutocomplete({
               borderRadius:    "4px",
             }}
           >
-            <X size={15} />
+            <X size={16} />
           </button>
         )}
       </div>

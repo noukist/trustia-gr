@@ -22,7 +22,7 @@ import React       from "react";
 import type { Metadata } from "next";
 import { pageMetadata } from "@/lib/seo";
 import { use } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { Check, X, ArrowRight } from "lucide-react";
 import { setRequestLocale, getTranslations } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
@@ -299,6 +299,7 @@ function Hero() {
 // 2. COMPARISON TABLE
 // =============================================================
 function ComparisonSection() {
+  const locale = useLocale();
   const t = useTranslations("professionals");
 
   // Build rows inside the component so t() is available
@@ -350,7 +351,7 @@ function ComparisonSection() {
                   width:           "40%",
                 }}
               >
-                &nbsp;
+                <span className="sr-only">{locale === "en" ? "What is compared" : "Τι συγκρίνεται"}</span>
               </th>
               {/* Generic competitor column */}
               <th
@@ -784,13 +785,13 @@ export default async function ProfessionalsPage({
   const { locale } = await params;
   setRequestLocale(locale);
   return (
-    <main>
+    <div>
       <Hero />
       <ComparisonSection />
       <PricingSection />
       <HowItWorksSection />
       <FeaturesSection />
       <FinalCTA />
-    </main>
+    </div>
   );
 }

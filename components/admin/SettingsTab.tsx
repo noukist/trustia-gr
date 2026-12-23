@@ -158,6 +158,7 @@ export default function SettingsTab({ settings: initial }: SettingsTabProps) {
                 <div style={{ flex: 1, minWidth: "180px" }}>
                   {isMulti ? (
                     <textarea
+                      aria-label={s.key}
                       value={draft}
                       onChange={(e) => setDraft(s.key, e.target.value)}
                       rows={3}
@@ -176,6 +177,7 @@ export default function SettingsTab({ settings: initial }: SettingsTabProps) {
                   ) : (
                     <input
                       type="text"
+                      aria-label={s.key}
                       value={draft}
                       onChange={(e) => setDraft(s.key, e.target.value)}
                       style={{

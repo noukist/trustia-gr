@@ -115,10 +115,11 @@ export default function ContactForm({ locale }: ContactFormProps) {
       {/* Name + Email row */}
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.75rem" }}>
         <div style={{ display: "flex", flexDirection: "column", gap: "0.375rem" }}>
-          <label style={{ fontSize: "0.8125rem", fontWeight: 600, color: "var(--color-text)" }}>
+          <label htmlFor="contact-name" style={{ fontSize: "0.8125rem", fontWeight: 600, color: "var(--color-text)" }}>
             {label("Όνομα", "Name")} *
           </label>
           <input
+            id="contact-name"
             type="text"
             value={name}
             onChange={e => setName(e.target.value)}
@@ -130,10 +131,11 @@ export default function ContactForm({ locale }: ContactFormProps) {
           />
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: "0.375rem" }}>
-          <label style={{ fontSize: "0.8125rem", fontWeight: 600, color: "var(--color-text)" }}>
+          <label htmlFor="contact-email" style={{ fontSize: "0.8125rem", fontWeight: 600, color: "var(--color-text)" }}>
             Email *
           </label>
           <input
+            id="contact-email"
             type="email"
             value={email}
             onChange={e => setEmail(e.target.value)}
@@ -147,10 +149,11 @@ export default function ContactForm({ locale }: ContactFormProps) {
 
       {/* Subject */}
       <div style={{ display: "flex", flexDirection: "column", gap: "0.375rem" }}>
-        <label style={{ fontSize: "0.8125rem", fontWeight: 600, color: "var(--color-text)" }}>
+        <label htmlFor="contact-subject" style={{ fontSize: "0.8125rem", fontWeight: 600, color: "var(--color-text)" }}>
           {label("Θέμα", "Subject")}
         </label>
         <input
+          id="contact-subject"
           type="text"
           value={subject}
           onChange={e => setSubject(e.target.value)}
@@ -163,10 +166,11 @@ export default function ContactForm({ locale }: ContactFormProps) {
 
       {/* Message */}
       <div style={{ display: "flex", flexDirection: "column", gap: "0.375rem" }}>
-        <label style={{ fontSize: "0.8125rem", fontWeight: 600, color: "var(--color-text)" }}>
+        <label htmlFor="contact-message" style={{ fontSize: "0.8125rem", fontWeight: 600, color: "var(--color-text)" }}>
           {label("Μήνυμα", "Message")} *
         </label>
         <textarea
+          id="contact-message"
           value={message}
           onChange={e => setMessage(e.target.value)}
           placeholder={label("Γράψτε το μήνυμά σας εδώ…", "Write your message here…")}

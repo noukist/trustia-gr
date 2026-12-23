@@ -109,10 +109,12 @@ export default async function LocaleLayout({ children, params }: Props) {
     // client components nested under this layout (e.g. Navbar, forms).
     <NextIntlClientProvider locale={locale} messages={messages}>
       <CategoriesProvider categories={await getCategories()}>
+        {/* First stop of the Tab key: past the menu, straight to the page */}
+        <a href="#content" className="skip-link">{locale === "en" ? "Skip to content" : "Μετάβαση στο περιεχόμενο"}</a>
         <AnnouncementBar locale={locale} />
         <Navbar />
         <PushKeeper />
-        <main style={{ minHeight: "calc(100vh - 64px)" }}>{children}</main>
+        <main id="content" tabIndex={-1} style={{ outline: "none", minHeight: "calc(100vh - 64px)" }}>{children}</main>
         <Footer />
       </CategoriesProvider>
     </NextIntlClientProvider>

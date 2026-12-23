@@ -90,14 +90,15 @@ async function countRealPros(categoryId: string, place: Place): Promise<number> 
 }
 
 // ── Star display ──────────────────────────────────────────────
-function Stars({ rating }: { rating: number }) {
+function Stars({ locale, rating }: { locale: string; rating: number }) {
   const full  = Math.floor(rating);
   const half  = rating - full >= 0.4 ? 1 : 0;
   const empty = 5 - full - half;
   return (
     <span
       style={{ color: "var(--color-accent-text)", fontSize: "0.875rem", letterSpacing: "-1px" }}
-      aria-label={`Βαθμολογία ${rating} από 5`}
+      role="img"
+      aria-label={locale === "en" ? `${rating} out of 5 stars` : `${rating} από 5 αστέρια`}
     >
       {"★".repeat(full)}
       {half ? "½" : ""}
@@ -183,7 +184,7 @@ function ProfessionalCard({ pro }: { pro: DbProfessional }) {
 
         {/* Rating row */}
         <div style={{ display: "flex", alignItems: "center", gap: "0.4rem", marginBottom: "0.875rem" }}>
-          <Stars rating={pro.rating} />
+          <Stars locale={locale} rating={pro.rating} />
           <span style={{ fontSize: "0.8125rem", fontWeight: 600, color: "var(--color-text)" }}>
             {pro.rating.toFixed(1)}
           </span>

@@ -366,9 +366,11 @@ export default function FiltersBar({ hasLocation, serviceQ = "" }: FiltersBarPro
           }}
         >
           {/* Toggle switch */}
-          <span
+          <button
+            type="button"
             role="switch"
             aria-checked={currentAvail === "1"}
+            aria-label={t("filterAvailable")}
             onClick={() =>
               setFilter("available", currentAvail === "1" ? "" : "1")
             }
@@ -384,6 +386,8 @@ export default function FiltersBar({ hasLocation, serviceQ = "" }: FiltersBarPro
               cursor:          "pointer",
               transition:      "background-color 0.2s",
               flexShrink:      0,
+              border:          "none",
+              padding:         0,
             }}
           >
             <span
@@ -399,7 +403,7 @@ export default function FiltersBar({ hasLocation, serviceQ = "" }: FiltersBarPro
                 boxShadow:       "0 1px 3px rgba(0,0,0,0.2)",
               }}
             />
-          </span>
+          </button>
           {t("filterAvailable")}
         </label>
       </FilterGroup>

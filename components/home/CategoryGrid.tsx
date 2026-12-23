@@ -93,7 +93,6 @@ export default async function CategoryGrid() {
               fontWeight: 600,
               fontSize: "0.9rem",
               textDecoration: "none",
-              whiteSpace: "nowrap",
             }}
           >
             {t("categoriesViewAll")}
@@ -122,6 +121,8 @@ export default async function CategoryGrid() {
                   fontSize: "0.875rem",
                   fontWeight: 600,
                   textAlign: "center",
+                  maxWidth: "100%",
+                  overflowWrap: "anywhere", // long names with very large letters
                   color: "var(--color-text)",
                   lineHeight: 1.35,
                 }}

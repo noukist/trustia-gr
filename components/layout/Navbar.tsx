@@ -23,6 +23,7 @@
 
 "use client";
 
+import { useDialogFocus } from "@/hooks/useDialogFocus";
 import React, { useState, useEffect, useRef } from "react";
 import dynamic from "next/dynamic";
 import { Link, useRouter, usePathname } from "@/i18n/navigation";
@@ -53,6 +54,8 @@ export default function Navbar() {
 
   // Whether the mobile drawer is open
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const drawerRef = useRef<HTMLDivElement>(null);
+  useDialogFocus(drawerRef, drawerOpen);
   // Whether the user has scrolled down (used to add shadow / border)
   const [scrolled, setScrolled] = useState(false);
   // Authenticated Supabase user (null = logged out)
@@ -79,7 +82,10 @@ export default function Navbar() {
   // Prevent body scroll when drawer is open
   useEffect(() => {
     document.body.style.overflow = drawerOpen ? "hidden" : "";
-    return () => { document.body.style.overflow = ""; };
+    // Escape closes the menu, as it does every other window
+    const onKey = (e: KeyboardEvent) => { if (drawerOpen && e.key === "Escape") setDrawerOpen(false); };
+    document.addEventListener("keydown", onKey);
+    return () => { document.body.style.overflow = ""; document.removeEventListener("keydown", onKey); };
   }, [drawerOpen]);
 
   // ── Auth state ─────────────────────────────────────────────
@@ -239,6 +245,8 @@ export default function Navbar() {
 
       {/* ── Mobile slide-out drawer ── */}
       <div
+        ref={drawerRef}
+        inert={!drawerOpen} // closed, it is only moved off the screen: without this, Tab still walked through its links
         role="dialog"
         aria-modal="true"
         aria-label={t("navMenu")}
@@ -398,7 +406,9 @@ function LanguageSwitcher() {
             color:           locale === loc ? "#fff" : "var(--color-text-muted)",
             transition:      "background-color 0.15s, color 0.15s",
           }}
-          aria-label={`Switch to ${loc === "el" ? "Greek" : "English"}`}
+          // Starts with the letters on the button, for people who speak to their device ("press EN")
+          aria-label={loc === "el" ? "EL, Ελληνικά" : "EN, English"}
+          lang={loc}
           aria-pressed={locale === loc}
         >
           {loc.toUpperCase()}

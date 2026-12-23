@@ -115,7 +115,7 @@ export default async function ProfilePage({
   // ── Render ────────────────────────────────────────────────────
 
   return (
-    <main
+    <div
       style={{
         minHeight:       "calc(100vh - 72px)",
         backgroundColor: "var(--color-bg-light)",
@@ -333,6 +333,6 @@ export default async function ProfilePage({
         />
 
       </div>
-    </main>
+    </div>
   );
 }

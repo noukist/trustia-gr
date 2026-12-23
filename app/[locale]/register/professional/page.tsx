@@ -1110,7 +1110,8 @@ export default function ProfessionalRegistrationPage() {
       <style>{`
         .pro-category-grid {
           display: grid;
-          grid-template-columns: repeat(2, 1fr);
+          /* two in a row, one when the letters are very large */
+          grid-template-columns: repeat(auto-fill, minmax(min(100%, max(45%, 6.5rem)), 1fr));
           gap: 0.5rem;
         }
         @media (min-width: 480px) {
@@ -1124,18 +1125,18 @@ export default function ProfessionalRegistrationPage() {
 
         {/* ── Header ── */}
         <div style={{ textAlign: "center", marginBottom: "1.5rem" }}>
-          <p
+          <h1
             style={{
               fontSize:        "0.8rem",
               fontWeight:      700,
               letterSpacing:   "0.08em",
               textTransform:   "uppercase",
               color:           "var(--color-primary-text)",
-              marginBottom:    "0.375rem",
+              margin:          "0 0 0.375rem",
             }}
           >
             {say("Εγγραφή Επαγγελματία", "Professional registration")}
-          </p>
+          </h1>
           <p style={{ fontSize: "0.8125rem", color: "var(--color-text-muted)", margin: 0 }}>
             {say("Βήμα", "Step")} {step} {say("από", "of")} {TOTAL_STEPS} — {say(...STEP_LABELS[step - 1])}
           </p>
@@ -1166,6 +1167,8 @@ export default function ProfessionalRegistrationPage() {
         <div
           style={{
             display:        "flex",
+            flexWrap:       "wrap",
+            gap:            "0.5rem",
             justifyContent: "space-between",
             marginBottom:   "1.75rem",
             padding:        "0 0.25rem",
@@ -1373,7 +1376,7 @@ const styles = {
 
   fieldRow: {
     display:             "grid",
-    gridTemplateColumns: "1fr 1fr",
+    gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 8rem), 1fr))",
     gap:                 "0.75rem",
   } satisfies React.CSSProperties,
 

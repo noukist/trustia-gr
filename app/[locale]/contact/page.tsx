@@ -31,7 +31,7 @@ export default async function ContactPage({
   const say = (greek: string, english: string) => (locale === "en" ? english : greek);
   setRequestLocale(locale);
   return (
-    <main style={{ maxWidth: "760px", margin: "0 auto", padding: "4rem 1.5rem" }}>
+    <div style={{ maxWidth: "760px", margin: "0 auto", padding: "4rem 1.5rem" }}>
       <div className="page-top">
        <div>
       <p style={{ fontSize: "0.8rem", color: "var(--color-text-muted)", marginBottom: "0.5rem", textTransform: "uppercase", letterSpacing: "0.08em", fontWeight: 600 }}>
@@ -211,6 +211,6 @@ export default async function ContactPage({
           {say("← Αρχική", "← Home")}
         </Link>
       </div>
-    </main>
+    </div>
   );
 }

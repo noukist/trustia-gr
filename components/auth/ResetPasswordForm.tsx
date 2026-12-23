@@ -86,7 +86,7 @@ export default function ResetPasswordForm() {
   }
 
   return (
-    <main
+    <div
       style={{
         minHeight:       "calc(100vh - 128px)",
         display:         "flex",
@@ -275,13 +275,13 @@ export default function ResetPasswordForm() {
                   aria-label={showPwd ? t("hidePassword") : t("showPassword")}
                   style={{
                     position:  "absolute",
-                    right:     "0.75rem",
+                    right:     "0.5rem",
                     top:       "50%",
                     transform: "translateY(-50%)",
                     background:"none",
                     border:    "none",
                     cursor:    "pointer",
-                    padding:   0,
+                    padding:   "0.25rem",
                     color:     "var(--color-text-muted)",
                   }}
                 >
@@ -375,6 +375,6 @@ export default function ResetPasswordForm() {
       </div>
 
       <style>{`@keyframes spin { from{transform:rotate(0deg)} to{transform:rotate(360deg)} }`}</style>
-    </main>
+    </div>
   );
 }

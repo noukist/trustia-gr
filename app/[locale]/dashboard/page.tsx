@@ -1237,7 +1237,7 @@ export default async function DashboardPage({
       />
 
       {/* ── Main content area ── */}
-      <main
+      <div
         style={{
           flex:          1,
           minWidth:      0,
@@ -1248,6 +1248,8 @@ export default async function DashboardPage({
         }}
       >
         {/* Section heading */}
+        {/* The overview has a greeting as main heading; the other tabs get one for screen readers */}
+        {tab !== "overview" && <h1 className="sr-only">{locale === "en" ? "Dashboard" : "Πίνακας ελέγχου"}</h1>}
         <h2
           style={{
             fontSize:     "1.125rem",
@@ -1309,7 +1311,7 @@ export default async function DashboardPage({
         ) : (
           <OverviewTab pro={pro} sub={sub} showWelcome={showWelcome} bookingsCount={bookingsCount ?? 0} />
         )}
-      </main>
+      </div>
     </div>
   );
 }

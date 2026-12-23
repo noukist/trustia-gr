@@ -48,7 +48,8 @@ export default async function CardPage({ params }: { params: Promise<{ locale: s
         </div>
       </div>
 
-      <div className="card-sheet-frame">
+      {/* Scrolls sideways on a phone, so the keyboard must be able to reach it */}
+      <div className="card-sheet-frame" tabIndex={0} role="region" aria-label={say("Οι κάρτες σου", "Your cards")}>
         <div className="card-sheet always-light">
           {Array.from({ length: 10 }, (_, i) => (
             // The first one is read out, the other nine are the same

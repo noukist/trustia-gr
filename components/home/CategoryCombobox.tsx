@@ -99,6 +99,7 @@ export default function CategoryCombobox({ value, onChange, locale }: {
         <ul
           id={`${id}-list`}
           role="listbox"
+          tabIndex={-1} // it scrolls, so Chrome made it a Tab stop, and the focus was lost when it closed
           aria-label={en ? "Services" : "Υπηρεσίες"}
           onMouseDown={(e) => e.preventDefault()} // keep the focus, or blur would close the list first
           className="hero-options"

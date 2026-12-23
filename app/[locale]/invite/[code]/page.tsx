@@ -43,7 +43,7 @@ export default async function InvitePage({ params }: { params: PageParams }) {
   // ── 2. Not valid ─────────────────────────────────────────────
   if (!inv) {
     return (
-      <main
+      <div
         style={{
           minHeight:       "calc(100vh - 72px)",
           display:         "flex",
@@ -102,7 +102,7 @@ export default async function InvitePage({ params }: { params: PageParams }) {
             {t("goHome")}
           </Link>
         </div>
-      </main>
+      </div>
     );
   }
 
