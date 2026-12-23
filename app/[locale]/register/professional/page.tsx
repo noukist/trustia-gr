@@ -24,6 +24,7 @@
 "use client";
 
 import { useSay } from "@/lib/say";
+import { OFFERS_TEXT, latestOffersAnswer, saveOffersAnswer } from "@/lib/consent";
 import ObjectPicture from "@/components/three/ObjectPicture";
 import { sendContactMessage } from "@/app/actions/send-contact-message";
 import { CATEGORY_REQUEST_SUBJECT } from "@/lib/categories";
@@ -785,10 +786,7 @@ function Step5({
           style={{ width: "16px", height: "16px", flexShrink: 0, marginTop: "2px" }}
         />
         <span style={{ color: "var(--color-text-muted)" }}>
-          {say(
-            "Θέλω να λαμβάνω ενημερώσεις, προσφορές και διαφημίσεις από το Trustia.gr και συνεργαζόμενες επιχειρήσεις.",
-            "I want to receive news, offers and advertising from Trustia.gr and its partners.",
-          )}
+          {say(OFFERS_TEXT.el, OFFERS_TEXT.en)}
         </span>
       </label>
 
@@ -1012,12 +1010,11 @@ export default function ProfessionalRegistrationPage() {
           : say("Σφάλμα εγγραφής. Παρακαλώ δοκιμάστε ξανά.", "Registration failed. Please try again."));
       }
 
-      // 4. News and offers: saved only when ticked, so an earlier yes on the
-      // customer form is not undone here. The account is ready either way.
-      if (data.marketingConsent) {
-        const { error: consentError } = await supabase
-          .from("customers").update({ marketing_consent: true }).eq("user_id", user.id);
-        if (consentError) console.error("[register] consent not saved:", consentError.message);
+      // 4. News and offers. An empty box counts as a no only for someone who
+      // has never answered, so an earlier yes is not undone here. The account
+      // is ready either way.
+      if (data.marketingConsent || (await latestOffersAnswer(supabase, user.id)) === null) {
+        await saveOffersAnswer(supabase, data.marketingConsent, "register_professional", locale);
       }
 
       // 5. The first months are free (migration 026), so there is no payment step.

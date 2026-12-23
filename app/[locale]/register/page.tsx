@@ -33,7 +33,7 @@ import { useState } from "react";
 import { Link, useRouter } from "@/i18n/navigation";
 import Logo from "@/components/ui/Logo";
 import ObjectPicture from "@/components/three/ObjectPicture";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { Mail, Lock, Eye, EyeOff, Loader2, AlertCircle, Check } from "lucide-react";
 import {
   signInWithGoogle,
@@ -42,6 +42,8 @@ import {
   getUserRole,
 } from "@/lib/auth/helpers";
 import { createClient } from "@/lib/supabase/client";
+import { OFFERS_TEXT } from "@/lib/consent";
+import OAuthTermsNote from "@/components/auth/OAuthTermsNote";
 
 // ---------------------------------------------------------------
 // Brand icon helpers (inline SVG)
@@ -73,6 +75,7 @@ function FacebookIcon() {
 // ---------------------------------------------------------------
 export default function RegisterPage() {
   const t      = useTranslations("auth");
+  const locale = useLocale();
   const router = useRouter();
 
   // Form fields
@@ -142,7 +145,7 @@ export default function RegisterPage() {
 
     setLoadingEmail(true);
 
-    const { data, error: signUpError } = await signUpWithEmail(email.trim(), password, marketingAccepted);
+    const { data, error: signUpError } = await signUpWithEmail(email.trim(), password, marketingAccepted, locale);
 
     if (signUpError) {
       if (signUpError.message.toLowerCase().includes("already registered")) {
@@ -182,7 +185,6 @@ export default function RegisterPage() {
         await supabase.from("customers").insert({
           user_id: data.user.id,
           email:   data.user.email,
-          marketing_consent: marketingAccepted,
         });
       } catch {
         // Non-fatal — record creation will be retried by /auth/callback
@@ -433,6 +435,7 @@ export default function RegisterPage() {
             {loadingFacebook ? <Loader2 size={20} className="spin" /> : <FacebookIcon />}
             {t("continueFacebook")}
           </button>
+          <OAuthTermsNote />
 
           {/* ── Divider ── */}
           <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", marginBottom: "1.5rem" }}>
@@ -577,7 +580,7 @@ export default function RegisterPage() {
                   onChange={(e) => setMarketingAccepted(e.target.checked)}
                   style={{ width: "16px", height: "16px", marginTop: "1px", flexShrink: 0, accentColor: "var(--color-primary)", cursor: "pointer" }}
                 />
-                <span>{t("gdprMarketing")}</span>
+                <span>{locale === "en" ? OFFERS_TEXT.en : OFFERS_TEXT.el}</span>
               </label>
             </div>
 

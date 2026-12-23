@@ -23,6 +23,7 @@ import CategoriesProvider  from "@/components/CategoriesProvider";
 import { getCategories }   from "@/lib/categories-server";
 import Navbar              from "@/components/layout/Navbar";
 import Footer              from "@/components/layout/Footer";
+import OffersPrompt        from "@/components/profile/OffersPrompt";
 import AnnouncementBar     from "@/components/layout/AnnouncementBar";
 
 // ── Metadata (locale-aware) ───────────────────────────────────
@@ -105,6 +106,7 @@ export default async function LocaleLayout({ children, params }: Props) {
         <Navbar />
         <main style={{ minHeight: "calc(100vh - 64px)" }}>{children}</main>
         <Footer />
+        <OffersPrompt />
       </CategoriesProvider>
     </NextIntlClientProvider>
   );

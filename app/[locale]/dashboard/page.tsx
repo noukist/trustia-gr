@@ -54,6 +54,7 @@ import PayNowButton         from "@/components/dashboard/PayNowButton";
 import PlanChooser          from "@/components/dashboard/PlanChooser";
 import PaymentDemo          from "@/components/payments/PaymentDemo";
 import { PAYMENTS_DEMO }    from "@/lib/payments";
+import EmailSettings        from "@/components/profile/EmailSettings";
 import AreasEditor          from "@/components/dashboard/AreasEditor";
 
 // ── Next.js 16: params/searchParams are Promises ─────────────
@@ -1271,6 +1272,8 @@ export default async function DashboardPage({
             <ServicesEditor professionalId={pro.id} />
             {/* ── Portfolio photo upload — shown below services ── */}
             <PortfolioEditor professionalId={pro.id} userId={user.id} />
+            {/* ── Which emails this person gets ── */}
+            <EmailSettings userId={user.id} forProfessional />
           </>
         ) : tab === "bookings" ? (
           <BookingsTab professionalId={pro.id} />

@@ -25,6 +25,7 @@ import { redirect }                          from "next/navigation";
 import { Link }                              from "@/i18n/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { createClient }                      from "@/lib/supabase/server";
+import EmailSettings from "@/components/profile/EmailSettings";
 import CustomerProfileForm                   from "@/components/profile/CustomerProfileForm";
 import { CalendarDays }                      from "lucide-react";
 
@@ -72,7 +73,7 @@ export default async function ProfilePage({
   // ── 3. Fetch customer row (may be null for new OAuth users) ──
   const { data: customer } = await supabase
     .from("customers")
-    .select("id, display_name, phone, email, avatar_url, marketing_consent, created_at")
+    .select("id, display_name, phone, email, avatar_url, created_at")
     .eq("user_id", user.id)
     .maybeSingle();
 
@@ -89,7 +90,6 @@ export default async function ProfilePage({
   const phone            = customer?.phone ?? "";
   const email            = customer?.email ?? user.email ?? "";
   const avatarUrl        = customer?.avatar_url ?? (user.user_metadata?.avatar_url as string) ?? null;
-  const marketingConsent = customer?.marketing_consent ?? false;
 
   // OAuth detection — email is locked on Google / Facebook accounts
   const provider = user.app_metadata?.provider as string | undefined;
@@ -328,9 +328,11 @@ export default async function ProfilePage({
           initialDisplayName={displayName}
           initialPhone={phone}
           initialEmail={email}
-          initialMarketingConsent={marketingConsent}
           isOAuth={isOAuth}
         />
+
+        {/* ── Which emails this person gets ── */}
+        <EmailSettings userId={user.id} />
 
       </div>
     </main>

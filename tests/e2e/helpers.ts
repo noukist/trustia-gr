@@ -58,7 +58,7 @@ export async function registerCustomer(
   password: string
 ) {
   await page.goto("/register");
-  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Email", { exact: true }).fill(email);
   await page.getByLabel("Κωδικός").fill(password);
   await page.getByLabel("Επιβεβαίωση κωδικού").fill(password);
   // Accept terms (required)
@@ -72,7 +72,7 @@ export async function registerCustomer(
  */
 export async function loginAs(page: Page, email: string, password: string) {
   await page.goto("/login");
-  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Email", { exact: true }).fill(email);
   await page.getByLabel("Κωδικός").fill(password);
   await page.getByRole("button", { name: "Σύνδεση" }).click();
   // Wait until we leave the login page
