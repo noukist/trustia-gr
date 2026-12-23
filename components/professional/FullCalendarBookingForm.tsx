@@ -166,14 +166,9 @@ export default function FullCalendarBookingForm({
           .eq("professional_id", professionalId)
           .eq("blocked_date", date)
           .eq("is_blocked", true),
-        // Existing pending/confirmed bookings on this date with a time slot
-        supabase
-          .from("bookings")
-          .select("start_time, end_time")
-          .eq("professional_id", professionalId)
-          .eq("booking_date", date)
-          .in("status", ["pending", "confirmed"])
-          .not("start_time", "is", null),
+        // Taken hours of this date. A customer may not read the bookings of
+        // others, so this function returns the hours only (migration 022).
+        supabase.rpc("busy_times", { p_professional_id: professionalId, p_date: date }),
       ]);
 
       // If the date is specifically blocked, no slots available
@@ -327,7 +322,14 @@ export default function FullCalendarBookingForm({
       setSuccess(true);
     } catch (err: unknown) {
       console.error("[FullCalendarBookingForm] submit error:", err);
-      setError(t("bookingErrorFail"));
+      // The database refuses an hour that someone else took meanwhile
+      if ((err as { message?: string })?.message === "slot_taken") {
+        setError(locale === "en"
+          ? "Someone just booked this time. Please choose another one."
+          : "Μόλις έκλεισε κάποιος αυτή την ώρα. Διάλεξε άλλη.");
+      } else {
+        setError(t("bookingErrorFail"));
+      }
     } finally {
       setSubmitting(false);
     }

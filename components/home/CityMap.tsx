@@ -52,7 +52,6 @@ function km(aLat: number, aLng: number, bLat: number, bLng: number): number {
 export default async function CityMap({ locale }: { locale: string }) {
   const supabase = createPublicClient();
   const now = new Date();
-  const hour = new Date(Math.floor(now.getTime() / 3_600_000) * 3_600_000); // whole hours, so that the answer can be kept
   const [{ data, error }, { data: expired }] = await Promise.all([
     fetchAll((from, to) => supabase
       .from("professionals")
@@ -63,15 +62,11 @@ export default async function CityMap({ locale }: { locale: string }) {
       .order("review_count",  { ascending: false })
       .order("id")
       .range(from, to)),
-    supabase
-      .from("subscriptions")
-      .select("professional_id")
-      .eq("payment_status", "verified")
-      .lt("ends_at", hour.toISOString()),
+    supabase.rpc("expired_professional_ids", undefined, { get: true }), // ids only; GET so that the answer can be kept
   ]);
   if (error) console.error("[CityMap] Supabase error:", error.message);
 
-  const gone = new Set((expired ?? []).map((s) => s.professional_id));
+  const gone = new Set((expired ?? []) as string[]);
   const people = (data ?? []).filter((p) =>
     !gone.has(p.id) &&
     !(p.vacation_start && p.vacation_end && now >= new Date(p.vacation_start) && now <= new Date(p.vacation_end)));

@@ -34,6 +34,7 @@ import { NextRequest, NextResponse } from "next/server";
 import Stripe                        from "stripe";
 import { getStripe }                 from "@/lib/stripe";
 import { createServiceClient }       from "@/lib/supabase/service";
+import { PLAN_OPTIONS }              from "@/lib/constants";
 
 // Next.js App Router: disable body parsing so we can read the raw bytes
 // that Stripe's signature verification requires.
@@ -89,32 +90,54 @@ export async function POST(req: NextRequest) {
           ? session.payment_intent
           : (session.payment_intent?.id ?? null);
 
+      // The plan this session was opened for, which may differ from the one
+      // now on the row: the professional gets the months they paid for
+      const paidPlan  = PLAN_OPTIONS.find((p) => p.id === session.metadata?.billing_plan);
+      const paidTotal = (session.amount_total ?? 0) / 100;
+
       // ── 1. Mark subscription as verified ─────────────────
-      const { error: subErr } = await supabase
+      const { data: updated, error: subErr } = await supabase
         .from("subscriptions")
         .update({
           payment_status:           "verified",
           payment_method:           "stripe",
+          ...(paidPlan && paidTotal > 0 ? {
+            billing_plan:  paidPlan.id,
+            total_amount:  paidTotal,
+            monthly_price: Math.round((paidTotal / paidPlan.months) * 100) / 100,
+          } : {}),
           payment_verified_at:      new Date().toISOString(),
+          stripe_session_id:        session.id,
           stripe_payment_intent_id: paymentIntentId,
         })
         .eq("id",              subscriptionId)
-        .eq("professional_id", professionalId);
+        .eq("professional_id", professionalId)
+        // Only the first delivery counts. The paid months are added by the
+        // trigger trg_apply_verified_payment (migration 023).
+        .neq("payment_status", "verified")
+        .select("id");
 
       if (subErr) {
         console.error("[webhook] subscription update failed:", subErr.message);
         return NextResponse.json({ error: "DB update failed" }, { status: 500 });
       }
 
+      if (!updated?.length) {
+        // The same event again, or a second payment for a paid period.
+        // The session id lets the admin find and refund a double payment.
+        console.warn(`[webhook] subscription ${subscriptionId} was already verified, session ${session.id}`);
+        break;
+      }
+
       // ── 2. Activate the professional ─────────────────────
       // Sets status → 'active' so they appear in search results.
-      // booking_enabled remains false until profile_complete = true
-      // (the dashboard overview guides them through completion).
+      // Only from 'pending': 'inactive' is set by the admin and a payment
+      // must not undo it.
       const { error: proErr } = await supabase
         .from("professionals")
         .update({ status: "active" })
         .eq("id",     professionalId)
-        .in("status", ["pending", "inactive"]); // don't overwrite 'banned'
+        .eq("status", "pending");
 
       if (proErr) {
         // Non-fatal — subscription is already verified; admin can manually activate

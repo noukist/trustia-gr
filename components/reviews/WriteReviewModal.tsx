@@ -151,6 +151,7 @@ export default function WriteReviewModal({
 
     // ── Determine review type + weight ──────────────────────
     // Priority: verified (completed booking) > invitation > user
+    // The database checks and sets both again (migration 022).
     const isVerified   = !!completedBookingId;
     const isInvitation = !isVerified && !!inviteCode;
     const type   = isVerified ? "verified" : isInvitation ? "invitation" : "user";
@@ -196,18 +197,8 @@ export default function WriteReviewModal({
           status:          "active",
         }));
 
-      // ── Increment invitation used_count via SECURITY DEFINER RPC ──
-      // The customer cannot UPDATE review_invitations directly (RLS).
-      // increment_invitation_used_count() runs as the function owner,
-      // bypassing RLS for this one targeted UPDATE.
-      if (!error && isInvitation && inviteCode) {
-        const { error: rpcError } = await supabase
-          .rpc("increment_invitation_used_count", { invite_code: inviteCode });
-        if (rpcError) {
-          // Non-fatal: the review is saved. Log and continue.
-          console.warn("[WriteReviewModal] used_count increment failed:", rpcError.message);
-        }
-      }
+      // The use of the invitation is counted by the database
+      // (trg_count_invitation_use, migration 022).
     }
 
     if (error) {
@@ -221,7 +212,7 @@ export default function WriteReviewModal({
         onClose();
       }, 1900);
     }
-  }, [rating, text, existingReview, completedBookingId, professionalId, customerId, t, onSuccess, onClose]);
+  }, [rating, text, existingReview, completedBookingId, inviteCode, professionalId, customerId, t, onSuccess, onClose]);
 
   // ── Derived UI strings ─────────────────────────────────────
   const title     = existingReview ? t("editReview") : t("writeReview");

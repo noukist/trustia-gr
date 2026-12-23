@@ -34,7 +34,7 @@ import {
 } from "lucide-react";
 
 import { createClient }  from "@/lib/supabase/server";
-import { CATEGORIES, PLAN_OPTIONS } from "@/lib/constants";
+import { CATEGORIES } from "@/lib/constants";
 import { setRequestLocale, getTranslations } from "next-intl/server";
 import { useLocale, useTranslations } from "next-intl";
 import DashboardNav    from "@/components/dashboard/DashboardNav";
@@ -48,6 +48,7 @@ import AvailabilityEditor   from "@/components/dashboard/AvailabilityEditor";
 import BusinessPageEditor  from "@/components/dashboard/BusinessPageEditor";
 import ReferralsTab         from "@/components/dashboard/ReferralsTab";
 import PayNowButton         from "@/components/dashboard/PayNowButton";
+import PlanChooser          from "@/components/dashboard/PlanChooser";
 import AreasEditor          from "@/components/dashboard/AreasEditor";
 
 // ── Next.js 16: params/searchParams are Promises ─────────────
@@ -104,6 +105,14 @@ interface DbSubscription {
   ends_at:             string;
 }
 
+// Bank, IRIS and PayPal details below are placeholders (an all-zero IBAN),
+// so they stay hidden: nobody must send money to them. Fill in the real
+// details and set this to true to show them.
+const MANUAL_PAYMENTS_READY = false;
+
+/** A paid plan can be renewed this many days before it ends (same in migration 023) */
+const RENEWAL_WINDOW_DAYS = 30;
+
 // ── Display label helpers (return maps from t() inside components) ─
 
 // ── Helpers ───────────────────────────────────────────────────
@@ -136,6 +145,7 @@ function daysUntil(iso: string): number {
 
 /** Progress through a period: 0-100 */
 function periodProgress(startsAt: string, endsAt: string): number {
+  if (startsAt === endsAt) return 100; // a renewal that is not paid yet has no period of its own
   const total   = new Date(endsAt).getTime() - new Date(startsAt).getTime();
   const elapsed = Date.now()               - new Date(startsAt).getTime();
   return Math.min(100, Math.max(0, (elapsed / total) * 100));
@@ -276,6 +286,7 @@ function OverviewTab({
   bookingsCount: number;
 }) {
   const t          = useTranslations("dashboard");
+  const say        = useSay();
   const en         = useLocale() === "en";
   const cat        = CATEGORIES.find((c) => c.id === pro.category_id);
   const completion = calcCompletion(pro);
@@ -303,8 +314,26 @@ function OverviewTab({
         </div>
       )}
 
-      {/* ── Trial expiry reminder (if < 14 days) ── */}
-      {sub && sub.payment_status === "pending" && daysLeft !== null && daysLeft <= 14 && daysLeft > 0 && (
+      {/* ── The profile is not public: say so ── */}
+      {pro.status !== "active" && (
+        <div
+          style={{
+            backgroundColor: "color-mix(in srgb, var(--color-accent) 10%, transparent)",
+            border:          "1.5px solid color-mix(in srgb, var(--color-accent) 40%, transparent)",
+            borderRadius:    "12px",
+            padding:         "1rem 1.25rem",
+          }}
+        >
+          <p style={{ fontWeight: 700, color: "var(--color-text)", margin: 0, fontSize: "0.9rem" }}>
+            {pro.status === "pending"
+              ? say("Το προφίλ σου περιμένει έγκριση. Θα εμφανιστεί στις αναζητήσεις μόλις εγκριθεί.", "Your profile is waiting for approval. It will appear in searches once it is approved.")
+              : say("Το προφίλ σου είναι ανενεργό και δεν εμφανίζεται στις αναζητήσεις. Επικοινώνησε μαζί μας.", "Your profile is inactive and does not appear in searches. Please contact us.")}
+          </p>
+        </div>
+      )}
+
+      {/* ── Expiry reminder: 14 days before the end, and after it ── */}
+      {sub && daysLeft !== null && daysLeft <= 14 && (
         <div
           style={{
             backgroundColor: "rgba(217,119,6,0.08)",
@@ -319,9 +348,13 @@ function OverviewTab({
           <AlertCircle size={20} style={{ color: "#D97706", flexShrink: 0, marginTop: "2px" }} />
           <div>
             <p style={{ fontWeight: 700, color: "#92400E", margin: "0 0 0.25rem", fontSize: "0.9rem" }}>
-              {daysLeft === 1
-                ? t("overview.trialExpiryTomorrow")
-                : t("overview.trialExpiryDays", { days: daysLeft ?? 0 })}
+              {daysLeft === 0
+                ? say("Η περίοδός σου έληξε.", "Your period has ended.")
+                : sub.payment_status === "verified"
+                  ? say(`Η συνδρομή σου λήγει σε ${daysLeft} ${daysLeft === 1 ? "ημέρα" : "ημέρες"}.`, `Your subscription ends in ${daysLeft} ${daysLeft === 1 ? "day" : "days"}.`)
+                  : daysLeft === 1
+                    ? t("overview.trialExpiryTomorrow")
+                    : t("overview.trialExpiryDays", { days: daysLeft })}
             </p>
             <p style={{ color: "#92400E", margin: 0, fontSize: "0.8125rem", opacity: 0.85 }}>
               {t("overview.trialPaymentCta")}{" "}
@@ -510,9 +543,12 @@ function OverviewTab({
 function SubscriptionTab({
   pro,
   sub,
+  payment,
 }: {
   pro: DbProfessional;
   sub: DbSubscription | null;
+  /** ?payment= after coming back from Stripe: "success", "cancelled" or "" */
+  payment: string;
 }) {
   const say = useSay();
   const t = useTranslations("dashboard");
@@ -538,9 +574,12 @@ function SubscriptionTab({
   if (!sub) {
     return (
       <Card>
-        <p style={{ color: "var(--color-text-muted)", textAlign: "center", padding: "2rem 0" }}>
-          {t("subscription.noSubscriptionFull")}
+        {/* Accounts older than the subscriptions: they start their free period here */}
+        <CardTitle>{say("Διάλεξε πλάνο", "Choose a plan")}</CardTitle>
+        <p style={{ color: "var(--color-text-muted)", margin: "0 0 1rem", fontSize: "0.875rem" }}>
+          {say("Οι πρώτοι 3 μήνες είναι δωρεάν. Δεν χρεώνεσαι τώρα.", "The first 3 months are free. Nothing is charged now.")}
         </p>
+        <PlanChooser tier={pro.tier} current={null} />
       </Card>
     );
   }
@@ -551,13 +590,35 @@ function SubscriptionTab({
   const isExpired       = daysLeft === 0;
   const isPaid          = sub.payment_status === "verified";
 
-  // Find the matching PLAN_OPTION for upgrade CTA
-  const currentPlan     = PLAN_OPTIONS.find((p) => p.id === sub.billing_plan);
-  const annualPlan      = PLAN_OPTIONS.find((p) => p.id === "annual");
-  const tierKey         = sub.tier as "light" | "trades" | "specialists";
+  const canRenew        = isPaid && daysLeft <= RENEWAL_WINDOW_DAYS;
+  // An unpaid renewal starts and ends at the end of the previous period
+  const isRenewal       = !isPaid && sub.starts_at === sub.ends_at;
+  const endDate         = new Date(sub.ends_at).toLocaleDateString(say("el-GR", "en-GB"), { day: "numeric", month: "long", year: "numeric" });
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "1.25rem" }}>
+
+      {/* ── Message after coming back from the payment page ── */}
+      {(payment === "success" || payment === "cancelled") && (
+        <div
+          role="status"
+          style={{
+            backgroundColor: "var(--color-primary-bg)",
+            border:          "1.5px solid var(--color-primary)",
+            borderRadius:    "12px",
+            padding:         "1rem 1.25rem",
+            fontWeight:      600,
+            fontSize:        "0.9rem",
+            color:           "var(--color-text)",
+          }}
+        >
+          {payment === "cancelled"
+            ? say("Η πληρωμή δεν ολοκληρώθηκε και δεν χρεώθηκες.", "The payment was not completed and you were not charged.")
+            : isPaid
+              ? say(`Η πληρωμή έγινε. Η συνδρομή σου ισχύει έως ${endDate}.`, `Payment received. Your subscription runs until ${endDate}.`)
+              : say("Η πληρωμή στάλθηκε και επιβεβαιώνεται. Ανανέωσε τη σελίδα σε ένα λεπτό. Μην πληρώσεις ξανά.", "Your payment was sent and is being confirmed. Reload the page in a minute. Do not pay again.")}
+        </div>
+      )}
 
       {/* ── Plan overview card ── */}
       <Card>
@@ -681,7 +742,7 @@ function SubscriptionTab({
       {/* ── Trial / subscription period ── */}
       <Card>
         <CardTitle>
-          {isPaid ? t("subscription.subscriptionPeriod") : t("subscription.trialPeriod")}
+          {isPaid || isRenewal ? t("subscription.subscriptionPeriod") : t("subscription.trialPeriod")}
         </CardTitle>
 
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: "0.625rem", flexWrap: "wrap", gap: "0.5rem" }}>
@@ -717,8 +778,21 @@ function SubscriptionTab({
         </p>
       </Card>
 
-      {/* ── Payment reference ── */}
-      <Card>
+      {/* ── Change the plan before paying, or renew ── */}
+      {(!isPaid || canRenew) && (
+        <Card>
+          <CardTitle>{isPaid ? say("Ανανέωση συνδρομής", "Renew your subscription") : say("Το πλάνο που θα πληρώσεις", "The plan you will pay for")}</CardTitle>
+          <p style={{ color: "var(--color-text-muted)", margin: "0 0 1rem", fontSize: "0.875rem" }}>
+            {isExpired
+              ? say("Οι μήνες που πληρώνεις ξεκινούν σήμερα.", "The months you pay for start today.")
+              : say(`Οι μήνες που πληρώνεις προστίθενται μετά τις ${endDate}. Δεν χάνεις καμία ημέρα.`, `The months you pay for are added after ${endDate}. You lose no days.`)}
+          </p>
+          <PlanChooser key={sub.id + sub.billing_plan} tier={sub.tier} current={isPaid ? null : sub.billing_plan} />
+        </Card>
+      )}
+
+      {/* ── Payment reference: only useful for a bank transfer or PayPal ── */}
+      {MANUAL_PAYMENTS_READY && <Card>
         <CardTitle>{t("subscription.paymentCodeTitle")}</CardTitle>
 
         <p style={{ fontSize: "0.875rem", color: "var(--color-text-muted)", margin: "0 0 0.875rem" }}>
@@ -758,7 +832,7 @@ function SubscriptionTab({
           </div>
           <ObjectPicture name="receipt" size={72} />
         </div>
-      </Card>
+      </Card>}
 
       {/* ── Payment methods ── */}
       {!isPaid && (
@@ -811,6 +885,8 @@ function SubscriptionTab({
               />
             </div>
 
+            {/* IRIS, bank transfer and PayPal: hidden until the details are real */}
+            {MANUAL_PAYMENTS_READY && <>
             {/* IRIS */}
             <div
               style={{
@@ -982,53 +1058,10 @@ function SubscriptionTab({
                 {t("subscription.paypalBtn")}
               </a>
             </div>
+            </>}
 
           </div>
         </Card>
-      )}
-
-      {/* ── Upgrade CTA (if not on annual) ── */}
-      {sub.billing_plan !== "annual" && annualPlan && (
-        <div
-          style={{
-            background:   "linear-gradient(135deg, var(--color-primary) 0%, var(--color-primary-dark) 100%)",
-            borderRadius: "14px",
-            padding:      "1.5rem",
-            color:        "#fff",
-            display:      "flex",
-            alignItems:   "center",
-            justifyContent: "space-between",
-            gap:          "1rem",
-            flexWrap:     "wrap",
-          }}
-        >
-          <div>
-            <p style={{ fontWeight: 800, fontSize: "1rem", margin: "0 0 0.25rem" }}>
-              <IconText icon={Lock}>{t("subscription.upgradeTitle")}</IconText>
-            </p>
-            <p style={{ opacity: 0.9, fontSize: "0.875rem", margin: 0, lineHeight: 1.5 }}>
-              {t("subscription.upgradeDesc", { price: annualPlan.perMonth[tierKey].toFixed(2) })}
-            </p>
-          </div>
-          <Link
-            href="/dashboard?tab=subscription"
-            style={{
-              display:         "inline-flex",
-              alignItems:      "center",
-              padding:         "0.625rem 1.25rem",
-              backgroundColor: "rgba(255,255,255,0.2)",
-              border:          "1.5px solid rgba(255,255,255,0.5)",
-              borderRadius:    "10px",
-              color:           "#fff",
-              fontWeight:      700,
-              fontSize:        "0.875rem",
-              textDecoration:  "none",
-              whiteSpace:      "nowrap",
-            }}
-          >
-            {t("subscription.upgradeBtn")}
-          </Link>
-        </div>
       )}
 
     </div>
@@ -1185,7 +1218,7 @@ export default async function DashboardPage({
 
         {/* Tab content */}
         {tab === "subscription" ? (
-          <SubscriptionTab pro={pro} sub={sub} />
+          <SubscriptionTab pro={pro} sub={sub} payment={str("payment")} />
         ) : tab === "profile" ? (
           <>
             <ProfileEditor
