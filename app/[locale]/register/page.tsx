@@ -142,7 +142,7 @@ export default function RegisterPage() {
 
     setLoadingEmail(true);
 
-    const { data, error: signUpError } = await signUpWithEmail(email.trim(), password);
+    const { data, error: signUpError } = await signUpWithEmail(email.trim(), password, marketingAccepted);
 
     if (signUpError) {
       if (signUpError.message.toLowerCase().includes("already registered")) {

@@ -12,7 +12,7 @@
 //   - On mobile: stacks vertically, button centred
 //
 // PRD reference:
-//   Section 4.4 — 3-month free trial, Τιμή Γνωριμίας founding price
+//   Section 4.4 — free period (6 months, 12 for the first 150), Τιμή Γνωριμίας founding price
 //   Section 3   — Feature entitlements (vacation, portfolio, invitations)
 // =============================================================
 
