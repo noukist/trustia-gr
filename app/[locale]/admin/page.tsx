@@ -107,6 +107,11 @@ interface DbReportRow {
   /** Only when the report is about a booking */
   booking_date:      string | null;
   booking_customer:  string | null;
+  /** Only when the report is about one review (086, 105) */
+  review_id:         string | null;
+  review_rating:     number | null;
+  review_text:       string | null;
+  review_down:       string | null;
 }
 
 interface DbAnnouncement {

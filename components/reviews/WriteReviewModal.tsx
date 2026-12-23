@@ -117,7 +117,8 @@ export default function WriteReviewModal({
   onClose,
   onSuccess,
 }: WriteReviewModalProps) {
-  const t = useTranslations("profile");
+  const t   = useTranslations("profile");
+  const say = useSay();
 
   const [rating, setRating] = useState(existingReview?.rating ?? 0);
   const [text,   setText]   = useState(existingReview?.text ?? "");
@@ -136,6 +137,15 @@ export default function WriteReviewModal({
       .then(({ data }) => { if (open && data) setAnswers(data); });
     return () => { open = false; };
   }, [existingId, knownJob]);
+
+  // "Μαρία Π.", null when the account has no name, undefined until we know
+  const [myName, setMyName] = useState<string | null | undefined>(undefined);
+  useEffect(() => {
+    if (existingId) return;
+    let open = true;
+    createClient().rpc("my_review_name").then(({ data, error }) => { if (open && !error) setMyName((data as string | null) ?? null); });
+    return () => { open = false; };
+  }, [existingId]);
 
   const dialogRef = useRef<HTMLDivElement>(null);
 
@@ -417,6 +427,15 @@ export default function WriteReviewModal({
               {text.length} / 1500
             </p>
           </div>
+
+          {/* Said before sending, not after (migration 106). Older reviews keep the name they have */}
+          {!existingReview && myName !== undefined && (
+            <p style={{ margin: "0 0 1rem", fontSize: "0.8125rem", lineHeight: 1.5, color: "var(--color-text-muted)" }}>
+              {myName
+                ? <>{say("Δίπλα στην κριτική θα φαίνεται:", "Next to your review people will see:")} <b style={{ color: "var(--color-text)" }}>{myName}</b></>
+                : say("Η κριτική θα φαίνεται ως «Ανώνυμος».", "Your review will show as “Anonymous”.")}
+            </p>
+          )}
 
           {/* Submit row */}
           <div style={{ display: "flex", alignItems: "center", gap: "1rem" }}>

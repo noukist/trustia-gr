@@ -49,6 +49,7 @@ import ShareButton                             from "@/components/professional/S
 import ProfileViewTracker                      from "@/components/professional/ProfileViewTracker";
 import RecentlyViewedTracker                   from "@/components/professional/RecentlyViewedTracker";
 import ReviewActions                           from "@/components/reviews/ReviewActions";
+import { REVIEW_REASONS, type ReviewReason }   from "@/lib/review-reasons";
 import ReviewFacts                             from "@/components/reviews/ReviewFacts";
 import { FACTS_EMBED, type ReviewFacts as Facts } from "@/lib/review-facts";
 import FavoriteButton                         from "@/components/professional/FavoriteButton";
@@ -109,11 +110,8 @@ interface DbReview {
   type:       "verified" | "invitation" | "user";
   weight:     number;
   created_at: string;
-  // Nested join: reviews.customer_id → customers
-  customer: {
-    display_name: string | null;
-    avatar_url:   string | null;
-  } | null;
+  /** "Μαρία Π.", or null: shown as "Ανώνυμος" (migration 106) */
+  author_name: string | null;
   /** The professional's public answer (migration 036) */
   review_replies: { text: string } | null;
 }
@@ -429,12 +427,12 @@ export default async function ProfessionalProfilePage({
       .order("sort_order")
       .limit(20),
 
-    // Reviews with customer display names (FK join via customer_id)
+    // author_name: first name and initial, written by the database (migration 106)
     supabase
       .from("reviews")
       .select(
         "id, rating, text, type, weight, created_at, " +
-        "customer:customer_id(display_name, avatar_url), review_replies(text)",
+        "author_name, review_replies(text)",
       )
       .eq("professional_id", pro.id)
       .eq("status", "active")
@@ -472,6 +470,7 @@ export default async function ProfessionalProfilePage({
 
   let reviewCustomerId:         string | null = null;
   let reviewCompletedBookingId: string | null = null;
+  let takenDown:                string | null = null;
   let reviewExisting: { id: string; rating: number; text: string | null; type: string } | null = null;
   let isFavorited = false;
   let again: AgainBooking | null = null;
@@ -494,7 +493,7 @@ export default async function ProfessionalProfilePage({
       reviewCustomerId = custRow.id;
 
       // Step 2: parallel — completed booking + existing review + favorite
-      const [bookingRes, reviewRes, favoriteRes, againRes] = await Promise.all([
+      const [bookingRes, reviewRes, favoriteRes, againRes, downRes] = await Promise.all([
         supabase
           .from("bookings")
           .select("id")
@@ -508,6 +507,7 @@ export default async function ProfessionalProfilePage({
           .select("id, rating, text, type")
           .eq("professional_id", pro.id)
           .eq("customer_id", custRow.id)
+          .eq("status", "active") // a Global admin can also read the ones that are down
           .is("deleted_at", null)
           .maybeSingle(),
         supabase
@@ -526,7 +526,10 @@ export default async function ProfessionalProfilePage({
               .eq("customer_id", custRow.id)
               .maybeSingle()
           : { data: null },
+        supabase.rpc("my_review_down", { p_professional_id: pro.id }),
       ]);
+      const reason = REVIEW_REASONS[downRes.data as ReviewReason]?.author(say);
+      if (reason) takenDown = say(`Κατεβάσαμε την κριτική σου. Λόγος: ${reason}.`, `We took your review down. Reason: ${reason}.`);
       if (againRes.data) {
         const had = (againRes.data.services ?? []) as { service_id?: string }[];
         again = { description: againRes.data.description ?? "", serviceIds: had.flatMap((s) => s.service_id ?? []) };
@@ -1138,6 +1141,7 @@ export default async function ProfessionalProfilePage({
                     existingReview={reviewExisting}
                     completedBookingId={reviewCompletedBookingId}
                     inviteCode={inviteCode}
+                    takenDown={takenDown}
                   />
                 </div>
               ) : (
@@ -1174,7 +1178,7 @@ export default async function ProfessionalProfilePage({
                               margin:     0,
                             }}
                           >
-                            {review.customer?.display_name ?? t("anonymous")}
+                            {review.author_name ?? t("anonymous")}
                           </p>
                           <p
                             style={{
@@ -1234,6 +1238,7 @@ export default async function ProfessionalProfilePage({
                       existingReview={reviewExisting}
                       completedBookingId={reviewCompletedBookingId}
                       inviteCode={inviteCode}
+                      takenDown={takenDown}
                     />
                   </div>
                 </div>

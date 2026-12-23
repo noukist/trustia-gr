@@ -31,13 +31,13 @@ DROP FUNCTION IF EXISTS public.staff_reports(); -- more columns need a new funct
 CREATE FUNCTION public.staff_reports()
 RETURNS TABLE (id uuid, reason text, details text, status public.report_status, created_at timestamptz,
                professional_name text, professional_slug text, booking_date date, booking_customer text,
-               review_id uuid, review_rating integer, review_text text)
+               review_id uuid, review_rating integer, review_text text, review_down text)
 LANGUAGE sql STABLE SECURITY DEFINER
 SET search_path = ''
 AS $$
   SELECT r.id, r.reason, r.details, r.status, r.created_at,
          nullif(concat_ws(' ', p.first_name, p.last_name), ''), p.slug::text, b.booking_date, b.customer_name,
-         v.id, v.rating::integer, v.text
+         v.id, v.rating::integer, v.text, CASE WHEN v.status = 'removed' THEN v.removed_reason END  -- see 105
   FROM public.reports r
   LEFT JOIN public.professionals p ON p.id = private.report_professional(r.target_type, r.target_id)
   LEFT JOIN public.bookings b ON r.target_type = 'booking' AND b.id = r.target_id

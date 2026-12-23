@@ -57,9 +57,18 @@ export default async function ReviewsPolicyPage({ params }: { params: PageParams
       ],
     },
     {
+      title: say("Πότε κατεβαίνει μια κριτική", "When a review is taken down"),
+      lines: [
+        say("Μόνο για έναν από αυτούς τους λόγους: η δουλειά δεν έγινε ποτέ, το κείμενο προσβάλλει, δείχνει προσωπικά στοιχεία, ή είναι διαφήμιση.", "Only for one of these reasons: the job never took place, the wording is insulting, it shows personal details, or it is advertising."),
+        say("Το ότι είναι κακή δεν είναι λόγος.", "Being a bad review is not a reason."),
+        say("Όποιος την έγραψε μαθαίνει τον λόγο και μπορεί να μας γράψει αν διαφωνεί. Αν κάναμε λάθος, την ξαναβάζουμε.", "The person who wrote it is told the reason, and can write to us if they disagree. If we were wrong, we put it back."),
+      ],
+    },
+    {
       title: say("Τι ισχύει για σένα", "What applies to you"),
       lines: [
         say("Γράφεις μία κριτική για κάθε επαγγελματία, και την αλλάζεις όποτε θέλεις.", "You write one review per professional, and you can change it whenever you like."),
+        say("Δίπλα της φαίνεται το μικρό σου όνομα και ένα αρχικό, π.χ. «Μαρία Π.». Ποτέ ολόκληρο το επίθετο.", "Next to it people see your first name and an initial, for example \"Maria P.\". Never your full surname."),
         say("Κάθε πρόσκληση ισχύει για έναν πελάτη και για 30 μέρες.", "Each invitation is for one customer and lasts 30 days."),
       ],
     },

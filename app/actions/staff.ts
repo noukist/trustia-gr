@@ -13,6 +13,7 @@
 
 import { revalidatePath } from "next/cache";
 import type { Grant } from "@/lib/access/permissions";
+import type { ReviewReason } from "@/lib/review-reasons";
 import { createClient } from "@/lib/supabase/server";
 
 export type StaffResult = { ok: true } | { ok: false; message: string };
@@ -21,6 +22,8 @@ export type StaffResult = { ok: true } | { ok: false; message: string };
 const REASONS: Record<string, string> = {
   not_allowed:       "Δεν έχεις δικαίωμα για αυτό.",
   own_profile:       "Είναι το δικό σου προφίλ. Πρέπει να το κάνει κάποιος άλλος.",
+  own_review:        "Είναι δική σου κριτική. Πρέπει να το κάνει κάποιος άλλος.",
+  review_changed:    "Κάποιος άλλος το έκανε ήδη. Άνοιξε ξανά τη σελίδα.",
   not_pending:       "Η πληρωμή έχει ήδη αλλάξει. Άνοιξε ξανά τη σελίδα.",
   not_found:         "Δεν βρέθηκε. Άνοιξε ξανά τη σελίδα.",
   bad_name:          "Γράψε όνομα ομάδας, έως 40 γράμματα.",
@@ -54,6 +57,15 @@ export async function verifyPayment(subscriptionId: string): Promise<StaffResult
 
 export async function setReportStatus(id: string, status: "pending" | "reviewed" | "resolved" | "dismissed"): Promise<StaffResult> {
   return (await call("staff_set_report_status", { p_report_id: id, p_status: status })).failed ?? { ok: true };
+}
+
+/** One of the four reasons of the reviews policy; the customer is told (migration 105) */
+export async function takeDownReview(reviewId: string, reason: ReviewReason, note: string): Promise<StaffResult> {
+  return (await call("staff_take_down_review", { p_review_id: reviewId, p_reason: reason, p_note: note })).failed ?? { ok: true };
+}
+
+export async function restoreReview(reviewId: string): Promise<StaffResult> {
+  return (await call("staff_restore_review", { p_review_id: reviewId })).failed ?? { ok: true };
 }
 
 // ── Groups and members (Global admin) ─────────────────────────
