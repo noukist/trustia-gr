@@ -68,13 +68,16 @@ export async function signInWithEmail(email: string, password: string) {
  * redirects to /auth/callback where the session is established
  * and the customer record is created.
  */
-export async function signUpWithEmail(email: string, password: string) {
+export async function signUpWithEmail(email: string, password: string, marketingConsent = false) {
   const supabase = createClient();
   return supabase.auth.signUp({
     email,
     password,
     options: {
       emailRedirectTo: `${window.location.origin}/auth/callback`,
+      // "News and offers" box. The database copies it to the customer row it
+      // creates for the new account (handle_new_user, migration 026).
+      data: { marketing_consent: marketingConsent },
     },
   });
 }

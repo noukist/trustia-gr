@@ -137,6 +137,8 @@ export default function DateBookingForm({
         });
 
       if (bookingErr) throw bookingErr;
+      // Email the professional; the booking stands even if this fails
+      fetch("/api/notifications/email", { method: "POST", keepalive: true }).catch(() => {});
 
       setSuccess(true);
     } catch (err: unknown) {
