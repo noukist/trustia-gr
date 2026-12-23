@@ -1,7 +1,7 @@
 // A photo of the problem in a booking (migration 075): who sees it, what
 // leaves the phone, how many fit, and when it goes away.
 import type { Page } from "@playwright/test";
-import { test, expect, root, must, cleanSlate, dbAs, visitor, makeBooking, pro, day, SENT, type Person } from "./lib";
+import { test, expect, root, must, cleanSlate, dbAs, visitor, makeBooking, customerId, pro, day, SENT, type Person } from "./lib";
 
 const files = () => root.storage.from("booking-photos");
 const inBooking = async (id: string) => (await must(files().list(id))).map((f) => f.name).sort();
@@ -182,5 +182,15 @@ test("Χ53 after 30 days the photo is due, not before, and only the server may a
   for (const who of ["customer", "pro2", "admin"] as Person[])
     expect((await (await dbAs(who)).rpc("booking_photos_due")).error, who).not.toBeNull();
   expect((await visitor().rpc("run_photo_cleanup")).error).not.toBeNull();
+
+  // The customer deletes their account: at once, for the professional too
+  const me = await customerId("customer");
+  try {
+    await must(root.from("customers").update({ deleted_at: new Date().toISOString() }).eq("id", me).select("id"));
+    expect((await must(root.rpc("booking_photos_due"))).sort()).toEqual([old, gone, recent, justNo].sort());
+    expect((await boss.download(recent)).error).not.toBeNull();
+  } finally {
+    await must(root.from("customers").update({ deleted_at: null }).eq("id", me).select("id"));
+  }
   expect(await inBooking(justNo.slice(0, 36))).toEqual(["1.jpg"]);
 });

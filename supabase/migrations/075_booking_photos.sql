@@ -14,7 +14,8 @@
 --                  "no", a cancellation or no answer; a Global admin
 -- UNTIL   30 days after the appointment, or after the request closed.
 --         From then on the professional cannot open them, and the function
---         `delete-old-photos` removes the files once a day.
+--         `delete-old-photos` removes the files once a day. At once when the
+--         customer deletes their account.
 -- =============================================================
 
 INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
@@ -34,6 +35,8 @@ CREATE OR REPLACE FUNCTION private.photos_kept_until(b public.bookings)
 RETURNS timestamptz LANGUAGE sql STABLE SET search_path = '' AS $$
   SELECT interval '30 days' + CASE
     WHEN b.deleted_at IS NOT NULL THEN '-infinity'::timestamptz
+    -- The customer deleted their account: the booking stays without a name, their home must not
+    WHEN EXISTS (SELECT 1 FROM public.customers c WHERE c.id = b.customer_id AND c.deleted_at IS NOT NULL) THEN '-infinity'::timestamptz
     -- Closed before its day: count from the closing, which may be months earlier
     WHEN b.status IN ('declined', 'expired', 'cancelled')
       THEN least(b.updated_at, public.booking_starts(b.booking_date, b.start_time))
@@ -80,7 +83,7 @@ RETURNS SETOF text LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS 
   SELECT o.name FROM storage.objects o
   LEFT JOIN public.bookings b ON b.id = private.photo_booking(o.name)
   WHERE o.bucket_id = 'booking-photos'
-    AND (b.id IS NULL OR private.photos_kept_until(b) <= now())  -- no booking: the account was deleted
+    AND (b.id IS NULL OR private.photos_kept_until(b) <= now())  -- no booking: nobody could open it
   ORDER BY o.created_at
   LIMIT 500;
 $$;
