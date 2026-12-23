@@ -42,14 +42,20 @@ test("Λ2 a name never becomes a link in an email", async () => {
 });
 
 test("Λ3 writing and deleting a review stops after three times", async () => {
-  const c = await dbAs("customer2");
-  const row = { customer_id: await customerId("customer2"), professional_id: (await pro("pro2")).id, rating: 4, text: "ok" };
+  // A customer of its own: the count lasts a day, longer than one run on a kept copy
+  const email = `reviewer-${Date.now()}@example.com`;
+  const { data } = await root.auth.admin.createUser({ email, password: PASSWORD, email_confirm: true });
+  const c = visitor();
+  await must(c.auth.signInWithPassword({ email, password: PASSWORD }));
+  const { id } = await must(root.from("customers").select("id").eq("user_id", data.user!.id).single());
+  const row = { customer_id: id, professional_id: (await pro("pro2")).id, rating: 4, text: "ok" };
   const n = await accepted(6, async () => {
     const r = await c.from("reviews").insert(row);
     await c.from("reviews").delete().eq("customer_id", row.customer_id);
     return r;
   });
   expect(n).toBe(3);
+  await root.auth.admin.deleteUser(data.user!.id);
 });
 
 test("Λ4 one open report for each profile", async () => {
