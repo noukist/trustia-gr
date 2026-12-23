@@ -44,6 +44,7 @@ import { ANY_DISTANCE, DEFAULT_RADIUS_KM, boundingBox, isSamePlace, kmBetween } 
 import { areasOfPlace, servesPlace } from "@/lib/areas";
 import FiltersBar        from "@/components/services/FiltersBar";
 import AskPlace          from "@/components/services/AskPlace";
+import UntilHelp         from "@/components/services/UntilHelp";
 import SortSelect        from "@/components/services/SortSelect";
 import Button            from "@/components/ui/Button";
 import Pager, { currentPage } from "@/components/ui/Pager";
@@ -994,6 +995,9 @@ export default async function ServicesPage({
 
       {/* No place yet: ask for it before the list of all Greece. The list stays below for whoever wants it */}
       {!location && !hasLocation && results.length > 0 && <AskPlace />}
+
+      {/* First minutes of an emergency, for the trades that have one */}
+      <div style={{ maxWidth: "1200px", margin: "0.75rem auto 0", padding: "0 1.5rem" }}><UntilHelp categoryId={categoryId} /></div>
 
       {/* ── Two-column layout ── */}
       {/* Stacked on phones: side by side, the filter button squeezed the cards off-screen */}

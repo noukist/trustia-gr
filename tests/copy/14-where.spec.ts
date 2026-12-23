@@ -1,6 +1,8 @@
 // Which place: nobody with a flooded kitchen wants a list of all Greece
 import { test, expect } from "./lib";
 import { findPlace, nearestName } from "../../lib/places";
+import { UNTIL_HELP } from "../../lib/until-help";
+import { CATEGORIES } from "../../lib/constants";
 
 test("Ε30 a place is known in Greek and English, without accents", () => {
   expect(findPlace("θεσσαλονικη")?.el).toBe("Θεσσαλονίκη");
@@ -41,4 +43,24 @@ test("Ε32 near me sends only a rounded point, and a refusal is explained", asyn
   const no = await open({});
   await expect(no.getByRole("alert").filter({ hasText: "Δεν βρήκαμε πού είσαι" })).toBeVisible();
   await yes.context().close(); await no.context().close();
+});
+
+test("Ε33 until help comes: three steps with a source, for the five urgent trades only", async ({ page }) => {
+  expect(Object.keys(UNTIL_HELP).sort()).toEqual(["drainage", "electrician", "heating", "locksmith", "plumber"]);
+  for (const [id, steps] of Object.entries(UNTIL_HELP)) {
+    expect(CATEGORIES.some((c) => c.id === id), id).toBe(true);
+    for (const s of steps) expect(s.sources.length, s.title[0]).toBeGreaterThan(0);
+  }
+  for (const [path, title, first] of [["/services?category=plumber", "Επείγον;", "Κλείσε το νερό"],
+    ["/electrician/kentro", "Επείγον;", "Έπεσε το ρελέ;"], ["/en/services?category=heating", "Urgent?", "Smell of gas? Get out"]]) { // English last: the site remembers it
+    await page.goto(path);
+    await expect(page.getByText(first)).toBeHidden();
+    await page.getByText(title).click();
+    await expect(page.getByText(first)).toBeVisible();
+    await expect(page.locator('a[href="tel:112"]')).toBeVisible();
+  }
+  for (const path of ["/services?category=hairdresser", "/services?category=constructor", "/services"]) {
+    await page.goto(path);
+    await expect(page.locator("details.until-help")).toHaveCount(0);
+  }
 });
