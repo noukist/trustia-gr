@@ -476,7 +476,7 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "0.5rem" }}>
                   <p style={{ fontSize: "0.75rem", color: "var(--color-text-muted)", margin: 0 }}>
                     {tStatuses("submittedOn")}{" "}
-                    {new Date(booking.created_at).toLocaleDateString(dateLocale)}
+                    {new Date(booking.created_at).toLocaleDateString(dateLocale, { timeZone: "Europe/Athens" })}
                   </p>
 
                   <div style={{ display: "flex", flexWrap: "wrap", gap: "0.75rem", alignItems: "center" }}>

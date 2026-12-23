@@ -116,7 +116,7 @@ export default function InviteLinksManager({ professionalId }: { professionalId:
                   <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>
                     <strong style={{ display: "block", fontSize: "0.9375rem", color: "var(--color-text)" }}>{invite.note || say("Πελάτης", "Customer")}</strong>
                     <span style={{ fontSize: "0.8125rem", color: "var(--color-text-muted)" }}>
-                      {new Date(invite.created_at).toLocaleDateString(say("el-GR", "en-GB"))} ·{" "}
+                      {new Date(invite.created_at).toLocaleDateString(say("el-GR", "en-GB"), { timeZone: "Europe/Athens" })} ·{" "}
                       {used ? say("έγραψε κριτική", "wrote a review") : expired ? say("έληξε", "ended") : say("περιμένει", "waiting")}
                     </span>
                   </span>

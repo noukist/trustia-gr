@@ -29,6 +29,7 @@
 
 "use client";
 
+import { FACEBOOK_SIGN_IN } from "@/lib/auth/providers";
 import { useState } from "react";
 import { Link, useRouter } from "@/i18n/navigation";
 import Logo from "@/components/ui/Logo";
@@ -401,7 +402,7 @@ export default function RegisterPage() {
               color: "var(--color-text)",
               cursor: "pointer",
               transition: "background-color 0.15s",
-              marginBottom: "0.625rem",
+              marginBottom: FACEBOOK_SIGN_IN ? "0.625rem" : "1.5rem",
             }}
           >
             {loadingGoogle ? <Loader2 size={20} className="spin" /> : <GoogleIcon />}
@@ -409,6 +410,7 @@ export default function RegisterPage() {
           </button>
 
           {/* ── OAuth: Facebook ── */}
+          {FACEBOOK_SIGN_IN && (
           <button
             onClick={handleFacebook}
             disabled={loadingGoogle || loadingFacebook || loadingEmail}
@@ -434,6 +436,7 @@ export default function RegisterPage() {
             {loadingFacebook ? <Loader2 size={20} className="spin" /> : <FacebookIcon />}
             {t("continueFacebook")}
           </button>
+          )}
 
           {/* ── Divider ── */}
           <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", marginBottom: "1.5rem" }}>

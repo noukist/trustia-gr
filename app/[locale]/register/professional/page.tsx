@@ -130,7 +130,7 @@ const BOOKING_MODES: {
     picture: "clock",
     title: ["Πλήρες Ημερολόγιο", "Full calendar"],
     desc:  ["Κατάλογος υπηρεσιών, τιμές, ωράριο.", "Your services, prices and hours."],
-    note:  ["Απαιτεί Επιχειρηματική Σελίδα", "Needs a business page"],
+    note:  ["Χρειάζεται τουλάχιστον 1 υπηρεσία και τις ώρες σας", "Needs at least 1 service and your hours"],
   },
 ];
 
@@ -657,6 +657,9 @@ function Step4({
             placeholder={say("π.χ. Θεσσαλονίκη", "e.g. Thessaloniki")}
             defaultValue={data.city}
             onSelect={handleLocationSelect}
+            // Without a pick from the list the typed place counts. Otherwise nobody
+            // could finish the registration while the suggestions are unavailable.
+            onTextChange={(text) => onChange({ city: text, lat: null, lng: null })}
           />
         </div>
       </div>
@@ -966,7 +969,7 @@ export default function ProfessionalRegistrationPage() {
           data.firstName.trim() !== "" &&
           data.lastName.trim()  !== "" &&
           data.phone.trim()     !== "" &&
-          data.city             !== "" &&
+          data.city.trim()      !== "" &&
           !licenceHalf(data)
         );
       case 5: return data.termsAccepted;
@@ -1039,7 +1042,7 @@ export default function ProfessionalRegistrationPage() {
         p_booking_mode:   data.bookingMode,
         p_billing_plan:   data.billingPlan,
         p_expected_total: plan.total[tier],
-        p_city:           data.city,
+        p_city:           data.city.trim(),
         p_lat:            data.lat,
         p_lng:            data.lng,
         p_bio:            data.bio.trim() || null,

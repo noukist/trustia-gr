@@ -42,3 +42,8 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# full check on the copy
+/check-report/
+/check-results/
+/check-results.json

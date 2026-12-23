@@ -33,7 +33,7 @@ import type { Metadata }      from "next";
 import { openToday } from "@/lib/open-today";
 import ObjectPicture from "@/components/three/ObjectPicture";
 import BeforeAfterSlider from "@/components/ui/BeforeAfterSlider";
-import { ArrowLeft, MapPin, Link2, TreePalm, Euro } from "lucide-react";
+import { ArrowLeft, Building2, MapPin, Link2, TreePalm, Euro } from "lucide-react";
 
 import { createClient }                        from "@/lib/supabase/server";
 import { setRequestLocale, getTranslations }   from "next-intl/server";
@@ -405,7 +405,7 @@ export default async function ProfessionalProfilePage({
   const pro = proRaw as unknown as DbProfessional;
 
   // ── 2. Fetch services + portfolio + reviews in parallel ──
-  const [servicesResult, portfolioResult, reviewsResult, licenceResult] = await Promise.all([
+  const [servicesResult, portfolioResult, reviewsResult, licenceResult, businessResult] = await Promise.all([
     // Services catalog (required for "full" booking mode)
     supabase
       .from("professional_services")
@@ -443,6 +443,15 @@ export default async function ProfessionalProfilePage({
     licenceRule(pro.category_id)
       ? supabase.rpc("public_licence", { p_professional_id: pro.id }).maybeSingle<PublicLicence>()
       : null,
+
+    // The page of their business, if they made one
+    supabase
+      .from("business_pages")
+      .select("slug, business_name")
+      .eq("professional_id", pro.id)
+      .is("deleted_at", null)
+      .not("slug", "is", null)
+      .maybeSingle<{ slug: string; business_name: string }>(),
   ]);
   if (licenceResult?.error) console.error("[profile] licence:", licenceResult.error.message);
 
@@ -764,6 +773,15 @@ export default async function ProfessionalProfilePage({
               >
                 <MapPin size={13} />
                 {pro.city}
+              </p>
+            )}
+
+            {/* Their business page */}
+            {businessResult.data && (
+              <p style={{ margin: "0 0 0.75rem", fontSize: "0.875rem", overflowWrap: "anywhere" }}>
+                <Link href={`/business/${businessResult.data.slug}`} style={{ color: "var(--color-primary)", fontWeight: 600 }}>
+                  <IconText icon={Building2}>{say("Η επιχείρηση", "The business")}: {businessResult.data.business_name}</IconText>
+                </Link>
               </p>
             )}
 
