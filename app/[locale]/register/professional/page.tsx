@@ -1080,7 +1080,7 @@ export default function ProfessionalRegistrationPage() {
 
       // 6. The first months are free (migration 026), so there is no payment step.
       // The plan is paid later from the dashboard.
-      void sendWaitingEmails().catch(() => {}); // the welcome that the database just wrote (040)
+      void sendWaitingEmails().catch(() => {}); // the welcome that the database just wrote (043)
       router.push("/dashboard?welcome=1");
     } catch (err: unknown) {
       const message =

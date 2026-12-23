@@ -1,5 +1,5 @@
 -- =============================================================
--- 040_welcome_emails.sql
+-- 043_welcome_emails.sql
 -- =============================================================
 -- One welcome per person: a notification in the bell, which also goes
 -- out as an email like every other (025). The look and the text of the

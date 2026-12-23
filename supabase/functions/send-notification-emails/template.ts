@@ -151,7 +151,7 @@ const KINDS: Record<string, Kind> = {
     next:    (say) => say("Αν δεν είναι έτσι, άνοιξε το ραντεβού.", "If that is not right, open the appointment."),
     button:  (say) => say("Δες το ραντεβού", "See the appointment"),
   },
-  // Once, when the account is new (migration 040). No offers in here: those need a yes
+  // Once, when the account is new (migration 043). No offers in here: those need a yes
   welcome: {
     picture: "welcome",
     title:   (say) => say("Καλώς ήρθες στο Trustia!", "Welcome to Trustia!"),
