@@ -63,7 +63,7 @@ test.describe("Customer booking flow", () => {
     //   B) Email input visible (embedded login form)
     //   C) Login modal dialog ("Απαιτείται Σύνδεση")
     const redirected = page.url().includes("/login") || page.url().includes("/register");
-    const hasLoginForm = await page.getByLabel("Email").isVisible().catch(() => false);
+    const hasLoginForm = await page.getByLabel("Email", { exact: true }).isVisible().catch(() => false);
     // Use the exact modal heading to avoid matching the navbar "Σύνδεση" button
     const hasLoginModal = await page
       .getByText("Απαιτείται Σύνδεση")
