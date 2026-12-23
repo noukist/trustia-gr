@@ -23,9 +23,13 @@ function amount(text: string): number | null {
   const clean = text.trim().replace(",", ".");
   return /^\d{1,4}(\.\d{1,2})?$/.test(clean) ? Number(clean) : null;
 }
+/** 59.9 → "59,90", as people type it here */
+const written = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2).replace(".", ","));
 const totalsOf = (plans: PlanOption[], tier: Tier) => Object.fromEntries(plans.map((p) => [p.id, p.total[tier]])) as Totals;
 
 export default function PricesTab({ plans, tiers }: { plans: PlanOption[]; tiers: Tier[] }) {
+  // Kept here, because the form below starts anew after saving
+  const [saved, setSaved] = useState<Tier | null>(null);
   return (
     <div className="prices">
       <style>{`
@@ -41,6 +45,7 @@ export default function PricesTab({ plans, tiers }: { plans: PlanOption[]; tiers
         .prices-check p { margin: 0 0 0.25rem; }
         .prices-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1rem; }
         .prices-error { margin: 1rem 0 0; font-size: 0.875rem; font-weight: 600; color: var(--color-danger); }
+        .prices-saved { margin: 1rem 0 0; font-size: 0.875rem; font-weight: 600; color: var(--color-primary-dark); }
       `}</style>
 
       <div style={{ marginBottom: "1.25rem" }}>
@@ -60,16 +65,16 @@ export default function PricesTab({ plans, tiers }: { plans: PlanOption[]; tiers
 
       {tiers.map((tier) => (
         // The key starts the form anew when its prices change
-        <TierPrices key={tier + JSON.stringify(totalsOf(plans, tier))} plans={plans} tier={tier} />
+        <TierPrices key={tier + JSON.stringify(totalsOf(plans, tier))} plans={plans} tier={tier} saved={saved === tier} onSaved={setSaved} />
       ))}
     </div>
   );
 }
 
-function TierPrices({ plans, tier }: { plans: PlanOption[]; tier: Tier }) {
+function TierPrices({ plans, tier, saved: justSaved, onSaved }: { plans: PlanOption[]; tier: Tier; saved: boolean; onSaved: (tier: Tier | null) => void }) {
   const router = useRouter();
   const now = totalsOf(plans, tier);
-  const [text,  setText]  = useState(() => Object.fromEntries(plans.map((p) => [p.id, String(p.total[tier]).replace(".", ",")])));
+  const [text,  setText]  = useState(() => Object.fromEntries(plans.map((p) => [p.id, written(p.total[tier])])));
   const [check, setCheck] = useState(false);
   const [busy,  setBusy]  = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -96,6 +101,7 @@ function TierPrices({ plans, tier }: { plans: PlanOption[]; tier: Tier }) {
     setBusy(false);
     setCheck(false);
     if (!result.ok) { setError(result.message); return; }
+    onSaved(tier);
     router.refresh();
   }
 
@@ -109,7 +115,7 @@ function TierPrices({ plans, tier }: { plans: PlanOption[]; tier: Tier }) {
           return (
             <div key={p.id}>
               <Input id={`price-${tier}-${p.id}`} label={`${p.labelEl} (€)`} inputMode="decimal" autoComplete="off" maxLength={7} disabled={check} value={text[p.id]}
-                onChange={(e) => { setText({ ...text, [p.id]: e.target.value }); setError(null); }} />
+                onChange={(e) => { setText({ ...text, [p.id]: e.target.value }); setError(null); onSaved(null); }} />
               <small>{n ? `${euros(Math.round((n / p.months) * 100) / 100)} τον μήνα${saved > 0 ? `, ${saved}% φθηνότερα` : ""}` : ""}</small>
             </div>
           );
@@ -117,6 +123,8 @@ function TierPrices({ plans, tier }: { plans: PlanOption[]; tier: Tier }) {
       </div>
 
       {error && <p role="alert" className="prices-error">{error}</p>}
+
+      {justSaved && <p role="status" className="prices-saved">Οι νέες τιμές αποθηκεύτηκαν και φαίνονται ήδη στο site.</p>}
 
       {check ? (
         <div className="prices-check" role="group" aria-label="Επιβεβαίωση νέων τιμών">
@@ -129,7 +137,7 @@ function TierPrices({ plans, tier }: { plans: PlanOption[]; tier: Tier }) {
       ) : changed.length > 0 && (
         <div className="prices-actions">
           <Button type="submit">Συνέχεια</Button>
-          <Button variant="ghost" onClick={() => { setText(Object.fromEntries(plans.map((p) => [p.id, String(p.total[tier]).replace(".", ",")]))); setError(null); }}>Άκυρο</Button>
+          <Button variant="ghost" onClick={() => { setText(Object.fromEntries(plans.map((p) => [p.id, written(p.total[tier])]))); setError(null); }}>Άκυρο</Button>
         </div>
       )}
     </form>
