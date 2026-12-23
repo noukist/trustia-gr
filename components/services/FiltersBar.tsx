@@ -25,6 +25,7 @@ import { useRouter, usePathname } from "@/i18n/navigation";
 import { useSearchParams }        from "next/navigation";
 import { useTranslations } from "next-intl";
 import { SlidersHorizontal, X, RotateCcw, Search, MapPin } from "lucide-react";
+import { ANY_DISTANCE, DEFAULT_RADIUS_KM } from "@/lib/location";
 import LocationAutocomplete, { type LocationResult } from "@/components/ui/LocationAutocomplete";
 
 // ── Types ──────────────────────────────────────────────────────
@@ -58,7 +59,7 @@ export default function FiltersBar({ hasLocation, serviceQ = "" }: FiltersBarPro
   ] as const;
 
   const DISTANCE_OPTIONS = [
-    { value: "",    label: t("filterAnyDistance") },
+    { value: ANY_DISTANCE, label: t("filterAnyDistance") },
     { value: "5",   label: "≤ 5 km" },
     { value: "10",  label: "≤ 10 km" },
     { value: "30",  label: "≤ 30 km" },
@@ -344,7 +345,8 @@ export default function FiltersBar({ hasLocation, serviceQ = "" }: FiltersBarPro
             <RadioChip
               key={opt.value}
               label={opt.label}
-              selected={currentDistance === opt.value}
+              // No value in the URL means the default radius, so show that chip as chosen
+              selected={(currentDistance || String(DEFAULT_RADIUS_KM)) === opt.value}
               onClick={() => setFilter("distance", opt.value)}
             />
           ))}

@@ -189,6 +189,7 @@
     "onVacation": "On vacation",
     "onVacationUntil": "Returns",
     "actionCall": "Show phone number",
+    "phoneError": "Could not load it. Try again.",
     "actionBook": "Book",
     "actionBookDate": "Choose a date",
     "loginToCall": "Log in to view",

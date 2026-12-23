@@ -33,6 +33,7 @@ import { useState }         from "react";
 import { Phone, Calendar, Copy, Check } from "lucide-react";
 import { useTranslations }   from "next-intl";
 import { createClient }      from "@/lib/supabase/client";
+import { revealPhone }       from "@/app/actions/reveal-phone";
 import LoginPromptModal           from "@/components/ui/LoginPromptModal";
 import DateBookingForm            from "@/components/professional/DateBookingForm";
 import FullCalendarBookingForm, {
@@ -42,7 +43,6 @@ import FullCalendarBookingForm, {
 // ── Props ──────────────────────────────────────────────────────
 interface ActionPanelProps {
   professionalId: string;          // needed for phone-reveal tracking
-  phone:          string;
   bookingMode:    "contact" | "date" | "full";
   bookingEnabled: boolean;
   proName:        string;
@@ -53,7 +53,6 @@ interface ActionPanelProps {
 // ── Main component ────────────────────────────────────────────
 export default function ActionPanel({
   professionalId,
-  phone,
   bookingMode,
   bookingEnabled,
   proName,
@@ -61,8 +60,9 @@ export default function ActionPanel({
 }: ActionPanelProps) {
   const t = useTranslations("profile");
 
-  // "idle" | "revealed" = phone state
-  const [phoneState,    setPhoneState]   = useState<"idle" | "revealed">("idle");
+  // The number is empty until the server hands it over (see handlePhoneClick)
+  const [phone,         setPhone]        = useState("");
+  const [phoneState,    setPhoneState]   = useState<"idle" | "loading" | "revealed" | "error">("idle");
   const [copied,        setCopied]       = useState(false);
   const [modal,         setModal]        = useState<"login-phone" | "login-booking" | "booking" | null>(null);
 
@@ -74,12 +74,19 @@ export default function ActionPanel({
   }
 
   async function handlePhoneClick() {
-    if (phoneState === "revealed") return;
-    const session = await getSession();
-    if (!session) {
-      setModal("login-phone");
+    if (phoneState === "revealed" || phoneState === "loading") return;
+    setPhoneState("loading");
+
+    // The server checks the login and only then sends the number
+    const result = await revealPhone(professionalId).catch(
+      () => ({ ok: false, reason: "error" }) as const,
+    );
+    if (!result.ok) {
+      setPhoneState(result.reason === "login" ? "idle" : "error");
+      if (result.reason === "login") setModal("login-phone");
       return;
     }
+    setPhone(result.phone);
     setPhoneState("revealed");
 
     // Fire-and-forget: increment phone_reveals counter via SECURITY DEFINER RPC.
@@ -201,10 +208,17 @@ export default function ActionPanel({
         </a>
       </div>
     ) : (
-      <button type="button" onClick={handlePhoneClick} style={primaryBtn}>
-        <Phone size={17} />
-        {t("actionCall")}
-      </button>
+      <>
+        <button type="button" onClick={handlePhoneClick} disabled={phoneState === "loading"} style={primaryBtn}>
+          <Phone size={17} />
+          {t("actionCall")}
+        </button>
+        {phoneState === "error" && (
+          <p role="alert" style={{ margin: "0.5rem 0 0", fontSize: "0.8125rem", color: "var(--color-danger)" }}>
+            {t("phoneError")}
+          </p>
+        )}
+      </>
     );
 
   // ── Booking button — ADDITIONAL option for date/full modes ──
@@ -326,10 +340,11 @@ export default function ActionPanel({
           <button
             type="button"
             onClick={handlePhoneClick}
+            disabled={phoneState === "loading"}
             style={{ ...primaryBtn, flex: 1, padding: "0.75rem" }}
           >
             <Phone size={16} />
-            {t("phoneBtn")}
+            {phoneState === "error" ? t("phoneError") : t("phoneBtn")}
           </button>
           {bookingContent && (
             <button

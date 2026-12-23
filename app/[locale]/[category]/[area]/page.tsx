@@ -34,6 +34,7 @@ import { Link }                         from "@/i18n/navigation";
 import { createClient }                 from "@/lib/supabase/server";
 import { CATEGORIES, REGIONS, getAllAreas } from "@/lib/constants";
 import type { Category, Region }        from "@/lib/constants";
+import { getRegionCityNames }           from "@/lib/location";
 import Button                           from "@/components/ui/Button";
 
 // ── Next.js 16: params are a Promise ─────────────────────────
@@ -302,10 +303,9 @@ export default async function SeoLandingPage({ params }: { params: PageParams })
   // ── DB: fetch professionals for this category + region ──────
   const supabase = await createClient();
 
-  // First try: professionals in this specific area's city
-  // Second try (fallback): any active professionals in this category
+  // Only professionals of this region. When there are none the page says so,
+  // instead of listing people from the other end of the country.
   let professionals: DbProfessional[] = [];
-  let searchScope = "area"; // track which scope we used (for messaging)
 
   {
     const { data: exact } = await supabase
@@ -314,26 +314,12 @@ export default async function SeoLandingPage({ params }: { params: PageParams })
       .eq("category_id", categoryId)
       .eq("status", "active")
       .eq("profile_complete", true)
-      .ilike("city", `%${regionName}%`)
+      .or(getRegionCityNames(region).map((name) => `city.ilike."%${name}%"`).join(","))
       .order("rating", { ascending: false })
       .order("review_count", { ascending: false })
       .limit(24);
 
     professionals = (exact ?? []) as DbProfessional[];
-  }
-
-  // Fallback: if zero results in region, show all active professionals in this category
-  if (professionals.length === 0) {
-    searchScope = "national";
-    const { data: national } = await supabase
-      .from("professionals")
-      .select("id, slug, first_name, last_name, avatar_url, category_id, city, rating, review_count, price_text, booking_mode, booking_enabled")
-      .eq("category_id", categoryId)
-      .eq("status", "active")
-      .eq("profile_complete", true)
-      .order("rating", { ascending: false })
-      .limit(24);
-    professionals = (national ?? []) as DbProfessional[];
   }
 
   // ── Sibling areas (for "Other areas" section) ─────────────
@@ -507,8 +493,8 @@ export default async function SeoLandingPage({ params }: { params: PageParams })
           >
             {professionals.length > 0
               ? isEn
-                ? `${professionals.length} professional${professionals.length !== 1 ? "s" : ""} found${searchScope === "national" ? " (national)" : ""}`
-                : `${professionals.length} επαγγελματίες βρέθηκαν${searchScope === "national" ? " (πανελλαδικά)" : ""}`
+                ? `${professionals.length} professional${professionals.length !== 1 ? "s" : ""} found`
+                : `${professionals.length} επαγγελματίες βρέθηκαν`
               : isEn
                 ? "No professionals registered yet in this area."
                 : "Δεν υπάρχουν εγγεγραμμένοι επαγγελματίες ακόμα."

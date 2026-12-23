@@ -53,8 +53,6 @@ interface DbProfessional {
   first_name:      string;
   last_name:       string;
   avatar_url:      string | null;
-  phone:           string;
-  email:           string;
   category_id:     string;
   tier:            string;
   city:            string | null;
@@ -375,10 +373,12 @@ export default async function ProfessionalProfilePage({
   const supabase  = await createClient();
 
   // ── 1. Fetch professional by slug ───────────────────────
+  // phone and email are left out on purpose: what is loaded here can end up in
+  // the HTML. The number comes from the revealPhone action, after login.
   const { data: proRaw, error: proError } = await supabase
     .from("professionals")
     .select(
-      "id, slug, first_name, last_name, avatar_url, phone, email, " +
+      "id, slug, first_name, last_name, avatar_url, " +
       "category_id, tier, city, bio, price_text, " +
       "rating, review_count, rank, booking_mode, booking_enabled, " +
       "vacation_start, vacation_end, featured, created_at",
@@ -519,7 +519,6 @@ export default async function ProfessionalProfilePage({
     name:          name,
     description:   pro.bio ?? `${catDispName} ${locale === "en" ? "in" : "στο"} ${pro.city ?? "Greece"}`,
     url:           `https://trustia.gr/${locale === "en" ? "en/" : ""}professional/${pro.slug}`,
-    telephone:     pro.phone,
     address: pro.city
       ? {
           "@type":           "PostalAddress",
@@ -1173,7 +1172,6 @@ export default async function ProfessionalProfilePage({
           >
             <ActionPanel
               professionalId={pro.id}
-              phone={pro.phone}
               bookingMode={pro.booking_mode}
               bookingEnabled={pro.booking_enabled}
               proName={name}
@@ -1186,7 +1184,6 @@ export default async function ProfessionalProfilePage({
         <div className="md:hidden">
           <ActionPanel
             professionalId={pro.id}
-            phone={pro.phone}
             bookingMode={pro.booking_mode}
             bookingEnabled={pro.booking_enabled}
             proName={name}

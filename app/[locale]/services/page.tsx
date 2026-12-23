@@ -15,7 +15,7 @@
 //   rating=3|4|4.5   minRating filter (gte)
 //   mode=contact|date|full  booking mode filter
 //   reviews=1         only professionals with ≥ 1 review
-//   distance=5|10|30|60|120  radius in km (requires lat/lng)
+//   distance=5|10|30|60|120|any  radius in km (requires lat/lng; 60 when absent)
 //   available=1       "available today" (simplified: contact-mode always available)
 //   sort=reviews|rating|price|nearest
 //
@@ -35,6 +35,7 @@ import { useTranslations, useLocale } from "next-intl"; // useLocale for cat nam
 
 import { createClient }  from "@/lib/supabase/server";
 import { CATEGORIES }    from "@/lib/constants";
+import { ANY_DISTANCE, DEFAULT_RADIUS_KM, boundingBox, isSamePlace } from "@/lib/location";
 import FiltersBar        from "@/components/services/FiltersBar";
 import SortSelect        from "@/components/services/SortSelect";
 import Button            from "@/components/ui/Button";
@@ -458,7 +459,7 @@ function ZeroResults({
           >
             {t("nearbySub")}
           </p>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))", gap: "0.875rem" }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(260px, 100%), 1fr))", gap: "0.875rem" }}>
             {nearbyPros.slice(0, 6).map((pro) => (
               <ProfessionalCard key={pro.id} pro={pro} />
             ))}
@@ -655,7 +656,16 @@ export default async function ServicesPage({
 
   const userLat     = latRaw ? parseFloat(latRaw) : null;
   const userLng     = lngRaw ? parseFloat(lngRaw) : null;
-  const hasLocation = userLat !== null && userLng !== null;
+  // LocationAutocomplete sends 0,0 when Google could not resolve the place:
+  // that is a point in the Atlantic, not a location.
+  const hasLocation =
+    Number.isFinite(userLat ?? NaN) && Number.isFinite(userLng ?? NaN) &&
+    !(userLat === 0 && userLng === 0);
+
+  // Radius in km, or null for "any distance". A searched place always gets one
+  // by default, otherwise "Αθήνα" would also list people from Thessaloniki.
+  const maxKm: number | null =
+    maxDistRaw === ANY_DISTANCE ? null : parseFloat(maxDistRaw) || DEFAULT_RADIUS_KM;
 
   // ── 2. No params → show browse mode ─────────────────────
   if (!categoryId && !location && !serviceQ) {
@@ -755,6 +765,16 @@ export default async function ServicesPage({
     query = query.order("review_count", { ascending: false });
   }
 
+  // Keep the 100-row limit for people who can actually match: a rectangle around
+  // the place, plus those without coordinates (compared by city name below).
+  if (hasLocation && maxKm !== null) {
+    const box = boundingBox(userLat!, userLng!, maxKm);
+    query = query.or(
+      "lat.is.null,lng.is.null," +
+      `and(lat.gte.${box.minLat},lat.lte.${box.maxLat},lng.gte.${box.minLng},lng.lte.${box.maxLng})`,
+    );
+  }
+
   // Limit to prevent over-fetching; distance filter trims further in JS
   query = query.limit(100);
 
@@ -790,10 +810,10 @@ export default async function ServicesPage({
     }));
 
   // ── Distance filter (JS level — DB has no PostGIS) ────────
-  if (hasLocation && maxDistRaw) {
-    const maxKm = parseFloat(maxDistRaw);
-    results = results.filter(
-      (p) => p.distanceKm === null || p.distanceKm <= maxKm,
+  // Without coordinates on either side we can only compare city names.
+  if (location && maxKm !== null) {
+    results = results.filter((p) =>
+      p.distanceKm !== null ? p.distanceKm <= maxKm : isSamePlace(p.city, location),
     );
   }
 
@@ -835,7 +855,7 @@ export default async function ServicesPage({
       .is("deleted_at",       null)
       .eq("category_id",      categoryId)
       .order("review_count",  { ascending: false })
-      .limit(12);
+      .limit(100); // sorted by distance below; the page shows the closest 6
 
     if (expiredProIds.length > 0) {
       nearbyQuery = nearbyQuery.not("id", "in", `(${expiredProIds.join(",")})`);
@@ -852,7 +872,8 @@ export default async function ServicesPage({
             : null,
         parsedPrice: parsePrice(pro.price_text),
       }))
-      .filter((p) => p.distanceKm === null || p.distanceKm <= 200)
+      // Unknown distance is not "nearby"
+      .filter((p) => p.distanceKm !== null && p.distanceKm <= 200)
       .sort((a, b) => (a.distanceKm ?? Infinity) - (b.distanceKm ?? Infinity));
   }
 
@@ -919,14 +940,13 @@ export default async function ServicesPage({
       </div>
 
       {/* ── Two-column layout ── */}
+      {/* Stacked on phones: side by side, the filter button squeezed the cards off-screen */}
       <div
+        className="flex flex-col md:flex-row md:items-start md:gap-8"
         style={{
           maxWidth: "1200px",
           margin:   "0 auto",
           padding:  "1.5rem 1.5rem 3rem",
-          display:  "flex",
-          gap:      "2rem",
-          alignItems: "flex-start",
         }}
       >
         {/* ── Left: Filter sidebar (client) ── */}
@@ -957,7 +977,7 @@ export default async function ServicesPage({
               <div
                 style={{
                   display:             "grid",
-                  gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))",
+                  gridTemplateColumns: "repeat(auto-fill, minmax(min(280px, 100%), 1fr))",
                   gap:                 "1rem",
                 }}
               >

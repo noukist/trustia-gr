@@ -12,16 +12,17 @@
 
 import React          from "react";
 import { headers }    from "next/headers";
-import { DM_Sans }    from "next/font/google";
+import { Commissioner } from "next/font/google";
 import Script         from "next/script";
 import "./globals.css";
 
-// DM Sans — latin-ext covers the extended Unicode range used by Greek
-const dmSans = DM_Sans({
-  subsets:  ["latin", "latin-ext"],
-  weight:   ["300", "400", "500", "600", "700"],
+// Commissioner has real Greek letters. DM Sans has none ("latin-ext" does not
+// include Greek), so every Greek word fell back to whatever the device had.
+// It is a variable font: all weights come in one file per alphabet.
+const commissioner = Commissioner({
+  subsets:  ["greek", "latin"],
   display:  "swap",
-  variable: "--font-dm-sans",
+  variable: "--font-commissioner",
 });
 
 export default async function RootLayout({
@@ -39,8 +40,8 @@ export default async function RootLayout({
   const gaId = process.env.NEXT_PUBLIC_GA_ID;
 
   return (
-    <html lang={locale} className={dmSans.variable} data-scroll-behavior="smooth">
-      <body className={`${dmSans.className} antialiased`}>
+    <html lang={locale} className={commissioner.variable} data-scroll-behavior="smooth">
+      <body className={`${commissioner.className} antialiased`}>
         {children}
 
         {/* ── Google Analytics 4 ── */}
