@@ -76,8 +76,10 @@ export async function POST(req: NextRequest) {
     }
 
     // Card payments are not set up on this server: say so, instead of a
-    // general error, so that the button can explain it
-    if (!process.env.STRIPE_SECRET_KEY) {
+    // general error, so that the button can explain it. Without the webhook
+    // secret Stripe would take the money but the site would never hear of
+    // it, so both are required.
+    if (!process.env.STRIPE_SECRET_KEY || !process.env.STRIPE_WEBHOOK_SECRET) {
       return NextResponse.json({ error: "payments_unavailable" }, { status: 503 });
     }
 
