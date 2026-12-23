@@ -96,7 +96,7 @@ export default function HeroLens({ categoryId, paused, onPick, label }: {
     <div className="hero-lens">
       {!ready && (
         // eslint-disable-next-line @next/next/no-img-element -- replaced by the canvas a moment later
-        <img src="/img/lens.webp" alt="" fetchPriority="high" />
+        <img src="/img/lens.webp" srcSet="/img/lens-small.webp 640w, /img/lens.webp 1000w" sizes="(max-width: 900px) 100vw, 560px" alt="" fetchPriority="high" />
       )}
       <canvas ref={canvas} role="img" aria-label={label} style={{ visibility: ready ? "visible" : "hidden" }} />
     </div>

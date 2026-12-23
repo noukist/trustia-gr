@@ -16,7 +16,7 @@ export async function generateMetadata({
     title: locale === "en" ? "Contact" : "Επικοινωνία",
     description: locale === "en"
       ? "Contact the Trustia.gr team"
-      : "Επικοινωνήστε με την ομάδα του Trustia.gr",
+      : "Επικοινώνησε με την ομάδα του Trustia.gr",
   };
 }
 
@@ -39,7 +39,7 @@ export default async function ContactPage({
         {say("Επικοινωνία", "Contact")}
       </h1>
       <p style={{ fontSize: "1rem", color: "var(--color-text-muted)", margin: 0, lineHeight: 1.6 }}>
-        {say("Η ομάδα μας είναι εδώ για να σας βοηθήσει. Στείλτε μας email και θα απαντήσουμε εντός 24 ωρών.", "Our team is here to help. Send us an email and we will reply within 24 hours.")}
+        {say("Η ομάδα μας είναι εδώ για να σε βοηθήσει. Στείλε μας email και θα απαντήσουμε εντός 24 ωρών.", "Our team is here to help. Send us an email and we will reply within 24 hours.")}
       </p>
        </div>
        <PictureGroup main="mail" left="phone" right="clock" size={210} />

@@ -33,7 +33,7 @@
   },
 
   "footer": {
-    "tagline": "Find the right professional. You be the judge.",
+    "tagline": "Find the right expert. You be the judge.",
     "tagline2": "Zero commission. 100% to the professional.",
     "trustiaHeading": "Trustia.gr",
     "howItWorks": "How It Works",
@@ -144,14 +144,14 @@
     "categoriesHeading": "Popular Services",
     "categoriesViewAll": "View all categories →",
 
-    "howSectionEyebrow": "How it works",
-    "howSectionHeading": "Three steps for every service",
-    "howHomeStep1Title": "Search",
-    "howHomeStep1Desc": "Find the right professional from {count} categories in your area.",
+    "howSectionHeading": "Find, book, judge",
+    "howReviewsLink": "See how much your review counts",
+    "howHomeStep1Title": "Find",
+    "howHomeStep1Desc": "Choose from {count} categories and see who works in your area.",
     "howHomeStep2Title": "Book",
-    "howHomeStep2Desc": "Book online or call directly — you choose how.",
-    "howHomeStep3Title": "Review",
-    "howHomeStep3Desc": "Leave a review after the service and help the community.",
+    "howHomeStep2Desc": "Call, or ask for an appointment on the site. Whichever suits you.",
+    "howHomeStep3Title": "Judge",
+    "howHomeStep3Desc": "When the job is done, rate it. That is how those who deserve it stand out.",
 
     "proEyebrow": "For Professionals",
     "proSub": "Join Trustia.gr with no commitment. Zero commission — keep 100% of your earnings.",

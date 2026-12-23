@@ -62,11 +62,11 @@ export default function ContactForm({ locale }: ContactFormProps) {
       >
         <CheckCircle2 size={48} style={{ color: "var(--color-success-text)" }} />
         <h3 style={{ fontWeight: 800, fontSize: "1.125rem", color: "var(--color-text)", margin: 0 }}>
-          {label("Το μήνυμά σας εστάλη!", "Message sent!")}
+          {label("Το μήνυμά σου εστάλη!", "Message sent!")}
         </h3>
         <p style={{ fontSize: "0.9rem", color: "var(--color-text-muted)", margin: 0, lineHeight: 1.6 }}>
           {label(
-            "Θα σας απαντήσουμε εντός 24 ωρών στο " + email + ".",
+            "Θα σου απαντήσουμε εντός 24 ωρών στο " + email + ".",
             "We'll reply within 24 hours to " + email + ".",
           )}
         </p>
@@ -102,7 +102,7 @@ export default function ContactForm({ locale }: ContactFormProps) {
       }}
     >
       <h2 style={{ fontWeight: 800, fontSize: "1.125rem", color: "var(--color-text)", margin: 0 }}>
-        {label("Στείλτε μήνυμα", "Send a message")}
+        {label("Στείλε μήνυμα", "Send a message")}
       </h2>
 
       {/* Error */}
@@ -122,7 +122,7 @@ export default function ContactForm({ locale }: ContactFormProps) {
             type="text"
             value={name}
             onChange={e => setName(e.target.value)}
-            placeholder={label("Το όνομά σας", "Your name")}
+            placeholder={label("Το όνομά σου", "Your name")}
             maxLength={200}
             required
             disabled={loading}
@@ -169,7 +169,7 @@ export default function ContactForm({ locale }: ContactFormProps) {
         <textarea
           value={message}
           onChange={e => setMessage(e.target.value)}
-          placeholder={label("Γράψτε το μήνυμά σας εδώ…", "Write your message here…")}
+          placeholder={label("Γράψε το μήνυμά σου εδώ…", "Write your message here…")}
           rows={5}
           required
           disabled={loading}

@@ -118,20 +118,20 @@ const BOOKING_MODES: {
     id:    "contact",
     picture: "phone",
     title: ["Μόνο Τηλέφωνο", "Phone only"],
-    desc:  ["Οι πελάτες βλέπουν τα στοιχεία σας και σας καλούν.", "Customers see your details and call you."],
+    desc:  ["Οι πελάτες βλέπουν τα στοιχεία σου και σε καλούν.", "Customers see your details and call you."],
   },
   {
     id:    "date",
     picture: "calendar",
     title: ["Κράτηση Ημερομηνίας", "Date booking"],
-    desc:  ["Οι πελάτες επιλέγουν ημερομηνία, εσείς επιβεβαιώνετε.", "Customers pick a date and you confirm it."],
+    desc:  ["Οι πελάτες επιλέγουν ημερομηνία, εσύ επιβεβαιώνεις.", "Customers pick a date and you confirm it."],
   },
   {
     id:    "full",
     picture: "clock",
     title: ["Πλήρες Ημερολόγιο", "Full calendar"],
     desc:  ["Κατάλογος υπηρεσιών, τιμές, ωράριο.", "Your services, prices and hours."],
-    note:  ["Χρειάζεται τουλάχιστον 1 υπηρεσία και τις ώρες σας", "Needs at least 1 service and your hours"],
+    note:  ["Χρειάζεται τουλάχιστον 1 υπηρεσία και τις ώρες σου", "Needs at least 1 service and your hours"],
   },
 ];
 
@@ -434,10 +434,10 @@ function Step3({
         <Sparkles size={22} style={{ flexShrink: 0 }} />
         <div>
           <p style={{ margin: 0, fontWeight: 700, fontSize: "0.9375rem" }}>
-            {say("6 μήνες ΔΩΡΕΑΝ, 12 για τους πρώτους 150. Ξεκινήστε χωρίς πληρωμή!", "6 months FREE, 12 for the first 150. Start without paying!")}
+            {say("6 μήνες ΔΩΡΕΑΝ, 12 για τους πρώτους 150. Ξεκίνα χωρίς πληρωμή!", "6 months FREE, 12 for the first 150. Start without paying!")}
           </p>
           <p style={{ margin: "0.2rem 0 0", fontSize: "0.8rem", opacity: 0.85 }}>
-            {say("Επιλέξτε το πλάνο που θέλετε μετά τη δωρεάν περίοδο.", "Choose the plan you want after the free period.")}
+            {say("Διάλεξε το πλάνο που θέλεις μετά τη δωρεάν περίοδο.", "Choose the plan you want after the free period.")}
           </p>
         </div>
       </div>
@@ -1056,7 +1056,7 @@ export default function ProfessionalRegistrationPage() {
         // 23505 = this account already has a professional profile
         throw new Error(regError.code === "23505"
           ? say("Φαίνεται ότι έχεις ήδη λογαριασμό επαγγελματία.", "It looks like you already have a professional account.")
-          : say("Σφάλμα εγγραφής. Παρακαλώ δοκιμάστε ξανά.", "Registration failed. Please try again."));
+          : say("Σφάλμα εγγραφής. Δοκίμασε ξανά.", "Registration failed. Please try again."));
       }
 
       // 4. News and offers: saved only when ticked, so an earlier yes on the
@@ -1084,7 +1084,7 @@ export default function ProfessionalRegistrationPage() {
       router.push("/dashboard?welcome=1");
     } catch (err: unknown) {
       const message =
-        err instanceof Error ? err.message : say("Σφάλμα εγγραφής. Παρακαλώ δοκιμάστε ξανά.", "Registration failed. Please try again.");
+        err instanceof Error ? err.message : say("Σφάλμα εγγραφής. Δοκίμασε ξανά.", "Registration failed. Please try again.");
       setSubmitError(message);
       setIsSubmitting(false);
     }

@@ -50,7 +50,7 @@ export default function EmailCaptureForm({
 
     // Client-side format guard before hitting the server
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      setError(say("Παρακαλώ εισάγετε έγκυρο email.", "Please enter a valid email."));
+      setError(say("Παρακαλώ γράψε έγκυρο email.", "Please enter a valid email."));
       return;
     }
 
@@ -65,13 +65,13 @@ export default function EmailCaptureForm({
       });
 
       if (!result.ok) {
-        setError(result.message ?? say("Κάτι πήγε στραβά. Δοκιμάστε ξανά.", "Something went wrong. Please try again."));
+        setError(result.message ?? say("Κάτι πήγε στραβά. Δοκίμασε ξανά.", "Something went wrong. Please try again."));
         return;
       }
 
       setSubmitted(true);
     } catch {
-      setError(say("Κάτι πήγε στραβά. Δοκιμάστε ξανά.", "Something went wrong. Please try again."));
+      setError(say("Κάτι πήγε στραβά. Δοκίμασε ξανά.", "Something went wrong. Please try again."));
     } finally {
       setLoading(false);
     }
@@ -95,7 +95,7 @@ export default function EmailCaptureForm({
         }}
       >
         <Check size={16} />
-        {say("Θα σας ειδοποιήσουμε μόλις βρεθεί επαγγελματίας", "We will email you as soon as we find a professional")}: {categoryName}
+        {say("Θα σε ειδοποιήσουμε μόλις βρεθεί επαγγελματίας", "We will email you as soon as we find a professional")}: {categoryName}
         {location ? `, ${location}` : ""}
       </div>
     );
@@ -113,7 +113,7 @@ export default function EmailCaptureForm({
           value={email}
           onChange={(e) => { setEmail(e.target.value); setError(""); }}
           placeholder="email@example.com"
-          aria-label={say("Το email σας", "Your email")}
+          aria-label={say("Το email σου", "Your email")}
           required
           disabled={loading}
           style={{

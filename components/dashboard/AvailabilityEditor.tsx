@@ -330,7 +330,7 @@ export default function AvailabilityEditor({
               color:     "var(--color-text-muted)",
             }}
           >
-            {say("Ορίστε τις ώρες εργασίας σας για κάθε μέρα της εβδομάδας.", "Set your working hours for each day of the week.")}
+            {say("Όρισε τις ώρες εργασίας σου για κάθε μέρα της εβδομάδας.", "Set your working hours for each day of the week.")}
           </p>
         </div>
 
@@ -553,7 +553,7 @@ export default function AvailabilityEditor({
               color:    "var(--color-text-muted)",
             }}
           >
-            {say("Αργίες, διακοπές ή συγκεκριμένες ημέρες που δεν εργάζεστε.", "Holidays, vacation or single days when you don't work.")}
+            {say("Αργίες, διακοπές ή συγκεκριμένες ημέρες που δεν εργάζεσαι.", "Holidays, vacation or single days when you don't work.")}
           </p>
         </div>
 
