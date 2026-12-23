@@ -64,8 +64,17 @@ export function regionFilter(region: Region): string {
   return getRegionCityNames(region).map((name) => `city.ilike."%${name}%"`).join(",");
 }
 
-/** The same test as regionFilter, for a professional that is already loaded */
-export function isInRegion(city: string | null, region: Region): boolean {
-  const text = (city ?? "").toLowerCase();
-  return getRegionCityNames(region).some((name) => text.includes(name.toLowerCase()));
+/** The areas that a professional can choose for this place: all of the city's, or the one */
+export function placeAreaIds(place: Place): string[] {
+  return place.isCity ? areaPlaces(place.region).map((p) => p.id) : [place.id];
+}
+
+/**
+ * Does a loaded professional serve the place? The rule of lib/areas.ts:
+ * chosen areas decide, and without any the city of the base does.
+ */
+export function servesAreaPage(pro: { city: string | null; areas: string[] }, place: Place): boolean {
+  if (pro.areas.length > 0) return placeAreaIds(place).some((id) => pro.areas.includes(id));
+  const text = (pro.city ?? "").toLowerCase();
+  return getRegionCityNames(place.region).some((name) => text.includes(name.toLowerCase()));
 }

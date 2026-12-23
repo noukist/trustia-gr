@@ -22,9 +22,8 @@
 //   Book button  → same check → placeholder form if logged in
 //
 // SECURITY NOTE
-//   The phone number is passed as a prop from the server (it lives in
-//   the professionals row). For a fully server-authorised approach,
-//   move the phone reveal to a signed server action in Phase 2.
+//   The phone number is not in the page. It comes from the server action
+//   revealPhone(), which checks the login first.
 // =============================================================
 
 "use client";
@@ -62,7 +61,7 @@ export default function ActionPanel({
 
   // The number is empty until the server hands it over (see handlePhoneClick)
   const [phone,         setPhone]        = useState("");
-  const [phoneState,    setPhoneState]   = useState<"idle" | "loading" | "revealed" | "error">("idle");
+  const [phoneState,    setPhoneState]   = useState<"idle" | "loading" | "revealed" | "error" | "limit">("idle");
   const [copied,        setCopied]       = useState(false);
   const [modal,         setModal]        = useState<"login-phone" | "login-booking" | "booking" | null>(null);
 
@@ -82,7 +81,7 @@ export default function ActionPanel({
       () => ({ ok: false, reason: "error" }) as const,
     );
     if (!result.ok) {
-      setPhoneState(result.reason === "login" ? "idle" : "error");
+      setPhoneState(result.reason === "login" ? "idle" : result.reason);
       if (result.reason === "login") setModal("login-phone");
       return;
     }
@@ -213,9 +212,9 @@ export default function ActionPanel({
           <Phone size={17} />
           {t("actionCall")}
         </button>
-        {phoneState === "error" && (
+        {(phoneState === "error" || phoneState === "limit") && (
           <p role="alert" style={{ margin: "0.5rem 0 0", fontSize: "0.8125rem", color: "var(--color-danger)" }}>
-            {t("phoneError")}
+            {t(phoneState === "limit" ? "phoneLimit" : "phoneError")}
           </p>
         )}
       </>
@@ -344,7 +343,7 @@ export default function ActionPanel({
             style={{ ...primaryBtn, flex: 1, padding: "0.75rem" }}
           >
             <Phone size={16} />
-            {phoneState === "error" ? t("phoneError") : t("phoneBtn")}
+            {phoneState === "limit" ? t("phoneLimit") : phoneState === "error" ? t("phoneError") : t("phoneBtn")}
           </button>
           {bookingContent && (
             <button

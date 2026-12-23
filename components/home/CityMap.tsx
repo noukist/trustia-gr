@@ -5,14 +5,15 @@
 // city and hands them to the 3D map.
 //
 // Server Component. A city counts everyone the search would list for
-// it: same radius, same rules (active, complete, not on vacation, no
-// expired subscription). With no professionals at all the section is
-// left out.
+// it: same areas and radius, same rules (active, complete, not on
+// vacation, no expired subscription). With no professionals at all the
+// section is left out.
 // =============================================================
 
 import { createPublicClient } from "@/lib/supabase/public";
 import { fetchAll } from "@/lib/supabase/fetch-all";
-import { boundingBox, DEFAULT_RADIUS_KM, isSamePlace } from "@/lib/location";
+import { DEFAULT_RADIUS_KM, isSamePlace, kmBetween } from "@/lib/location";
+import { areasOfPlace, servesPlace } from "@/lib/areas";
 import { findCategory } from "@/lib/categories";
 import { getCategories } from "@/lib/categories-server";
 import GreeceMap, { type MapCity } from "./GreeceMap";
@@ -41,22 +42,13 @@ const CITIES = [
 /** Names shown for the chosen city; the rest are one click away in the search */
 const SHOWN = 3;
 
-/** Distance in km between two points (haversine) */
-function km(aLat: number, aLng: number, bLat: number, bLng: number): number {
-  const r = Math.PI / 180;
-  const h =
-    Math.sin(((bLat - aLat) * r) / 2) ** 2 +
-    Math.cos(aLat * r) * Math.cos(bLat * r) * Math.sin(((bLng - aLng) * r) / 2) ** 2;
-  return 12742 * Math.asin(Math.sqrt(h));
-}
-
 export default async function CityMap({ locale }: { locale: string }) {
   const supabase = createPublicClient();
   const now = new Date();
   const [{ data, error }, { data: expired }] = await Promise.all([
     fetchAll((from, to) => supabase
       .from("professionals")
-      .select("id, slug, first_name, last_name, category_id, city, lat, lng, vacation_start, vacation_end")
+      .select("id, slug, first_name, last_name, category_id, city, lat, lng, vacation_start, vacation_end, professional_areas(area_id)")
       .eq("status",           "active")
       .eq("profile_complete", true)
       .is("deleted_at",       null)
@@ -75,10 +67,12 @@ export default async function CityMap({ locale }: { locale: string }) {
   const isEl = locale === "el";
   const categories = await getCategories();
   const cities: MapCity[] = CITIES.map((c) => {
-    const box  = boundingBox(c.lat, c.lng, DEFAULT_RADIUS_KM);
+    const placeAreas = areasOfPlace({ name: c.el, lat: c.lat, lng: c.lng });
     const here = people.filter((p) => {
+      const serves = servesPlace(p.professional_areas.map((a) => a.area_id), placeAreas);
+      if (serves !== null) return serves;
       if (p.lat === null || p.lng === null) return isSamePlace(p.city, c.el);
-      return p.lat >= box.minLat && p.lat <= box.maxLat && km(c.lat, c.lng, p.lat, p.lng) <= DEFAULT_RADIUS_KM;
+      return kmBetween(c.lat, c.lng, p.lat, p.lng) <= DEFAULT_RADIUS_KM;
     });
     return {
       name:   isEl ? c.el : c.en,

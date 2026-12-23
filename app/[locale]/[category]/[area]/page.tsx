@@ -38,8 +38,8 @@ import { Link }                         from "@/i18n/navigation";
 import { createClient }                 from "@/lib/supabase/server";
 import { findCategory } from "@/lib/categories";
 import { getCategories } from "@/lib/categories-server";
-import type { Category, Region }        from "@/lib/constants";
-import { CITY_PLACES, findPlace, isListed, nearbyPlaces, regionFilter } from "@/lib/areaPages";
+import type { Category }                from "@/lib/constants";
+import { CITY_PLACES, findPlace, isListed, nearbyPlaces, placeAreaIds, regionFilter, type Place } from "@/lib/areaPages";
 import Button                           from "@/components/ui/Button";
 import { isDemoProfessional, NOT_DEMO_FILTER } from "@/lib/demo";
 import CategoryObject                   from "@/components/three/CategoryObject";
@@ -66,19 +66,25 @@ interface DbProfessional {
 
 // ── Helpers ────────────────────────────────────────────────────
 
-/** How many real professionals of this category work in the region: decides whether the page is listed */
-async function countRealPros(categoryId: string, region: Region): Promise<number> {
+/**
+ * How many real professionals of this category serve the place: decides
+ * whether the page is listed. The same two groups as in the page below.
+ */
+async function countRealPros(categoryId: string, place: Place): Promise<number> {
   const supabase = await createClient();
-  const { count } = await supabase
+  const real = (columns: string) => supabase
     .from("professionals")
-    .select("id", { count: "exact", head: true })
+    .select(columns, { count: "exact", head: true })
     .eq("category_id", categoryId)
     .eq("status", "active")
     .eq("profile_complete", true)
     .is("deleted_at", null)
-    .or(regionFilter(region))
     .or(NOT_DEMO_FILTER);
-  return count ?? 0;
+  const [chosen, inRegion] = await Promise.all([
+    real("id, professional_areas!inner(area_id)").in("professional_areas.area_id", placeAreaIds(place)),
+    real("id, professional_areas(area_id)").is("professional_areas", null).or(regionFilter(place.region)),
+  ]);
+  return (chosen.count ?? 0) + (inRegion.count ?? 0);
 }
 
 // ── Star display ──────────────────────────────────────────────
@@ -223,7 +229,7 @@ export async function generateMetadata({ params }: { params: PageParams }): Prom
 
   const catName  = locale === "en" && cat.nameEn ? cat.nameEn : cat.nameEl;
   const areaName = locale === "en" ? place.nameEn : place.nameEl;
-  const listed   = isListed(place, await countRealPros(categoryId, place.region));
+  const listed   = isListed(place, await countRealPros(categoryId, place));
 
   // NOTE: layout.tsx template appends "| Trustia.gr" automatically.
   // Do NOT add it manually here or it will appear twice.
@@ -285,23 +291,43 @@ export default async function SeoLandingPage({ params }: { params: PageParams })
   // ── DB: fetch professionals for this category + region ──────
   const supabase = await createClient();
 
-  // Only professionals of this region. When there are none the page says so,
+  // Whoever chose this area (or any area of this city) in the dashboard, and those of the region who
+  // chose no areas (lib/areas.ts). When there are none the page says so,
   // instead of listing people from the other end of the country.
   let professionals: DbProfessional[] = [];
 
   {
-    const { data: exact } = await supabase
-      .from("professionals")
-      .select("id, slug, first_name, last_name, avatar_url, category_id, city, rating, review_count, price_text, booking_mode, booking_enabled")
-      .eq("category_id", categoryId)
-      .eq("status", "active")
-      .eq("profile_complete", true)
-      .or(regionFilter(region))
-      .order("rating", { ascending: false })
-      .order("review_count", { ascending: false })
-      .limit(24);
+    const columns = "id, slug, first_name, last_name, avatar_url, category_id, city, rating, review_count, price_text, booking_mode, booking_enabled";
+    const [chosen, inRegion] = await Promise.all([
+      supabase
+        .from("professionals")
+        .select(`${columns}, professional_areas!inner(area_id)`)
+        .in("professional_areas.area_id", placeAreaIds(place))
+        .eq("category_id", categoryId)
+        .eq("status", "active")
+        .eq("profile_complete", true)
+        .is("deleted_at", null)
+        .order("rating", { ascending: false })
+        .order("review_count", { ascending: false })
+        .limit(24),
+      supabase
+        .from("professionals")
+        .select(`${columns}, professional_areas(area_id)`)
+        .eq("category_id", categoryId)
+        .eq("status", "active")
+        .eq("profile_complete", true)
+        .is("deleted_at", null)
+        .is("professional_areas", null) // chose no areas
+        .or(regionFilter(region))
+        .order("rating", { ascending: false })
+        .order("review_count", { ascending: false })
+        .limit(24),
+    ]);
+    for (const { error } of [chosen, inRegion]) if (error) console.error("[SeoLandingPage] Supabase error:", error.message);
 
-    professionals = (exact ?? []) as DbProfessional[];
+    professionals = ([...(chosen.data ?? []), ...(inRegion.data ?? [])] as DbProfessional[])
+      .sort((a, b) => b.rating - a.rating || b.review_count - a.review_count)
+      .slice(0, 24);
   }
 
   // ── Sibling areas (for "Other areas" section) ─────────────
