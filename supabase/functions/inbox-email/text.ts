@@ -9,11 +9,19 @@ const DOMAIN = "trustia.gr";
 /** info@ and support@, also with something after a plus: info+<conversation>@ */
 const SHARED = new RegExp(`^(info|support)(\\+[^@]*)?@${DOMAIN.replace(".", "\\.")}$`);
 
-/** "Μαρία <Maria@Example.com>" → name and address */
+/**
+ * "Μαρία <Maria@Example.com>" → name and address.
+ * Without a pattern over the whole text on purpose: anybody can send us any
+ * header, and some patterns need minutes for a few thousand spaces.
+ */
 export function parseAddress(value: string): { name: string; address: string } {
-  const match = value.match(/^\s*(.*?)\s*<([^<>]+)>\s*$/s);
-  const name  = (match?.[1] ?? "").replace(/^"(.*)"$/s, "$1").replace(/\\(.)/g, "$1").trim();
-  return { name, address: (match?.[2] ?? value).trim().toLowerCase() };
+  const all   = value.trim();
+  const start = all.endsWith(">") ? all.lastIndexOf("<") : -1;
+  const inner = start < 0 ? "" : all.slice(start + 1, -1);
+  if (!inner || inner.includes(">")) return { name: "", address: all.toLowerCase() };
+  let name = all.slice(0, start).trim();
+  if (name.length > 1 && name.startsWith('"') && name.endsWith('"')) name = name.slice(1, -1);
+  return { name: name.replace(/\\(.)/g, "$1").trim(), address: inner.trim().toLowerCase() };
 }
 
 /**
@@ -47,23 +55,61 @@ export const messageIds = (...headers: (string | undefined | null)[]): string[] 
 
 const NAMED: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", euro: "€", laquo: "«", raquo: "»", ndash: "–", mdash: "—", hellip: "…", rsquo: "’", lsquo: "‘", rdquo: "”", ldquo: "“", middot: "·", bull: "•", copy: "©" };
 
-/** For emails that carry only HTML. The result is always shown as plain text. */
+/** What is inside these is not for reading */
+const SKIPPED = new Set(["style", "script", "head", "title"]);
+/** After these a new line starts */
+const BLOCKS  = new Set(["p", "div", "tr", "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol", "table", "blockquote"]);
+
+/**
+ * For emails that carry only HTML. The result is always shown as plain text.
+ *
+ * Goes through the text once, from tag to tag. Whatever is not closed ends
+ * the search instead of starting it again, so that an email made to be slow
+ * takes no longer than any other of its size.
+ */
 export function htmlToText(html: string): string {
-  return html
-    .replace(/<!--[\s\S]*?-->/g, "")
-    .replace(/<(style|script|head|title)\b[\s\S]*?<\/\1\s*>/gi, "")
-    .replace(/\s+/g, " ")
-    // Where a link leads matters when its words are something else
-    .replace(/<a\b[^>]*?href\s*=\s*["'](https?:[^"']+)["'][^>]*>([\s\S]*?)<\/a\s*>/gi, (_, url, words) => {
-      const plain = words.replace(/<[^>]*>/g, "").trim();
-      return !plain || plain === url ? url : `${plain} (${url})`;
-    })
-    .replace(/<li\b[^>]*>/gi, "\n• ")
-    .replace(/<(br|hr)\b[^>]*>/gi, "\n")
-    .replace(/<\/(p|div|tr|h[1-6]|ul|ol|table|blockquote)\s*>/gi, "\n")
-    .replace(/<\/t[dh]\s*>/gi, " ")
-    .replace(/<[^>]*>/g, "")
-    .replace(/&(?:#(\d{1,7})|#x([0-9a-f]{1,6})|(\w+));/gi, (all, dec, hex, name) => {
+  const all   = html.slice(0, 500_000).replace(/\s+/g, " "); // the inbox keeps 10,000 letters
+  const out: string[] = [];
+  let link: { url: string; from: number } | null = null;
+
+  for (let i = 0; i < all.length;) {
+    const open = all.indexOf("<", i);
+    if (open < 0) { out.push(all.slice(i)); break; }
+    out.push(all.slice(i, open));
+
+    if (all.startsWith("<!--", open)) {
+      const end = all.indexOf("-->", open + 4);
+      if (end < 0) break;
+      i = end + 3;
+      continue;
+    }
+    const close = all.indexOf(">", open);
+    if (close < 0) { out.push(all.slice(open)); break; }
+    const tag  = all.slice(open + 1, close);
+    const name = tag.match(/^\/?[a-z][a-z0-9]*/i)?.[0].toLowerCase() ?? "";
+    i = close + 1;
+
+    if (SKIPPED.has(name)) {
+      const end = new RegExp(`</${name}`, "gi");
+      end.lastIndex = i;
+      const found = end.exec(all);
+      if (!found) break;
+      i = found.index; // its closing tag is an ordinary tag without a meaning here
+    } else if (name === "a") {
+      const url = tag.match(/ href ?= ?["'](https?:[^"']+)/i)?.[1];
+      link = url ? { url, from: out.length } : null;
+    } else if (name === "/a" && link) {
+      // Where a link leads matters when its words are something else
+      const plain = out.splice(link.from).join("").trim();
+      out.push(!plain || plain === link.url ? link.url : `${plain} (${link.url})`);
+      link = null;
+    } else if (name === "li") out.push("\n• ");
+    else if (name === "br" || name === "hr" || (name[0] === "/" && BLOCKS.has(name.slice(1)))) out.push("\n");
+    else if (name === "/td" || name === "/th") out.push(" ");
+  }
+
+  return out.join("")
+    .replace(/&(?:#(\d{1,7})|#x([0-9a-f]{1,6})|(\w{1,10}));/gi, (all, dec, hex, name) => {
       if (name) return NAMED[name.toLowerCase()] ?? all;
       const code = dec ? parseInt(dec, 10) : parseInt(hex, 16);
       return code > 0 && code <= 0x10ffff && !(code >= 0xd800 && code <= 0xdfff) ? String.fromCodePoint(code) : "";
