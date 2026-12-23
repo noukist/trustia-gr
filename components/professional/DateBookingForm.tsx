@@ -27,7 +27,7 @@ import Button from "@/components/ui/Button";
 import { createClient }      from "@/lib/supabase/client";
 import { useSay }            from "@/lib/say";
 import { nowInGreece }       from "@/lib/open-today";
-import { DemoBookingNote, BookingSent, type SentBooking, PhoneField, isPhoneOk, useCustomerPhone } from "@/components/professional/BookingExtras";
+import { DemoBookingNote, BookingSent, refusalText, type SentBooking, PhoneField, isPhoneOk, useCustomerPhone } from "@/components/professional/BookingExtras";
 
 // ── Props ──────────────────────────────────────────────────────
 interface DateBookingFormProps {
@@ -145,7 +145,7 @@ export default function DateBookingForm({
       setSent(saved);
     } catch (err: unknown) {
       console.error("[DateBookingForm] submit error:", err);
-      setError(t("bookingErrorFail"));
+      setError(refusalText(err, say) ?? t("bookingErrorFail"));
     } finally {
       setSubmitting(false);
     }

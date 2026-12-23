@@ -29,9 +29,10 @@ import { X, ChevronLeft, Loader2 }   from "lucide-react";
 import { useTranslations, useLocale }               from "next-intl";
 import { sendWaitingEmails } from "@/app/actions/send-notification-emails";
 import Button from "@/components/ui/Button";
+import { useSay } from "@/lib/say";
 import { createClient }                             from "@/lib/supabase/client";
 import { nowInGreece }                              from "@/lib/open-today";
-import { DemoBookingNote, BookingSent, type SentBooking, PhoneField, isPhoneOk, useCustomerPhone } from "@/components/professional/BookingExtras";
+import { DemoBookingNote, BookingSent, refusalText, type SentBooking, PhoneField, isPhoneOk, useCustomerPhone } from "@/components/professional/BookingExtras";
 
 // ── Types ─────────────────────────────────────────────────────
 
@@ -117,6 +118,7 @@ export default function FullCalendarBookingForm({
   const [loadingSlots,     setLoadingSlots]     = useState(false);
   const [selectedSlot,     setSelectedSlot]     = useState<string | null>(null);
   const [description,      setDescription]      = useState("");
+  const say = useSay();
   const [phone,            setPhone]            = useCustomerPhone();
   const [submitting,       setSubmitting]       = useState(false);
   const [sent,             setSent]             = useState<SentBooking | null>(null);
@@ -337,14 +339,7 @@ export default function FullCalendarBookingForm({
       setSent(saved);
     } catch (err: unknown) {
       console.error("[FullCalendarBookingForm] submit error:", err);
-      // The database refuses an hour that someone else took meanwhile
-      if ((err as { message?: string })?.message === "slot_taken") {
-        setError(locale === "en"
-          ? "Someone just booked this time. Please choose another one."
-          : "Μόλις έκλεισε κάποιος αυτή την ώρα. Διάλεξε άλλη.");
-      } else {
-        setError(t("bookingErrorFail"));
-      }
+      setError(refusalText(err, say) ?? t("bookingErrorFail"));
     } finally {
       setSubmitting(false);
     }
@@ -688,6 +683,7 @@ export default function FullCalendarBookingForm({
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             rows={3}
+            maxLength={500}
             placeholder={t("bookingDescPlaceholder")}
             disabled={submitting}
             style={{ ...inputStyle, resize: "vertical", lineHeight: 1.6 }}

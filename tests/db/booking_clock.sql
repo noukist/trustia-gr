@@ -1,13 +1,13 @@
 -- =============================================================
 -- tests/db/booking_clock.sql
 -- =============================================================
--- 67 checks of the booking rules and the clock (migration 031).
+-- 90 checks of the booking rules and the clock (migration 031).
 -- ONLY on a local copy of the database, never on the live one. It needs
 -- the schema (all migrations), not the data, and rolls everything back:
 --
 --   psql -d <local copy> -At -f tests/db/booking_clock.sql
 --
--- Prints every check that failed, then "67 of 67 passed", then all the
+-- Prints every check that failed, then "90 of 90 passed", then all the
 -- texts of the notifications, so that they can be read.
 --
 -- Every now() inside the functions is replaced by a clock we can move,
@@ -42,6 +42,10 @@ create function pg_temp.act(nm text, who uuid, b uuid, a text, reason text, want
 create function pg_temp.at(t text) returns void language plpgsql as $$ begin perform set_config('t.now',t||'+02',false); perform run_booking_clock(); perform run_booking_clock(); end $$;
 create function pg_temp.sent(b uuid) returns text language sql as $$ select coalesce(string_agg(kind||'>'||case when user_id=(select user_id from customers c join bookings k on k.customer_id=c.id where k.id=b) then 'c' else 'p' end, ' ' order by kind, user_id<>(select user_id from customers c join bookings k on k.customer_id=c.id where k.id=b)),'') from notifications where booking_id=b $$;
 create function pg_temp.st(b uuid) returns text language sql as $$ select status from bookings where id=b $$;
+
+-- a request as a browser would write it: both services of the professional
+create function pg_temp.new(nm text, who uuid, pro uuid, d date, h time, price numeric, txt text, mode text, want text) returns void language sql as $$
+ select pg_temp.try(nm,who,format('insert into bookings(professional_id,customer_id,booking_date,start_time,end_time,booking_mode,total_price,description,services,created_at) select %L,c.id,%L,%L,''00:01'',%L,%L,%L,(select jsonb_agg(jsonb_build_object(''service_id'',id,''name'',name_en,''price'',0) order by name_en desc) from professional_services where professional_id=%L),''2000-01-01'' from customers c where user_id=%L',pro,d,h,mode,price,txt,pro,who),want) $$;
 
 insert into platform_settings(key,value) values('response_deadline_hours','24') on conflict(key) do update set value='24';
 insert into categories(id,name_el,name_en,tier) values('plumber','Υδραυλικός','Plumber','free') on conflict do nothing;
@@ -143,6 +147,37 @@ do $$ declare w record; b uuid; b2 uuid; b3 uuid; p uuid; p2 uuid; p3 uuid; begi
  perform pg_temp.at('2027-03-18 12:00'); perform pg_temp.eq('H demo untouched',pg_temp.st(b),'pending');
  perform set_config('t.now','2027-04-01 10:00+03',false); b:=pg_temp.book('2027-04-20','12:00');
  perform pg_temp.at('2027-04-09 12:00'); perform pg_temp.eq('H very old closes quietly',pg_temp.st(b)||pg_temp.sent(b),'expiredrequested>p');
+ -- J: a request written by hand, past the form
+ perform set_config('t.now','2027-05-03 10:00+03',false);  -- a Monday
+ update professionals set booking_mode='full' where id=p;
+ insert into availability_slots(professional_id,day_of_week,start_time,end_time) select p,d,'09:00','17:00' from generate_series(1,5) d;
+ insert into availability_slots(professional_id,is_blocked,blocked_date) values(p,true,'2027-05-12');
+ insert into professional_services(professional_id,name_el,name_en,duration_minutes,price) values(p,'Βρύση','Tap',60,40.10),(p,'Σιφόνι','Drain',30,20.20);
+ insert into professional_services(professional_id,name_el,duration_minutes,price) values(p2,'Ξένη',60,1);
+ perform pg_temp.new('J good one',w.cu,p,'2027-05-10','10:00',60.3,null,'full','1');
+ perform pg_temp.eq('J filled in by the database',(select end_time||' '||total_duration||' '||total_price||' '||(services->0->>'name') from bookings where professional_id=p and booking_date='2027-05-10'),'11:30:00 90 '||60.30||' Tap');
+ perform pg_temp.new('J same hour again',w.xu,p,'2027-05-10','11:00',60.3,null,'full','slot_taken');
+ perform pg_temp.new('J price 0.01',w.cu,p,'2027-05-11','10:00',0.01,null,'full','price_changed');
+ perform pg_temp.new('J price -500',w.cu,p,'2027-05-11','10:00',-500,null,'full','price_changed');
+ perform pg_temp.new('J 03:00',w.cu,p,'2027-05-11','03:00',60.3,null,'full','outside_hours');
+ perform pg_temp.new('J ends after closing',w.cu,p,'2027-05-11','16:00',60.3,null,'full','outside_hours');
+ perform pg_temp.new('J Sunday',w.cu,p,'2027-05-09','10:00',60.3,null,'full','outside_hours');
+ perform pg_temp.new('J day off',w.cu,p,'2027-05-12','10:00',60.3,null,'full','outside_hours');
+ perform pg_temp.new('J full without an hour',w.cu,p,'2027-05-11',null,60.3,null,'full','outside_hours');
+ perform pg_temp.new('J past day',w.cu,p,'2020-01-01','10:00',60.3,null,'full','past_time');
+ perform pg_temp.new('J today, hour gone',w.cu,p,'2027-05-03','09:30',60.3,null,'full','past_time');
+ perform pg_temp.new('J in ten years',w.cu,p,'2037-05-04','10:00',60.3,null,'full','too_far');
+ perform pg_temp.new('J 2 MB of text',w.cu,p,'2027-05-11','10:00',60.3,repeat('x',2000000),'full','too_long');
+ perform pg_temp.new('J own profile',w.pu,p,'2027-05-11','10:00',60.3,null,'full','own_profile');
+ perform pg_temp.new('J other mode than offered',w.cu,p,'2027-05-11',null,null,null,'date','not_bookable');
+ perform pg_temp.new('J only takes calls',w.cu,p3,'2027-05-11',null,null,null,'date','not_bookable');
+ perform pg_temp.new('J date mode',w.cu,p2,'2027-05-11','03:00',-5,null,'date','1');
+ perform pg_temp.eq('J date mode keeps only the day',(select (start_time is null and total_price is null and services is null)::text from bookings where professional_id=p2 and booking_date='2027-05-11'),'true');
+ perform pg_temp.try('J service of another professional',w.cu,format('insert into bookings(professional_id,customer_id,booking_date,start_time,booking_mode,total_price,services) select %L,c.id,''2027-05-11'',''10:00'',''full'',1,jsonb_build_array(jsonb_build_object(''service_id'',(select id from professional_services where professional_id=%L))) from customers c where user_id=%L',p,p2,w.cu),'price_changed');
+ select id into b from bookings where professional_id=p and booking_date='2027-05-10';
+ perform pg_temp.act('J cancelled',w.cu,b,'cancel',null,'cancelled');
+ perform pg_temp.try('J pro cannot complete a cancelled one',w.pu,format('update bookings set status=''completed'' where id=%L',b),'ERR 42501');
+ perform pg_temp.act('J nor through the button',w.pu,b,'happened',null,'changed_meanwhile');
  -- I: nothing private in any text
  perform pg_temp.eq('I no address, phone, description',(select count(*)::text from notifications where title||body ~ 'Κρυφή|6900000000|2100000000|Στάζει' or link !~ '^/bookings/'),'0');
 end $$;

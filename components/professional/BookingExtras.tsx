@@ -6,6 +6,7 @@
 //   • DemoBookingNote   the site is a demo, nobody will come
 //   • PhoneField        the customer's phone, for the professional
 //   • useCustomerPhone  fills it in from the customer's profile
+//   • refusalText       why the database refused it
 //   • BookingSent       after sending: until when, and where to follow it
 // =============================================================
 
@@ -18,7 +19,7 @@ import Button from "@/components/ui/Button";
 import { momentLabel } from "@/lib/bookings";
 import { createClient } from "@/lib/supabase/client";
 import { SITE_IS_DEMO } from "@/lib/demo";
-import { useSay } from "@/lib/say";
+import { useSay, type Say } from "@/lib/say";
 
 /** Shown before anything is filled in, so nobody waits for a real visit */
 export function DemoBookingNote() {
@@ -97,6 +98,21 @@ export function PhoneField({ value, onChange, disabled }: {
       </span>
     </div>
   );
+}
+
+/** Why the database refused a request, in words (check_new_booking in migration 031) */
+export function refusalText(err: unknown, say: Say): string | null {
+  switch ((err as { message?: string })?.message) {
+    case "slot_taken":    return say("Μόλις έκλεισε κάποιος αυτή την ώρα. Διάλεξε άλλη.", "Someone just booked this time. Please choose another one.");
+    case "own_profile":   return say("Αυτό είναι το δικό σου προφίλ. Δεν μπορείς να κλείσεις ραντεβού με τον εαυτό σου.", "This is your own profile. You cannot book yourself.");
+    case "not_bookable":  return say("Αυτή τη στιγμή δεν δέχεται κρατήσεις από εδώ. Δοκίμασε με τηλέφωνο.", "Bookings are not open here right now. Try by phone.");
+    case "past_time":     return say("Αυτή η ώρα πέρασε. Διάλεξε άλλη.", "This time has passed. Please choose another one.");
+    case "too_far":       return say("Διάλεξε ημερομηνία μέσα στον επόμενο χρόνο.", "Choose a date within the next year.");
+    case "outside_hours": return say("Δεν δουλεύει εκείνη την ώρα. Διάλεξε άλλη.", "Not open at that time. Please choose another one.");
+    case "price_changed": return say("Οι υπηρεσίες ή οι τιμές άλλαξαν μόλις τώρα. Ανανέωσε τη σελίδα για να δεις τις σωστές.", "The services or prices have just changed. Reload the page to see the right ones.");
+    case "too_long":      return say("Το κείμενο είναι πολύ μεγάλο. Γράψε το πιο σύντομα.", "The text is too long. Please shorten it.");
+    default:              return null;
+  }
 }
 
 /** What the booking forms keep of the request they have just saved */

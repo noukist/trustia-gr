@@ -13,6 +13,7 @@
 --   1. New columns, the status "expired", and booking_steps
 --   2. A deadline that fits the appointment, not always 48 hours
 --   3. booking_action(): the ONLY way the site changes a booking
+--      and check_new_booking(): what a new request must look like
 --   4. send_to_another(): the same request to someone else, one press
 --   5. All texts of booking notifications in one function
 --   6. The clock: every 5 minutes it reminds, asks and closes
@@ -164,6 +165,96 @@ BEGIN
   RETURN kept;
 END;
 $$;
+
+-- The booking forms write from the browser, and whoever writes from a
+-- browser can write anything. So the day, the hours and the price are
+-- checked here against what the professional has set. Services, length
+-- and price are filled in from professional_services, not believed.
+-- Errors the site knows: own_profile, not_bookable, past_time, too_far,
+-- outside_hours, price_changed, too_long (and slot_taken from 022)
+CREATE OR REPLACE FUNCTION public.check_new_booking()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  pro     professionals%ROWTYPE;
+  today   date := (now() AT TIME ZONE 'Europe/Athens')::date;
+  asked   integer;
+  found_  integer;
+  minutes integer;
+  price   numeric;
+BEGIN
+  SELECT * INTO pro FROM professionals WHERE id = NEW.professional_id;
+  IF pro.user_id = auth.uid() THEN RAISE EXCEPTION 'own_profile'; END IF;
+  IF pro.id IS NULL OR pro.status IS DISTINCT FROM 'active' OR pro.deleted_at IS NOT NULL
+     OR pro.booking_enabled IS NOT TRUE OR coalesce(pro.booking_mode, 'contact') NOT IN ('date', 'full')
+     OR NEW.booking_mode IS DISTINCT FROM pro.booking_mode
+     OR EXISTS (SELECT 1 FROM expired_professional_ids() e(pid) WHERE e.pid = pro.id) THEN
+    RAISE EXCEPTION 'not_bookable';
+  END IF;
+
+  NEW.created_at := now();  -- the reminders count from here
+  IF length(NEW.description) > 2000 OR length(NEW.address) > 300 OR length(NEW.customer_notes) > 2000
+     OR length(NEW.customer_name) > 200 OR length(NEW.customer_phone) > 30 OR length(NEW.customer_email) > 320 THEN
+    RAISE EXCEPTION 'too_long';
+  END IF;
+
+  IF NEW.booking_date < today OR now() >= booking_starts(NEW.booking_date, NEW.start_time) THEN RAISE EXCEPTION 'past_time'; END IF;
+  IF NEW.booking_date > today + 365 THEN RAISE EXCEPTION 'too_far'; END IF;
+  IF NEW.booking_date BETWEEN pro.vacation_start AND pro.vacation_end THEN RAISE EXCEPTION 'outside_hours'; END IF;
+
+  IF pro.booking_mode = 'date' THEN
+    -- Only a day: no hour, service or price was offered
+    NEW.start_time := NULL; NEW.end_time := NULL; NEW.booking_time := NULL;
+    NEW.services := NULL; NEW.total_price := NULL; NEW.total_duration := NULL; NEW.duration_minutes := NULL;
+    RETURN NEW;
+  END IF;
+
+  -- ── Full calendar ──
+  IF jsonb_typeof(NEW.services) IS DISTINCT FROM 'array' OR NEW.start_time IS NULL THEN RAISE EXCEPTION 'outside_hours'; END IF;
+  asked := jsonb_array_length(NEW.services);
+  IF asked NOT BETWEEN 1 AND 50 THEN RAISE EXCEPTION 'price_changed'; END IF;
+
+  -- Each service once, by its id. The name stays in the language of the customer
+  SELECT count(*), sum(s.duration_minutes), sum(s.price),
+         jsonb_agg(jsonb_build_object('service_id', s.id, 'duration', s.duration_minutes, 'price', s.price,
+           'name', CASE WHEN x.item ->> 'name' = s.name_en THEN s.name_en ELSE s.name_el END) ORDER BY x.n)
+    INTO found_, minutes, price, NEW.services
+  FROM jsonb_array_elements(NEW.services) WITH ORDINALITY x(item, n)
+  JOIN professional_services s ON s.id::text = x.item ->> 'service_id'
+   AND s.professional_id = pro.id AND s.active AND s.deleted_at IS NULL;
+  IF found_ <> asked OR (SELECT count(DISTINCT v ->> 'service_id') FROM jsonb_array_elements(NEW.services) v) <> asked
+     OR price IS DISTINCT FROM round(NEW.total_price, 2) THEN
+    RAISE EXCEPTION 'price_changed';
+  END IF;
+
+  NEW.total_duration   := minutes;
+  NEW.duration_minutes := minutes;
+  NEW.booking_time     := NEW.start_time;
+  NEW.end_time         := NEW.start_time + make_interval(mins => minutes);
+  -- Past midnight the clock starts again, so the end would come first
+  IF minutes >= 1440 OR NEW.end_time <= NEW.start_time
+     OR NOT EXISTS (SELECT 1 FROM availability_slots a
+                    WHERE a.professional_id = pro.id AND NOT coalesce(a.is_blocked, false)
+                      AND a.day_of_week = extract(dow FROM NEW.booking_date)
+                      AND a.start_time <= NEW.start_time AND a.end_time >= NEW.end_time)
+     OR EXISTS (SELECT 1 FROM availability_slots a
+                WHERE a.professional_id = pro.id AND a.is_blocked AND a.blocked_date = NEW.booking_date) THEN
+    RAISE EXCEPTION 'outside_hours';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.check_new_booking() FROM PUBLIC, anon, authenticated;
+-- WHEN: whoever writes through the site, admins too, but not our own
+-- functions such as send_to_another(), which have their own checks.
+-- By name it runs before trg_guard_columns and trg_refuse_taken_slot
+DROP TRIGGER IF EXISTS trg_check_new_booking ON public.bookings;
+CREATE TRIGGER trg_check_new_booking BEFORE INSERT ON public.bookings
+  FOR EACH ROW WHEN (current_user IN ('anon', 'authenticated'))
+  EXECUTE FUNCTION public.check_new_booking();
 
 -- The buttons of both sides. Returns the new status.
 -- Errors the site knows: not_yours, changed_meanwhile, too_early, too_late
@@ -326,7 +417,7 @@ AS $$
   )
   SELECT m.id, m.slug, m.first_name, m.last_name, m.avatar_url, m.city,
          m.rating::numeric, m.review_count::integer, round(m.km)::integer, m.is_free,
-         (m.booking_mode = 'date' OR (m.is_free AND m.from_time IS NOT NULL)) AS can_send
+         (m.booking_enabled IS TRUE AND (m.booking_mode = 'date' OR (m.is_free AND m.from_time IS NOT NULL))) AS can_send
   FROM marked m
   ORDER BY (m.km IS NULL OR m.km <= 30) DESC, m.is_free DESC, m.km NULLS LAST, m.rating DESC NULLS LAST, m.id
   LIMIT 3;
