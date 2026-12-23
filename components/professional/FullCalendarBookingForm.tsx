@@ -33,6 +33,8 @@ import { useSay } from "@/lib/say";
 import { createClient }                             from "@/lib/supabase/client";
 import { nowInGreece }                              from "@/lib/open-today";
 import { freeSlots, minToTime, timeToMin }          from "@/lib/slots";
+import { PhotoPicker, useNewPhotos } from "@/components/booking/PhotoPicker";
+import { addBookingPhotos } from "@/lib/booking-photos";
 import { DemoBookingNote, BookingSent, refusalText, type AgainBooking, type SentBooking, PhoneField, isPhoneOk, useCustomerPhone } from "@/components/professional/BookingExtras";
 
 // ── Types ─────────────────────────────────────────────────────
@@ -87,6 +89,8 @@ export default function FullCalendarBookingForm({
   const [phone,            setPhone]            = useCustomerPhone();
   const [submitting,       setSubmitting]       = useState(false);
   const [sent,             setSent]             = useState<SentBooking | null>(null);
+  const newPhotos = useNewPhotos();
+  const [lostPhotos, setLostPhotos] = useState(0);
   const [error,            setError]            = useState("");
   const [validationMsg,    setValidationMsg]    = useState("");
 
@@ -257,6 +261,9 @@ export default function FullCalendarBookingForm({
       if (bookingErr) throw bookingErr;
       // Email the professional; the booking stands even if this fails
       void sendWaitingEmails().catch(() => {});
+      // The photos need the booking's id. If they fail, the request has still been sent
+      if (newPhotos.photos.length > 0)
+        setLostPhotos(await addBookingPhotos(supabase, saved.id, newPhotos.photos.map((p) => p.blob)).catch(() => newPhotos.photos.length));
       setSent(saved);
     } catch (err: unknown) {
       console.error("[FullCalendarBookingForm] submit error:", err);
@@ -300,7 +307,7 @@ export default function FullCalendarBookingForm({
             <p style={{ fontSize: "0.875rem", color: "var(--color-text-muted)", marginBottom: "1.5rem" }}>
               <ModeLabel mode="full" size={16}>{formattedDate} · {selectedSlot}</ModeLabel>
             </p>
-            <BookingSent booking={sent} />
+            <BookingSent booking={sent} lostPhotos={lostPhotos} />
             <Button variant="ghost" fullWidth onClick={onClose}>{t("bookingFullClose")}</Button>
           </div>
         </Card>
@@ -609,6 +616,10 @@ export default function FullCalendarBookingForm({
             disabled={submitting}
             style={{ ...inputStyle, resize: "vertical", lineHeight: 1.6 }}
           />
+        </div>
+
+        <div style={{ marginBottom: "1.25rem" }}>
+          <PhotoPicker value={newPhotos} disabled={submitting} />
         </div>
 
         <div style={{ marginBottom: "1.25rem" }}>
