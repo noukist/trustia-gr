@@ -1,8 +1,9 @@
 // =============================================================
 // lib/ai/triage/advice.ts
 // =============================================================
-// What the site says when a request describes a danger. Written by
-// people and fixed: a model never words safety advice here.
+// What the site says when a request describes a danger. Fixed
+// texts: no model words safety advice while somebody waits.
+// Not yet checked by an expert; read them before opening the feature.
 //   199 Fire Service, 112 European emergency number
 // =============================================================
 
