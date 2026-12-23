@@ -22,6 +22,7 @@
 // =============================================================
 
 import { rememberNextPath } from "@/lib/auth/next-path";
+import { forgetPushDevice } from "@/lib/push";
 import { createClient } from "@/lib/supabase/client";
 
 // ---------------------------------------------------------------
@@ -99,6 +100,7 @@ export async function resetPassword(email: string) {
 
 /** Sign out the current user and clear all session cookies. */
 export async function signOut() {
+  await forgetPushDevice(); // while we still know who it is
   const supabase = createClient();
   return supabase.auth.signOut();
 }
