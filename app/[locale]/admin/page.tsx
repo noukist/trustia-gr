@@ -17,7 +17,7 @@
 //
 // TABS (via ?tab= URL param)
 //   overview      — platform stats and the person's groups
-//   inbox         — messages of the contact form, shared (migration 029)
+//   inbox         — contact form and emails to info@, shared (029, 040)
 //   professionals — professionals table with status management
 //   categories    — service categories
 //   reports       — flagged professionals and disputed bookings
@@ -55,7 +55,7 @@ import SettingsTab       from "@/components/admin/SettingsTab";
 import ProActions        from "@/components/admin/ProActions";
 import StaffTab, { type StaffOverview } from "@/components/admin/StaffTab";
 import InboxTab          from "@/components/admin/InboxTab";
-import { BOXES, INBOX_PER_PAGE, MESSAGE_COLUMNS, type Box, type InboxEntry, type InboxMessage } from "@/lib/inbox";
+import { BOXES, ENTRY_COLUMNS, INBOX_PER_PAGE, MESSAGE_COLUMNS, type Box, type InboxEntry, type InboxMessage } from "@/lib/inbox";
 import HistoryTab, { HISTORY_AREAS, HISTORY_PER_PAGE, type HistoryRow } from "@/components/admin/HistoryTab";
 import Button            from "@/components/ui/Button";
 import { getStaffAccess } from "@/lib/access/server";
@@ -321,7 +321,7 @@ export default async function AdminPage({
       openMessage = one ?? "gone";
       if (one) {
         const [entries, others] = await Promise.all([
-          supabase.from("contact_message_entries").select("id, kind, author_name, body, created_at").eq("message_id", one.id).order("created_at"),
+          supabase.from("contact_message_entries").select(ENTRY_COLUMNS).eq("message_id", one.id).order("created_at"),
           supabase.from("contact_messages").select(MESSAGE_COLUMNS).eq("email", one.email).neq("id", one.id).order("created_at", { ascending: false }).limit(10),
         ]);
         inboxEntries  = (entries.data ?? []) as InboxEntry[];
