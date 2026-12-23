@@ -13,5 +13,6 @@
     "tiktok": "https://tiktok.com/@lamprio.example"
   },
   "paypal": "",
+  "supabase": "",
   "vercel": { "team": "", "project": "" }
 }

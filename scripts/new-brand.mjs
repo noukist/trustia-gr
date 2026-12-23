@@ -28,7 +28,7 @@ import { PARTS } from "./parts.mjs";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 
 /** Our own papers and old drafts: not part of what a buyer gets */
-const SKIP = [/^brands\//, /^old_.*\.txt$/, /\.docx$/, /^(CLAUDE|AGENTS|README)\.md$/, /^scripts\/(new-brand|check-brands|parts)\.mjs$/, /^vercel\.json$/];
+const SKIP = [/^brands\//, /^docs\//, /^old_.*\.txt$/, /\.docx$/, /^(CLAUDE|AGENTS|README)\.md$/, /^scripts\/(new-brand|check-brands|parts)\.mjs$/, /^vercel\.json$/];
 
 /** Pictures that show our name or our house, as pixels: text cannot replace them */
 const PICTURES = [/^public\/email\//, /^public\/brand\//, /^public\/logo\//, /^app\/favicon\.ico$/];
@@ -48,6 +48,7 @@ export function readBrand(folder) {
   for (const k of ["el", "en"]) need(b.place?.[k]?.trim(), `place.${k}: city and country`);
   for (const k of ["instagram", "facebook", "tiktok"]) need(/^https:\/\/[^\s"']+$/.test(b.social?.[k] ?? ""), `social.${k}: a full https address`);
   need(b.company?.trim() && !/["\\]/.test(b.company), "company: who receives the money");
+  if (b.supabase) need(/^[a-z]{20}$/.test(b.supabase), "supabase: the 20 letters in the address of the project");
   need(!/trustia/i.test(JSON.stringify(b)), "the new brand must not contain our name");
   for (const p of b.without ?? []) need(Object.hasOwn(PARTS, p), `without: "${p}" is not one of ${Object.keys(PARTS).join(", ")}`);
   if (wrong.length) die(`${join(folder, "brand.json")}\n  - ${wrong.join("\n  - ")}`);
@@ -70,6 +71,7 @@ function rules(b) {
     // The email function obeys only the Vercel project named here
     ["noukists-projects",                b.vercel?.team    || "SET-VERCEL-TEAM"],
     ["prj_i4783yYXbLiBJRtsV7E6J4GchdJc", b.vercel?.project || "SET-VERCEL-PROJECT"],
+    ["myiiwppwmrlfqsjwzrxj",             b.supabase        || "SET-SUPABASE-PROJECT"],
     [/(?<=[A-Za-z0-9_])Trustia|Trustia(?=[A-Za-z0-9_])/g, pascal],
     ["Trustia.gr", b.siteName],
     ["TRUSTIA.GR", b.siteName.toUpperCase()],
@@ -164,6 +166,7 @@ export function build(brandFolder, out, without) {
     ...(pictures.length ? [`${pictures.length} pictures still show our logo or house: ${pictures.join(", ")}`] : []),
     ...(replaced.includes("lib/brand.ts") ? [] : ["lib/brand.ts still draws our logo"]),
     ...(b.vercel?.project && b.vercel?.team ? [] : ["vercel.team and vercel.project in brand.json: until then the email function refuses every call from the site"]),
+    ...(b.supabase ? [] : ["supabase in brand.json: the id of the buyer's own project"]),
     ...(b.paypal ? [] : ["paypal in brand.json, if payments are switched on"]),
     "the keys of the buyer's own Supabase, Vercel, Resend, Google and Stripe accounts",
     "the texts read naturally only if the new name is neuter in Greek («το Trustia», «στο Trustia»): read them once",
