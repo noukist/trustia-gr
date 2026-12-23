@@ -9,7 +9,7 @@
 // tests/db/booking_clock.sql. Nothing here writes to the database.
 // =============================================================
 
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 
 const SOME_ID = "11111111-1111-4111-8111-111111111111";
 
