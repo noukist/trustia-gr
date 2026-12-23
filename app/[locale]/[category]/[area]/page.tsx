@@ -26,6 +26,7 @@
 
 import { jsonLdText } from "@/lib/json-ld";
 import ObjectPicture from "@/components/three/ObjectPicture";
+import UntilHelp from "@/components/services/UntilHelp";
 import CategoryLabel from "@/components/ui/CategoryLabel";
 import { ModeLabel } from "@/components/ui/ServiceIcons";
 import React, { use }                            from "react";
@@ -515,6 +516,9 @@ export default async function SeoLandingPage({ params }: { params: PageParams })
          </div>
          {show3d && <CategoryObject name={cat.picture} />}
         </div>
+
+        {/* First minutes of an emergency, for the trades that have one */}
+        <div style={{ marginBottom: "1.5rem" }}><UntilHelp categoryId={categoryId} /></div>
 
         {/* ── Professionals grid ───────────────────────────── */}
         {professionals.length > 0 ? (
