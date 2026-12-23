@@ -144,6 +144,9 @@ test("Β5 no page speaks of bookings", async ({ page, as }) => {
 const BOOKING_EMAILS = ["requested", "cancelled_by_customer", "answer_reminder", "expired_unanswered", "confirmed", "declined", "completed",
   "cancelled_by_professional", "no_answer_yet", "expired", "review_reminder", "day_before", "did_it_happen", "said_not_happened"];
 
+const NOBODY = "00000000-0000-4000-8000-000000000000";
+const SENDER = "supabase/functions/send-notification-emails/index.ts", PHONE_SQL = "supabase/migrations/038_phone_notifications.sql";
+
 const part = {
   name: "Κρατήσεις και ημερολόγιο",
   remove: [
@@ -179,6 +182,7 @@ const part = {
     [PROFILE, "{/* Bookings count */}"], [PROFILE, "{/* ── My Bookings shortcut card ── */}"],
     ["components/layout/Navbar.tsx", "{/* My Bookings — visible to all"], ["components/layout/Navbar.tsx", "{/* My Bookings — all logged-in users */}"],
     ["components/admin/ReportsTab.tsx", "{/* The booking, when the report is about one */}"],
+    [SENDER, "interface Booking {"], [SENDER, "/** What happened, for the email: who the other person is"],
     ...BOOKING_EMAILS.map((kind) => [EMAIL, `  ${kind}: {`]),
     // The stories of the full check that need a booking
     ["tests/copy/01-visitor.spec.ts", 'test("Ε4 '],
@@ -206,6 +210,7 @@ const part = {
     ["app/[locale]/how-it-works/page.tsx", "<BookingModesSection />"], ["app/[locale]/how-it-works/page.tsx", 't("faq4Q")'],
     [ADMIN, "let bookingCount "], [ADMIN, 'supabase.from("bookings")'], [ADMIN, "bookingCount  = bookRes"], [ADMIN, "value: bookingCount,"],
     ["app/[locale]/reviews-policy/page.tsx", "Επαληθευμένη: το ραντεβού"], ["app/[locale]/reviews-policy/page.tsx", "Να μας εμποδίσει να σε ρωτήσουμε"],
+    [SENDER, "    bookingDetails(supabase, row),"],
     ["app/robots.ts", '"/my-bookings"'], ["app/robots.ts", '"/en/my-bookings"'], ["app/robots.ts", '"/bookings/"'], ["app/robots.ts", '"/en/bookings/"'],
     ["tests/copy/07-user-text.spec.ts", 'await makeBooking("customer", "pro2"'],
     ["tests/e2e/07-public-pages.spec.ts", 'path: "/my-bookings"'],
@@ -256,6 +261,10 @@ const part = {
     [PUSH, "μόνο για τα ραντεβού σου", "μόνο για τις κριτικές σου"], [PUSH, "only about your appointments", "only about your reviews"],
     // Emails and phone notifications lead to pages that exist
     ["supabase/functions/send-notification-emails/push.ts", 'row.link : "/my-bookings"', 'row.link : "/profile"'],
+    [SENDER, "{ type Details, notificationEmail }", "{ notificationEmail }"], [SENDER, "const [account, off, customer, details]", "const [account, off, customer]"],
+    [SENDER, "{ ...row, details }", "{ ...row, details: null }"],
+    [PHONE_SQL, "This is how you will hear about your appointments.", "This is how you will hear about your reviews."],
+    [PHONE_SQL, "Έτσι θα μαθαίνεις τα νέα για τα ραντεβού σου.", "Έτσι θα μαθαίνεις τα νέα για τις κριτικές σου."], [PHONE_SQL, "'/my-bookings', 'inbox', 'push_test'", "'/profile', 'inbox', 'push_test'"],
     [EMAIL, 'row.link : "/my-bookings"', 'row.link : "/profile"'], [EMAIL, '"/dashboard?tab=bookings" : "/my-bookings"', '"/dashboard?tab=reviews" : "/profile"'],
     [EMAIL, "τα email για τις κρατήσεις και τις κριτικές σου", "τα email για τις κριτικές σου"], [EMAIL, "emails about your bookings and reviews are on", "emails about your reviews are on"],
     [EMAIL, "είναι ακόμα σε demo. Το ραντεβού δεν είναι πραγματικό.", "είναι ακόμα σε demo."], [EMAIL, "is still a demo. This is not a real appointment.", "is still a demo."],
@@ -307,6 +316,13 @@ const part = {
       "professionals.feat5Desc": "How many saw your profile, how often your phone number was opened, and how many reviews you have.",
       "business.bookNow": "Contact", "business.ctaTitle": "Talk to {name}", "business.ctaSub": "See reviews, services and phone number on the profile.",
     },
+  },
+  close: {
+    functions: {
+      booking_action: { p_booking_id: NOBODY, p_action: "confirm", p_reason: null }, booking_phone: { p_booking_id: NOBODY }, similar_professionals: { p_booking_id: NOBODY },
+      send_to_another: { p_booking_id: NOBODY, p_professional_id: NOBODY }, try_booking_answer: { p_booking_id: NOBODY, p_accept: true },
+    },
+    tables: ["bookings", "booking_steps", "availability_slots"],
   },
   gone: /my-bookings|\/bookings\/|from\("(bookings|availability_slots)"\)|booking_action|BOOKING_MODES|<ModeLabel/,
 };

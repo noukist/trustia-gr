@@ -89,6 +89,11 @@ const COMMENT = /^\s*(\/\/|\{?\/\*)/;
 /** Last line of the block that opens at `start`, found by how far in it stands. -1: it does not close */
 function blockEnd(lines, start) {
   const deep = indent(lines[start]);
+  if (/^\.\w/.test(lines[start + 1]?.trim() ?? "")) { // a chain of calls has no closing line
+    let i = start + 1;
+    while (lines[i + 1]?.trim() && indent(lines[i + 1]) > deep) i++;
+    return i;
+  }
   if (!lines[start + 1]?.trim() || indent(lines[start + 1]) <= deep) return start; // one line
   for (let i = start + 1; i < lines.length; i++) {
     if (!lines[i].trim() || indent(lines[i]) > deep) continue;
@@ -118,6 +123,50 @@ function dropBlock(text, piece, inside) {
   }
   return { n, text: lines.join("\n") };
 }
+
+/** The last migration of a copy: nobody signed in reaches what was left out. Stops if a name is wrong */
+const closingMigration = ({ functions, tables, noRows }) => `-- =============================================================
+-- 998: what is not part of this site is closed
+-- =============================================================
+-- Tables and functions stay, so that a part can be added later. Nobody who
+-- signs in can call or write them. The site's own server key still can.
+-- =============================================================
+DO $$
+DECLARE
+  f text; found regprocedure; n int;
+BEGIN
+  FOREACH f IN ARRAY ARRAY[${functions.map((x) => `'${x}'`).join(", ")}]::text[] LOOP
+    n := 0;
+    FOR found IN SELECT p.oid::regprocedure FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace AND p.proname = f LOOP
+      EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC, anon, authenticated', found);
+      n := n + 1;
+    END LOOP;
+    IF n = 0 THEN RAISE EXCEPTION 'no function %', f; END IF;
+  END LOOP;
+END $$;
+${tables.map((t) => `REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.${t} FROM anon, authenticated;`).join("\n")}
+${noRows.map((t) => `
+-- Other functions may still write to ${t}: the row is dropped, they go on
+CREATE OR REPLACE FUNCTION private.no_rows_${t}() RETURNS trigger LANGUAGE plpgsql SET search_path TO '' AS $$ BEGIN RETURN NULL; END $$;
+DROP TRIGGER IF EXISTS trg_no_rows ON public.${t};
+CREATE TRIGGER trg_no_rows BEFORE INSERT ON public.${t} FOR EACH ROW EXECUTE FUNCTION private.no_rows_${t}();
+`).join("")}`;
+
+/** Its proof, for the full check of the copy. 42501: the database says "permission denied" */
+const closingTest = ({ calls, tables }) => `// What is not part of this site is closed in the database too, even for an admin
+import { test, expect, dbAs } from "./lib";
+
+const CALLS: [string, Record<string, unknown>][] = ${JSON.stringify(calls)};
+const TABLES = ${JSON.stringify(tables)};
+
+test("Β9 functions and tables of the missing parts refuse everybody", async () => {
+  for (const who of ["admin", "pro", "customer"] as const) {
+    const c = await dbAs(who);
+    for (const [name, args] of CALLS) expect((await c.rpc(name, args)).error?.code, \`\${who} \${name}\`).toBe("42501");
+    for (const table of TABLES) expect((await c.from(table).insert({})).error?.code, \`\${who} \${table}\`).toBe("42501");
+  }
+});
+`;
 
 /** Files of our code without the parts that were left out: path → text. Throws when a page has changed since */
 function withoutParts(ids, files) {
@@ -187,6 +236,12 @@ function withoutParts(ids, files) {
       texts.set(file, text);
     }
   }
+  const closed = ids.map((id) => PARTS[id].close ?? {});
+  if (closed.some((c) => c.functions || c.tables)) {
+    const calls = closed.flatMap((c) => Object.entries(c.functions ?? {})), tables = closed.flatMap((c) => c.tables ?? []);
+    texts.set("supabase/migrations/998_closed_parts.sql", closingMigration({ functions: calls.map(([name]) => name), tables, noRows: closed.flatMap((c) => c.noRows ?? []) }));
+    texts.set("tests/copy/91-closed-parts.spec.ts", closingTest({ calls, tables }));
+  }
   return { texts, gone };
 }
 
@@ -230,7 +285,7 @@ export function build(brandFolder, out, without) {
     const bytes = readFileSync(join(out, file));
     if (!isText(bytes)) continue;
     const text = bytes.toString("utf8");
-    if (/^(app|components|lib)\//.test(file))
+    if (/^(app|components|lib|supabase\/functions)\//.test(file))
       for (const id of leftOut) if (PARTS[id].gone?.test(text)) left.push(`${file} still has code of "${id}"`);
     text.split("\n").forEach((line, i) => { if (numbers.test(line)) left.push(`${file}:${i + 1}: ${line.trim().slice(0, 100)}`); });
   }
