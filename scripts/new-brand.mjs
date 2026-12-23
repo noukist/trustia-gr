@@ -12,21 +12,23 @@
 // covered too, without anybody having to remember a rule.
 //
 //   1. copies every file that git tracks, except our own papers (SKIP)
-//   2. writes the new name wherever ours stands
-//   3. puts the files of brands/<brand>/files on top (logo, pictures, texts)
-//   4. searches the result for anything of ours that is left, and stops with
+//   2. takes out the parts that the buyer leaves out (scripts/parts.mjs)
+//   3. writes the new name wherever ours stands
+//   4. puts the files of brands/<brand>/files on top (logo, pictures, texts)
+//   5. searches the result for anything of ours that is left, and stops with
 //      an error if there is any
-//   5. lists what only a person can do (keys, accounts, pictures)
+//   6. lists what only a person can do (keys, accounts, pictures)
 // =============================================================
 import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { PARTS } from "./parts.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 
 /** Our own papers and old drafts: not part of what a buyer gets */
-const SKIP = [/^brands\//, /^old_.*\.txt$/, /\.docx$/, /^(CLAUDE|AGENTS|README)\.md$/, /^scripts\/new-brand\.mjs$/, /^vercel\.json$/];
+const SKIP = [/^brands\//, /^old_.*\.txt$/, /\.docx$/, /^(CLAUDE|AGENTS|README)\.md$/, /^scripts\/(new-brand|check-brands|parts)\.mjs$/, /^vercel\.json$/];
 
 /** Pictures that show our name or our house, as pixels: text cannot replace them */
 const PICTURES = [/^public\/email\//, /^public\/brand\//, /^public\/logo\//, /^app\/favicon\.ico$/];
@@ -47,6 +49,7 @@ export function readBrand(folder) {
   for (const k of ["instagram", "facebook", "tiktok"]) need(/^https:\/\/[^\s"']+$/.test(b.social?.[k] ?? ""), `social.${k}: a full https address`);
   need(b.company?.trim() && !/["\\]/.test(b.company), "company: who receives the money");
   need(!/trustia/i.test(JSON.stringify(b)), "the new brand must not contain our name");
+  for (const p of b.without ?? []) need(Object.hasOwn(PARTS, p), `without: "${p}" is not one of ${Object.keys(PARTS).join(", ")}`);
   if (wrong.length) die(`${join(folder, "brand.json")}\n  - ${wrong.join("\n  - ")}`);
   return b;
 }
@@ -77,21 +80,58 @@ function rules(b) {
   ];
 }
 
+/** Files of our code without the parts that were left out: path → text. Throws when a page has changed since */
+function withoutParts(ids, files) {
+  const texts = new Map(), gone = new Set();
+  const read = (part, file) => {
+    if (!files.includes(file)) throw new Error(`part "${part}": ${file} is not there any more. Look at scripts/parts.mjs`);
+    return texts.get(file) ?? readFileSync(join(root, file), "utf8");
+  };
+  const once = (part, file, text, piece) => {
+    const n = text.split(piece).length - 1;
+    if (n !== 1) throw new Error(`part "${part}": found ${n} times instead of once in ${file}: ${piece}`);
+  };
+  for (const id of ids) {
+    const part = PARTS[id];
+    for (const path of part.remove ?? []) {
+      const hit = files.filter((f) => f === path || f.startsWith(path + "/"));
+      if (!hit.length) throw new Error(`part "${id}": ${path} is not there any more. Look at scripts/parts.mjs`);
+      hit.forEach((f) => gone.add(f));
+    }
+    for (const [file, text] of Object.entries(part.replace ?? {})) { read(id, file); texts.set(file, text); }
+    for (const [file, piece] of part.dropLines ?? []) {
+      const text = read(id, file);
+      once(id, file, text, piece);
+      texts.set(file, text.split("\n").filter((line) => !line.includes(piece)).join("\n"));
+    }
+    for (const [file, from, to] of part.edits ?? []) {
+      const text = read(id, file);
+      once(id, file, text, from);
+      texts.set(file, text.replace(from, () => to));
+    }
+  }
+  return { texts, gone };
+}
+
 const isText = (bytes) => !bytes.subarray(0, 8000).includes(0);
 const listFiles = (dir, base = "") => readdirSync(join(dir, base), { withFileTypes: true })
   .flatMap((e) => (e.isDirectory() ? listFiles(dir, join(base, e.name)) : [join(base, e.name)]));
 
-export function build(brandFolder, out) {
+/** `without` is for the check, which tries every part */
+export function build(brandFolder, out, without) {
   const b = readBrand(brandFolder);
+  const leftOut = without ?? b.without ?? [];
   if (existsSync(out) && readdirSync(out).length) die(`${out} is not empty. Give a new folder, so that nothing is overwritten.`);
   const change = (text) => rules(b).reduce((t, [from, to]) => t.replaceAll(from, () => to), text);
 
   const files = execFileSync("git", ["ls-files", "-z"], { cwd: root, encoding: "utf8" })
     .split("\0").filter((f) => f && existsSync(join(root, f)) && !SKIP.some((s) => s.test(f)));
+  const { texts, gone } = withoutParts(leftOut, files);
   const written = new Set();
   let changed = 0;
   for (const file of files) {
-    const bytes = readFileSync(join(root, file));
+    if (gone.has(file)) continue;
+    const bytes = texts.has(file) ? Buffer.from(texts.get(file)) : readFileSync(join(root, file));
     const target = join(out, change(file));
     mkdirSync(dirname(target), { recursive: true });
     if (isText(bytes)) {
@@ -112,7 +152,10 @@ export function build(brandFolder, out) {
     if (numbers.test(file)) left.push(`${file} (the name of the file)`);
     const bytes = readFileSync(join(out, file));
     if (!isText(bytes)) continue;
-    bytes.toString("utf8").split("\n").forEach((line, i) => { if (numbers.test(line)) left.push(`${file}:${i + 1}: ${line.trim().slice(0, 100)}`); });
+    const text = bytes.toString("utf8");
+    if (/^(app|components|lib)\//.test(file))
+      for (const id of leftOut) if (PARTS[id].gone?.test(text)) left.push(`${file} still has code of "${id}"`);
+    text.split("\n").forEach((line, i) => { if (numbers.test(line)) left.push(`${file}:${i + 1}: ${line.trim().slice(0, 100)}`); });
   }
 
   const pictures = [...written].filter((f) => PICTURES.some((p) => p.test(f)) && !replaced.includes(f));
@@ -124,7 +167,7 @@ export function build(brandFolder, out) {
     "the keys of the buyer's own Supabase, Vercel, Resend, Google and Stripe accounts",
     "the texts read naturally only if the new name is neuter in Greek («το Trustia», «στο Trustia»): read them once",
   ];
-  return { brand: b, files: written.size, changed, replaced, left, hands };
+  return { brand: b, files: written.size, changed, replaced, left, hands, leftOut };
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
@@ -132,6 +175,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   if (!folder || !out) die("Use: node scripts/new-brand.mjs brands/<brand> <new folder>");
   const r = build(resolve(folder), resolve(out));
   console.log(`${r.brand.siteName}: ${r.files} files in ${resolve(out)}, the name changed in ${r.changed}, ${r.replaced.length} replaced by the brand's own.`);
-  if (r.left.length) die(`Our name is still in ${r.left.length} places:\n  ${r.left.join("\n  ")}`);
+  console.log(`Without: ${r.leftOut.map((id) => PARTS[id].name).join(", ") || "nothing, every part is in"}.`);
+  if (r.left.length) die(`Something of ours is still in ${r.left.length} places:\n  ${r.left.join("\n  ")}`);
   console.log(`✓ Nothing of ours is left in the text.\n\nFor a person to do:\n  - ${r.hands.join("\n  - ")}`);
 }

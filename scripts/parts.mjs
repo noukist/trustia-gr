@@ -1,0 +1,85 @@
+// =============================================================
+// scripts/parts.mjs: the parts that a buyer may leave out
+// =============================================================
+// In brand.json:  "without": ["referrals", "area-pages"]
+//
+// The part is taken OUT of the copy, not switched off with a setting: whoever
+// did not buy it does not have its code. Bought later, the copy is written
+// again with the part in it. The database keeps the tables, empty, so nothing
+// has to be moved then.
+//
+// Each part says:
+//   remove     files or folders that go
+//   replace    files that others import: a quiet stand-in takes their place
+//   dropLines  one line that goes, found by a piece of its text
+//   edits      [file, from, to], where a line is not enough
+//   gone       words that must not be found in the copy any more
+// A text that is not found exactly once stops everything: the page has
+// changed since, and the part has to be looked at again.
+//
+// LOOKED AT AND LEFT IN, because other parts lean on them:
+//   bookings   they decide the profile, the dashboard, search and verified reviews
+//   reviews    the rating is in search, in the profile and in the home texts
+//   inbox      the contact form writes there and nowhere else
+//   payments   the free period and the public profile depend on the subscription
+// =============================================================
+
+export const PARTS = {
+  "phone-notifications": {
+    name: "Ειδοποιήσεις στο κινητό",
+    remove: ["public/sw.js", "tests/e2e/11-phone-notifications.spec.ts"],
+    replace: {
+      "components/push/PushKeeper.tsx": "// Phone notifications are not part of this site\nexport default function PushKeeper() { return null; }\n",
+      "components/push/PushSwitch.tsx":
+        "// Phone notifications are not part of this site\n" +
+        'export function PushSetting(): null { return null; }\n' +
+        'export function PushInvite(_props: { reason?: "answer" | "requests" | "news"; inApp?: boolean }): null { return null; }\n',
+      "lib/push.ts":
+        "// Phone notifications are not part of this site\n" +
+        "export async function forgetPushDevice(): Promise<void> {}\n",
+    },
+    dropLines: [["app/[locale]/privacy/page.tsx", "Αν ανοίξετε τις ειδοποιήσεις στο κινητό"]],
+    gone: /pushManager|serviceWorker|save_push_device/,
+  },
+
+  "referrals": {
+    name: "Παραπομπές επαγγελματιών",
+    replace: { "components/dashboard/ReferralsTab.tsx": "// Referrals are not part of this site\nexport default function ReferralsTab(_props: { proId: string; proSlug: string | null }): null { return null; }\n" },
+    dropLines: [["components/dashboard/DashboardNav.tsx", 'id: "referrals"']],
+    gone: /register\/professional\?ref=/,
+  },
+
+  "business-pages": {
+    name: "Σελίδες επιχειρήσεων με ομάδα",
+    remove: ["app/[locale]/business"],
+    replace: { "components/dashboard/BusinessPageEditor.tsx": "// Business pages are not part of this site\nexport default function BusinessPageEditor(_props: { professionalId: string; userId: string }): null { return null; }\n" },
+    dropLines: [["components/dashboard/DashboardNav.tsx", 'id: "business"']],
+    gone: /from\("team_members"\)/,
+  },
+
+  "area-pages": {
+    name: "Σελίδες για το Google ανά υπηρεσία και πόλη",
+    remove: ["app/[locale]/[category]", "tests/e2e/10-listed-pages.spec.ts"],
+    edits: [["app/sitemap.ts", "const cityEntries: MetadataRoute.Sitemap = categories.flatMap((cat) =>", "const cityEntries: MetadataRoute.Sitemap = ([] as typeof categories).flatMap((cat) =>"]],
+    gone: /countRealPros/,
+  },
+
+  "staff-groups": {
+    name: "Ομάδες προσωπικού και ιστορικό αλλαγών",
+    // Everybody on the staff is then a Global admin, added in the database
+    replace: {
+      "components/admin/StaffTab.tsx":
+        "// Staff groups are not part of this site\n" +
+        "export type StaffOverview = object;\n" +
+        "export default function StaffTab(_props: { data: StaffOverview; categories: object[]; me: string }): null { return null; }\n",
+      "components/admin/HistoryTab.tsx":
+        "// The history of changes is not part of this site\n" +
+        "export type HistoryRow = object;\n" +
+        "export const HISTORY_PER_PAGE = 1;\n" +
+        "export const HISTORY_AREAS: Record<string, string> = {};\n" +
+        "export default function HistoryTab(_props: { rows: HistoryRow[]; area: string | null; page: number; categoryNames: Record<string, string> }): null { return null; }\n",
+    },
+    edits: [["lib/access/permissions.ts", "  const needs = TAB_NEEDS[tab];", '  if (tab === "staff" || tab === "history") return false; // not part of this site\n  const needs = TAB_NEEDS[tab];']],
+    gone: /staff_add_member/,
+  },
+};
