@@ -34,7 +34,9 @@ concurrency:
 jobs:
   e2e:
     name: Playwright E2E
-    runs-on: ubuntu-latest
+    # Pinned: "ubuntu-latest" moved to 26.04, which our Playwright version cannot
+    # install Chromium on. Raise this together with @playwright/test.
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
 
     env:
