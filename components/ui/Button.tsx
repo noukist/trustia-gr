@@ -127,10 +127,10 @@ export default function Button({
   return (
     <button
       type="button"
+      {...rest}
       disabled={isDisabled}
       className={classes}
       style={style}
-      {...rest}
     >
       {content}
     </button>
