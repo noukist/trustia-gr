@@ -185,8 +185,11 @@ export function notificationEmail(row: Notification, en: boolean, { site, demo: 
   const url      = `${base}${path}`;
   const settings = `${base}${row.details?.toProfessional || path.startsWith("/dashboard") ? "/dashboard?tab=bookings" : "/my-bookings"}#booking-emails`;
 
-  const demo = isDemo ? say("Το Trustia είναι ακόμα σε demo. Το ραντεβού δεν είναι πραγματικό.", "Trustia is still a demo. This is not a real appointment.") : "";
-  const why  = say("Το λαμβάνεις επειδή έχεις ανοιχτά τα email για τις κρατήσεις σου.", "You get this because emails about your bookings are on.");
+  const review = row.kind === "new_review" || row.kind === "review_reply"; // no appointment to speak of
+  const demo = !isDemo ? ""
+    : review ? say("Το Trustia είναι ακόμα σε demo.", "Trustia is still a demo.")
+    : say("Το Trustia είναι ακόμα σε demo. Το ραντεβού δεν είναι πραγματικό.", "Trustia is still a demo. This is not a real appointment.");
+  const why  = say("Το λαμβάνεις επειδή έχεις ανοιχτά τα email για τις κρατήσεις και τις κριτικές σου.", "You get this because emails about your bookings and reviews are on.");
   const off  = say("Αλλαγή ρύθμισης", "Change this setting");
   const motto = say("Βρες τον σωστό ειδικό. Κρίνε τον εσύ.", "Find the right expert. You be the judge.");
 

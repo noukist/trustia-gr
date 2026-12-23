@@ -1,7 +1,7 @@
 // =============================================================
 // lib/email/notifications.ts
 // =============================================================
-// Asks Supabase to send the waiting notifications as emails too.
+// Asks Supabase to send the waiting notifications to phones and as emails.
 // The work is in supabase/functions/send-notification-emails.
 //
 // SERVER ONLY. Call it inside after(), after an action that notifies
