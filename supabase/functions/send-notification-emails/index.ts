@@ -8,7 +8,8 @@
 // HOW IT WORKS
 //   The database writes a notification (migrations 010, 024) with
 //   email_status = 'pending' (025). Right after an action that causes
-//   one, the site calls this function (lib/email/notifications.ts). It
+//   one, the site calls this function (lib/email/notifications.ts). The
+//   clock of the database does it too, through the site (031). It
 //   takes every recent pending notification, sends it, notes the result.
 //
 // WHO GETS NONE
@@ -51,7 +52,7 @@ interface Row {
 interface Booking {
   booking_date: string; start_time: string | null; services: { name?: string }[] | null; customer_name: string | null;
   customers: { display_name: string | null } | null;
-  professionals: { first_name: string | null; last_name: string | null } | null;
+  professionals: { user_id: string | null; first_name: string | null; last_name: string | null } | null;
 }
 
 /** What happened, for the email: who the other person is, when, for what */
@@ -59,14 +60,15 @@ async function bookingDetails(supabase: SupabaseClient, row: Row): Promise<Detai
   if (!row.booking_id) return null;
   const { data: b, error } = await supabase
     .from("bookings")
-    .select("booking_date, start_time, services, customer_name, customers(display_name), professionals(first_name, last_name)")
+    .select("booking_date, start_time, services, customer_name, customers(display_name), professionals(user_id, first_name, last_name)")
     .eq("id", row.booking_id)
     .maybeSingle<Booking>();
   // Without the facts the email still goes out, in its plain form
   if (error) console.error("[email] booking not read:", error.message);
   if (!b) return null;
 
-  const toProfessional = row.kind === "requested" || row.kind === "cancelled_by_customer";
+  // Some kinds go to both sides, so the reader decides, not the kind
+  const toProfessional = b.professionals?.user_id === row.user_id;
   const pro = [b.professionals?.first_name, b.professionals?.last_name].filter(Boolean).join(" ");
   const services = Array.isArray(b.services) ? b.services.map((s) => s?.name).filter(Boolean) : [];
   return {
@@ -74,6 +76,7 @@ async function bookingDetails(supabase: SupabaseClient, row: Row): Promise<Detai
     date:    b.booking_date,
     time:    b.start_time,
     service: services.join(", "),
+    toProfessional,
   };
 }
 
@@ -168,13 +171,17 @@ Deno.serve(async (req) => {
     Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     { auth: { persistSession: false, autoRefreshToken: false } },
   );
-  // Signed-in people only. They choose nothing: what is sent, and to whom,
-  // comes from the notifications that the database wrote.
-  const token = req.headers.get("Authorization")?.replace("Bearer ", "") ?? "";
-  const { data: { user } } = await supabase.auth.getUser(token);
-  if (!user) return answer({ error: "Unauthorized" }, 401);
+  // Only the live site itself, or signed-in people. Neither chooses anything:
+  // what is sent, and to whom, comes from the notifications that the database
+  // wrote. The site calls without a person when the clock of the database asks.
+  const siteKey = await keyFromSite(req);
+  if (!siteKey) {
+    const token = req.headers.get("Authorization")?.replace("Bearer ", "") ?? "";
+    const { data: { user } } = await supabase.auth.getUser(token);
+    if (!user) return answer({ error: "Unauthorized" }, 401);
+  }
 
-  const key = Deno.env.get("RESEND_API_KEY") || await keyFromSite(req);
+  const key = Deno.env.get("RESEND_API_KEY") || siteKey;
   if (!key) return answer({ ready: false });
   try {
     await sendWaiting(supabase, key);

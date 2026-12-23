@@ -30,6 +30,8 @@ export default function robots(): MetadataRoute.Robots {
           // Customer bookings (private)
           "/my-bookings",
           "/en/my-bookings",
+          "/bookings/",
+          "/en/bookings/",
           // Internal API routes
           "/api/",
         ],

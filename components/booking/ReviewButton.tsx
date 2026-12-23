@@ -1,5 +1,5 @@
 // =============================================================
-// app/[locale]/my-bookings/ReviewButton.tsx
+// components/booking/ReviewButton.tsx
 // =============================================================
 // Client component — "Leave a review" button shown on completed
 // bookings in the customer's My Bookings page.

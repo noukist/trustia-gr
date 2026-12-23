@@ -6,14 +6,16 @@
 //   • DemoBookingNote   the site is a demo, nobody will come
 //   • PhoneField        the customer's phone, for the professional
 //   • useCustomerPhone  fills it in from the customer's profile
-//   • MyBookingsLink    where the answer will appear
+//   • BookingSent       after sending: until when, and where to follow it
 // =============================================================
 
 "use client";
 
 import { useEffect, useState } from "react";
 import { Info } from "lucide-react";
-import { Link } from "@/i18n/navigation";
+import { useLocale } from "next-intl";
+import Button from "@/components/ui/Button";
+import { momentLabel } from "@/lib/bookings";
 import { createClient } from "@/lib/supabase/client";
 import { SITE_IS_DEMO } from "@/lib/demo";
 import { useSay } from "@/lib/say";
@@ -97,14 +99,22 @@ export function PhoneField({ value, onChange, disabled }: {
   );
 }
 
-export function MyBookingsLink() {
+/** What the booking forms keep of the request they have just saved */
+export interface SentBooking { id: string; response_deadline: string | null }
+
+export function BookingSent({ booking }: { booking: SentBooking }) {
   const say = useSay();
+  const en  = useLocale() === "en";
   return (
-    <p style={{ fontSize: "0.875rem", color: "var(--color-text-muted)", margin: "0 0 1.25rem", lineHeight: 1.6 }}>
-      {say("Η απάντηση θα έρθει στις ειδοποιήσεις και στις ", "The answer will come to your notifications and to ")}
-      <Link href="/my-bookings" style={{ color: "var(--color-primary)", fontWeight: 600 }}>
-        {say("Κρατήσεις μου", "My bookings")}
-      </Link>.
-    </p>
+    <>
+      <p style={{ fontSize: "0.9rem", color: "var(--color-text-muted)", margin: "0 0 1.25rem", lineHeight: 1.6 }}>
+        {/* Nobody answers by then while the profile is made up; the page of the booking explains it */}
+        {!SITE_IS_DEMO && booking.response_deadline && <>{say("Απάντηση έως:", "Answer by:")} {momentLabel(booking.response_deadline, en)}. </>}
+        {say("Θα σε ειδοποιήσουμε εδώ και με email.", "We will let you know here and by email.")}
+      </p>
+      <div style={{ marginBottom: "0.625rem" }}>
+        <Button href={`/bookings/${booking.id}`} fullWidth>{say("Παρακολούθησε το αίτημα", "Follow the request")}</Button>
+      </div>
+    </>
   );
 }

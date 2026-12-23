@@ -8,67 +8,23 @@
 //   RLS: bookings_professional_read policy allows this.
 //
 // ORDERING
-//   pending → confirmed → completed/declined/cancelled/no_show
+//   pending → confirmed → completed/declined/cancelled/no_show/expired
 //   Within each group: newest first.
 //
-// ACTIONS (Server Actions — work without JavaScript)
-//   pending   → Confirm | Decline
-//   confirmed → Complete | Cancel
-//   Others    → read-only
+// ACTIONS
+//   The buttons are in components/booking/BookingActions.tsx, the same
+//   as on the page of each booking (bookings/[id]).
 // =============================================================
 
 import { User, Phone, Mail } from "lucide-react";
 import ObjectPicture from "@/components/three/ObjectPicture";
 import { IconText } from "@/components/ui/ServiceIcons";
 import { createClient }    from "@/lib/supabase/server";
-import { revalidatePath }  from "next/cache";
-import { after }           from "next/server";
-import { sendNotificationEmails } from "@/lib/email/notifications";
+import { Link }            from "@/i18n/navigation";
+import BookingActions      from "@/components/booking/BookingActions";
+import { STATUS_STYLE, canSayHappened, hasStarted, momentLabel, statusLabel } from "@/lib/bookings";
 import BookingEmailsSetting from "@/components/profile/BookingEmailsSetting";
 import { getLocale, getTranslations } from "next-intl/server";
-
-// ── Server Action ─────────────────────────────────────────────
-// Updates booking status. Called by plain <form action> buttons.
-async function updateBookingStatus(formData: FormData) {
-  "use server";
-
-  const bookingId = formData.get("bookingId") as string;
-  const newStatus = formData.get("status")    as string;
-
-  if (!bookingId || !newStatus) return;
-
-  // Which status each button may start from; anything else is ignored
-  const from = { confirmed: "pending", declined: "pending", completed: "confirmed", cancelled: "confirmed" }[newStatus];
-  if (!from) return;
-
-  const supabase = await createClient();
-  const now      = new Date().toISOString();
-
-  const update: Record<string, string | null> = { status: newStatus, updated_at: now };
-
-  // Stamp lifecycle timestamps where appropriate
-  if (newStatus === "confirmed") update.confirmed_at = now;
-  if (newStatus === "completed") update.completed_at = now;
-  if (newStatus === "cancelled") { update.cancelled_at = now; update.cancelled_by = "professional"; }
-
-  // The customer is notified by the database (migration 024): the
-  // professional may not write to somebody else's notifications.
-  const { error } = await supabase
-    .from("bookings")
-    .update(update)
-    .eq("id", bookingId)
-    .eq("status", from);
-
-  // Never fail silently: the person would think the customer was told
-  if (error) throw new Error(`[BookingsTab] status not saved: ${error.message}`);
-
-  after(() => sendNotificationEmails(supabase)); // the customer also gets it by email
-
-  // Revalidate the dashboard for both locales so the list refreshes
-  revalidatePath("/el/dashboard");
-  revalidatePath("/en/dashboard");
-  revalidatePath("/dashboard"); // default locale (el, no prefix)
-}
 
 // ── DB row type ───────────────────────────────────────────────
 
@@ -93,52 +49,9 @@ interface DbBooking {
   total_price:    number | null;
   services:       BookingService[] | null;  // JSONB — populated for "full" mode bookings
   created_at:     string;
+  response_deadline:     string | null;
+  professional_happened: boolean | null;
 }
-
-// ── Status color map (labels come from i18n) ──────────────────
-
-const STATUS_STYLE: Record<string, { bg: string; color: string }> = {
-  pending:   { bg: "#FEF3C7", color: "#D97706" },
-  confirmed: { bg: "#D1FAE5", color: "#059669" },
-  completed: { bg: "#EDE9FE", color: "#7C3AED" },
-  declined:  { bg: "#FEE2E2", color: "#DC2626" },
-  cancelled: { bg: "#F3F4F6", color: "#6B7280" },
-  no_show:   { bg: "#FFF7ED", color: "#EA580C" },
-};
-
-// ── Shared button styles ──────────────────────────────────────
-
-const btnPrimary: React.CSSProperties = {
-  padding:         "0.5rem 1.25rem",
-  backgroundColor: "var(--color-primary)",
-  color:           "#ffffff",
-  border:          "none",
-  borderRadius:    "8px",
-  fontSize:        "0.875rem",
-  fontWeight:      700,
-  fontFamily:      "inherit",
-  cursor:          "pointer",
-  whiteSpace:      "nowrap",
-};
-
-const btnSuccess: React.CSSProperties = {
-  ...btnPrimary,
-  backgroundColor: "#059669",
-};
-
-const btnDanger: React.CSSProperties = {
-  ...btnPrimary,
-  backgroundColor: "#ffffff",
-  color:           "#DC2626",
-  border:          "1.5px solid #DC2626",
-};
-
-const btnMuted: React.CSSProperties = {
-  ...btnPrimary,
-  backgroundColor: "#ffffff",
-  color:           "var(--color-text-muted)",
-  border:          "1.5px solid var(--color-border)",
-};
 
 // ── Component ─────────────────────────────────────────────────
 
@@ -151,23 +64,14 @@ export default async function BookingsTab({
   const locale   = await getLocale();
   const t        = await getTranslations({ locale, namespace: "dashboard.bookings" });
   const supabase = await createClient();
-
-  // Build the status label map using translated strings
-  const statusLabel: Record<string, string> = {
-    pending:   t("statusPending"),
-    confirmed: t("statusConfirmed"),
-    completed: t("statusCompleted"),
-    declined:  t("statusDeclined"),
-    cancelled: t("statusCancelled"),
-    no_show:   t("statusNoShow"),
-  };
+  const say = (greek: string, english: string) => (locale === "en" ? english : greek);
 
   const { data, error } = await supabase
     .from("bookings")
     .select(
       "id, booking_date, start_time, booking_mode, status, " +
       "description, customer_name, customer_phone, customer_email, " +
-      "total_price, services, created_at",
+      "total_price, services, created_at, response_deadline, professional_happened",
     )
     .eq("professional_id", professionalId)
     .order("booking_date", { ascending: false })
@@ -276,9 +180,8 @@ export default async function BookingsTab({
       {/* ── Booking cards ── */}
       {ordered.map((booking) => {
         const style       = STATUS_STYLE[booking.status] ?? STATUS_STYLE.pending;
-        const label       = statusLabel[booking.status]  ?? booking.status;
+        const label       = statusLabel(booking.status, say);
         const isPending   = booking.status === "pending";
-        const isConfirmed = booking.status === "confirmed";
 
         // Format the booking date in the user's locale
         const dateLabel = new Date(booking.booking_date).toLocaleDateString(dateLocale, {
@@ -467,61 +370,21 @@ export default async function BookingsTab({
               </p>
             )}
 
-            {/* ── Actions: pending → Confirm | Decline ── */}
-            {isPending && (
-              <div
-                style={{
-                  display:     "flex",
-                  gap:         "0.75rem",
-                  flexWrap:    "wrap",
-                  paddingTop:  "0.625rem",
-                  borderTop:   "1px solid var(--color-border)",
-                }}
-              >
-                <form action={updateBookingStatus}>
-                  <input type="hidden" name="bookingId" value={booking.id} />
-                  <input type="hidden" name="status"    value="confirmed" />
-                  <button type="submit" style={btnPrimary}>
-                    {t("confirmBtn")}
-                  </button>
-                </form>
-                <form action={updateBookingStatus}>
-                  <input type="hidden" name="bookingId" value={booking.id} />
-                  <input type="hidden" name="status"    value="declined" />
-                  <button type="submit" style={btnDanger}>
-                    {t("declineBtn")}
-                  </button>
-                </form>
-              </div>
+            {isPending && booking.response_deadline && (
+              <p style={{ fontSize: "0.875rem", color: "var(--color-text-muted)", margin: 0 }}>
+                {say("Απάντησε έως:", "Answer by:")} {momentLabel(booking.response_deadline, locale === "en")}
+              </p>
             )}
 
-            {/* ── Actions: confirmed → Complete | Cancel ── */}
-            {isConfirmed && (
-              <div
-                style={{
-                  display:    "flex",
-                  gap:        "0.75rem",
-                  flexWrap:   "wrap",
-                  paddingTop: "0.625rem",
-                  borderTop:  "1px solid var(--color-border)",
-                }}
-              >
-                <form action={updateBookingStatus}>
-                  <input type="hidden" name="bookingId" value={booking.id} />
-                  <input type="hidden" name="status"    value="completed" />
-                  <button type="submit" style={btnSuccess}>
-                    {t("completeBtn")}
-                  </button>
-                </form>
-                <form action={updateBookingStatus}>
-                  <input type="hidden" name="bookingId" value={booking.id} />
-                  <input type="hidden" name="status"    value="cancelled" />
-                  <button type="submit" style={btnMuted}>
-                    {t("cancelBtn")}
-                  </button>
-                </form>
-              </div>
-            )}
+            <BookingActions
+              bookingId={booking.id} side="professional" status={booking.status}
+              started={hasStarted(booking.booking_date, booking.start_time)}
+              canSayDone={canSayHappened(booking.booking_date, booking.start_time)}
+              answered={booking.professional_happened}
+            />
+            <Link href={`/bookings/${booking.id}`} style={{ alignSelf: "flex-start", fontSize: "0.875rem", fontWeight: 700, color: "var(--color-primary-dark)" }}>
+              {say("Δες το ραντεβού", "See the appointment")}
+            </Link>
           </div>
         );
       })}
