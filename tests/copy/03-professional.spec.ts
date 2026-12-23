@@ -19,7 +19,9 @@ test("Ζ1 register as a professional, with a typed town and no list to pick from
   await page.getByLabel("Όνομα *").fill("Σάκης");
   await page.getByLabel("Επώνυμο *").fill("Μπογιατζής");
   await page.getByLabel("Τηλέφωνο *").fill("2100000009");
+  const suggestions = page.waitForResponse(/\/api\/places/);
   await page.getByPlaceholder("π.χ. Θεσσαλονίκη").fill("Λάρισα");
+  expect((await (await suggestions).json()).predictions).toEqual([]);
   await next.click();
   for (const box of await page.getByRole("checkbox").all()) if (await box.isVisible()) await box.check();
   await page.getByRole("button", { name: "Ολοκλήρωση Εγγραφής" }).click();
