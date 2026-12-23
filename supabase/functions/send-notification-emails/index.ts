@@ -190,6 +190,7 @@ async function post(key: string, once: string, to: string, email: { subject: str
 interface Alert {
   id: string; email: string; category_id: string; name_el: string; name_en: string | null;
   location: string; lat: number | null; lng: number | null; locale: string; attempts: number;
+  stop_token: string; // for the link that stops these emails
 }
 
 /** "Notify me when one joins": people without an account, so not from notifications (migration 071) */
@@ -208,7 +209,7 @@ async function sendAlerts(supabase: SupabaseClient, key: string) {
     if (a.lat !== null && a.lng !== null) { search.set("lat", String(a.lat)); search.set("lng", String(a.lng)); }
     const email = notificationEmail({
       title: "", body: "", kind: "professional_found", link: `/services?${search}`,
-      details: { service: (en && a.name_en) || a.name_el },
+      details: { service: (en && a.name_en) || a.name_el }, stop: `/stop/${a.stop_token}`,
     }, en, { site: SITE, demo: SITE_IS_DEMO });
 
     const result = await post(key, `alert/${a.id}`, a.email, email).catch((err): Result => {
