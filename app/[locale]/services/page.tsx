@@ -26,8 +26,9 @@
 //   - Professional cards are rendered server-side (good for SEO)
 // =============================================================
 
-import { CategoryLabel, ModeLabel } from "@/components/ui/ServiceIcons";
-import React from "react";
+import CategoryLabel from "@/components/ui/CategoryLabel";
+import { ModeLabel } from "@/components/ui/ServiceIcons";
+import React, { use } from "react";
 import { Link }  from "@/i18n/navigation";     // locale-aware Link (auto-prepends /en/ etc.)
 import type { Metadata } from "next";
 import { UserCircle2, Star, MapPin, Phone, Calendar, CalendarDays } from "lucide-react";
@@ -37,7 +38,8 @@ import { useTranslations, useLocale } from "next-intl"; // useLocale for cat nam
 import { createClient }  from "@/lib/supabase/server";
 import { openToday }     from "@/lib/open-today";
 import { fetchAll }      from "@/lib/supabase/fetch-all";
-import { CATEGORIES }    from "@/lib/constants";
+import { findCategory } from "@/lib/categories";
+import { getCategories } from "@/lib/categories-server";
 import { ANY_DISTANCE, DEFAULT_RADIUS_KM, boundingBox, isSamePlace } from "@/lib/location";
 import FiltersBar        from "@/components/services/FiltersBar";
 import SortSelect        from "@/components/services/SortSelect";
@@ -46,7 +48,6 @@ import Pager, { currentPage } from "@/components/ui/Pager";
 import CategoryObject    from "@/components/three/CategoryObject";
 import PictureGroup      from "@/components/three/PictureGroup";
 import ObjectPicture     from "@/components/three/ObjectPicture";
-import { CATEGORY_PICTURE } from "@/lib/categoryPictures";
 import { getGraphics }   from "@/lib/graphics-server";
 import EmailCaptureForm  from "@/components/services/EmailCaptureForm";
 
@@ -104,7 +105,7 @@ export async function generateMetadata({
   const str         = (k: string) => (Array.isArray(p[k]) ? p[k][0] : p[k]) ?? "";
   const catId       = str("category");
   const location    = str("location");
-  const cat         = CATEGORIES.find((c) => c.id === catId);
+  const cat         = findCategory(await getCategories(), catId);
 
   // Pick locale-appropriate category name
   const catName = locale === "en" && cat?.nameEn ? cat.nameEn : cat?.nameEl;
@@ -127,7 +128,7 @@ export async function generateMetadata({
   }
   return {
     title:       t("title"),
-    description: t("metaDesc"),
+    description: t("metaDesc", { count: (await getCategories()).length }),
   };
 }
 
@@ -190,7 +191,7 @@ function ProfessionalCard({ pro }: { pro: ProfessionalWithDistance }) {
   const t        = useTranslations("services");
   const locale   = useLocale();
   const name     = `${pro.first_name} ${pro.last_name}`;
-  const cat      = CATEGORIES.find((c) => c.id === pro.category_id);
+  const cat      = findCategory(use(getCategories()), pro.category_id);
   // Show English category name when available and locale is EN
   const catName  = locale === "en" && cat?.nameEn ? cat.nameEn : cat?.nameEl;
 
@@ -539,9 +540,10 @@ function BrowseMode({ pictures }: {
   const t      = useTranslations("services");
   const locale = useLocale();
 
-  const light       = CATEGORIES.filter((c) => c.tier === "light");
-  const trades      = CATEGORIES.filter((c) => c.tier === "trades");
-  const specialists = CATEGORIES.filter((c) => c.tier === "specialists");
+  const categories = use(getCategories());
+  const light       = categories.filter((c) => c.tier === "light");
+  const trades      = categories.filter((c) => c.tier === "trades");
+  const specialists = categories.filter((c) => c.tier === "specialists");
 
   // Tier labels built after t() is ready — not at module scope
   const tiers = [
@@ -571,7 +573,7 @@ function BrowseMode({ pictures }: {
           margin:       0,
         }}
       >
-        {t("allServicesSub")}
+        {t("allServicesSub", { count: categories.length })}
       </p>
        </div>
        <PictureGroup main="electrician" left="painter" right="hairdresser" size={210} />
@@ -623,8 +625,8 @@ function BrowseMode({ pictures }: {
                     transition:      "border-color 0.15s, box-shadow 0.15s",
                   }}
                 >
-                  {pictures && CATEGORY_PICTURE[cat.id]
-                    ? <ObjectPicture name={CATEGORY_PICTURE[cat.id]} size={72} />
+                  {pictures
+                    ? <ObjectPicture name={cat.picture} size={72} />
                     : <CategoryLabel id={cat.id} size={24}>{null}</CategoryLabel>}
                   {catName}
                 </Link>
@@ -913,12 +915,12 @@ export default async function ServicesPage({
   }
 
   // ── 6. Derive display strings ─────────────────────────────
-  const cat       = CATEGORIES.find((c) => c.id === categoryId);
+  const cat       = findCategory(await getCategories(), categoryId);
   // Locale-aware category name (English name when available in EN locale)
   const catNameEl = cat?.nameEl ?? t("professionals");
   const catDispName = locale === "en" && cat?.nameEn ? cat.nameEn : catNameEl;
   // The large 3D object of the category, unless the admin has switched it off
-  const headerObject = cat && (await getGraphics()).category3d ? CATEGORY_PICTURE[cat.id] : undefined;
+  const headerObject = cat && (await getGraphics()).category3d ? cat.picture : undefined;
   const pageTitle = location
     ? t("catInLocation", { catName: catDispName, location })
     : categoryId

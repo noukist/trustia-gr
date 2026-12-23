@@ -91,8 +91,8 @@
     "houseNightText_christmas": "The house is ready for the holidays.",
     "houseNightTitle_easter": "Best wishes!",
     "houseNightText_easter": "The house is ready for the Easter table.",
-    "heroTagline": "Find the expert for every need",
-    "heroSub": "Thousands of trusted professionals across Greece. Verified reviews, zero commission.",
+    "heroTagline": "Find the right expert. <you>You</you> be the judge.",
+    "heroSub": "Every review you write lifts the ones who deserve it. You build Trustia, free of charge.",
     "heroCta": "Find a Professional",
     "heroWhere": "Where?",
     "heroWhat": "What do you need?",
@@ -128,7 +128,7 @@
     "howSectionEyebrow": "How it works",
     "howSectionHeading": "Three steps for every service",
     "howHomeStep1Title": "Search",
-    "howHomeStep1Desc": "Find the right professional from 52 categories in your area.",
+    "howHomeStep1Desc": "Find the right professional from {count} categories in your area.",
     "howHomeStep2Title": "Book",
     "howHomeStep2Desc": "Book online or call directly — you choose how.",
     "howHomeStep3Title": "Review",
@@ -153,7 +153,7 @@
   "services": {
     "title": "Services",
     "allServices": "All Services",
-    "allServicesSub": "52 categories. Professionals with verified reviews across Greece.",
+    "allServicesSub": "{count} categories. Professionals with verified reviews across Greece.",
     "searchPlaceholder": "What are you looking for?",
     "professionals": "professionals",
     "professionalsCount": "{count, plural, one {# professional} other {# professionals}}",
@@ -213,7 +213,7 @@
     "browseTierSpecialists": "Specialists",
     "metaDescCatLocation": "Find {catName} in {location}. Professionals with verified reviews, instant booking, 0% commission.",
     "metaDescCat": "Find {catName} near you. Professionals with verified reviews across Greece.",
-    "metaDesc": "Find the right professional for every need. 52 categories across Greece."
+    "metaDesc": "Find the right professional for every need. {count} categories across Greece."
   },
 
   "profile": {
@@ -673,7 +673,7 @@
     "proStep3Desc": "Appear in search results and receive bookings.",
     "proCtaBtn": "Register as a Professional",
 
-    "heroBadge": "52 categories · Across Greece",
+    "heroBadge": "{count} categories · Across Greece",
     "heroTitle1": "How It Works",
     "heroTitle2": "on Trustia.gr",
     "heroSub1": "Simple for customers. Fair for professionals.",
@@ -685,7 +685,7 @@
     "customerTitle": "Find the right expert in 4 simple steps",
     "customerSub": "Free for customers. Always.",
     "customerStep1Title": "Search",
-    "customerStep1Desc": "Tell us what you need and where. 52 categories across Greece.",
+    "customerStep1Desc": "Tell us what you need and where. {count} categories across Greece.",
     "customerStep2Title": "Compare",
     "customerStep2Desc": "Browse profiles, reviews, prices and availability. No commitment.",
     "customerStep3Title": "Contact or Book",

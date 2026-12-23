@@ -5,7 +5,7 @@
 // one, and how the charge works. Public, linked from /professionals
 // ("See all N categories") and from the footer.
 //
-// Prices: PLAN_OPTIONS and CATEGORIES in lib/constants.ts.
+// Prices: PLAN_OPTIONS in lib/constants.ts.
 // =============================================================
 
 import type { Metadata } from "next";
@@ -15,8 +15,8 @@ import PlanCards from "@/components/professionals/PlanCards";
 import PaymentDemo from "@/components/payments/PaymentDemo";
 import ObjectPicture from "@/components/three/ObjectPicture";
 import PictureGroup from "@/components/three/PictureGroup";
-import { CATEGORIES, PLAN_OPTIONS, getCategoriesByTier } from "@/lib/constants";
-import { CATEGORY_PICTURE } from "@/lib/categoryPictures";
+import { PLAN_OPTIONS } from "@/lib/constants";
+import { getCategories } from "@/lib/categories-server";
 import { TIERS, euros } from "@/lib/pricing";
 import { PAYMENTS_DEMO } from "@/lib/payments";
 
@@ -25,11 +25,12 @@ type Props = { params: Promise<{ locale: string }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale } = await params;
   const en = locale === "en";
+  const categories = await getCategories();
   return {
     title: en ? "Prices and categories for professionals" : "Τιμές και κατηγορίες για επαγγελματίες",
     description: en
-      ? `What each of the ${CATEGORIES.length} categories pays for 3, 6 or 12 months. VAT included, no commission, first 6 months free.`
-      : `Τι πληρώνει κάθε μία από τις ${CATEGORIES.length} κατηγορίες για 3, 6 ή 12 μήνες. Τιμές με ΦΠΑ, χωρίς προμήθεια, οι πρώτοι 6 μήνες δωρεάν.`,
+      ? `What each of the ${categories.length} categories pays for 3, 6 or 12 months. VAT included, no commission, first 6 months free.`
+      : `Τι πληρώνει κάθε μία από τις ${categories.length} κατηγορίες για 3, 6 ή 12 μήνες. Τιμές με ΦΠΑ, χωρίς προμήθεια, οι πρώτοι 6 μήνες δωρεάν.`,
     alternates: { canonical: en ? "/en/professionals/pricing" : "/professionals/pricing", languages: { el: "/professionals/pricing", en: "/en/professionals/pricing" } },
   };
 }
@@ -38,6 +39,7 @@ export default async function PricingPage({ params }: Props) {
   const { locale } = await params;
   setRequestLocale(locale);
   const t = await getTranslations("professionals");
+  const categories = await getCategories();
   const say = (greek: string, english: string) => (locale === "en" ? english : greek);
 
   // Answers only what the site already promises or the registration already does
@@ -123,8 +125,8 @@ export default async function PricingPage({ params }: Props) {
           <h1>{say("Τι πληρώνει κάθε επάγγελμα", "What each trade pays")}</h1>
           <p className="pr-text">
             {say(
-              `Οι ${CATEGORIES.length} κατηγορίες χωρίζονται σε τρεις ομάδες, και κάθε ομάδα έχει μία τιμή. Προμήθεια δεν υπάρχει σε καμία. Όλες οι τιμές περιλαμβάνουν ΦΠΑ.`,
-              `The ${CATEGORIES.length} categories fall into three groups, and each group has one price. None of them pays a commission. All prices include VAT.`,
+              `Οι ${categories.length} κατηγορίες χωρίζονται σε τρεις ομάδες, και κάθε ομάδα έχει μία τιμή. Προμήθεια δεν υπάρχει σε καμία. Όλες οι τιμές περιλαμβάνουν ΦΠΑ.`,
+              `The ${categories.length} categories fall into three groups, and each group has one price. None of them pays a commission. All prices include VAT.`,
             )}
           </p>
         </div>
@@ -143,10 +145,10 @@ export default async function PricingPage({ params }: Props) {
               ))}
             </ul>
             <ul className="pr-cats">
-              {getCategoriesByTier(tier.id).map((cat) => (
+              {categories.filter((c) => c.tier === tier.id).map((cat) => (
                 <li key={cat.id}>
                   <Link href={`/register/professional?category=${cat.id}`} className="pr-cat">
-                    <ObjectPicture name={CATEGORY_PICTURE[cat.id] ?? "toolbox"} size={64} />
+                    <ObjectPicture name={cat.picture} size={64} />
                     {say(cat.nameEl, cat.nameEn)}
                   </Link>
                 </li>

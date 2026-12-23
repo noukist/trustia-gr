@@ -16,15 +16,17 @@
 // =============================================================
 
 import { getTranslations } from "next-intl/server";
+import { getCategories } from "@/lib/categories-server";
 import { Search, CalendarDays, Star } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
 export default async function HowItWorks() {
   const t = await getTranslations("home");
+  const count = (await getCategories()).length;
 
   // Step icons stay static; titles and descriptions come from translations
   const STEPS: { num: number; Icon: LucideIcon; title: string; description: string }[] = [
-    { num: 1, Icon: Search,      title: t("howHomeStep1Title"), description: t("howHomeStep1Desc") },
+    { num: 1, Icon: Search,      title: t("howHomeStep1Title"), description: t("howHomeStep1Desc", { count }) },
     { num: 2, Icon: CalendarDays, title: t("howHomeStep2Title"), description: t("howHomeStep2Desc") },
     { num: 3, Icon: Star,         title: t("howHomeStep3Title"), description: t("howHomeStep3Desc") },
   ];

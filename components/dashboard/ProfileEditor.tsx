@@ -27,7 +27,8 @@
 "use client";
 
 import ObjectPicture from "@/components/three/ObjectPicture";
-import { CategoryLabel, IconText } from "@/components/ui/ServiceIcons";
+import CategoryLabel from "@/components/ui/CategoryLabel";
+import { IconText } from "@/components/ui/ServiceIcons";
 import React, { useState, useRef, useCallback } from "react";
 import { Check, AlertCircle, Camera, Loader2, Info, TreePalm } from "lucide-react";
 import { useTranslations }      from "next-intl";
@@ -36,7 +37,8 @@ import { createClient }         from "@/lib/supabase/client";
 import Input                    from "@/components/ui/Input";
 import Button                   from "@/components/ui/Button";
 import LocationAutocomplete     from "@/components/ui/LocationAutocomplete";
-import { CATEGORIES }           from "@/lib/constants";
+import { useCategories } from "@/components/CategoriesProvider";
+import { findCategory } from "@/lib/categories";
 import type { LocationResult }  from "@/components/ui/LocationAutocomplete";
 
 // ── Types ──────────────────────────────────────────────────────
@@ -185,7 +187,7 @@ export default function ProfileEditor({
     price_text: form.price_text,
   });
 
-  const cat = CATEGORIES.find((c) => c.id === initialData.category_id);
+  const cat = findCategory(useCategories(), initialData.category_id);
 
   // ── Helpers ───────────────────────────────────────────────
   function setField<K extends keyof typeof form>(key: K, value: (typeof form)[K]) {

@@ -19,7 +19,8 @@
 import type { MetadataRoute } from "next";
 import { createClient }       from "@/lib/supabase/server";
 import { fetchAll }           from "@/lib/supabase/fetch-all";
-import { CATEGORIES, getAllAreas } from "@/lib/constants";
+import { getAllAreas } from "@/lib/constants";
+import { getCategories } from "@/lib/categories-server";
 import { NOT_DEMO_FILTER }    from "@/lib/demo";
 
 const BASE = "https://trustia.gr";
@@ -98,10 +99,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     // Supabase unavailable at build time — return static entries only
   }
 
+  const categories = await getCategories();
+
   // ── Category service pages ────────────────────────────────
   // /services?category=X are key landing pages for SEO — one per category.
   // Query-param URLs are valid in sitemaps (RFC 7230).
-  const categoryEntries: MetadataRoute.Sitemap = CATEGORIES.flatMap((cat) => [
+  const categoryEntries: MetadataRoute.Sitemap = categories.flatMap((cat) => [
     {
       url:             `${BASE}/services?category=${encodeURIComponent(cat.id)}`,
       lastModified:    new Date(),
@@ -122,7 +125,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // Priority 0.85 — higher than query-param category pages since these are
   // the dedicated long-tail landing pages.
   const allAreas = getAllAreas();
-  const seoLandingEntries: MetadataRoute.Sitemap = CATEGORIES.flatMap((cat) =>
+  const seoLandingEntries: MetadataRoute.Sitemap = categories.flatMap((cat) =>
     allAreas.flatMap((area) => [
       {
         url:             `${BASE}/${cat.id}/${area.id}`,

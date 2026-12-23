@@ -15,13 +15,16 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { useSay } from "@/lib/say";
+import { useCategories } from "@/components/CategoriesProvider";
 import ObjectPicture from "@/components/three/ObjectPicture";
-import { PLAN_OPTIONS, getCategoriesByTier, type PlanOption } from "@/lib/constants";
+import { PLAN_OPTIONS, type PlanOption } from "@/lib/constants";
 import { TIERS, euros, savedPercent } from "@/lib/pricing";
 
 export default function PlanCards() {
   const t   = useTranslations("professionals");
   const say = useSay();
+  const categories = useCategories();
+  const count = (tier: string) => categories.filter((c) => c.tier === tier).length;
   const [chosen, setChosen] = useState<PlanOption["id"]>("annual"); // same default as the registration
   const plan = PLAN_OPTIONS.find((p) => p.id === chosen)!;
 
@@ -60,7 +63,7 @@ export default function PlanCards() {
             <h3>{t(tier.label)}</h3>
             <p className="plan-small plan-examples">{t(tier.examples)}</p>
             <Link href={`/professionals/pricing#${tier.id}`} className="plan-count">
-              {say(`Δες και τις ${getCategoriesByTier(tier.id).length} κατηγορίες`, `See all ${getCategoriesByTier(tier.id).length} categories`)}
+              {say(`Δες και τις ${count(tier.id)} κατηγορίες`, `See all ${count(tier.id)} categories`)}
             </Link>
           </div>
 

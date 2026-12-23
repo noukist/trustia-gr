@@ -21,13 +21,14 @@
 // settings) use Client Components that write directly to Supabase.
 // =============================================================
 
-import { CategoryLabel } from "@/components/ui/ServiceIcons";
+import CategoryLabel from "@/components/ui/CategoryLabel";
 import type { Metadata }                     from "next";
 import { redirect }                          from "next/navigation";
 import { revalidatePath }                    from "next/cache";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { createClient }                      from "@/lib/supabase/server";
-import { CATEGORIES }                        from "@/lib/constants";
+import { CATEGORY_COLUMNS, CATEGORY_REQUEST_SUBJECT, findCategory, type CategoryRow } from "@/lib/categories";
+import { getCategories } from "@/lib/categories-server";
 import {
   Users, BookOpen, Flag, Star, Building2, ExternalLink
 } from "lucide-react";
@@ -35,6 +36,7 @@ import {
 import AdminNav          from "@/components/admin/AdminNav";
 import ReportsTab        from "@/components/admin/ReportsTab";
 import AnnouncementsTab  from "@/components/admin/AnnouncementsTab";
+import CategoriesTab, { type CategoryRequest } from "@/components/admin/CategoriesTab";
 import AppearanceTab     from "@/components/admin/AppearanceTab";
 import { DEFAULT_COLORS } from "@/lib/theme";
 import { getThemeColors, THEME_SETTING_KEY } from "@/lib/theme-server";
@@ -162,6 +164,7 @@ export default async function AdminPage({
   const { locale } = await params;
   const sp         = await searchParams;
   setRequestLocale(locale);
+  const categories = await getCategories();
 
   const t        = await getTranslations("admin");
   const supabase = await createClient();
@@ -259,6 +262,21 @@ export default async function AdminPage({
       .not("key", "in", `(${THEME_SETTING_KEY},${GRAPHICS_SETTING_KEY})`) // edited in the "Εμφάνιση" tab, not as raw JSON
       .order("key");
     settings = (data ?? []) as DbSetting[];
+  }
+
+  // ── Categories tab data ────────────────────────────────────
+  let categoryRows: CategoryRow[] = [];
+  let categoryRequests: CategoryRequest[] = [];
+  const prosPerCategory: Record<string, number> = {};
+  if (tab === "categories") {
+    const [rows, requests] = await Promise.all([
+      supabase.from("categories").select(CATEGORY_COLUMNS).is("deleted_at", null),
+      supabase.from("contact_messages").select("id, name, message, created_at")
+        .eq("subject", CATEGORY_REQUEST_SUBJECT).order("created_at", { ascending: false }).limit(30),
+    ]);
+    categoryRows     = (rows.data ?? []) as unknown as CategoryRow[];
+    categoryRequests = (requests.data ?? []) as CategoryRequest[]; // none until migration 020 is on the database
+    for (const p of professionals) prosPerCategory[p.category_id] = (prosPerCategory[p.category_id] ?? 0) + 1;
   }
 
   // ── 5. Overview stats ──────────────────────────────────────
@@ -533,7 +551,7 @@ export default async function AdminPage({
                           const payStatus = sub?.payment_status;
                           const pbadge    = payStatus ? PAYMENT_BADGE[payStatus] : null;
                           const sbadge    = STATUS_BADGE[pro.status] ?? STATUS_BADGE.pending;
-                          const cat       = CATEGORIES.find((c) => c.id === pro.category_id);
+                          const cat       = findCategory(categories, pro.category_id);
                           const isLast    = idx === shownPros.length - 1;
 
                           return (
@@ -765,6 +783,10 @@ export default async function AdminPage({
               today={seasonOn(new Date())}
               sampleSlug={professionals.find((p) => p.status === "active" && p.slug)?.slug ?? undefined}
             />
+          )}
+
+          {tab === "categories" && (
+            <CategoriesTab rows={categoryRows} counts={prosPerCategory} requests={categoryRequests} />
           )}
 
           {tab === "settings" && (

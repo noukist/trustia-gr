@@ -13,7 +13,8 @@
 import { createPublicClient } from "@/lib/supabase/public";
 import { fetchAll } from "@/lib/supabase/fetch-all";
 import { boundingBox, DEFAULT_RADIUS_KM, isSamePlace } from "@/lib/location";
-import { CATEGORIES } from "@/lib/constants";
+import { findCategory } from "@/lib/categories";
+import { getCategories } from "@/lib/categories-server";
 import GreeceMap, { type MapCity } from "./GreeceMap";
 
 const CITIES = [
@@ -72,6 +73,7 @@ export default async function CityMap({ locale }: { locale: string }) {
     !(p.vacation_start && p.vacation_end && now >= new Date(p.vacation_start) && now <= new Date(p.vacation_end)));
 
   const isEl = locale === "el";
+  const categories = await getCategories();
   const cities: MapCity[] = CITIES.map((c) => {
     const box  = boundingBox(c.lat, c.lng, DEFAULT_RADIUS_KM);
     const here = people.filter((p) => {
@@ -86,7 +88,7 @@ export default async function CityMap({ locale }: { locale: string }) {
       // The search compares Greek city names, so the link always carries the Greek one
       href:   `/services?location=${encodeURIComponent(c.el)}&lat=${c.lat}&lng=${c.lng}`,
       people: here.slice(0, SHOWN).map((p) => {
-        const cat = CATEGORIES.find((k) => k.id === p.category_id);
+        const cat = findCategory(categories, p.category_id);
         return {
           slug: p.slug as string,
           name: `${p.first_name} ${p.last_name}`,

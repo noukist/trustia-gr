@@ -11,11 +11,13 @@
 
 "use client";
 
-import { CategoryLabel, IconText } from "@/components/ui/ServiceIcons";
+import CategoryLabel from "@/components/ui/CategoryLabel";
+import { IconText } from "@/components/ui/ServiceIcons";
 import { House } from "lucide-react";
 import { useId, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
-import { CATEGORIES, type Category } from "@/lib/constants";
+import { useCategories } from "@/components/CategoriesProvider";
+import type { SiteCategory } from "@/lib/categories";
 import { normalize } from "@/lib/location";
 
 export default function CategoryCombobox({ value, onChange, locale }: {
@@ -24,19 +26,20 @@ export default function CategoryCombobox({ value, onChange, locale }: {
   onChange: (id: string) => void;
   locale:   string;
 }) {
+  const categories = useCategories();
   const id     = useId();
   const input  = useRef<HTMLInputElement>(null);
   const en     = locale === "en";
   const all    = en ? "All services" : "Όλες οι υπηρεσίες";
-  const nameOf = (c: Category) => (en ? c.nameEn : c.nameEl);
+  const nameOf = (c: SiteCategory) => (en ? c.nameEn : c.nameEl);
 
   const [open,   setOpen]   = useState(false);
   const [typed,  setTyped]  = useState<string | null>(null); // null: show the chosen name
   const [active, setActive] = useState(0);
 
-  const chosen  = CATEGORIES.find((c) => c.id === value);
+  const chosen  = categories.find((c) => c.id === value);
   const query   = normalize(typed ?? "");
-  const matches = CATEGORIES.filter((c) => !query || normalize(`${c.nameEl} ${c.nameEn}`).includes(query));
+  const matches = categories.filter((c) => !query || normalize(`${c.nameEl} ${c.nameEn}`).includes(query));
   const options = [...(query ? [] : [{ id: "", label: all }]),
                    ...matches.map((c) => ({ id: c.id, label: nameOf(c) }))];
 

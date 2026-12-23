@@ -22,8 +22,9 @@
 
 import { useSay } from "@/lib/say";
 import ObjectPicture from "@/components/three/ObjectPicture";
-import { CategoryLabel, IconText } from "@/components/ui/ServiceIcons";
-import React          from "react";
+import CategoryLabel from "@/components/ui/CategoryLabel";
+import { IconText } from "@/components/ui/ServiceIcons";
+import React, { use }          from "react";
 import { Link }          from "@/i18n/navigation";   // locale-aware Link
 import { redirect }       from "next/navigation";     // redirect — we prefix locale manually below
 import type { Metadata } from "next";
@@ -34,7 +35,9 @@ import {
 } from "lucide-react";
 
 import { createClient }  from "@/lib/supabase/server";
-import { CATEGORIES, PLAN_OPTIONS } from "@/lib/constants";
+import { PLAN_OPTIONS } from "@/lib/constants";
+import { findCategory } from "@/lib/categories";
+import { getCategories } from "@/lib/categories-server";
 import { setRequestLocale, getTranslations } from "next-intl/server";
 import { useLocale, useTranslations } from "next-intl";
 import DashboardNav    from "@/components/dashboard/DashboardNav";
@@ -290,7 +293,7 @@ function OverviewTab({
   const t          = useTranslations("dashboard");
   const say        = useSay();
   const en         = useLocale() === "en";
-  const cat        = CATEGORIES.find((c) => c.id === pro.category_id);
+  const cat        = findCategory(use(getCategories()), pro.category_id);
   const completion = calcCompletion(pro);
   const daysLeft   = sub ? daysUntil(sub.ends_at) : null;
 

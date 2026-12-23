@@ -79,6 +79,8 @@ export default function HeroSection() {
         .hero-lens canvas { touch-action: pan-y; cursor: grab; }
         .hero h1 { color: var(--color-deep); font-size: clamp(2.125rem, 4.4vw, 3.5rem); font-weight: 800;
           letter-spacing: -0.03em; line-height: 1.08; margin: 0 0 0.75rem; text-wrap: balance; }
+        /* gold, darkened until large letters read well on the light background */
+        .hero h1 em { font-style: normal; color: color-mix(in srgb, var(--color-accent-text) 95%, black); }
         .hero-card { background: #fff; border-radius: 14px; padding: 1.125rem; display: grid; gap: 0.875rem; margin: 1.5rem 0 1rem; }
         .hero-field { width: 100%; height: 50px; padding: 0 1rem; border: 1.5px solid var(--color-border-strong); border-radius: 10px;
           font: inherit; font-size: 1rem; color: var(--color-text); background: #fff; }
@@ -100,9 +102,9 @@ export default function HeroSection() {
 
       <div className="hero-grid">
         <div className="hero-text">
-          <h1>{t("heroTagline")}</h1>
+          <h1>{t.rich("heroTagline", { you: (word) => <em>{word}</em> })}</h1>
           <p style={{ color: "var(--color-text)", fontSize: "clamp(1rem, 2vw, 1.125rem)", lineHeight: 1.55, margin: 0 }}>
-            {en ? "You deal directly with the professional, at no charge." : "Μιλάς απευθείας με τον επαγγελματία, χωρίς χρέωση."}
+            {t("heroSub")}
           </p>
         </div>
 

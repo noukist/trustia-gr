@@ -10,14 +10,14 @@
 
 import ObjectPicture from "@/components/three/ObjectPicture";
 import BeforeAfterSlider from "@/components/ui/BeforeAfterSlider";
-import { CATEGORY_PICTURE } from "@/lib/categoryPictures";
-import { CategoryLabel } from "@/components/ui/ServiceIcons";
+import CategoryLabel from "@/components/ui/CategoryLabel";
 import type { Metadata }                        from "next";
 import { notFound }                             from "next/navigation";
 import { Link }                                 from "@/i18n/navigation";
 import { setRequestLocale, getTranslations }    from "next-intl/server";
 import { createClient }                         from "@/lib/supabase/server";
-import { CATEGORIES }                           from "@/lib/constants";
+import { findCategory } from "@/lib/categories";
+import { getCategories } from "@/lib/categories-server";
 import { MapPin, Star, ArrowLeft, Users }       from "lucide-react";
 
 type PageParams = Promise<{ locale: string; slug: string }>;
@@ -126,7 +126,7 @@ export default async function BusinessPage({ params }: { params: PageParams }) {
   const team      = (teamRes.data      ?? []) as DbTeamMember[];
   const portfolio = (portfolioRes.data ?? []) as DbPortfolioPhoto[];
 
-  const cat      = CATEGORIES.find((c) => c.id === pro.category_id);
+  const cat      = findCategory(await getCategories(), pro.category_id);
   const catName  = locale === "en" && cat?.nameEn ? cat.nameEn : cat?.nameEl ?? "";
   const proName  = `${pro.first_name} ${pro.last_name}`;
   const proSlug  = pro.slug ?? pro.id;
@@ -207,7 +207,7 @@ export default async function BusinessPage({ params }: { params: PageParams }) {
               fontSize:        "2rem",
             }}
           >
-            {!bp.logo_url && <ObjectPicture name={(cat && CATEGORY_PICTURE[cat.id]) ?? "home"} size={64} />}
+            {!bp.logo_url && <ObjectPicture name={cat?.picture ?? "home"} size={64} />}
           </div>
 
           <div style={{ paddingTop: "0.75rem" }}>

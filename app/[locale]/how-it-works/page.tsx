@@ -21,7 +21,9 @@ import ObjectPicture from "@/components/three/ObjectPicture";
 import { IconText } from "@/components/ui/ServiceIcons";
 import React       from "react";
 import type { Metadata } from "next";
+import { use } from "react";
 import { useTranslations } from "next-intl";
+import { getCategories } from "@/lib/categories-server";
 import { ArrowRight, Phone, Calendar, CalendarDays, User, Wrench } from "lucide-react";
 import { setRequestLocale, getTranslations } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
@@ -195,6 +197,7 @@ function StepCard({
 // =============================================================
 function Hero() {
   const t = useTranslations("howItWorks");
+  const count = use(getCategories()).length;
   return (
     <section
       style={{
@@ -217,7 +220,7 @@ function Hero() {
             marginBottom:    "1.25rem",
           }}
         >
-          {t("heroBadge")}
+          {t("heroBadge", { count })}
         </span>
 
         <h1
@@ -298,10 +301,11 @@ function Hero() {
 // =============================================================
 function CustomerSteps() {
   const t = useTranslations("howItWorks");
+  const count = use(getCategories()).length;
 
   // Built inside the component so t() is available
   const steps = [
-    { picture: "search", title: t("customerStep1Title"), desc: t("customerStep1Desc") },
+    { picture: "search", title: t("customerStep1Title"), desc: t("customerStep1Desc", { count }) },
     { picture: "list", title: t("customerStep2Title"), desc: t("customerStep2Desc") },
     { picture: "phone", title: t("customerStep3Title"), desc: t("customerStep3Desc") },
     { picture: "star", title: t("customerStep4Title"), desc: t("customerStep4Desc") },
