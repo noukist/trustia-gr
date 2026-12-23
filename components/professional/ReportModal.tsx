@@ -166,7 +166,8 @@ export default function ReportModal({
           backgroundColor: "#fff",
           borderRadius:    "20px",
           boxShadow:       "0 24px 64px rgba(0,0,0,0.2)",
-          overflow:        "hidden",
+          maxHeight:       "94dvh", // on a small phone the window scrolls
+          overflowY:       "auto",
         }}
       >
         {/* Header */}
