@@ -23,6 +23,7 @@
 //   6. Schema.org JSON-LD
 // =============================================================
 
+import { jsonLdText } from "@/lib/json-ld";
 import ObjectPicture from "@/components/three/ObjectPicture";
 import CategoryLabel from "@/components/ui/CategoryLabel";
 import { ModeLabel } from "@/components/ui/ServiceIcons";
@@ -416,11 +417,11 @@ export default async function SeoLandingPage({ params }: { params: PageParams })
       {/* ── Schema.org structured data ───────────────────── */}
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(schemaJsonLd) }}
+        dangerouslySetInnerHTML={{ __html: jsonLdText(schemaJsonLd) }}
       />
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
+        dangerouslySetInnerHTML={{ __html: jsonLdText(breadcrumbJsonLd) }}
       />
 
       <div
