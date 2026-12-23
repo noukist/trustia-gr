@@ -2,8 +2,9 @@
 // components/home/CategoryCombobox.tsx
 // =============================================================
 // "Τι χρειάζεσαι;" field of the homepage search. Starts empty, which
-// means all services; typing filters the categories, ignoring accents
-// and capitals and matching Greek and English names.
+// means all services; typing filters the categories by name and by what
+// people call the trade, also in greeklish or with a wrong letter
+// (lib/search-words.ts).
 //
 // Follows the ARIA combobox pattern: arrows move, Enter chooses,
 // Escape closes.
@@ -14,11 +15,12 @@
 import CategoryLabel from "@/components/ui/CategoryLabel";
 import { IconText } from "@/components/ui/ServiceIcons";
 import { House } from "lucide-react";
-import { useId, useRef, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { useCategories } from "@/components/CategoriesProvider";
 import type { SiteCategory } from "@/lib/categories";
 import { normalize } from "@/lib/location";
+import { suggestServices } from "@/lib/search-words";
 
 export default function CategoryCombobox({ value, onChange, locale }: {
   /** Category id, or "" for all services */
@@ -39,7 +41,8 @@ export default function CategoryCombobox({ value, onChange, locale }: {
 
   const chosen  = categories.find((c) => c.id === value);
   const query   = normalize(typed ?? "");
-  const matches = categories.filter((c) => !query || normalize(`${c.nameEl} ${c.nameEn}`).includes(query));
+  const matches = useMemo(() => !query ? categories
+    : suggestServices(query, categories).flatMap((found) => categories.find((c) => c.id === found) ?? []), [query, categories]);
   const options = [...(query ? [] : [{ id: "", label: all }]),
                    ...matches.map((c) => ({ id: c.id, label: nameOf(c) }))];
 

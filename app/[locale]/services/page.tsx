@@ -46,6 +46,7 @@ import { getCategories } from "@/lib/categories-server";
 import { ANY_DISTANCE, DEFAULT_RADIUS_KM, boundingBox, kmBetween } from "@/lib/location";
 import { isSamePlace, placeName } from "@/lib/places";
 import { areasOfPlace, servesPlace } from "@/lib/areas";
+import { findServices } from "@/lib/search-words";
 import FiltersBar        from "@/components/services/FiltersBar";
 import SortSelect        from "@/components/services/SortSelect";
 import Button            from "@/components/ui/Button";
@@ -552,6 +553,29 @@ function ZeroResults({
   );
 }
 
+// ── Did you mean… ────────────────────────────────────────────
+/** Services that may be what was typed. The visitor chooses, nothing is applied by itself. */
+function DidYouMean({ label, options }: { label: string; options: { id: string; name: string; href: string }[] }) {
+  return (
+    <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "0.5rem", marginBottom: "1.25rem" }}>
+      <span style={{ fontSize: "0.9375rem", color: "var(--color-text)" }}>{label}</span>
+      {options.map((o) => (
+        <Link
+          key={o.id}
+          href={o.href}
+          style={{
+            display: "inline-flex", alignItems: "center", minHeight: "44px", padding: "0 1rem", borderRadius: "999px",
+            border: "1.5px solid var(--color-primary)", backgroundColor: "var(--color-primary-bg)",
+            color: "var(--color-primary-text)", fontWeight: 600, fontSize: "0.9375rem", textDecoration: "none",
+          }}
+        >
+          {o.name}
+        </Link>
+      ))}
+    </div>
+  );
+}
+
 // ── Browse Mode (no search params) ───────────────────────────
 function BrowseMode({ pictures }: {
   /** Pictures of the 3D objects instead of emoji (admin setting) */
@@ -742,6 +766,14 @@ export default async function ServicesPage({
     serviceMatchIds = [...ids];
   }
 
+  // The same text can be the name of a trade, however it is typed
+  // ("ydravlikos"). A certain match also lists everyone of that trade; a
+  // guess, or two trades that fit, are only offered as links (DidYouMean).
+  const categories  = await getCategories();
+  const meant       = findServices(serviceQ, categories);
+  const meantId     = meant.sure ? meant.ids[0] : "";
+  const maybeIds    = meant.sure ? [] : meant.ids.filter((id) => id !== categoryId).slice(0, 4);
+
   // ── Subscription expiry filter ───────────────────────────
   // Professionals whose free or paid period, plus the days of grace, is
   // over. The function returns only ids: subscriptions are private.
@@ -788,7 +820,12 @@ export default async function ServicesPage({
     // When a service text search was performed, limit to matching professionals.
     // An empty array means no professionals have that service name — return nothing.
     if (serviceMatchIds !== null) {
-      if (serviceMatchIds.length === 0) {
+      if (meantId) {
+        // A long list of ids does not fit in the request: then read all and compare below
+        if (serviceMatchIds.length <= MAX_IDS_IN_URL) {
+          query = query.or(`category_id.eq."${meantId}"` + (serviceMatchIds.length > 0 ? `,id.in.(${serviceMatchIds.join(",")})` : ""));
+        }
+      } else if (serviceMatchIds.length === 0) {
         query = query.in("id", ["00000000-0000-0000-0000-000000000000"]); // guaranteed empty
       } else if (serviceMatchIds.length <= MAX_IDS_IN_URL) {
         query = query.in("id", serviceMatchIds);
@@ -846,7 +883,7 @@ export default async function ServicesPage({
   // Long lists of ids do not fit in a request, so they are compared here instead
   if (serviceMatchIds && serviceMatchIds.length > MAX_IDS_IN_URL) {
     const wanted = new Set(serviceMatchIds);
-    typedData = typedData.filter((p) => wanted.has(p.id));
+    typedData = typedData.filter((p) => wanted.has(p.id) || p.category_id === meantId);
   }
   if (expiredProIds.length > MAX_IDS_IN_URL) {
     const expired = new Set(expiredProIds);
@@ -908,6 +945,13 @@ export default async function ServicesPage({
   const pages = Math.ceil(results.length / PER_PAGE);
   const page  = currentPage(str("page"), pages);
   const shown = results.slice((page - 1) * PER_PAGE, page * PER_PAGE);
+  /** The same search with a service chosen instead of the typed text */
+  const categoryHref = (id: string) => {
+    const q = new URLSearchParams();
+    for (const key of Object.keys(p)) if (!["page", "q", "category"].includes(key) && str(key)) q.set(key, str(key));
+    q.set("category", id);
+    return `/services?${q}`;
+  };
   /** This search on another page */
   const pageHref = (n: number) => {
     const q = new URLSearchParams();
@@ -958,7 +1002,7 @@ export default async function ServicesPage({
   }
 
   // ── 6. Derive display strings ─────────────────────────────
-  const cat       = findCategory(await getCategories(), categoryId);
+  const cat       = findCategory(categories, categoryId || meantId);
   // Locale-aware category name (English name when available in EN locale)
   const catNameEl = cat?.nameEl ?? t("professionals");
   const catDispName = locale === "en" && cat?.nameEn ? cat.nameEn : catNameEl;
@@ -966,7 +1010,7 @@ export default async function ServicesPage({
   const headerObject = cat && (await getGraphics()).category3d ? cat.picture : undefined;
   const pageTitle = location
     ? t("catInLocation", { catName: catDispName, location: placeName(location, locale) })
-    : categoryId
+    : cat
       ? catDispName
       : t("searchResults");
 
@@ -1038,6 +1082,14 @@ export default async function ServicesPage({
 
         {/* ── Right: Results ── */}
         <div style={{ flex: 1, minWidth: 0 }}>
+          {maybeIds.length > 0 && (
+            <DidYouMean
+              label={t("didYouMean")}
+              options={maybeIds.flatMap((id) => findCategory(categories, id) ?? []).map((c) => ({
+                id: c.id, name: locale === "en" ? c.nameEn : c.nameEl, href: categoryHref(c.id),
+              }))}
+            />
+          )}
           {results.length > 0 ? (
             <>
               {/* Sort bar */}

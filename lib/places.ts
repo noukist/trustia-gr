@@ -12,7 +12,9 @@
 // letters. Names of people and street addresses stay as they were given.
 // =============================================================
 
+import { REGIONS } from "@/lib/constants";
 import { normalize } from "@/lib/location";
+import { soundWords, wrongLetters } from "@/lib/search-words";
 
 /** Places whose English name is not simply their Greek one in Latin letters */
 const NAMES: Record<string, string> = {
@@ -80,10 +82,63 @@ export function placeName(name: string, locale: string): string {
   return name.split(",").map((part) => ENGLISH.get(normalize(part)) ?? romanize(part.trim())).join(", ");
 }
 
-/** What two names of the same place have in common, whichever language or letters they were typed in. Only the first part counts. */
-export function placeKey(name: string): string {
-  const key = normalize(placeName(name.split(",")[0], "en"));
+/** A name the way it sounds, without what changes in a sentence: Βόλος, Βόλο, Βόλου and volos are one */
+const spoken = (name: string) => soundWords(name).map((w) => w.replace(/s$/, "").replace(/U$/, "o")).join(" ");
+
+/** The English name in small letters, or what stands for it in ALSO */
+function writtenKey(name: string): string {
+  const key = normalize(placeName(name, "en"));
   return ALSO[key] ?? key;
+}
+
+/** The places we know, by sound: every spelling leads to the same key. A sound that means two places leads to none. */
+const KNOWN = new Map<string, string>();
+{
+  const names = [
+    ...REGIONS.flatMap((r) => [r.name, ...r.municipalities.flatMap((m) => m.areas.map((a) => a.name))]),
+    ...Object.entries(NAMES).filter(([el]) => !el.startsWith("Δήμος")).flat(), ...Object.keys(ALSO), ...Object.values(ALSO),
+  ];
+  const unclear = new Set<string>();
+  for (const name of names) {
+    const sound = spoken(name), key = writtenKey(name);
+    if (KNOWN.has(sound) && KNOWN.get(sound) !== key) unclear.add(sound);
+    KNOWN.set(sound, key);
+  }
+  for (const sound of unclear) KNOWN.delete(sound);
+}
+const KNOWN_KEYS = new Set(KNOWN.values());
+
+/** A place we know, with at most one wrong letter in a long name. Undefined: none, or more than one. */
+function knownPlace(sound: string): string | undefined {
+  const exact = KNOWN.get(sound);
+  if (exact || sound.length < 7) return exact; // short names of different places differ by one letter
+  const near = new Set([...KNOWN].filter(([s]) => s[0] === sound[0] && wrongLetters(s, sound) === 1).map(([, key]) => key));
+  return near.size === 1 ? [...near][0] : undefined;
+}
+
+/**
+ * What two names of the same place have in common, whichever language or
+ * letters they were typed in, also with a small mistake: "Θεσαλονίκη",
+ * "thessalonikh". Only the first part counts. Not for showing.
+ */
+export function placeKey(name: string): string {
+  const first = name.split(",")[0];
+  let key = answered.get(first);
+  if (key === undefined) {
+    if (answered.size >= 2000) answered.clear(); // visitors can type anything: do not grow for ever
+    answered.set(first, (key = findKey(first)));
+  }
+  return key;
+}
+/** A search compares the same few names with every professional, so answers are kept */
+const answered = new Map<string, string>();
+
+function findKey(first: string): string {
+  const key = writtenKey(first);
+  if (KNOWN_KEYS.has(key)) return key;
+  const sound = spoken(first);
+  // "Άνω Τούμπα" is in Τούμπα; "Άνω Πόλη" is a name of its own and was found above
+  return knownPlace(sound) ?? knownPlace(sound.replace(/^(ano|kato) /, "")) ?? sound;
 }
 
 /**

@@ -24,7 +24,8 @@ async function greekOn(page: Page, names: string[]): Promise<string[]> {
     look(document.title);
     const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     for (let n = walk.nextNode(); n; n = walk.nextNode())
-      if (!n.parentElement?.closest("script, style, [lang=el]")) look(n.nodeValue);
+      // The price on a professional's card is their own text. It is passed over and not removed: React would report a page changed under its hands
+      if (!n.parentElement?.closest("script, style, [lang=el]") && !(n.nodeValue?.includes("€") && n.parentElement?.closest("a[href*='/professional/'] span"))) look(n.nodeValue);
     for (const el of document.querySelectorAll("[aria-label], [alt], [title], [placeholder], meta[content]"))
       if (!el.closest("[lang=el]")) for (const a of ["aria-label", "alt", "title", "placeholder", "content"]) look(el.getAttribute(a));
     return found;
@@ -44,8 +45,6 @@ test("Ξ1 no Greek on the English pages", async ({ page }) => {
   const names = await peopleNames();
   for (const path of PAGES) {
     await page.goto(`/en${path}`);
-    // The price of a profile is the professional's own text
-    await page.evaluate(() => document.querySelectorAll("a[href*='/professional/'] span").forEach((s) => { if (/€/.test(s.textContent ?? "")) s.remove(); }));
     expect(await greekOn(page, names), path).toEqual([]);
   }
 });
