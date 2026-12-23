@@ -268,10 +268,11 @@ function ProfessionalCard({ pro }: { pro: ProfessionalWithDistance }) {
                 color:        "var(--color-text)",
                 display:      "flex",
                 alignItems:   "center",
-                gap:          "0.4rem",
+                gap:          "0.1rem 0.4rem",
+                flexWrap:     "wrap",
               }}
             >
-              <span style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{name}</span>
+              <span style={{ maxWidth: "100%", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{name}</span>
               <DemoLabel id={pro.id} />
             </p>
             {cat && (

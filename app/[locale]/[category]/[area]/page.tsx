@@ -163,8 +163,8 @@ function ProfessionalCard({ pro }: { pro: DbProfessional }) {
           )}
 
           <div style={{ flex: 1, minWidth: 0 }}>
-            <p style={{ margin: 0, fontWeight: 700, fontSize: "1rem", color: "var(--color-text)", display: "flex", alignItems: "center", gap: "0.4rem" }}>
-              <span style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{pro.first_name} {pro.last_name}</span>
+            <p style={{ margin: 0, fontWeight: 700, fontSize: "1rem", color: "var(--color-text)", display: "flex", flexWrap: "wrap", alignItems: "center", gap: "0.1rem 0.4rem" }}>
+              <span style={{ maxWidth: "100%", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{pro.first_name} {pro.last_name}</span>
               <DemoLabel id={pro.id} />
             </p>
             {catName && (

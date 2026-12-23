@@ -362,10 +362,10 @@ export default async function FavoritesPage({
                           fontSize:      "0.9375rem",
                           color:         "var(--color-text)",
                           margin:        "0 0 0.2rem",
-                          display: "flex", alignItems: "center", gap: "0.4rem",
+                          display: "flex", flexWrap: "wrap", alignItems: "center", gap: "0.1rem 0.4rem",
                         }}
                       >
-                        <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{name}</span>
+                        <span style={{ maxWidth: "100%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{name}</span>
                         <DemoLabel id={pro.id} />
                       </p>
 
@@ -543,10 +543,10 @@ export default async function FavoritesPage({
                             fontSize:     "0.875rem",
                             color:        "var(--color-text)",
                             margin:       "0 0 0.15rem",
-                            display: "flex", alignItems: "center", gap: "0.4rem",
+                            display: "flex", flexWrap: "wrap", alignItems: "center", gap: "0.1rem 0.4rem",
                           }}
                         >
-                          <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{name}</span>
+                          <span style={{ maxWidth: "100%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{name}</span>
                           <DemoLabel id={pro.id} />
                         </p>
                         <p
