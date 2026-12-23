@@ -16,6 +16,7 @@ import { IconText } from "@/components/ui/ServiceIcons";
 import { House } from "lucide-react";
 import { useId, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
+import { useRouter } from "@/i18n/navigation";
 import { useCategories } from "@/components/CategoriesProvider";
 import type { SiteCategory } from "@/lib/categories";
 import { normalize } from "@/lib/location";
@@ -27,6 +28,7 @@ export default function CategoryCombobox({ value, onChange, locale }: {
   locale:   string;
 }) {
   const categories = useCategories();
+  const router = useRouter();
   const id     = useId();
   const input  = useRef<HTMLInputElement>(null);
   const en     = locale === "en";
@@ -49,6 +51,11 @@ export default function CategoryCombobox({ value, onChange, locale }: {
     setOpen(false);
   }
 
+  /** No service has this name: to the field "Which service is missing?", with what they typed */
+  function tellUs() {
+    router.push(`/services?missing=${encodeURIComponent((typed ?? "").trim())}#missing`);
+  }
+
   /** Leaving the field: text that is exactly one category counts as chosen, an emptied field as "all" */
   function leave() {
     setOpen(false);
@@ -68,6 +75,7 @@ export default function CategoryCombobox({ value, onChange, locale }: {
     if (e.key === "ArrowDown") { e.preventDefault(); move(open ? Math.min(active + 1, options.length - 1) : 0); }
     if (e.key === "ArrowUp")   { e.preventDefault(); move(Math.max(active - 1, 0)); }
     if (e.key === "Escape")    { setOpen(false); setTyped(null); }
+    if (e.key === "Enter" && open && options.length === 0) { e.preventDefault(); tellUs(); }
     if (e.key === "Enter" && open && options[active]) { e.preventDefault(); choose(options[active].id); }
   }
 
@@ -82,7 +90,7 @@ export default function CategoryCombobox({ value, onChange, locale }: {
         aria-expanded={open}
         aria-controls={`${id}-list`}
         aria-autocomplete="list"
-        aria-activedescendant={open && options[active] ? `${id}-${active}` : undefined}
+        aria-activedescendant={open && (options[active] || options.length === 0) ? `${id}-${active}` : undefined}
         autoComplete="off"
         placeholder={all}
         value={typed ?? (chosen ? nameOf(chosen) : "")}
@@ -117,8 +125,8 @@ export default function CategoryCombobox({ value, onChange, locale }: {
             </li>
           ))}
           {options.length === 0 && (
-            <li role="option" aria-selected="false" aria-disabled="true" style={{ color: "var(--color-text-muted)", cursor: "default" }}>
-              {en ? "No service with this name" : "Δεν βρήκαμε υπηρεσία με αυτό το όνομα"}
+            <li id={`${id}-0`} role="option" aria-selected="false" data-active onClick={tellUs}>
+              {en ? "We do not have this service. Tell us it is missing" : "Δεν έχουμε αυτή την υπηρεσία. Πες μας ότι λείπει"}
             </li>
           )}
         </ul>

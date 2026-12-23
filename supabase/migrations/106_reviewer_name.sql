@@ -16,16 +16,22 @@ ALTER TABLE public.reviews ADD COLUMN IF NOT EXISTS author_name text;
 GRANT SELECT (author_name) ON public.reviews TO anon, authenticated;  -- see 033
 
 -- NULL (shown as "Ανώνυμος") when it does not look like a name: an email,
--- a phone number, a web address
+-- a phone number, a web address, or our own name. Letters that only look
+-- like others ("ＷＷＷ", invisible ones) are first turned into plain ones.
 CREATE OR REPLACE FUNCTION private.short_name(p_name text)
 RETURNS text
 LANGUAGE plpgsql IMMUTABLE
 SET search_path = ''
 AS $$
 DECLARE
-  words text[] := regexp_split_to_array(btrim(regexp_replace(coalesce(p_name, ''), '\s+', ' ', 'g')), ' ');
+  plain text := btrim(regexp_replace(regexp_replace(normalize(coalesce(p_name, ''), NFKC),
+                  '[\u00AD\u200B-\u200F\u202A-\u202E\u2060-\u2064\uFEFF]', '', 'g'), '\s+', ' ', 'g'));
+  words text[] := regexp_split_to_array(plain, ' ');
+  -- Without accents, and with the Greek letters that look Latin as Latin
+  bare  text := translate(regexp_replace(normalize(lower(plain), NFD), '[\u0300-\u036F]', '', 'g'), 'αικορσςτυ', 'aikopsstu');
 BEGIN
-  IF words[1] = '' OR p_name ~ '[@0-9/<>]' OR p_name ~ '\w\.\w' OR length(words[1]) > 20 THEN RETURN NULL; END IF;
+  IF words[1] = '' OR plain ~ '[@0-9/<>]' OR plain ~ '\w\.\w' OR length(words[1]) > 20 THEN RETURN NULL; END IF;
+  IF replace(bare, ' ', '') ~ 'trustia|tpustia|tpoustia|tpastia' OR bare ~ '\m(admin|support)\M' THEN RETURN NULL; END IF;
   IF cardinality(words) = 1 THEN RETURN words[1]; END IF;
   RETURN words[1] || ' ' || upper(left(words[cardinality(words)], 1)) || '.';
 END;

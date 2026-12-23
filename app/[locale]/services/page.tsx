@@ -52,6 +52,7 @@ import PictureGroup      from "@/components/three/PictureGroup";
 import ObjectPicture     from "@/components/three/ObjectPicture";
 import { getGraphics }   from "@/lib/graphics-server";
 import EmailCaptureForm  from "@/components/services/EmailCaptureForm";
+import MissingService    from "@/components/services/MissingService";
 
 // ── Types ──────────────────────────────────────────────────────
 
@@ -634,6 +635,8 @@ function BrowseMode({ pictures }: {
           </div>
         </section>
       ))}
+
+      <MissingService />
     </div>
   );
 }

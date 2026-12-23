@@ -68,6 +68,11 @@ export async function restoreReview(reviewId: string): Promise<StaffResult> {
   return (await call("staff_restore_review", { p_review_id: reviewId })).failed ?? { ok: true };
 }
 
+/** A service visitors asked for, put aside or shown again (migration 115) */
+export async function hideMissingService(key: string, hidden: boolean): Promise<StaffResult> {
+  return (await call("staff_hide_missing_service", { p_key: key, p_hidden: hidden })).failed ?? { ok: true };
+}
+
 // ── Groups and members (Global admin) ─────────────────────────
 export async function saveGroup(input: { id: string | null; name: string; description: string; grants: Grant[] }): Promise<StaffResult> {
   return (await call("save_staff_group", {

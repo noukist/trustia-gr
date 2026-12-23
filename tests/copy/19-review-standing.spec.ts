@@ -64,6 +64,7 @@ test("Ζ21 the admin takes a reported review down, the customer learns why, and 
 
 test("Χ59 only staff with the right, never for themselves, only with a reason of the policy", async () => {
   const id = await reviewBy("customer", "pro2", "Κείμενο");
+  const downs = (await told("customer", "review_down")).length, backs = (await told("customer", "review_back")).length;
   for (const who of ["customer", "customer2", "pro", "pro2"] as Person[]) {
     expect(await down(who, id), who).toBe("not_allowed");
     expect(await back(who, id), who).toBe("not_allowed");
@@ -80,6 +81,12 @@ test("Χ59 only staff with the right, never for themselves, only with a reason o
   // Two at the same moment: one of them does it, and the customer is told once
   const both = await Promise.all([down("admin", id), down("admin", id)]);
   expect(both.sort()).toEqual(["ok", "review_changed"]);
+
+  // Down and up again and again: the customer hears of each once a day, the history has them all
+  for (let i = 0; i < 3; i++) { expect(await back("admin", id)).toBe("ok"); expect(await down("admin", id)).toBe("ok"); }
+  const kinds = async (kind: string) => (await told("customer", kind)).length;
+  expect([await kinds("review_down") - downs, await kinds("review_back") - backs]).toEqual([1, 1]);
+  expect(await must(root.from("audit_log").select("action").eq("target_id", id))).toHaveLength(7);
 
   // A Global admin who is the professional, or wrote the review, leaves it to somebody else
   const adminId = admin.uid, boss = await pro("pro2");
@@ -149,7 +156,7 @@ test("Χ62 nobody chooses the name, contact details never become one, and it goe
   await me.from("reviews").update({ author_name: "Άλλος", rating: 4 }).eq("customer_id", id);
   expect(await name()).toBe("Μαρία Π.");
   try {
-    for (const [full, short] of [["maria@trustia.test", null], ["6900000000", null], ["www.maria.gr", null], ["  ", null], ["Μαρία", "Μαρία"], ["Άννα Μαρία  Λου", "Άννα Λ."]] as const) {
+    for (const [full, short] of [["maria@trustia.test", null], ["6900000000", null], ["www.maria.gr", null], ["  ", null], ["Trustia", null], ["Ομάδα ΤRUSΤΙΑ", null], ["Τρουστία", null], ["ＷＷＷ．x．gr", null], ["Μα\u200bρία Πελάτη", "Μαρία Π."], ["Admin", null], ["Μαρία", "Μαρία"], ["Άννα Μαρία  Λου", "Άννα Λ."]] as const) {
       await must(root.from("customers").update({ display_name: full }).eq("id", id).select("id"));
       expect((await me.rpc("my_review_name")).data, full).toBe(short);
     }

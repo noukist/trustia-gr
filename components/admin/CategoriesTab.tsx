@@ -19,6 +19,7 @@ import ObjectPicture from "@/components/three/ObjectPicture";
 import { saveCategory, type CategoryInput } from "@/app/actions/save-category";
 import { TIER_NAME, TIER_ORDER, categoryId, pictureOf, type CategoryRow, type Tier } from "@/lib/categories";
 import { PICTURES } from "@/lib/categoryPictures";
+import MissingServices, { type MissingServiceRow } from "@/components/admin/MissingServices";
 import { PLAN_OPTIONS } from "@/lib/constants";
 import { normalize } from "@/lib/location";
 import { euros } from "@/lib/pricing";
@@ -33,12 +34,14 @@ export interface CategoryRequest {
 const yearly = PLAN_OPTIONS.find((p) => p.id === "annual")!;
 const EMPTY: CategoryInput = { nameEl: "", nameEn: "", tier: "trades", picture: "", active: true };
 
-export default function CategoriesTab({ rows: initial, counts, requests, canAdd, canMoveTier }: {
+export default function CategoriesTab({ rows: initial, counts, requests, missing, canAdd, canMoveTier }: {
   /** Every category this person may change, switched off ones too */
   rows:     CategoryRow[];
   /** Professionals per category id */
   counts:   Record<string, number>;
   requests: CategoryRequest[];
+  /** What visitors did not find */
+  missing:  MissingServiceRow[];
   /** A new category needs the right in all categories */
   canAdd:      boolean;
   /** The price group decides the price: Global admin only */
@@ -193,6 +196,9 @@ export default function CategoriesTab({ rows: initial, counts, requests, canAdd,
             </div>
           </form>
         )}
+
+        {/* ── From the field under the list of services ── */}
+        {canAdd && <MissingServices rows={missing} onCreate={(nameEl) => open({ ...EMPTY, nameEl })} />}
 
         {/* ── Requests from the registration ── */}
         {requests.length > 0 && (

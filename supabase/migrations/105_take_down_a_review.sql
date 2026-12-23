@@ -74,6 +74,16 @@ RETURNS text LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
 $$;
 REVOKE EXECUTE ON FUNCTION private.professional_name(uuid) FROM PUBLIC;
 
+-- Down and up again ten times is ten lines in the history, but not ten
+-- emails: each message about a review goes out once a day
+CREATE OR REPLACE FUNCTION private.told_today(p_user uuid, p_kind text, p_review_id uuid)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM public.notifications n
+    WHERE n.user_id = p_user AND n.kind = p_kind AND n.link LIKE '%' || p_review_id || '%' AND n.created_at > now() - interval '24 hours');
+$$;
+REVOKE EXECUTE ON FUNCTION private.told_today(uuid, text, uuid) FROM PUBLIC;
+
 -- ── 3. Down ───────────────────────────────────────────────────
 CREATE OR REPLACE FUNCTION public.staff_take_down_review(p_review_id uuid, p_reason text, p_note text DEFAULT NULL)
 RETURNS void
@@ -112,9 +122,10 @@ BEGIN
         WHEN 'inappropriate' THEN 'προσβλητικό ή ακατάλληλο κείμενο.'
         WHEN 'personal_info' THEN 'δείχνει προσωπικά στοιχεία.'
         ELSE 'διαφήμιση ή spam.' END || ' Αν διαφωνείς, γράψε μας.' END,
-    '/professional/' || p.slug || '#my-review', 'inbox', 'review_down'
+    '/professional/' || p.slug || '?down=' || review.id || '#my-review', 'inbox', 'review_down'
   FROM public.customers c, public.professionals p
-  WHERE c.id = review.customer_id AND c.user_id IS NOT NULL AND c.deleted_at IS NULL AND p.id = review.professional_id;
+  WHERE c.id = review.customer_id AND c.user_id IS NOT NULL AND c.deleted_at IS NULL AND p.id = review.professional_id
+    AND NOT private.told_today(c.user_id, 'review_down', review.id);
 END;
 $$;
 
@@ -140,7 +151,8 @@ BEGIN
          ELSE private.professional_name(p.id) || '. Την ξανακοιτάξαμε και την επαναφέραμε.' END,
     '/professional/' || p.slug || '#review-' || review.id, 'inbox', 'review_back'
   FROM public.customers c, public.professionals p
-  WHERE c.id = review.customer_id AND c.user_id IS NOT NULL AND c.deleted_at IS NULL AND p.id = review.professional_id;
+  WHERE c.id = review.customer_id AND c.user_id IS NOT NULL AND c.deleted_at IS NULL AND p.id = review.professional_id
+    AND NOT private.told_today(c.user_id, 'review_back', review.id);
 END;
 $$;
 
