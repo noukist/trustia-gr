@@ -1,7 +1,7 @@
 // =============================================================
 // components/admin/AppearanceTab.tsx
 // =============================================================
-// Admin tab: the site's colours.
+// Admin tab: the site's colours, and its graphics (GraphicsPanel).
 //
 //   1. Pick a ready palette, or set the three colours by hand
 //   2. See the real pages recoloured on the right, live
@@ -17,7 +17,9 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Check, Monitor, Smartphone } from "lucide-react";
 import Button from "@/components/ui/Button";
 import { saveTheme } from "@/app/actions/save-theme";
+import GraphicsPanel from "@/components/admin/GraphicsPanel";
 import { PALETTE_EVENT } from "@/lib/three/palette";
+import type { GraphicsSettings, Season } from "@/lib/graphics";
 import {
   THEME_PRESETS, buildTheme, findPreset, isHexColor,
   type ThemeColors,
@@ -29,8 +31,14 @@ const FIELDS: { key: keyof ThemeColors; label: string; hint: string }[] = [
   { key: "deep",    label: "Σκούρο",  hint: "Φόντο αρχικής και κάτω μέρος του site" },
 ];
 
-export default function AppearanceTab({ saved: initial, sampleSlug }: {
+/** The homepage at the house, dressed for a season that may not be saved yet */
+const housePath = (season: GraphicsSettings["season"]) => `/?season=${season}#house`;
+
+export default function AppearanceTab({ saved: initial, graphics, today, sampleSlug }: {
   saved: ThemeColors;
+  graphics: GraphicsSettings;
+  /** The season the calendar gives today */
+  today: Season;
   /** A professional whose profile is shown in the preview, if there is one */
   sampleSlug?: string;
 }) {
@@ -40,6 +48,7 @@ export default function AppearanceTab({ saved: initial, sampleSlug }: {
   const [typed,  setTyped]  = useState(initial);
   const [phone,  setPhone]  = useState(false);
   const [page,   setPage]   = useState("/");
+  const [season, setSeason] = useState(graphics.season);
   const [busy,   setBusy]   = useState(false);
   const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
   const frame  = useRef<HTMLIFrameElement>(null);
@@ -65,6 +74,7 @@ export default function AppearanceTab({ saved: initial, sampleSlug }: {
 
   const pages = [
     { path: "/", label: "Αρχική" },
+    { path: housePath(season), label: "Σπίτι" },
     { path: "/services?category=plumber", label: "Αποτελέσματα" },
     ...(sampleSlug ? [{ path: `/professional/${sampleSlug}`, label: "Προφίλ" }] : []),
   ];
@@ -188,6 +198,12 @@ export default function AppearanceTab({ saved: initial, sampleSlug }: {
               {status.text}
             </p>
           )}
+
+          <GraphicsPanel
+            saved={graphics}
+            today={today}
+            onSeason={(next) => { setSeason(next); setPage(housePath(next)); }}
+          />
         </div>
 
         {/* ── Right: the real pages ── */}
