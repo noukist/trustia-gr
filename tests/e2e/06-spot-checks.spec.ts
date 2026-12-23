@@ -6,7 +6,7 @@
 //   C) Full-calendar booking professional page loads booking form
 // =============================================================
 
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 
 // ── A: Duplicate email ────────────────────────────────────────
 // Strategy: register a fresh email (step 1 → verify screen appears),
@@ -14,7 +14,7 @@ import { test, expect } from "@playwright/test";
 // This produces a guaranteed unconfirmed-duplicate (identities:[])
 // and must show the "already registered" error, NOT the verify screen.
 test("duplicate email shows 'already registered' error — not a success screen", async ({ page }) => {
-  const dupEmail = `e2e.dup.${Date.now()}@mailinator.com`;
+  const dupEmail = `e2e.dup.${Date.now()}@example.invalid`;
 
   // ── Step 1: First registration — should show verify screen ───
   await page.goto("/register");
@@ -24,17 +24,7 @@ test("duplicate email shows 'already registered' error — not a success screen"
   await page.getByRole("checkbox").first().check();
   await page.getByRole("button", { name: "Εγγραφή" }).click();
 
-  // Wait for the verify screen (or a rate-limit error — both are acceptable for step 1)
-  const firstAttemptOk = await page
-    .getByText(/Έλεγξε το email|rate|limit|error/i)
-    .isVisible({ timeout: 12_000 })
-    .catch(() => false);
-
-  if (!firstAttemptOk) {
-    // Supabase rate-limited us — skip rather than false-fail
-    test.skip(true, "Supabase rate limit hit on first registration — skip duplicate test");
-    return;
-  }
+  await expect(page.getByText("Έλεγξε το email σου")).toBeVisible();
 
   // ── Step 2: Second registration with the SAME email ───────────
   await page.goto("/register");
@@ -44,18 +34,9 @@ test("duplicate email shows 'already registered' error — not a success screen"
   await page.getByRole("checkbox").first().check();
   await page.getByRole("button", { name: "Εγγραφή" }).click();
 
-  // The error must appear — wait up to 12s for Supabase response
-  const hasErrorText = await page
-    .getByText(/ήδη λογαριασμός|already exists|υπάρχει/i)
-    .isVisible({ timeout: 12_000 })
-    .catch(() => false);
-
-  // Must show the error
-  expect(hasErrorText).toBe(true);
-
+  await expect(page.getByText(/ήδη λογαριασμός|already exists|υπάρχει/i)).toBeVisible();
   // Must NOT show the "check your email" success screen
-  const successVisible = await page.getByText("Έλεγξε το email σου").isVisible().catch(() => false);
-  expect(successVisible).toBe(false);
+  await expect(page.getByText("Έλεγξε το email σου")).not.toBeVisible();
 });
 
 // ── B: Forgot password ────────────────────────────────────────
@@ -74,19 +55,15 @@ test("forgot password link opens reset panel and accepts email", async ({ page }
   await expect(resetInput).toBeVisible({ timeout: 5_000 });
 
   // Fill an email and submit
-  await resetInput.fill("noukist@gmail.com");
+  await resetInput.fill("reset@example.invalid");
   await page.getByRole("button", { name: /αποστολή|send|αποστ|reset/i }).first().click();
 
   // Should show a confirmation (sent message) or at minimum not crash
   await expect(page).not.toHaveTitle(/500|error/i);
 
-  // Either a success message appears OR the form stays (rate limit)
-  const sent = await page
-    .getByText(/εστάλ|στάλθηκε|sent|email/i)
-    .isVisible({ timeout: 8_000 })
-    .catch(() => false);
-  const stillVisible = await resetInput.isVisible().catch(() => false);
-  expect(sent || stillVisible).toBeTruthy();
+  // The confirmation names the address, and the form is gone
+  await expect(page.getByText("reset@example.invalid")).toBeVisible();
+  await expect(resetInput).not.toBeVisible();
 });
 
 // ── C: Full-calendar booking ──────────────────────────────────
