@@ -247,7 +247,6 @@
     "metaNotFound": "Professional",
     "metaDesc": "{name}, {catName} in {city}. ★ {rating} rating ({reviewCount} reviews) on Trustia.gr.",
     "metaOgDesc": "Professional on Trustia.gr",
-    "featuredBadge": "★ Featured",
     "ratingCount": "{count, plural, one {# review} other {# reviews}}",
     "availableToday": "✓ Works today",
     "onVacationBadge": "On vacation",

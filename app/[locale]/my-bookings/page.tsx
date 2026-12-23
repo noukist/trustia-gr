@@ -21,6 +21,7 @@
 // =============================================================
 
 import CategoryLabel from "@/components/ui/CategoryLabel";
+import DemoLabel from "@/components/ui/DemoLabel";
 import { IconText, ModeLabel } from "@/components/ui/ServiceIcons";
 import type { Metadata }      from "next";
 import { redirect }            from "next/navigation";
@@ -319,6 +320,7 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
                         {t("unknownPro")}
                       </span>
                     )}
+                    {pro && <>{" "}<DemoLabel id={booking.professional_id} /></>}
                     {/* Category */}
                     {cat && (
                       <p

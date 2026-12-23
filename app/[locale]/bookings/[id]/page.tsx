@@ -19,6 +19,7 @@ import { setRequestLocale } from "next-intl/server";
 import { CalendarPlus, Check, ChevronLeft, Clock, Mail, MapPin, Phone, User } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 import CategoryLabel from "@/components/ui/CategoryLabel";
+import DemoLabel from "@/components/ui/DemoLabel";
 import { IconText, ModeLabel } from "@/components/ui/ServiceIcons";
 import ShareBox from "@/components/qr/ShareBox";
 import BookingActions from "@/components/booking/BookingActions";
@@ -261,7 +262,8 @@ export default async function BookingPage({ params }: { params: PageParams }) {
       <section style={{ ...card, display: "flex", flexDirection: "column", gap: "0.875rem", fontSize: "0.9375rem", color: "var(--color-text)" }}>
         <div>
           <h2 style={{ fontSize: "1.0625rem", fontWeight: 700, margin: 0 }}>
-            {isCustomer && pro?.slug ? <Link href={`/professional/${pro.slug}`} style={link}>{other}</Link> : <IconText icon={User}>{other}</IconText>}
+            {isCustomer && pro?.slug ? <Link href={`/professional/${pro.slug}`} style={link}>{other}</Link> : <IconText icon={User}>{other}</IconText>}{" "}
+            {isCustomer && <DemoLabel id={b.professional_id} />}
           </h2>
           {isCustomer && category && (
             <p style={{ margin: "0.25rem 0 0", fontSize: "0.875rem", color: "var(--color-text-muted)" }}>

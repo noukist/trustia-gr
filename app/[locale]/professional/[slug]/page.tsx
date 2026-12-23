@@ -25,6 +25,7 @@
 
 import { jsonLdText } from "@/lib/json-ld";
 import CategoryLabel from "@/components/ui/CategoryLabel";
+import DemoLabel from "@/components/ui/DemoLabel";
 import { IconText, ModeLabel } from "@/components/ui/ServiceIcons";
 import React                  from "react";
 import { Link }               from "@/i18n/navigation";  // locale-aware Link
@@ -75,7 +76,6 @@ interface DbProfessional {
   booking_enabled: boolean;
   vacation_start:  string | null;
   vacation_end:    string | null;
-  featured:        boolean;
   created_at:      string;
 }
 
@@ -387,7 +387,7 @@ export default async function ProfessionalProfilePage({
       "id, slug, first_name, last_name, avatar_url, " +
       "category_id, tier, city, bio, price_text, " +
       "rating, review_count, rank, booking_mode, booking_enabled, " +
-      "vacation_start, vacation_end, featured, created_at",
+      "vacation_start, vacation_end, created_at",
     )
     .eq("slug", slug)
     .eq("status", "active")
@@ -705,23 +705,8 @@ export default async function ProfessionalProfilePage({
                 margin:       "0 0 0.3rem",
               }}
             >
-              {name}
-              {pro.featured && (
-                <span
-                  style={{
-                    marginLeft:      "0.625rem",
-                    backgroundColor: "var(--color-accent)",
-                    color:           "var(--color-on-accent)",
-                    borderRadius:    "6px",
-                    padding:         "0.1rem 0.5rem",
-                    fontSize:        "0.7rem",
-                    fontWeight:      700,
-                    verticalAlign:   "middle",
-                  }}
-                >
-                  {t("featuredBadge")}
-                </span>
-              )}
+              {name}{" "}
+              <DemoLabel id={pro.id} />
             </h1>
 
             {/* Category + city */}

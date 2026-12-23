@@ -247,7 +247,6 @@
     "metaNotFound": "Επαγγελματίας",
     "metaDesc": "{name}, {catName} στο {city}. ★ {rating} βαθμολογία ({reviewCount} κριτικές) στο Trustia.gr.",
     "metaOgDesc": "Επαγγελματίας στο Trustia.gr",
-    "featuredBadge": "★ Προβολή Plus",
     "ratingCount": "{count, plural, one {# αξιολόγηση} other {# αξιολογήσεις}}",
     "availableToday": "✓ Δουλεύει σήμερα",
     "onVacationBadge": "Σε διακοπές",

@@ -84,6 +84,7 @@ export default async function CityMap({ locale }: { locale: string }) {
       people: here.slice(0, SHOWN).map((p) => {
         const cat = findCategory(categories, p.category_id);
         return {
+          id:   p.id as string,
           slug: p.slug as string,
           name: `${p.first_name} ${p.last_name}`,
           work: cat ? (isEl ? cat.nameEl : cat.nameEn) : "",

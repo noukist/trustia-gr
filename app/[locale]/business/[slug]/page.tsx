@@ -11,6 +11,7 @@
 import ObjectPicture from "@/components/three/ObjectPicture";
 import BeforeAfterSlider from "@/components/ui/BeforeAfterSlider";
 import CategoryLabel from "@/components/ui/CategoryLabel";
+import DemoLabel from "@/components/ui/DemoLabel";
 import type { Metadata }                        from "next";
 import { notFound }                             from "next/navigation";
 import { Link }                                 from "@/i18n/navigation";
@@ -220,7 +221,7 @@ export default async function BusinessPage({ params }: { params: PageParams }) {
                 letterSpacing: "-0.025em",
               }}
             >
-              {bp.business_name}
+              {bp.business_name} <DemoLabel id={pro.id} />
             </h1>
             <div style={{ display: "flex", alignItems: "center", gap: "0.625rem", flexWrap: "wrap" }}>
               <span style={{ fontSize: "0.875rem", color: "var(--color-text-muted)" }}>

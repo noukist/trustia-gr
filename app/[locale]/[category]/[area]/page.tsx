@@ -27,6 +27,7 @@
 import { jsonLdText } from "@/lib/json-ld";
 import ObjectPicture from "@/components/three/ObjectPicture";
 import CategoryLabel from "@/components/ui/CategoryLabel";
+import DemoLabel from "@/components/ui/DemoLabel";
 import { ModeLabel } from "@/components/ui/ServiceIcons";
 import React, { use }                            from "react";
 import { notFound }                     from "next/navigation";
@@ -162,8 +163,9 @@ function ProfessionalCard({ pro }: { pro: DbProfessional }) {
           )}
 
           <div style={{ flex: 1, minWidth: 0 }}>
-            <p style={{ margin: 0, fontWeight: 700, fontSize: "1rem", color: "var(--color-text)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-              {pro.first_name} {pro.last_name}
+            <p style={{ margin: 0, fontWeight: 700, fontSize: "1rem", color: "var(--color-text)", display: "flex", alignItems: "center", gap: "0.4rem" }}>
+              <span style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{pro.first_name} {pro.last_name}</span>
+              <DemoLabel id={pro.id} />
             </p>
             {catName && (
               <p style={{ margin: "0.2rem 0 0", fontSize: "0.8125rem", color: "var(--color-text-muted)" }}>

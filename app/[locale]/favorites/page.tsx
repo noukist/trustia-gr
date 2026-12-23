@@ -18,6 +18,7 @@
 
 import ObjectPicture from "@/components/three/ObjectPicture";
 import CategoryLabel from "@/components/ui/CategoryLabel";
+import DemoLabel from "@/components/ui/DemoLabel";
 import type { Metadata }                     from "next";
 import { redirect }                          from "next/navigation";
 import { Link }                              from "@/i18n/navigation";
@@ -361,12 +362,11 @@ export default async function FavoritesPage({
                           fontSize:      "0.9375rem",
                           color:         "var(--color-text)",
                           margin:        "0 0 0.2rem",
-                          overflow:      "hidden",
-                          textOverflow:  "ellipsis",
-                          whiteSpace:    "nowrap",
+                          display: "flex", alignItems: "center", gap: "0.4rem",
                         }}
                       >
-                        {name}
+                        <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{name}</span>
+                        <DemoLabel id={pro.id} />
                       </p>
 
                       {/* Category */}
@@ -543,12 +543,11 @@ export default async function FavoritesPage({
                             fontSize:     "0.875rem",
                             color:        "var(--color-text)",
                             margin:       "0 0 0.15rem",
-                            overflow:     "hidden",
-                            textOverflow: "ellipsis",
-                            whiteSpace:   "nowrap",
+                            display: "flex", alignItems: "center", gap: "0.4rem",
                           }}
                         >
-                          {name}
+                          <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{name}</span>
+                          <DemoLabel id={pro.id} />
                         </p>
                         <p
                           style={{
