@@ -1,0 +1,114 @@
+// =============================================================
+// lib/bookings.ts
+// =============================================================
+// What every screen about a booking needs to know: the colours of the
+// statuses, the reasons, and times in Greece whatever the zone of the
+// server or the phone. Works on the server and in the browser.
+//
+// The rules themselves (who may do what, and when) are in the database:
+// booking_action() in migration 031. Here we only decide what to show.
+// =============================================================
+
+import { nowInGreece } from "@/lib/open-today";
+import type { Say } from "@/lib/say";
+
+export type BookingSide   = "customer" | "professional";
+export type BookingAction = "accept" | "decline" | "cancel" | "happened" | "not_happened";
+
+/** Badge colours: always dark text on a light tint of the same colour */
+export const STATUS_STYLE: Record<string, { bg: string; color: string }> = {
+  pending:   { bg: "#FEF3C7", color: "#92400E" },
+  confirmed: { bg: "#D1FAE5", color: "#065F46" },
+  completed: { bg: "var(--color-primary-bg)", color: "var(--color-primary-dark)" },
+  declined:  { bg: "#FEE2E2", color: "#B91C1C" },
+  cancelled: { bg: "#F3F4F6", color: "#4B5563" },
+  no_show:   { bg: "#FFF7ED", color: "#9A3412" },
+  expired:   { bg: "#F3F4F6", color: "#4B5563" },
+};
+
+export function statusLabel(status: string, say: Say): string {
+  switch (status) {
+    case "pending":   return say("Περιμένει απάντηση", "Waiting for an answer");
+    case "confirmed": return say("Κλεισμένο", "Booked");
+    case "completed": return say("Έγινε", "Done");
+    case "declined":  return say("Δεν υπάρχει διαθεσιμότητα", "Not available");
+    case "cancelled": return say("Ακυρώθηκε", "Cancelled");
+    case "no_show":   return say("Δεν έγινε", "Did not happen");
+    case "expired":   return say("Έκλεισε χωρίς απάντηση", "Closed, no answer");
+    default:          return status;
+  }
+}
+
+/** The same codes as in booking_action(). Written so that either side can read them */
+export function reasonLabel(reason: string | null, say: Say): string | null {
+  switch (reason) {
+    case "busy":                return say("Δεν υπάρχει χρόνος τότε", "No time then");
+    case "far":                 return say("Η περιοχή είναι μακριά", "The area is too far");
+    case "other_work":          return say("Δεν κάνει αυτή τη δουλειά", "Does not do this kind of work");
+    case "urgent":              return say("Κάτι έτυχε", "Something came up");
+    case "found_other":         return say("Βρέθηκε κάποιος άλλος", "Someone else was found");
+    case "changed_mind":        return say("Δεν χρειάζεται πια", "No longer needed");
+    case "customer_absent":     return say("Ο πελάτης δεν ήταν εκεί", "The customer was not there");
+    case "professional_absent": return say("Ο επαγγελματίας δεν ήρθε", "The professional did not come");
+    case "postponed":           return say("Αναβλήθηκε", "It was postponed");
+    default:                    return null;
+  }
+}
+
+/** The same reasons on the buttons, in the words of the one who presses */
+export function myReasonLabel(reason: string, side: BookingSide, say: Say): string | null {
+  const mine = side === "professional";
+  switch (reason) {
+    case "busy":                return say("Δεν έχω χρόνο τότε", "I have no time then");
+    case "far":                 return say("Είναι μακριά για μένα", "It is too far for me");
+    case "other_work":          return say("Δεν κάνω αυτή τη δουλειά", "I don't do this kind of work");
+    case "found_other":         return say("Βρήκα κάποιον άλλον", "I found someone else");
+    case "changed_mind":        return say("Δεν το χρειάζομαι πια", "I no longer need it");
+    case "customer_absent":     return mine ? reasonLabel(reason, say) : say("Εγώ δεν ήμουν εκεί", "I was not there");
+    case "professional_absent": return mine ? say("Δεν μπόρεσα να πάω", "I could not go") : reasonLabel(reason, say);
+    default:                    return reasonLabel(reason, say);
+  }
+}
+
+/** Which reasons each side can choose from, for each action that asks for one */
+export const REASONS: Record<"decline" | "cancel" | "not_happened", Record<BookingSide, string[]>> = {
+  decline:      { customer: [], professional: ["busy", "far", "other_work"] },
+  cancel:       { customer: ["changed_mind", "found_other", "urgent"], professional: ["urgent", "busy"] },
+  not_happened: { customer: ["professional_absent", "customer_absent", "postponed"], professional: ["customer_absent", "professional_absent", "postponed"] },
+};
+
+/** Has the hour come? Without an hour, the day has to pass */
+export function hasStarted(date: string, startTime: string | null): boolean {
+  const now = nowInGreece();
+  return `${now.date} ${now.time}` >= `${date} ${startTime ?? "23:59:00"}`;
+}
+
+/** On the day itself "it was done" is allowed for a booking without an hour */
+export function canSayHappened(date: string, startTime: string | null): boolean {
+  return hasStarted(date, startTime) || (!startTime && nowInGreece().date >= date);
+}
+
+/** "Τρίτη 12 Ιανουαρίου", from a plain date */
+export function dayLabel(date: string, en: boolean): string {
+  return new Date(`${date.slice(0, 10)}T12:00:00Z`).toLocaleDateString(en ? "en-GB" : "el-GR", {
+    weekday: "long", day: "numeric", month: "long", timeZone: "UTC",
+    ...(date.slice(0, 4) === nowInGreece().date.slice(0, 4) ? {} : { year: "numeric" }),
+  });
+}
+
+/** "Τρίτη 12/1, 10:00", for a moment such as the deadline */
+export function momentLabel(iso: string, en: boolean): string {
+  const at = new Date(iso);
+  const zone = { timeZone: "Europe/Athens" } as const;
+  const day  = at.toLocaleDateString(en ? "en-GB" : "el-GR", { weekday: "long", day: "numeric", month: "numeric", ...zone });
+  const time = at.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", ...zone });
+  return `${day}, ${time}`;
+}
+
+/** A date and an hour in Greece as a real moment. Knows summer and winter time */
+export function greekTime(date: string, time: string): Date {
+  const guess = new Date(`${date.slice(0, 10)}T${time.slice(0, 5)}:00Z`);
+  const there = nowInGreece(guess);
+  const ahead = new Date(`${there.date}T${there.time}Z`).getTime() - guess.getTime();
+  return new Date(guess.getTime() - ahead);
+}

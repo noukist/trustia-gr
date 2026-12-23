@@ -10,7 +10,9 @@
 //   Has customer row  → list bookings, newest first
 //
 // STATUS ORDER
-//   pending → confirmed → completed / declined / cancelled / no_show
+//   pending → confirmed → completed / declined / cancelled / no_show / expired
+//
+// Each card links to the page of the booking (bookings/[id]).
 //
 // RLS
 //   bookings_customer_read: customer_id IN (
@@ -22,9 +24,6 @@ import CategoryLabel from "@/components/ui/CategoryLabel";
 import { IconText, ModeLabel } from "@/components/ui/ServiceIcons";
 import type { Metadata }      from "next";
 import { redirect }            from "next/navigation";
-import { revalidatePath }      from "next/cache";
-import { after }               from "next/server";
-import { sendNotificationEmails } from "@/lib/email/notifications";
 import BookingEmailsSetting from "@/components/profile/BookingEmailsSetting";
 import { setRequestLocale, getTranslations } from "next-intl/server";
 import { CalendarDays, Clock }        from "lucide-react";
@@ -32,69 +31,14 @@ import { Link }                from "@/i18n/navigation";
 import { createClient }        from "@/lib/supabase/server";
 import { findCategory } from "@/lib/categories";
 import { getCategories } from "@/lib/categories-server";
-import CancelBookingButton     from "./CancelBookingButton";
-import ReviewButton            from "./ReviewButton";
-import SimilarProfessionals    from "./SimilarProfessionals";
-import Button                  from "@/components/ui/Button";
+import BookingActions          from "@/components/booking/BookingActions";
+import ReviewButton            from "@/components/booking/ReviewButton";
+import SimilarProfessionals    from "@/components/booking/SimilarProfessionals";
 import { SITE_IS_DEMO, isDemoProfessional } from "@/lib/demo";
-import { nowInGreece }         from "@/lib/open-today";
+import { STATUS_STYLE, canSayHappened, hasStarted, momentLabel, statusLabel } from "@/lib/bookings";
 
 // ── Next.js 16: params are a Promise ─────────────────────────
 type PageParams = Promise<{ locale: string }>;
-
-// ── Server Action: cancel a pending booking ───────────────────
-async function cancelBooking(formData: FormData) {
-  "use server";
-  const bookingId = formData.get("bookingId") as string;
-  if (!bookingId) return;
-
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return;
-
-  // Resolve customer row so we only cancel our own bookings (defence-in-depth on top of RLS)
-  const { data: customer } = await supabase
-    .from("customers")
-    .select("id")
-    .eq("user_id", user.id)
-    .maybeSingle();
-  if (!customer) return;
-
-  await supabase
-    .from("bookings")
-    .update({ status: "cancelled" })
-    .eq("id", bookingId)
-    .eq("customer_id", customer.id)
-    .eq("status", "pending"); // only cancel pending bookings
-
-  after(() => sendNotificationEmails(supabase)); // the professional also gets it by email
-
-  revalidatePath("/my-bookings");
-  revalidatePath("/el/my-bookings");
-  revalidatePath("/en/my-bookings");
-}
-
-// ── Server Action: play the answer of a made-up professional ──
-// The database allows it only on the caller's own open booking, and
-// only when no real person is behind the profile (migration 024).
-async function tryAnswer(formData: FormData) {
-  "use server";
-  const bookingId = formData.get("bookingId") as string;
-  if (!SITE_IS_DEMO || !bookingId) return;
-
-  const supabase = await createClient();
-  const { error } = await supabase.rpc("try_booking_answer", {
-    p_booking_id: bookingId,
-    p_accept:     formData.get("answer") === "accept",
-  });
-  if (error) throw new Error(`[my-bookings] demo answer not saved: ${error.message}`);
-
-  after(() => sendNotificationEmails(supabase));
-
-  revalidatePath("/my-bookings");
-  revalidatePath("/el/my-bookings");
-  revalidatePath("/en/my-bookings");
-}
 
 export async function generateMetadata({ params }: { params: PageParams }): Promise<Metadata> {
   const { locale } = await params;
@@ -118,6 +62,8 @@ interface DbBooking {
   total_price:  number | null;
   services:     Array<{ name: string; duration: number; price: number }> | null;
   created_at:   string;
+  response_deadline: string | null;
+  customer_happened: boolean | null;
   professionals: {
     user_id:     string | null;
     first_name:  string;
@@ -127,17 +73,6 @@ interface DbBooking {
     avatar_url:  string | null;
   } | null;
 }
-
-// ── Status display ────────────────────────────────────────────
-
-const STATUS_STYLE: Record<string, { bg: string; color: string }> = {
-  pending:   { bg: "#FEF3C7", color: "#D97706" },
-  confirmed: { bg: "#D1FAE5", color: "#059669" },
-  completed: { bg: "#EDE9FE", color: "#7C3AED" },
-  declined:  { bg: "#FEE2E2", color: "#DC2626" },
-  cancelled: { bg: "#F3F4F6", color: "#6B7280" },
-  no_show:   { bg: "#FFF7ED", color: "#EA580C" },
-};
 
 // =============================================================
 export default async function MyBookingsPage({ params }: { params: PageParams }) {
@@ -170,7 +105,7 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
       .from("bookings")
       .select(
         "id, professional_id, booking_date, booking_mode, status, cancelled_by, description, " +
-        "start_time, end_time, total_price, services, created_at, " +
+        "start_time, end_time, total_price, services, created_at, response_deadline, customer_happened, " +
         "professionals(user_id, first_name, last_name, slug, category_id, avatar_url)",
       )
       .eq("customer_id", customer.id)
@@ -193,16 +128,6 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
   const confirmed = rows.filter((b) => b.status === "confirmed");
   const others    = rows.filter((b) => !["pending","confirmed"].includes(b.status));
   const ordered   = [...pending, ...confirmed, ...others];
-
-  // ── Status label map ───────────────────────────────────────
-  const statusLabel: Record<string, string> = {
-    pending:   tStatuses("statusPending"),
-    confirmed: tStatuses("statusConfirmed"),
-    completed: tStatuses("statusCompleted"),
-    declined:  tStatuses("statusDeclined"),
-    cancelled: tStatuses("statusCancelled"),
-    no_show:   tStatuses("statusNoShow"),
-  };
 
   // ── Render ─────────────────────────────────────────────────
   return (
@@ -314,13 +239,14 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
             const pro    = booking.professionals;
             const cat    = pro ? findCategory(categories, pro.category_id) : null;
             const style  = STATUS_STYLE[booking.status] ?? STATUS_STYLE.pending;
-            const label  = statusLabel[booking.status]  ?? booking.status;
+            const label  = statusLabel(booking.status, say);
             const isPending = booking.status === "pending";
             // Nobody will answer for a made-up profile, so the customer can play it
             const canTryAnswer = SITE_IS_DEMO && isPending && !!pro && (!pro.user_id || isDemoProfessional(booking.professional_id));
-            // The professional said no, and the day has not passed yet
-            const needsAnother = !!pro && booking.booking_date >= nowInGreece().date
-              && (booking.status === "declined" || (booking.status === "cancelled" && booking.cancelled_by === "professional"));
+            const started = hasStarted(booking.booking_date, booking.start_time);
+            // A "no" or no answer at all, and there is still time to ask someone else
+            const needsAnother = !!pro && !started
+              && (["declined", "expired"].includes(booking.status) || (booking.status === "cancelled" && booking.cancelled_by !== "customer"));
 
             const dateLabel = new Date(booking.booking_date).toLocaleDateString(dateLocale, {
               weekday: "long",
@@ -513,23 +439,17 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
                   />
                 )}
 
-                {/* ── Demo: play the professional's answer ── */}
-                {canTryAnswer && (
-                  <form
-                    action={tryAnswer}
-                    style={{ padding: "0.875rem 1rem", borderRadius: "10px", backgroundColor: "var(--color-accent-bg)" }}
-                  >
-                    <input type="hidden" name="bookingId" value={booking.id} />
-                    <p style={{ margin: "0 0 0.75rem", fontSize: "0.875rem", lineHeight: 1.5, color: "var(--color-text)" }}>
-                      <strong>{say("Είμαστε ακόμα σε demo, σύντομα κοντά σας!", "We are still a demo, coming soon!")}</strong>{" "}
-                      {say("Το προφίλ είναι φανταστικό και δεν θα απαντήσει κανείς. Διάλεξε εσύ την απάντηση, για να δεις τι γίνεται.", "This profile is made up and nobody will answer. Choose the answer yourself to see what happens.")}
-                    </p>
-                    <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
-                      <Button type="submit" size="sm" name="answer" value="accept">{say("Δέχεται", "Accepts")}</Button>
-                      <Button type="submit" size="sm" variant="outline" name="answer" value="decline">{say("Αρνείται", "Declines")}</Button>
-                    </div>
-                  </form>
+                {isPending && booking.response_deadline && (
+                  <p style={{ fontSize: "0.875rem", color: "var(--color-text-muted)", margin: 0 }}>
+                    {say("Απάντηση έως:", "Answer by:")} {momentLabel(booking.response_deadline, locale === "en")}
+                  </p>
                 )}
+
+                <BookingActions
+                  bookingId={booking.id} side="customer" status={booking.status} started={started}
+                  canSayDone={canSayHappened(booking.booking_date, booking.start_time)}
+                  answered={booking.customer_happened} playable={canTryAnswer}
+                />
 
                 {/* ── Submitted on + action buttons ── */}
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "0.5rem" }}>
@@ -538,17 +458,10 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
                     {new Date(booking.created_at).toLocaleDateString(dateLocale)}
                   </p>
 
-                  <div style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}>
-                    {/* Cancel — only for pending bookings */}
-                    {isPending && (
-                      <CancelBookingButton
-                        bookingId={booking.id}
-                        action={cancelBooking}
-                        label={t("cancelBtn")}
-                        confirmMsg={t("cancelConfirm")}
-                      />
-                    )}
-
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: "0.75rem", alignItems: "center" }}>
+                    <Link href={`/bookings/${booking.id}`} style={{ fontSize: "0.875rem", fontWeight: 700, color: "var(--color-primary-dark)" }}>
+                      {say("Δες το ραντεβού", "See the appointment")}
+                    </Link>
                     {/* Review — only for completed bookings where we have a pro */}
                     {booking.status === "completed" && pro && customer && (
                       <ReviewButton

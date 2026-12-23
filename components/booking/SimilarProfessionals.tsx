@@ -1,21 +1,24 @@
 // =============================================================
-// app/[locale]/my-bookings/SimilarProfessionals.tsx
+// components/booking/SimilarProfessionals.tsx
 // =============================================================
-// Server component. Under a booking the professional could not take:
-// says so kindly and offers up to 3 others of the same category
-// nearby, those free at the same time first.
+// Server component. Under a booking that got a "no" or no answer:
+// up to 3 others of the same category nearby, those free at the same
+// time first. Who takes requests online gets the same one with a press;
+// for the rest the profile opens.
 //
-// Data: similar_professionals() in migration 024.
+// Data: similar_professionals() in migration 031.
 // =============================================================
 
 import { Star } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 import { createClient } from "@/lib/supabase/server";
+import Button from "@/components/ui/Button";
+import SendToAnotherButton from "./SendToAnotherButton";
 
 interface Similar {
   id: string; slug: string; first_name: string; last_name: string; avatar_url: string | null;
   city: string | null; rating: number | null; review_count: number | null;
-  distance_km: number | null; is_free: boolean;
+  distance_km: number | null; is_free: boolean; can_send: boolean;
 }
 
 export default async function SimilarProfessionals({ bookingId, categoryId, time, locale }: {
@@ -34,26 +37,26 @@ export default async function SimilarProfessionals({ bookingId, categoryId, time
   return (
     <div style={{ padding: "0.875rem 1rem", borderRadius: "10px", backgroundColor: "var(--color-primary-bg)" }}>
       <p style={{ margin: 0, fontSize: "0.9rem", lineHeight: 1.5, color: "var(--color-text)" }}>
-        <strong>{say("Ο επαγγελματίας δεν είναι διαθέσιμος.", "The professional is not available.")}</strong>{" "}
-        {found.length > 0
-          ? say("Ζήτησε κάποιον άλλον από την πλατφόρμα μας:", "Ask someone else on our platform:")
-          : say("Δεν βρήκαμε άλλον της ίδιας κατηγορίας κοντά.", "We found nobody else of this category nearby.")}
+        <strong>
+          {found.length > 0
+            ? say("Μπορούν να σε βοηθήσουν κοντά σου", "They can help you nearby")
+            : say("Δεν βρήκαμε άλλον της ίδιας κατηγορίας κοντά.", "We found nobody else of this category nearby.")}
+        </strong>
       </p>
 
       {found.length > 0 && (
         <ul style={{ listStyle: "none", margin: "0.75rem 0 0", padding: 0, display: "flex", flexDirection: "column", gap: "0.5rem" }}>
           {found.map((pro) => (
-            <li key={pro.id}>
-              <Link
-                href={`/professional/${pro.slug}`}
-                style={{
-                  display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "0.375rem 0.75rem",
-                  padding: "0.75rem 0.875rem", borderRadius: "10px", backgroundColor: "var(--color-bg)",
-                  border: "1px solid var(--color-border)", textDecoration: "none", color: "var(--color-text)",
-                }}
-              >
+            <li
+              key={pro.id}
+              style={{
+                display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "0.625rem 0.75rem",
+                padding: "0.75rem 0.875rem", borderRadius: "10px", backgroundColor: "var(--color-bg)", border: "1px solid var(--color-border)",
+              }}
+            >
+              <Link href={`/professional/${pro.slug}`} style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: "0.25rem", textDecoration: "none", color: "var(--color-text)" }}>
                 <span>
-                  <strong style={{ display: "block", fontSize: "0.9rem" }}>{pro.first_name} {pro.last_name}</strong>
+                  <strong style={{ display: "block", fontSize: "0.9rem", color: "var(--color-primary-dark)" }}>{pro.first_name} {pro.last_name}</strong>
                   <span style={{ display: "inline-flex", alignItems: "center", gap: "0.25rem", fontSize: "0.8rem", color: "var(--color-text-muted)" }}>
                     {!!pro.review_count && (
                       <>
@@ -71,6 +74,9 @@ export default async function SimilarProfessionals({ bookingId, categoryId, time
                   </span>
                 )}
               </Link>
+              {pro.can_send
+                ? <SendToAnotherButton bookingId={bookingId} professionalId={pro.id} name={`${pro.first_name} ${pro.last_name}`} />
+                : <Button size="sm" variant="outline" href={`/professional/${pro.slug}`}>{say("Δες το προφίλ", "See the profile")}</Button>}
             </li>
           ))}
         </ul>

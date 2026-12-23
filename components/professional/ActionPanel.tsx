@@ -32,6 +32,7 @@ import { useState }         from "react";
 import { Phone, Calendar, Copy, Check } from "lucide-react";
 import { useTranslations }   from "next-intl";
 import { createClient }      from "@/lib/supabase/client";
+import { useSay }            from "@/lib/say";
 import { revealPhone }       from "@/app/actions/reveal-phone";
 import LoginPromptModal           from "@/components/ui/LoginPromptModal";
 import DateBookingForm            from "@/components/professional/DateBookingForm";
@@ -58,6 +59,7 @@ export default function ActionPanel({
   services = [],
 }: ActionPanelProps) {
   const t = useTranslations("profile");
+  const say = useSay();
 
   // The number is empty until the server hands it over (see handlePhoneClick)
   const [phone,         setPhone]        = useState("");
@@ -329,7 +331,8 @@ export default function ActionPanel({
                   cursor:  bookingEnabled ? "pointer" : "not-allowed",
                 }}
               >
-                <Calendar size={16} />
+                <Calendar size={16} aria-hidden="true" />
+                {say("Ραντεβού", "Book")}
               </button>
             </div>
           )}
@@ -359,7 +362,8 @@ export default function ActionPanel({
                 cursor:  bookingEnabled ? "pointer" : "not-allowed",
               }}
             >
-              <Calendar size={16} />
+              <Calendar size={16} aria-hidden="true" />
+              {say("Ραντεβού", "Book")}
             </button>
           )}
         </>
