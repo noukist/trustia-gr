@@ -7,8 +7,13 @@
 //   - The professional's unique shareable referral link
 //     (trustia.gr/register/professional?ref={proSlug})
 //   - Copy-to-clipboard button
-//   - Stats strip: total referrals, active (subscription verified), rewards earned
+//   - Stats strip: total referrals, and how many have a public profile
 //   - Table of referred professionals with their status
+//
+// There is no reward: nothing in the code or the database gives one,
+// so nothing here may promise one. The columns status and reward_amount
+// of `referrals` are never updated, so the state shown is the state of
+// the other professional's own profile.
 //
 // CLIENT COMPONENT — reads referral rows via Supabase client.
 // =============================================================
@@ -18,13 +23,11 @@
 import { useSay } from "@/lib/say";
 import React, { useState, useEffect } from "react";
 import { createClient }  from "@/lib/supabase/client";
-import { Copy, Check, Users, Gift, TrendingUp } from "lucide-react";
+import { Copy, Check, Users, TrendingUp } from "lucide-react";
 
 // ── Types ──────────────────────────────────────────────────────
 interface ReferralRow {
   id:           string;
-  status:       "pending" | "active" | "expired" | "rewarded";
-  reward_amount: number | null;
   created_at:   string;
   referred: {
     first_name: string;
@@ -40,12 +43,11 @@ interface ReferralsTabProps {
 }
 
 // ── Status badge ───────────────────────────────────────────────
-const STATUS: Record<string, { bg: string; color: string; label: string; en: string }> = {
-  pending:  { bg: "#FEF3C7", color: "#D97706", label: "Εκκρεμεί", en: "Pending"    },
-  active:   { bg: "#D1FAE5", color: "#059669", label: "Ενεργός", en: "Active"     },
-  expired:  { bg: "#F3F4F6", color: "#6B7280", label: "Έληξε", en: "Expired"       },
-  rewarded: { bg: "#EDE9FE", color: "#7C3AED", label: "Αμείφθηκε", en: "Rewarded"   },
-};
+// The database shows other professionals only while their profile is
+// public, so anything else arrives here without a name.
+const PUBLIC = { bg: "#D1FAE5", color: "#059669", label: "Στο Trustia", en: "On Trustia" };
+const HIDDEN = { bg: "#F3F4F6", color: "#6B7280", label: "Μη δημόσιο προφίλ", en: "Profile not public" };
+const isPublic = (r: ReferralRow) => r.referred?.status === "active";
 
 // ── Component ──────────────────────────────────────────────────
 export default function ReferralsTab({ proId, proSlug }: ReferralsTabProps) {
@@ -70,7 +72,7 @@ export default function ReferralsTab({ proId, proSlug }: ReferralsTabProps) {
       const { data } = await supabase
         .from("referrals")
         .select(`
-          id, status, reward_amount, created_at,
+          id, created_at,
           referred:referred_id (
             first_name, last_name, category_id, status
           )
@@ -99,10 +101,7 @@ export default function ReferralsTab({ proId, proSlug }: ReferralsTabProps) {
 
   // ── Derived stats ──────────────────────────────────────────
   const total   = referrals.length;
-  const active  = referrals.filter((r) => r.status === "active" || r.status === "rewarded").length;
-  const rewards = referrals
-    .filter((r) => r.reward_amount != null)
-    .reduce((sum, r) => sum + (r.reward_amount ?? 0), 0);
+  const active  = referrals.filter(isPublic).length;
 
   // ── Render ─────────────────────────────────────────────────
   return (
@@ -123,14 +122,13 @@ export default function ReferralsTab({ proId, proSlug }: ReferralsTabProps) {
         }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: "0.625rem", marginBottom: "0.625rem" }}>
-          <Gift size={20} />
+          <Users size={20} />
           <h3 style={{ margin: 0, fontWeight: 800, fontSize: "1.0625rem" }}>
-            {say("Πρόγραμμα Παραπομπών", "Referral programme")}
+            {say("Φέρε έναν συνάδελφο", "Bring a colleague")}
           </h3>
         </div>
         <p style={{ margin: "0 0 1.25rem", fontSize: "0.9rem", opacity: 0.88, lineHeight: 1.6 }}>
-          {say("Κάλεσε έναν επαγγελματία να εγγραφεί στο Trustia.gr χρησιμοποιώντας τον προσωπικό σου σύνδεσμο.", "Invite a professional to join Trustia.gr with your personal link.")}{" "}
-          {say("Κερδίζεις ανταμοιβή όταν ο λογαριασμός του ενεργοποιηθεί.", "You earn a reward when their account is activated.")}
+          {say("Κάλεσε έναν επαγγελματία να εγγραφεί στο Trustia.gr χρησιμοποιώντας τον προσωπικό σου σύνδεσμο.", "Invite a professional to join Trustia.gr with your personal link.")}
         </p>
 
         {referralUrl ? (
@@ -201,12 +199,7 @@ export default function ReferralsTab({ proId, proSlug }: ReferralsTabProps) {
           {
             icon:  <TrendingUp size={18} style={{ color: "#059669" }} />,
             value: active,
-            label: say("Ενεργοί Επαγγελματίες", "Active professionals"),
-          },
-          {
-            icon:  <Gift size={18} style={{ color: "var(--color-accent)" }} />,
-            value: rewards > 0 ? `€${rewards.toFixed(2)}` : "€0",
-            label: say("Ανταμοιβές", "Rewards"),
+            label: say("Με δημόσιο προφίλ", "With a public profile"),
           },
         ].map(({ icon, value, label }) => (
           <div
@@ -264,7 +257,7 @@ export default function ReferralsTab({ proId, proSlug }: ReferralsTabProps) {
               {say("Δεν υπάρχουν παραπομπές ακόμα", "No referrals yet")}
             </p>
             <p style={{ color: "var(--color-text-muted)", margin: 0, fontSize: "0.875rem" }}>
-              {say("Μοιράσου τον σύνδεσμό σου και αρχίζεις να κερδίζεις!", "Share your link and start earning!")}
+              {say("Στείλε τον σύνδεσμό σου σε έναν συνάδελφο που εμπιστεύεσαι.", "Send your link to a colleague you trust.")}
             </p>
           </div>
         ) : (
@@ -277,7 +270,7 @@ export default function ReferralsTab({ proId, proSlug }: ReferralsTabProps) {
             }}
           >
             {referrals.map((ref, idx) => {
-              const badge   = STATUS[ref.status] ?? STATUS.pending;
+              const badge   = isPublic(ref) ? PUBLIC : HIDDEN;
               const isLast  = idx === referrals.length - 1;
               const refName = ref.referred
                 ? `${ref.referred.first_name} ${ref.referred.last_name}`
@@ -340,20 +333,6 @@ export default function ReferralsTab({ proId, proSlug }: ReferralsTabProps) {
                   >
                     {say(badge.label, badge.en)}
                   </span>
-
-                  {/* Reward amount */}
-                  {ref.reward_amount != null && (
-                    <span
-                      style={{
-                        fontSize:   "0.8375rem",
-                        fontWeight: 700,
-                        color:      "#7C3AED",
-                        whiteSpace: "nowrap",
-                      }}
-                    >
-                      +€{ref.reward_amount.toFixed(2)}
-                    </span>
-                  )}
                 </div>
               );
             })}
@@ -385,7 +364,6 @@ export default function ReferralsTab({ proId, proSlug }: ReferralsTabProps) {
           <li>{say("Αντίγραψε τον προσωπικό σου σύνδεσμο παραπομπής από πάνω.", "Copy your personal referral link above.")}</li>
           <li>{say("Στείλε τον σε επαγγελματίες που γνωρίζεις.", "Send it to professionals you know.")}</li>
           <li>{say("Όταν εγγραφούν μέσω του συνδέσμου σου, καταχωρείται η παραπομπή.", "When they sign up through your link, the referral is recorded.")}</li>
-          <li>{say("Μόλις ο λογαριασμός τους ενεργοποιηθεί, κερδίζεις ανταμοιβή.", "As soon as their account is activated, you earn a reward.")}</li>
         </ol>
       </div>
 

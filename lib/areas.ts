@@ -38,6 +38,9 @@ const CENTRES: Record<string, [lat: number, lng: number]> = {
   // Άλλες πόλεις
   "patra-kentro":  [38.244, 21.734], "irakleio-kentro": [35.339, 25.144], "larisa-kentro": [39.637, 22.418],
   "volos-kentro":  [39.361, 22.942],
+  // Καβάλα
+  "kavala-kentro": [40.937, 24.412], "kalamitsa":   [40.927, 24.385], "nea-karvali": [40.962, 24.512],
+  "krinides":      [41.015, 24.300], "eleftheroupoli": [40.916, 24.255], "chrysoupoli": [40.988, 24.703],
 };
 
 /** An address this close to the centre of an area belongs to it, or is next to it */

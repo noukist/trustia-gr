@@ -33,7 +33,7 @@ import { useState } from "react";
 import { Link, useRouter } from "@/i18n/navigation";
 import Logo from "@/components/ui/Logo";
 import ObjectPicture from "@/components/three/ObjectPicture";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { Mail, Lock, Eye, EyeOff, Loader2, AlertCircle, Check } from "lucide-react";
 import {
   signInWithGoogle,
@@ -73,6 +73,7 @@ function FacebookIcon() {
 // ---------------------------------------------------------------
 export default function RegisterPage() {
   const t      = useTranslations("auth");
+  const locale = useLocale();
   const router = useRouter();
 
   // Form fields
@@ -142,7 +143,7 @@ export default function RegisterPage() {
 
     setLoadingEmail(true);
 
-    const { data, error: signUpError } = await signUpWithEmail(email.trim(), password, marketingAccepted);
+    const { data, error: signUpError } = await signUpWithEmail(email.trim(), password, marketingAccepted, locale === "en");
 
     if (signUpError) {
       if (signUpError.message.toLowerCase().includes("already registered")) {
