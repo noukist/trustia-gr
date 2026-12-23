@@ -1,0 +1,110 @@
+// =============================================================
+// components/professional/BookingExtras.tsx
+// =============================================================
+// Parts shared by the two booking forms (DateBookingForm and
+// FullCalendarBookingForm):
+//   • DemoBookingNote   the site is a demo, nobody will come
+//   • PhoneField        the customer's phone, for the professional
+//   • useCustomerPhone  fills it in from the customer's profile
+//   • MyBookingsLink    where the answer will appear
+// =============================================================
+
+"use client";
+
+import { useEffect, useState } from "react";
+import { Info } from "lucide-react";
+import { Link } from "@/i18n/navigation";
+import { createClient } from "@/lib/supabase/client";
+import { SITE_IS_DEMO } from "@/lib/demo";
+import { useSay } from "@/lib/say";
+
+/** Shown before anything is filled in, so nobody waits for a real visit */
+export function DemoBookingNote() {
+  const say = useSay();
+  if (!SITE_IS_DEMO) return null;
+  return (
+    <p
+      style={{
+        display: "flex", gap: "0.5rem", alignItems: "flex-start",
+        margin: "0 0 1.25rem", padding: "0.75rem 0.875rem", borderRadius: "10px",
+        backgroundColor: "var(--color-accent-bg)", color: "var(--color-text)",
+        fontSize: "0.8125rem", lineHeight: 1.5, textAlign: "left",
+      }}
+    >
+      <Info size={17} aria-hidden="true" style={{ flexShrink: 0, marginTop: "0.1rem", color: "var(--color-accent-dark)" }} />
+      <span>
+        <strong>{say("Είμαστε ακόμα σε demo, σύντομα κοντά σας!", "We are still a demo, coming soon!")}</strong>{" "}
+        {say("Μπορείς να δοκιμάσεις την κράτηση, αλλά δεν είναι πραγματικό ραντεβού.", "You can try the booking, but it is not a real appointment.")}
+      </span>
+    </p>
+  );
+}
+
+/** The phone saved in the customer's profile, editable for this booking only */
+export function useCustomerPhone() {
+  const [phone, setPhone] = useState("");
+  useEffect(() => {
+    let open = true;
+    (async () => {
+      const supabase = createClient();
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+      const { data } = await supabase.from("customers").select("phone").eq("user_id", user.id).maybeSingle();
+      // Never over something the person has already typed
+      if (open && data?.phone) setPhone((typed) => typed || data.phone);
+    })();
+    return () => { open = false; };
+  }, []);
+  return [phone, setPhone] as const;
+}
+
+/** Empty is fine; otherwise 10 to 15 digits, with spaces, dashes or a leading + */
+export function isPhoneOk(phone: string): boolean {
+  const digits = phone.replace(/[\s\-().]/g, "");
+  return digits === "" || /^\+?\d{10,15}$/.test(digits);
+}
+
+export function PhoneField({ value, onChange, disabled }: {
+  value:     string;
+  onChange:  (phone: string) => void;
+  disabled?: boolean;
+}) {
+  const say = useSay();
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: "0.375rem" }}>
+      <label htmlFor="booking-phone" style={{ fontSize: "0.8125rem", fontWeight: 600, color: "var(--color-text)" }}>
+        {say("Τηλέφωνό σου (προαιρετικό)", "Your phone (optional)")}
+      </label>
+      <input
+        id="booking-phone"
+        type="tel"
+        autoComplete="tel"
+        maxLength={20}
+        value={value}
+        disabled={disabled}
+        onChange={(e) => onChange(e.target.value)}
+        aria-describedby="booking-phone-hint"
+        style={{
+          padding: "0.625rem 0.875rem", border: "1.5px solid var(--color-border)", borderRadius: "8px",
+          fontSize: "1rem", fontFamily: "inherit", color: "var(--color-text)", backgroundColor: "#fff",
+          width: "100%", boxSizing: "border-box",
+        }}
+      />
+      <span id="booking-phone-hint" style={{ fontSize: "0.75rem", color: "var(--color-text-muted)" }}>
+        {say("Το βλέπει μόνο ο επαγγελματίας, για να σε πάρει αν χρειαστεί.", "Only the professional sees it, to call you if needed.")}
+      </span>
+    </div>
+  );
+}
+
+export function MyBookingsLink() {
+  const say = useSay();
+  return (
+    <p style={{ fontSize: "0.875rem", color: "var(--color-text-muted)", margin: "0 0 1.25rem", lineHeight: 1.6 }}>
+      {say("Η απάντηση θα έρθει στις ειδοποιήσεις και στις ", "The answer will come to your notifications and to ")}
+      <Link href="/my-bookings" style={{ color: "var(--color-primary)", fontWeight: 600 }}>
+        {say("Κρατήσεις μου", "My bookings")}
+      </Link>.
+    </p>
+  );
+}

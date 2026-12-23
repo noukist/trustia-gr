@@ -200,7 +200,7 @@ function NotificationBellInner() {
             position:        "absolute",
             top:             "calc(100% + 8px)",
             right:           0,
-            width:           "min(320px, 90vw)",
+            width:           "min(320px, calc(100vw - 5.5rem))", // on a phone the menu button stands to its right
             backgroundColor: "#fff",
             border:          "1.5px solid var(--color-border)",
             borderRadius:    "14px",

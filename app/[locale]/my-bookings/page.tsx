@@ -29,6 +29,10 @@ import { createClient }        from "@/lib/supabase/server";
 import { CATEGORIES }          from "@/lib/constants";
 import CancelBookingButton     from "./CancelBookingButton";
 import ReviewButton            from "./ReviewButton";
+import SimilarProfessionals    from "./SimilarProfessionals";
+import Button                  from "@/components/ui/Button";
+import { SITE_IS_DEMO, isDemoProfessional } from "@/lib/demo";
+import { nowInGreece }         from "@/lib/open-today";
 
 // ── Next.js 16: params are a Promise ─────────────────────────
 type PageParams = Promise<{ locale: string }>;
@@ -63,6 +67,26 @@ async function cancelBooking(formData: FormData) {
   revalidatePath("/en/my-bookings");
 }
 
+// ── Server Action: play the answer of a made-up professional ──
+// The database allows it only on the caller's own open booking, and
+// only when no real person is behind the profile (migration 024).
+async function tryAnswer(formData: FormData) {
+  "use server";
+  const bookingId = formData.get("bookingId") as string;
+  if (!SITE_IS_DEMO || !bookingId) return;
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("try_booking_answer", {
+    p_booking_id: bookingId,
+    p_accept:     formData.get("answer") === "accept",
+  });
+  if (error) throw new Error(`[my-bookings] demo answer not saved: ${error.message}`);
+
+  revalidatePath("/my-bookings");
+  revalidatePath("/el/my-bookings");
+  revalidatePath("/en/my-bookings");
+}
+
 export async function generateMetadata({ params }: { params: PageParams }): Promise<Metadata> {
   const { locale } = await params;
   const t = await getTranslations({ locale, namespace: "myBookings" });
@@ -77,6 +101,7 @@ interface DbBooking {
   booking_date:    string;
   booking_mode:    string;
   status:          string;
+  cancelled_by:    string | null;
   description:     string | null;
   // Full-calendar mode extras
   start_time:   string | null;
@@ -85,6 +110,7 @@ interface DbBooking {
   services:     Array<{ name: string; duration: number; price: number }> | null;
   created_at:   string;
   professionals: {
+    user_id:     string | null;
     first_name:  string;
     last_name:   string;
     slug:        string | null;
@@ -133,9 +159,9 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
     const { data, error } = await supabase
       .from("bookings")
       .select(
-        "id, professional_id, booking_date, booking_mode, status, description, " +
+        "id, professional_id, booking_date, booking_mode, status, cancelled_by, description, " +
         "start_time, end_time, total_price, services, created_at, " +
-        "professionals(first_name, last_name, slug, category_id, avatar_url)",
+        "professionals(user_id, first_name, last_name, slug, category_id, avatar_url)",
       )
       .eq("customer_id", customer.id)
       .order("created_at", { ascending: false })
@@ -271,6 +297,11 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
             const style  = STATUS_STYLE[booking.status] ?? STATUS_STYLE.pending;
             const label  = statusLabel[booking.status]  ?? booking.status;
             const isPending = booking.status === "pending";
+            // Nobody will answer for a made-up profile, so the customer can play it
+            const canTryAnswer = SITE_IS_DEMO && isPending && !!pro && (!pro.user_id || isDemoProfessional(booking.professional_id));
+            // The professional said no, and the day has not passed yet
+            const needsAnother = !!pro && booking.booking_date >= nowInGreece().date
+              && (booking.status === "declined" || (booking.status === "cancelled" && booking.cancelled_by === "professional"));
 
             const dateLabel = new Date(booking.booking_date).toLocaleDateString(dateLocale, {
               weekday: "long",
@@ -452,6 +483,33 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
                   >
                     {booking.description}
                   </p>
+                )}
+
+                {needsAnother && (
+                  <SimilarProfessionals
+                    bookingId={booking.id}
+                    categoryId={pro.category_id}
+                    time={booking.start_time?.slice(0, 5) ?? null}
+                    locale={locale}
+                  />
+                )}
+
+                {/* ── Demo: play the professional's answer ── */}
+                {canTryAnswer && (
+                  <form
+                    action={tryAnswer}
+                    style={{ padding: "0.875rem 1rem", borderRadius: "10px", backgroundColor: "var(--color-accent-bg)" }}
+                  >
+                    <input type="hidden" name="bookingId" value={booking.id} />
+                    <p style={{ margin: "0 0 0.75rem", fontSize: "0.875rem", lineHeight: 1.5, color: "var(--color-text)" }}>
+                      <strong>{say("Είμαστε ακόμα σε demo, σύντομα κοντά σας!", "We are still a demo, coming soon!")}</strong>{" "}
+                      {say("Το προφίλ είναι φανταστικό και δεν θα απαντήσει κανείς. Διάλεξε εσύ την απάντηση, για να δεις τι γίνεται.", "This profile is made up and nobody will answer. Choose the answer yourself to see what happens.")}
+                    </p>
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
+                      <Button type="submit" size="sm" name="answer" value="accept">{say("Δέχεται", "Accepts")}</Button>
+                      <Button type="submit" size="sm" variant="outline" name="answer" value="decline">{say("Αρνείται", "Declines")}</Button>
+                    </div>
+                  </form>
                 )}
 
                 {/* ── Submitted on + action buttons ── */}
