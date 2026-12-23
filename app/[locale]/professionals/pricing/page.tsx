@@ -29,8 +29,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     title: en ? "Prices and categories for professionals" : "Τιμές και κατηγορίες για επαγγελματίες",
     description: en
-      ? `What each of the ${categories.length} categories pays for 3, 6 or 12 months. VAT included, no commission, first 3 months free.`
-      : `Τι πληρώνει κάθε μία από τις ${categories.length} κατηγορίες για 3, 6 ή 12 μήνες. Τιμές με ΦΠΑ, χωρίς προμήθεια, οι πρώτοι 3 μήνες δωρεάν.`,
+      ? `What each of the ${categories.length} categories pays for 3, 6 or 12 months. VAT included, no commission, first 6 months free.`
+      : `Τι πληρώνει κάθε μία από τις ${categories.length} κατηγορίες για 3, 6 ή 12 μήνες. Τιμές με ΦΠΑ, χωρίς προμήθεια, οι πρώτοι 6 μήνες δωρεάν.`,
     alternates: { canonical: en ? "/en/professionals/pricing" : "/professionals/pricing", languages: { el: "/professionals/pricing", en: "/en/professionals/pricing" } },
   };
 }
@@ -48,13 +48,13 @@ export default async function PricingPage({ params }: Props) {
       picture: "gift",
       q: say("Τι πληρώνω στην αρχή;", "What do I pay at the start?"),
       a: say(
-        "Τίποτα. Οι πρώτοι 3 μήνες είναι δωρεάν και δεν χρειάζεται κάρτα.",
-        "Nothing. The first 3 months are free and no card is needed.",
+        "Τίποτα. Οι πρώτοι 6 μήνες είναι δωρεάν, και οι 12 για τους πρώτους 150 επαγγελματίες. Δεν χρειάζεται κάρτα.",
+        "Nothing. The first 6 months are free, 12 for the first 150 professionals. No card is needed.",
       ),
     },
     {
       picture: "calendar",
-      q: say("Τι γίνεται μετά τους 3 μήνες;", "What happens after the 3 months?"),
+      q: say("Τι γίνεται μετά τους δωρεάν μήνες;", "What happens after the free months?"),
       a: say(
         "Διαλέγεις 3, 6 ή 12 μήνες και πληρώνεις μία φορά για όλη την περίοδο. Αν δεν διαλέξεις, το προφίλ σου δεν διαγράφεται, απλώς σταματά να εμφανίζεται.",
         "You choose 3, 6 or 12 months and pay once for the whole period. If you do not choose, your profile is not deleted. It just stops appearing.",

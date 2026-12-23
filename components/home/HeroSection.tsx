@@ -142,7 +142,7 @@ export default function HeroSection() {
           {/* Offer for professionals */}
           <p style={{ margin: 0, fontSize: "0.9375rem", color: "var(--color-text)" }}>
             <strong style={{ background: "var(--color-accent)", color: "var(--color-on-accent)", padding: "0.2rem 0.55rem", borderRadius: "4px", marginRight: "0.5rem", whiteSpace: "nowrap" }}>
-              {en ? "3 months free" : "3 μήνες δωρεάν"}
+              {en ? "6 months free" : "6 μήνες δωρεάν"}
             </strong>
             {en ? "for new professionals" : "για νέους επαγγελματίες"}
           </p>

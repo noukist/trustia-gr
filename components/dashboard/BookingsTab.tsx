@@ -22,6 +22,9 @@ import ObjectPicture from "@/components/three/ObjectPicture";
 import { IconText } from "@/components/ui/ServiceIcons";
 import { createClient }    from "@/lib/supabase/server";
 import { revalidatePath }  from "next/cache";
+import { after }           from "next/server";
+import { sendNotificationEmails } from "@/lib/email/notifications";
+import BookingEmailsSetting from "@/components/profile/BookingEmailsSetting";
 import { getLocale, getTranslations } from "next-intl/server";
 
 // ── Server Action ─────────────────────────────────────────────
@@ -58,6 +61,8 @@ async function updateBookingStatus(formData: FormData) {
 
   // Never fail silently: the person would think the customer was told
   if (error) throw new Error(`[BookingsTab] status not saved: ${error.message}`);
+
+  after(sendNotificationEmails); // the customer also gets it by email
 
   // Revalidate the dashboard for both locales so the list refreshes
   revalidatePath("/el/dashboard");
@@ -174,6 +179,10 @@ export default async function BookingsTab({
 
   const rows = (data ?? []) as unknown as DbBooking[];
 
+  // Only the person's own row is readable; a row means the emails are off
+  const { data: off } = await supabase.from("email_unsubscribes").select("id").limit(1);
+  const emailSetting = <BookingEmailsSetting initialOn={!off?.length} forProfessional />;
+
   // Sort: pending → confirmed → all others (newest booking_date first within each group)
   const pending   = rows.filter((b) => b.status === "pending");
   const confirmed = rows.filter((b) => b.status === "confirmed");
@@ -187,6 +196,7 @@ export default async function BookingsTab({
 
   if (ordered.length === 0) {
     return (
+      <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
       <div
         style={{
           backgroundColor: "#ffffff",
@@ -211,6 +221,8 @@ export default async function BookingsTab({
             {t("emptyHint")}
           </p>
         </div>
+      </div>
+      {emailSetting}
       </div>
     );
   }
@@ -511,6 +523,8 @@ export default async function BookingsTab({
           </div>
         );
       })}
+
+      {emailSetting}
     </div>
   );
 }

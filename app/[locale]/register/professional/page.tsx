@@ -14,7 +14,7 @@
 // DB flow on submit:
 //   a) Verify auth.users session
 //   b) register_professional() in the database saves the profile, the
-//      3 free months and the referral together (migration 023)
+//      free months and the referral together (migrations 023, 026)
 //   c) Redirect to /dashboard?welcome=1 (no payment today)
 //
 // "Other" category: skips DB inserts, shows a thank-you card
@@ -424,7 +424,7 @@ function Step3({
         <Sparkles size={22} style={{ flexShrink: 0 }} />
         <div>
           <p style={{ margin: 0, fontWeight: 700, fontSize: "0.9375rem" }}>
-            {say("3 μήνες ΔΩΡΕΑΝ — Ξεκινήστε χωρίς πληρωμή!", "3 months FREE. Start without paying!")}
+            {say("6 μήνες ΔΩΡΕΑΝ, 12 για τους πρώτους 150. Ξεκινήστε χωρίς πληρωμή!", "6 months FREE, 12 for the first 150. Start without paying!")}
           </p>
           <p style={{ margin: "0.2rem 0 0", fontSize: "0.8rem", opacity: 0.85 }}>
             {say("Επιλέξτε το πλάνο που θέλετε μετά τη δωρεάν περίοδο.", "Choose the plan you want after the free period.")}
@@ -752,7 +752,7 @@ function Step5({
             fontWeight:      500,
           }}
         >
-          {say("Οι πρώτοι 3 μήνες είναι ΔΩΡΕΑΝ. Δεν απαιτείται πληρωμή σήμερα.", "The first 3 months are FREE. No payment is needed today.")}
+          {say("Οι πρώτοι 6 μήνες είναι ΔΩΡΕΑΝ (12 για τους πρώτους 150). Δεν απαιτείται πληρωμή σήμερα.", "The first 6 months are FREE (12 for the first 150). No payment is needed today.")}
         </div>
       </div>
 
@@ -1012,7 +1012,15 @@ export default function ProfessionalRegistrationPage() {
           : say("Σφάλμα εγγραφής. Παρακαλώ δοκιμάστε ξανά.", "Registration failed. Please try again."));
       }
 
-      // 4. The first 3 months are free, so there is no payment step.
+      // 4. News and offers: saved only when ticked, so an earlier yes on the
+      // customer form is not undone here. The account is ready either way.
+      if (data.marketingConsent) {
+        const { error: consentError } = await supabase
+          .from("customers").update({ marketing_consent: true }).eq("user_id", user.id);
+        if (consentError) console.error("[register] consent not saved:", consentError.message);
+      }
+
+      // 5. The first months are free (migration 026), so there is no payment step.
       // The plan is paid later from the dashboard.
       router.push("/dashboard?welcome=1");
     } catch (err: unknown) {

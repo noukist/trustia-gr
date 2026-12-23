@@ -582,7 +582,7 @@ function SubscriptionTab({
         {/* Accounts older than the subscriptions: they start their free period here */}
         <CardTitle>{say("Διάλεξε πλάνο", "Choose a plan")}</CardTitle>
         <p style={{ color: "var(--color-text-muted)", margin: "0 0 1rem", fontSize: "0.875rem" }}>
-          {say("Οι πρώτοι 3 μήνες είναι δωρεάν. Δεν χρεώνεσαι τώρα.", "The first 3 months are free. Nothing is charged now.")}
+          {say("Οι πρώτοι 6 μήνες είναι δωρεάν (12 για τους πρώτους 150). Δεν χρεώνεσαι τώρα.", "The first 6 months are free (12 for the first 150). Nothing is charged now.")}
         </p>
         <PlanChooser tier={pro.tier} current={null} />
       </Card>

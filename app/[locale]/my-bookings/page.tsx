@@ -23,6 +23,9 @@ import { IconText, ModeLabel } from "@/components/ui/ServiceIcons";
 import type { Metadata }      from "next";
 import { redirect }            from "next/navigation";
 import { revalidatePath }      from "next/cache";
+import { after }               from "next/server";
+import { sendNotificationEmails } from "@/lib/email/notifications";
+import BookingEmailsSetting from "@/components/profile/BookingEmailsSetting";
 import { setRequestLocale, getTranslations } from "next-intl/server";
 import { CalendarDays, Clock }        from "lucide-react";
 import { Link }                from "@/i18n/navigation";
@@ -64,6 +67,8 @@ async function cancelBooking(formData: FormData) {
     .eq("customer_id", customer.id)
     .eq("status", "pending"); // only cancel pending bookings
 
+  after(sendNotificationEmails); // the professional also gets it by email
+
   revalidatePath("/my-bookings");
   revalidatePath("/el/my-bookings");
   revalidatePath("/en/my-bookings");
@@ -83,6 +88,8 @@ async function tryAnswer(formData: FormData) {
     p_accept:     formData.get("answer") === "accept",
   });
   if (error) throw new Error(`[my-bookings] demo answer not saved: ${error.message}`);
+
+  after(sendNotificationEmails);
 
   revalidatePath("/my-bookings");
   revalidatePath("/el/my-bookings");
@@ -177,6 +184,9 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
     }
   }
 
+  // Only the person's own row is readable; a row means the emails are off
+  const { data: emailsOff } = await supabase.from("email_unsubscribes").select("id").limit(1);
+
   // Sort: pending → confirmed → others (Supabase already sorts by created_at desc)
   const pending   = rows.filter((b) => b.status === "pending");
   const confirmed = rows.filter((b) => b.status === "confirmed");
@@ -217,6 +227,11 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
         <p style={{ fontSize: "0.875rem", color: "var(--color-text-muted)", margin: 0 }}>
           {t("subtitle")}
         </p>
+      </div>
+
+      {/* ── Emails on/off, at the top so that it is not lost under a long list ── */}
+      <div style={{ marginBottom: "1.25rem" }}>
+        <BookingEmailsSetting initialOn={!emailsOff?.length} />
       </div>
 
       {/* ── Empty state ── */}
