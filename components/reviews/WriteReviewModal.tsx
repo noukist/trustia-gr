@@ -9,6 +9,9 @@
 //   • completedBookingId → type='verified' (weight 2.0), green note
 //   • no completedBookingId → type='user' (weight 0.5)
 //
+// ONE-TAP QUESTIONS (migration 085): only when we know of a job, that is
+// for a verified or invited review. The database drops the rest anyway.
+//
 // DB TRIGGER: recalculate_professional_rating() fires after INSERT
 // or UPDATE on reviews, so professionals.rating is always fresh.
 //
@@ -25,6 +28,8 @@ import { X }                  from "lucide-react";
 import { useTranslations }    from "next-intl";
 import { sendWaitingEmails } from "@/app/actions/send-notification-emails";
 import { createClient }       from "@/lib/supabase/client";
+import OneTapQuestions        from "@/components/reviews/OneTapQuestions";
+import { NO_ANSWERS, type Answers } from "@/lib/review-facts";
 
 // ── Types ─────────────────────────────────────────────────────
 
@@ -120,6 +125,17 @@ export default function WriteReviewModal({
     "idle" | "saving" | "success" | "error"
   >("idle");
   const [validationMsg, setValidationMsg] = useState("");
+  const knownJob = existingReview ? ["verified", "invitation"].includes(existingReview.type) : !!completedBookingId || !!inviteCode;
+  // null = the earlier answers are not here (yet): then they are not sent, so nothing is lost
+  const [answers, setAnswers] = useState<Answers | null>(existingReview ? null : NO_ANSWERS);
+  const existingId = existingReview?.id;
+  useEffect(() => {
+    if (!existingId || !knownJob) return;
+    let open = true;
+    createClient().rpc("my_review_answers", { p_review_id: existingId }).maybeSingle<Answers>()
+      .then(({ data }) => { if (open && data) setAnswers(data); });
+    return () => { open = false; };
+  }, [existingId, knownJob]);
 
   const dialogRef = useRef<HTMLDivElement>(null);
 
@@ -175,6 +191,7 @@ export default function WriteReviewModal({
         .from("reviews")
         .update({
           rating,
+          ...(knownJob && answers),
           text:       text.trim() || null,
           edited_at:  new Date().toISOString(),
           updated_at: new Date().toISOString(),
@@ -190,6 +207,7 @@ export default function WriteReviewModal({
           booking_id:      completedBookingId ?? null,
           invitation_id:   invitationId,
           rating,
+          ...(knownJob && answers),
           text:            text.trim() || null,
           type,
           weight,
@@ -212,7 +230,7 @@ export default function WriteReviewModal({
         onClose();
       }, 1900);
     }
-  }, [rating, text, existingReview, completedBookingId, inviteCode, professionalId, customerId, t, onSuccess, onClose]);
+  }, [rating, text, answers, knownJob, existingReview, completedBookingId, inviteCode, professionalId, customerId, t, onSuccess, onClose]);
 
   // ── Derived UI strings ─────────────────────────────────────
   const title     = existingReview ? t("editReview") : t("writeReview");
@@ -254,7 +272,8 @@ export default function WriteReviewModal({
           backgroundColor: "#fff",
           borderRadius:    "20px",
           boxShadow:       "0 24px 64px rgba(0,0,0,0.2)",
-          overflow:        "hidden",
+          maxHeight:       "94dvh", // on a small phone the window scrolls
+          overflowY:       "auto",
         }}
       >
         {/* Header */}
@@ -346,6 +365,10 @@ export default function WriteReviewModal({
               </p>
             )}
           </div>
+
+          {knownJob && answers && (
+            <OneTapQuestions value={answers} onChange={setAnswers} disabled={status === "saving" || status === "success"} />
+          )}
 
           {/* Review text */}
           <div style={{ marginBottom: "1.5rem" }}>

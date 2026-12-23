@@ -49,6 +49,8 @@ import ShareButton                             from "@/components/professional/S
 import ProfileViewTracker                      from "@/components/professional/ProfileViewTracker";
 import RecentlyViewedTracker                   from "@/components/professional/RecentlyViewedTracker";
 import ReviewActions                           from "@/components/reviews/ReviewActions";
+import ReviewFacts                             from "@/components/reviews/ReviewFacts";
+import { FACTS_EMBED, type ReviewFacts as Facts } from "@/lib/review-facts";
 import FavoriteButton                         from "@/components/professional/FavoriteButton";
 import ReportButton                            from "@/components/professional/ReportButton";
 
@@ -71,6 +73,7 @@ interface DbProfessional {
   price_text:      string | null;
   rating:          number;
   review_count:    number;
+  review_facts:    Facts | null;
   rank:            number;
   booking_mode:    "contact" | "date" | "full";
   booking_enabled: boolean;
@@ -390,7 +393,7 @@ export default async function ProfessionalProfilePage({
     .select(
       "id, slug, first_name, last_name, avatar_url, " +
       "category_id, tier, city, bio, price_text, " +
-      "rating, review_count, rank, booking_mode, booking_enabled, " +
+      `${FACTS_EMBED}, ` + "rating, review_count, rank, booking_mode, booking_enabled, " +
       "vacation_start, vacation_end, featured, created_at",
     )
     .eq("slug", slug)
@@ -1121,6 +1124,7 @@ export default async function ProfessionalProfilePage({
               <p style={{ margin: "0 0 1rem", fontSize: "0.8125rem" }}>
                 <Link href="/reviews-policy" style={{ color: "var(--color-primary-dark)", fontWeight: 600 }}>{say("Πώς λειτουργούν οι κριτικές;", "How do reviews work?")}</Link>
               </p>
+              <ReviewFacts facts={pro.review_facts} say={say} />
               {reviews.length === 0 ? (
                 <div style={{ textAlign: "center", padding: "1.5rem 0" }}>
                   <p style={{ fontSize: "0.875rem", color: "var(--color-text-muted)", margin: "0 0 1rem" }}>

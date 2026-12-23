@@ -2,7 +2,7 @@
 // app/[locale]/reviews-policy/page.tsx
 // =============================================================
 // How reviews work, in plain words. Every sentence here must be true in
-// the database (migrations 022, 031, 036): change both together.
+// the database (migrations 022, 031, 036, 085): change both together.
 // =============================================================
 
 import type { Metadata } from "next";
@@ -29,6 +29,15 @@ export default async function ReviewsPolicyPage({ params }: { params: PageParams
         say("Επαληθευμένη: το ραντεβού κλείστηκε στο Trustia και η δουλειά έγινε. Μετράει διπλά.", "Verified: the appointment was booked on Trustia and the job was done. It counts double."),
         say("Με πρόσκληση: ο επαγγελματίας ζήτησε τη γνώμη του πελάτη, συνήθως για δουλειά που έκλεισε με τηλέφωνο. Μετράει μία φορά. Τον πελάτη τον διάλεξε ο επαγγελματίας, γι' αυτό το γράφουμε.", "By invitation: the professional asked the customer, usually for a job agreed by phone. It counts once. They chose whom to ask, which is why we say so."),
         say("Χωρίς σήμα: τη γράφει κάποιος με λογαριασμό, χωρίς να ξέρουμε αν έγινε δουλειά. Μετράει μισή.", "No badge: written by someone with an account, without us knowing if there was a job. It counts half."),
+      ],
+    },
+    {
+      title: say("Οι ερωτήσεις με ένα πάτημα", "The one-tap questions"),
+      lines: [
+        say("Ήταν στην ώρα, κράτησε την τιμή, άφησε καθαρό τον χώρο, θα καλούσες ξανά: απαντάς όποια θέλεις, ή καμία.", "On time, kept the price, left the place clean, would you call again: answer any of them, or none."),
+        say("Ρωτάμε μόνο όταν ξέρουμε ότι έγινε δουλειά, δηλαδή σε επαληθευμένη κριτική ή με πρόσκληση.", "We ask only when we know that there was a job, that is in a verified or invited review."),
+        say("Στο προφίλ φαίνονται όλα τα σύνολα, καλά και κακά, από 3 απαντήσεις και πάνω. Στη λίστα με τα αποτελέσματα φαίνεται μόνο το πιο δυνατό, αν είπαν «ναι» τουλάχιστον 8 στους 10.", "The profile shows every total, good or bad, from 3 answers up. The list of results shows only the strongest one, if at least 8 out of 10 said yes."),
+        say("Δεν δείχνουμε σε κανέναν τι απάντησες εσύ. Οι απαντήσεις δεν αλλάζουν τη βαθμολογία με τα αστέρια.", "We show nobody what you answered. The answers do not change the star rating."),
       ],
     },
     {
