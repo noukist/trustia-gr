@@ -5,7 +5,7 @@
 // person may change. Two steps on purpose: write, then see before and
 // after and confirm, because the new price is on the site at once.
 //
-// Who pays what after a change is decided in migration 041.
+// Who pays what after a change is decided in migration 042.
 // =============================================================
 
 "use client";

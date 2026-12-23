@@ -2,7 +2,7 @@
 // app/actions/save-prices.ts
 // =============================================================
 // Server Action: changes the three prices of one price group (admin tab
-// "Τιμές"). The database function staff_set_prices (migration 041) checks
+// "Τιμές"). The database function staff_set_prices (migration 042) checks
 // the right "prices.edit", keeps the old prices and writes the history.
 // =============================================================
 

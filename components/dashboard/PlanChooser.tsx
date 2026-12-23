@@ -12,7 +12,7 @@
 // choose_subscription_plan() (migration 023) prepares the row to pay
 // for, and the page then shows the payment button.
 //
-// The prices are the person's own (my_subscription_prices, migration 041):
+// The prices are the person's own (my_subscription_prices, migration 042):
 // a founding member keeps those of the day they joined.
 // =============================================================
 

@@ -63,12 +63,12 @@ test("Ο4 the last global admin cannot be removed", async () => {
   expect((await must(root.from("user_roles").select("user_id").eq("role_id", admins.id))).length).toBeGreaterThan(0);
 });
 
-// ── Prices (migration 041) ────────────────────────────────────
+// ── Prices (migration 042) ────────────────────────────────────
 const totals = async (tier: string) => Object.fromEntries((await must(root.from("subscription_prices").select("billing_plan, total").eq("tier", tier)))
   .map((r) => [r.billing_plan, Number(r.total)])) as { monthly: number; semi: number; annual: number };
 
 test("Ο6 whoever may change the prices of trades changes only those, and only properly", async () => {
-  test.skip(!hasMigration("041"), "the prices page comes with migration 041");
+  test.skip(!hasMigration("042"), "the prices page comes with migration 042");
   const admin = await dbAs("admin"), member = await dbAs("customer2");
   const trades = await totals("trades"), light = await totals("light");
   const dearer = { monthly: trades.monthly + 6, semi: trades.semi + 6, annual: trades.annual + 6 };
@@ -100,7 +100,7 @@ test("Ο7 only the post office puts emails in the inbox", async () => {
   }
 });
 
-for (const tab of ["staff", "history", "inbox", ...(hasMigration("041") ? ["prices"] : [])])
+for (const tab of ["staff", "history", "inbox", ...(hasMigration("042") ? ["prices"] : [])])
   test(`Ο5 admin tab opens: ${tab}`, async ({ as }) => {
     const page = await as("admin");
     expect((await page.goto(`/admin?tab=${tab}`))!.status()).toBe(200);

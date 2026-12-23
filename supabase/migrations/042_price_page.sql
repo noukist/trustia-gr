@@ -1,5 +1,5 @@
 -- =============================================================
--- 041_price_page.sql
+-- 042_price_page.sql
 -- =============================================================
 -- Prices change from the admin (tab "Τιμές"), with a right of their own,
 -- and the promise "the first 50 keep today's price for ever" becomes true:
