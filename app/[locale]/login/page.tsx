@@ -25,6 +25,7 @@ import { useState } from "react";
 import { Link, useRouter } from "@/i18n/navigation";
 import { safeNextPath } from "@/lib/auth/next-path";
 import Logo from "@/components/ui/Logo";
+import ObjectPicture from "@/components/three/ObjectPicture";
 import { useTranslations } from "next-intl";
 import { Mail, Lock, Eye, EyeOff, Loader2, AlertCircle } from "lucide-react";
 import {
@@ -220,6 +221,7 @@ export default function LoginPage() {
           {/* ── Logo ── */}
           <div style={{ textAlign: "center", marginBottom: "1.75rem" }}>
             <Logo size="lg" />
+            <div style={{ display: "flex", justifyContent: "center", marginTop: "0.75rem" }}><ObjectPicture name="key" size={88} /></div>
             <h1
               style={{
                 fontSize: "1.25rem",

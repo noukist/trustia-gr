@@ -5,8 +5,9 @@
 // other. Dragging the line uncovers the second one.
 //
 // The handle is a real range input, so it works with a finger, a
-// mouse and the arrow keys. Both pictures are drawings of the room in
-// lib/three/house.js, not photos of a professional's work.
+// mouse and the arrow keys. Both pictures are computer renders of one
+// invented room, seen by the same camera, and the text says so. They
+// are not photos of a professional's work.
 // =============================================================
 
 "use client";
@@ -40,7 +41,7 @@ export default function BeforeAfter() {
         <div>
           <h2>{t("baTitle")}</h2>
           <p>{t("baText")}</p>
-          <Link href="/services?category=painter" className="ba-link">{t("houseBedroomLink")}</Link>
+          <Link href="/services?category=renovation" className="ba-link">{t("baLink")}</Link>
         </div>
 
         <div className="ba-frame">

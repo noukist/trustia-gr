@@ -16,6 +16,7 @@
 //   6. Dual CTA       — bottom row for customers + professionals
 // =============================================================
 
+import PictureGroup from "@/components/three/PictureGroup";
 import ObjectPicture from "@/components/three/ObjectPicture";
 import { IconText } from "@/components/ui/ServiceIcons";
 import React       from "react";
@@ -199,11 +200,11 @@ function Hero() {
       style={{
         background:  "linear-gradient(145deg, #1a5f5f 0%, var(--color-primary) 60%, #2ab8b8 100%)",
         padding:     "4.5rem 1.5rem 3.5rem",
-        textAlign:   "center",
         color:       "#fff",
       }}
     >
-      <div style={{ maxWidth: "680px", margin: "0 auto" }}>
+      <div className="hero-split">
+       <div>
         <span
           style={{
             display:         "inline-block",
@@ -248,9 +249,8 @@ function Hero() {
 
         {/* Jump links */}
         <div
+          className="hero-row"
           style={{
-            display:        "flex",
-            justifyContent: "center",
             gap:            "0.875rem",
             flexWrap:       "wrap",
           }}
@@ -286,6 +286,8 @@ function Hero() {
             <IconText icon={Wrench}>{t("heroForProfessionals")}</IconText>
           </a>
         </div>
+       </div>
+       <PictureGroup main="home" left="search" right="done" />
       </div>
     </section>
   );

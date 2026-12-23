@@ -36,11 +36,13 @@ function draw(name: string, palette: ObjectPalette): Promise<string> {
   return url;
 }
 
-export default function ObjectPicture({ name, size, className }: {
+export default function ObjectPicture({ name, size, className, fluid }: {
   name:       string;
   /** Shown width and height in px */
   size:       number;
   className?: string;
+  /** Fill the column instead of keeping a fixed size */
+  fluid?:     boolean;
 }) {
   const ready = `/img/objects/${name}.webp`;
   const [src, setSrc] = useState(ready);
@@ -60,6 +62,6 @@ export default function ObjectPicture({ name, size, className }: {
   return (
     // eslint-disable-next-line @next/next/no-img-element -- small, pre-sized, and swapped for a blob: URL
     <img src={src} alt="" width={size} height={size} loading="lazy" decoding="async" className={className}
-      style={{ width: size, height: size, maxWidth: "100%", objectFit: "contain", display: "block" }} />
+      style={{ width: fluid ? "100%" : size, height: fluid ? "auto" : size, maxWidth: "100%", objectFit: "contain", display: "block" }} />
   );
 }
