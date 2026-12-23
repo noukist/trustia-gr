@@ -161,10 +161,8 @@ export default function WriteReviewModal({
     let invitationId: string | null = null;
     if (isInvitation && inviteCode) {
       const { data: inv } = await supabase
-        .from("review_invitations")
-        .select("id")
-        .eq("code", inviteCode)
-        .maybeSingle();
+        .rpc("open_invitation", { p_code: inviteCode })
+        .maybeSingle<{ id: string }>();
       invitationId = inv?.id ?? null;
     }
 
