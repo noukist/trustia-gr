@@ -252,11 +252,11 @@ test("Κ11 ask for a review with a QR: the customer writes it once, a cancelled 
   await expect(maria.locator("form textarea")).toHaveCount(0);
 });
 
-test("Κ12 the plan can be changed, the referral link copied, the cards printed, and one signs out", async ({ as }) => {
+test("Κ12 the plan can be changed, the referral link copied, the cards printed", async ({ as }) => {
   const nikos = await as("pro");
   await nikos.context().grantPermissions(["clipboard-read", "clipboard-write"]);
   await nikos.goto("/dashboard?tab=subscription");
-  await nikos.locator("input[name=subscription-plan]").first().check();
+  await nikos.locator("input[name=subscription-plan]:not(:checked)").first().check();
   await nikos.getByRole("button", { name: "Επιλογή αυτού του πλάνου" }).click();
   await expect(nikos.getByRole("button", { name: "Επιλογή αυτού του πλάνου" })).toHaveCount(0);
   await nikos.getByRole("button", { name: "Συνέχεια" }).click();
