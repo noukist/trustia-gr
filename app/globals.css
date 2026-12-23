@@ -275,3 +275,26 @@ body {
 .ba-knob { position: absolute; top: 50%; left: 50%; width: 48px; height: 48px; margin: -24px; border-radius: 50%; background: #fff; color: var(--color-primary); display: grid; place-items: center; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2); }
 .ba-frame input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; touch-action: pan-y; }
 .ba-frame input:focus-visible ~ .ba-line .ba-knob { outline: 3px solid var(--color-accent); outline-offset: 2px; }
+
+/* -------------------------------------------------------------
+   PRINTED CARDS — app/[locale]/dashboard/card
+   Real sizes (mm), because it goes on paper: 2 x 5 cards of 85 x 54
+   ------------------------------------------------------------- */
+.card-sheet-frame { overflow-x: auto; border: 1px solid var(--color-border); border-radius: 12px; }
+.card-sheet { width: 170mm; margin: 0 auto; padding: 8mm 0; display: grid; grid-template-columns: 85mm 85mm; background: #fff; }
+.card-sheet-card { width: 85mm; height: 54mm; box-sizing: border-box; padding: 5mm; border: 0.2mm dashed var(--color-border-strong); display: flex; align-items: center; justify-content: space-between; gap: 4mm; overflow: hidden; color: var(--color-text); font-size: 3.2mm; line-height: 1.35; }
+.card-sheet-card > div:first-child { display: flex; flex-direction: column; gap: 1.2mm; min-width: 0; }
+.card-sheet-name { font-size: 4.6mm; line-height: 1.2; font-weight: 800; overflow-wrap: anywhere; }
+.card-sheet-call { margin-top: 1.5mm; }
+.card-sheet-site { font-weight: 800; color: var(--color-primary-dark); }
+@media print {
+  @page { size: A4; margin: 8mm 0; }
+  body:has(.card-sheet) { background: #fff; }
+  /* Everything outside the sheet stays off the paper */
+  body:has(.card-sheet) :not(:has(.card-sheet)):not(.card-sheet):not(.card-sheet *) { display: none !important; }
+  .card-sheet-frame { border: 0; overflow: visible; }
+  .card-sheet { padding: 0; }
+  /* The space around the sheet would push out an empty second page */
+  body:has(.card-sheet) :has(.card-sheet) { padding: 0 !important; margin: 0 !important; min-height: 0 !important; }
+  .card-sheet-card { break-inside: avoid; }
+}

@@ -159,6 +159,14 @@ export default function ActionPanel({
     borderRadius:    "6px",
   };
 
+  // After a call the site knows nothing, so the customer says where they
+  // come from, and the professional knows to send them a link for a review
+  const sentMe = (
+    <p style={{ margin: 0, fontSize: "0.875rem", lineHeight: 1.45, textAlign: "center", color: "var(--color-text)" }}>
+      {say("Ξεκίνα με ένα ", "Start with: ")}<strong>{say("«Με στέλνει το Trustia!»", "“Trustia sent me!”")}</strong>
+    </p>
+  );
+
   // ── Phone reveal content ──────────────────────────────────
   const phoneContent =
     phoneState === "revealed" ? (
@@ -195,6 +203,8 @@ export default function ActionPanel({
             {copied ? t("copied") : t("copyAction")}
           </button>
         </div>
+
+        <div style={{ margin: "0.75rem 0" }}>{sentMe}</div>
 
         {/* Mobile call button */}
         <a
@@ -291,12 +301,14 @@ export default function ActionPanel({
         borderTop:       "1.5px solid var(--color-border)",
         padding:         "0.75rem 1rem",
         display:         "flex",
+        flexWrap:        "wrap", // the line about Trustia sits above the buttons
         gap:             "0.625rem",
         alignItems:      "center",
       }}
     >
       {phoneState === "revealed" ? (
         <>
+          <div style={{ flex: "1 0 100%" }}>{sentMe}</div>
           <a
             href={`tel:${phone}`}
             style={{
