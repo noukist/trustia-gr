@@ -12,11 +12,13 @@ import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
 import PlanCards from "@/components/professionals/PlanCards";
+import PaymentDemo from "@/components/payments/PaymentDemo";
 import ObjectPicture from "@/components/three/ObjectPicture";
 import PictureGroup from "@/components/three/PictureGroup";
 import { CATEGORIES, PLAN_OPTIONS, getCategoriesByTier } from "@/lib/constants";
 import { CATEGORY_PICTURE } from "@/lib/categoryPictures";
 import { TIERS, euros } from "@/lib/pricing";
+import { PAYMENTS_DEMO } from "@/lib/payments";
 
 type Props = { params: Promise<{ locale: string }> };
 
@@ -84,6 +86,9 @@ export default async function PricingPage({ params }: Props) {
     },
   ];
 
+  // The payment demo needs one example: the yearly plan of the middle group
+  const example = PLAN_OPTIONS.find((plan) => plan.id === "annual")!;
+
   return (
     <main>
       <style>{`
@@ -106,6 +111,8 @@ export default async function PricingPage({ params }: Props) {
         .pr-policy dl > div > div { grid-row: span 2; }
         .pr-policy dt { font-weight: 700; color: var(--color-text); }
         .pr-policy dd { margin: 0.25rem 0 0; line-height: 1.6; color: var(--color-text-muted); }
+        .pr-pay { max-width: 640px; }
+        .pr-pay-text { margin-bottom: 1.25rem; }
         .pr-go { display: inline-block; padding: 0.875rem 1.75rem; border-radius: 12px; background: var(--color-primary); color: #fff; font-weight: 700; text-decoration: none; }
         @media (max-width: 760px) { .pr-head { grid-template-columns: minmax(0, 1fr); padding-top: 1.5rem; } .pr-head > :last-child { max-width: 240px !important; } .pr-cats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
       `}</style>
@@ -148,6 +155,22 @@ export default async function PricingPage({ params }: Props) {
           </div>
         </section>
       ))}
+
+      {/* A section of its own: the list styles of .pr-policy must not reach the demo */}
+      {PAYMENTS_DEMO && (
+        <section id="payment-demo" className="pr-tier">
+          <div className="pr-wrap">
+            <h2>{say("Δοκίμασε την πληρωμή", "Try the payment")}</h2>
+            <p className="pr-text pr-pay-text">{say("Διάλεξε τρόπο και δες τα βήματα μέχρι την απόδειξη.", "Choose a method and see the steps up to the receipt.")}</p>
+            <div className="pr-pay">
+              <PaymentDemo
+                amount={example.total.trades}
+                planLabel={say(`${example.months} μήνες, ${t("tierTradesLabel")}`, `${example.months} months, ${t("tierTradesLabel")}`)}
+              />
+            </div>
+          </div>
+        </section>
+      )}
 
       <section className="pr-policy">
         <div className="pr-wrap">
