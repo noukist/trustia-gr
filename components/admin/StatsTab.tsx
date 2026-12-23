@@ -53,7 +53,7 @@ function duration(minutes: number): string {
 }
 
 /** "12 πριν": the same number of days before. No arrows and no colours: more is not always better */
-const before = (n: number) => <span className="stat-muted">πριν: {nf.format(n)}</span>;
+const before = (n: number) => <span className="stat-muted" style={{ whiteSpace: "nowrap" }}>πριν: {nf.format(n)}</span>;
 
 const CARD: CSSProperties = { background: "var(--color-bg-elevated)", border: "1px solid var(--color-border)", borderRadius: "12px" };
 
