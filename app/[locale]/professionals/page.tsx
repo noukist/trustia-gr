@@ -18,6 +18,7 @@
 //   6. Final CTA     — repeat signup prompt
 // =============================================================
 
+import ObjectPicture from "@/components/three/ObjectPicture";
 import React       from "react";
 import type { Metadata } from "next";
 import { useTranslations } from "next-intl";
@@ -44,7 +45,8 @@ export async function generateMetadata({
 // Translatable label/examples are added inside PricingSection via t().
 interface TierBase {
   id:        "light" | "trades" | "specialists";
-  emoji:     string;
+  /** 3D object, see lib/three/ */
+  picture:   string;
   catCount:  number;
   highlight?: boolean;
 }
@@ -52,18 +54,18 @@ interface TierBase {
 const TIER_BASE: TierBase[] = [
   {
     id:       "light",
-    emoji:    "🧹",
+    picture:  "cleaning",
     catCount: CATEGORIES.filter((c) => c.tier === "light").length,
   },
   {
     id:        "trades",
-    emoji:     "🔧",
+    picture:   "plumber",
     catCount:  CATEGORIES.filter((c) => c.tier === "trades").length,
     highlight: true,
   },
   {
     id:       "specialists",
-    emoji:    "🏗️",
+    picture:  "renovation",
     catCount: CATEGORIES.filter((c) => c.tier === "specialists").length,
   },
 ];
@@ -302,7 +304,7 @@ function Hero() {
           }}
         >
           {[
-            { n: "51",  label: t("heroStat1Label") },
+            { n: String(CATEGORIES.length), label: t("heroStat1Label") },
             { n: "0%",  label: t("heroStat2Label") },
             { n: "3",   label: t("heroStat3Label") },
           ].map(({ n, label }) => (
@@ -587,7 +589,7 @@ function PricingSection() {
 
               {/* Tier header */}
               <div style={{ marginBottom: "1.25rem" }}>
-                <p style={{ fontSize: "1.75rem", margin: "0 0 0.375rem" }}>{tier.emoji}</p>
+                <div style={{ marginBottom: "0.5rem" }}><ObjectPicture name={tier.picture} size={72} /></div>
                 <h3
                   style={{
                     fontWeight: 800,
@@ -707,7 +709,7 @@ function PricingSection() {
           margin:          "0 auto",
         }}
       >
-        <span style={{ fontSize: "1.25rem" }}>🏆</span>
+        <div style={{ flexShrink: 0 }}><ObjectPicture name="trophy" size={56} /></div>
         <p style={{ margin: 0, fontSize: "0.9rem", color: "#92400E", fontWeight: 600, lineHeight: 1.4 }}>
           {t("pricingFoundingNote")}
         </p>
@@ -723,10 +725,10 @@ function HowItWorksSection() {
   const t = useTranslations("professionals");
 
   const steps = [
-    { n: "1", emoji: "✍️", title: t("step1Title"), desc: t("step1Desc") },
-    { n: "2", emoji: "🪪",  title: t("step2Title"), desc: t("step2Desc") },
-    { n: "3", emoji: "📲", title: t("step3Title"), desc: t("step3Desc") },
-    { n: "4", emoji: "💰", title: t("step4Title"), desc: t("step4Desc") },
+    { n: "1", picture: "list", title: t("step1Title"), desc: t("step1Desc") },
+    { n: "2", picture: "idcard", title: t("step2Title"), desc: t("step2Desc") },
+    { n: "3", picture: "phone", title: t("step3Title"), desc: t("step3Desc") },
+    { n: "4", picture: "coins", title: t("step4Title"), desc: t("step4Desc") },
   ];
 
   return (
@@ -791,7 +793,7 @@ function HowItWorksSection() {
               </div>
             )}
 
-            <p style={{ fontSize: "1.75rem", margin: "0 0 0.625rem" }}>{step.emoji}</p>
+            <div style={{ marginBottom: "0.75rem" }}><ObjectPicture name={step.picture} size={88} /></div>
             <h3
               style={{
                 fontWeight: 700,
@@ -826,12 +828,12 @@ function FeaturesSection() {
   const t = useTranslations("professionals");
 
   const features = [
-    { icon: "📞", title: t("feat1Title"), desc: t("feat1Desc") },
-    { icon: "⭐", title: t("feat2Title"), desc: t("feat2Desc") },
-    { icon: "🗓️", title: t("feat3Title"), desc: t("feat3Desc") },
-    { icon: "🛍️", title: t("feat4Title"), desc: t("feat4Desc") },
-    { icon: "📊", title: t("feat5Title"), desc: t("feat5Desc") },
-    { icon: "🔒", title: t("feat6Title"), desc: t("feat6Desc") },
+    { picture: "phone", title: t("feat1Title"), desc: t("feat1Desc") },
+    { picture: "star", title: t("feat2Title"), desc: t("feat2Desc") },
+    { picture: "calendar", title: t("feat3Title"), desc: t("feat3Desc") },
+    { picture: "bag", title: t("feat4Title"), desc: t("feat4Desc") },
+    { picture: "chart", title: t("feat5Title"), desc: t("feat5Desc") },
+    { picture: "lock", title: t("feat6Title"), desc: t("feat6Desc") },
   ];
 
   return (
@@ -861,7 +863,7 @@ function FeaturesSection() {
               alignItems:      "flex-start",
             }}
           >
-            <span style={{ fontSize: "1.75rem", flexShrink: 0, lineHeight: 1 }}>{f.icon}</span>
+            <div style={{ flexShrink: 0 }}><ObjectPicture name={f.picture} size={64} /></div>
             <div>
               <h3
                 style={{
@@ -906,7 +908,7 @@ function FinalCTA() {
       }}
     >
       <div style={{ maxWidth: "560px", margin: "0 auto" }}>
-        <p style={{ fontSize: "2.5rem", margin: "0 0 1rem" }}>🚀</p>
+        <div style={{ display: "flex", justifyContent: "center", marginBottom: "1rem" }}><ObjectPicture name="toolbox" size={128} /></div>
         <h2
           style={{
             fontSize:   "clamp(1.75rem, 5vw, 2.5rem)",

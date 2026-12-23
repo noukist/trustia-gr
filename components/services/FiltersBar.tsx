@@ -53,9 +53,9 @@ export default function FiltersBar({ hasLocation, serviceQ = "" }: FiltersBarPro
 
   const MODE_OPTIONS = [
     { value: "",        label: t("filterAll") },
-    { value: "contact", label: `📞 ${t("modeContact")}` },
-    { value: "date",    label: `📅 ${t("modeDate")}` },
-    { value: "full",    label: `🗓️ ${t("modeFull")}` },
+    { value: "contact", label: t("modeContact") },
+    { value: "date",    label: t("modeDate") },
+    { value: "full",    label: t("modeFull") },
   ] as const;
 
   const DISTANCE_OPTIONS = [

@@ -16,6 +16,8 @@
 //   revalidatePath refreshes the list without a full navigation.
 // =============================================================
 
+import ObjectPicture from "@/components/three/ObjectPicture";
+import { CategoryLabel } from "@/components/ui/ServiceIcons";
 import type { Metadata }                     from "next";
 import { redirect }                          from "next/navigation";
 import { Link }                              from "@/i18n/navigation";
@@ -207,7 +209,7 @@ export default async function FavoritesPage({
               border:          "1.5px solid var(--color-border)",
             }}
           >
-            <p style={{ fontSize: "3rem", margin: "0 0 1rem" }}>🤍</p>
+            <div style={{ display: "flex", justifyContent: "center", marginBottom: "1rem" }}><ObjectPicture name="heart" size={112} /></div>
             <h2
               style={{
                 fontWeight:  700,
@@ -262,7 +264,6 @@ export default async function FavoritesPage({
               const name = `${pro.first_name} ${pro.last_name}`;
               const cat  = CATEGORIES.find((c) => c.id === pro.category_id);
               const catName = locale === "en" && cat?.nameEn ? cat.nameEn : cat?.nameEl ?? "";
-              const catEmoji = cat?.emoji ?? "🔧";
               const slug = pro.slug ?? pro.id;
 
               // Build initials fallback
@@ -376,7 +377,7 @@ export default async function FavoritesPage({
                           whiteSpace: "nowrap",
                         }}
                       >
-                        {catEmoji} {catName}
+                        <CategoryLabel id={cat?.id}>{catName}</CategoryLabel>
                       </p>
 
                       {/* Rating + location row */}
@@ -475,7 +476,6 @@ export default async function FavoritesPage({
                 const name     = `${pro.first_name} ${pro.last_name}`;
                 const cat      = CATEGORIES.find((c) => c.id === pro.category_id);
                 const catName  = locale === "en" && cat?.nameEn ? cat.nameEn : cat?.nameEl ?? "";
-                const catEmoji = cat?.emoji ?? "🔧";
                 const slug     = pro.slug ?? pro.id;
                 const initials = (pro.first_name[0] + (pro.last_name[0] ?? "")).toUpperCase();
 
@@ -557,7 +557,7 @@ export default async function FavoritesPage({
                             whiteSpace:   "nowrap",
                           }}
                         >
-                          {catEmoji} {catName}
+                          <CategoryLabel id={cat?.id}>{catName}</CategoryLabel>
                         </p>
                         {/* Rating */}
                         <div style={{ display: "flex", alignItems: "center", gap: "0.2rem" }}>

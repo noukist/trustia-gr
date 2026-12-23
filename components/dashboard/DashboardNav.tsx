@@ -300,7 +300,7 @@ export default function DashboardNav({
           Slots: Overview · Profile · Bookings · Reviews · More
       ══════════════════════════════════════════════════════ */}
       <nav
-        className="md:hidden"
+        className="flex md:hidden" // display must stay a class: inline it would beat md:hidden
         style={{
           position:        "fixed",
           bottom:          0,
@@ -309,7 +309,6 @@ export default function DashboardNav({
           zIndex:          100,
           backgroundColor: "#fff",
           borderTop:       "1px solid var(--color-border)",
-          display:         "flex",
           alignItems:      "stretch",
           height:          "58px",
         }}

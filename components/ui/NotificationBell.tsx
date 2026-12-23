@@ -17,6 +17,7 @@
 
 "use client";
 
+import ObjectPicture from "@/components/three/ObjectPicture";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { Bell }               from "lucide-react";
 import { useRouter }          from "@/i18n/navigation";
@@ -254,7 +255,7 @@ function NotificationBellInner() {
               </div>
             ) : notifications.length === 0 ? (
               <div style={{ padding: "2.5rem 1.5rem", textAlign: "center" }}>
-                <p style={{ fontSize: "2rem", margin: "0 0 0.625rem" }}>🔔</p>
+                <div style={{ display: "flex", justifyContent: "center", marginBottom: "0.75rem" }}><ObjectPicture name="bell" size={88} /></div>
                 <p
                   style={{
                     fontSize:   "0.875rem",

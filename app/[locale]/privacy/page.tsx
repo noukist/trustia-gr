@@ -1,4 +1,5 @@
 // app/[locale]/privacy/page.tsx — Πολιτική Απορρήτου / Privacy Policy
+import ObjectPicture from "@/components/three/ObjectPicture";
 import type { Metadata } from "next";
 import { Link } from "@/i18n/navigation";
 import { setRequestLocale } from "next-intl/server";
@@ -45,7 +46,7 @@ export default async function PrivacyPage({
           alignItems:      "flex-start",
         }}
       >
-        <span style={{ fontSize: "1.25rem", flexShrink: 0 }}>🚧</span>
+        <div style={{ flexShrink: 0 }}><ObjectPicture name="cone" size={56} /></div>
         <div>
           <p style={{ fontWeight: 700, color: "#92400E", margin: "0 0 0.25rem" }}>
             Σε εξέλιξη

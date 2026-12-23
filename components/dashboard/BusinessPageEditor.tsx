@@ -22,8 +22,9 @@
 
 "use client";
 
+import { IconText } from "@/components/ui/ServiceIcons";
 import { useState, useEffect, useCallback, useRef } from "react";
-import { Building2, Upload, X, Plus, Loader2, Check, AlertCircle, Users } from "lucide-react";
+import { Building2, Upload, X, Plus, Loader2, Check, AlertCircle, Users, Link2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 
 // ── Types ─────────────────────────────────────────────────────
@@ -336,7 +337,7 @@ export default function BusinessPageEditor({
           {publicUrl && (
             <a href={publicUrl} target="_blank" rel="noopener noreferrer"
               style={{ fontSize: "0.8rem", color: "var(--color-primary)", marginTop: "0.25rem", display: "inline-block", textDecoration: "none" }}>
-              🔗 {publicUrl}
+              <IconText icon={Link2} size={14}>{publicUrl}</IconText>
             </a>
           )}
         </div>

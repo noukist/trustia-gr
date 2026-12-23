@@ -29,6 +29,7 @@
 
 "use client";
 
+import ObjectPicture from "@/components/three/ObjectPicture";
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { Plus, Pencil, Trash2, Check, X, Loader2, AlertCircle } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -373,7 +374,7 @@ export default function ServicesEditor({ professionalId }: ServicesEditorProps) 
 
         /* ── Empty state ── */
         <div style={{ textAlign: "center", padding: "2rem 1rem", color: "var(--color-text-muted)" }}>
-          <p style={{ fontSize: "2rem", margin: "0 0 0.75rem" }}>🛠️</p>
+          <div style={{ display: "flex", justifyContent: "center", marginBottom: "0.75rem" }}><ObjectPicture name="toolbox" size={104} /></div>
           <p style={{ fontWeight: 700, color: "var(--color-text)", margin: "0 0 0.375rem", fontSize: "0.9375rem" }}>
             {t("services.empty")}
           </p>
@@ -567,7 +568,7 @@ export default function ServicesEditor({ professionalId }: ServicesEditorProps) 
                   >
                     {svc.name_en
                       ? `🇬🇧 ${svc.name_en}`
-                      : `⚠ ${t("services.noEnName")}`
+                      : t("services.noEnName")
                     }
                   </span>
                 </div>

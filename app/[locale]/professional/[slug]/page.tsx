@@ -23,11 +23,13 @@
 //   Extra bottom padding ensures content is never hidden behind bar.
 // =============================================================
 
+import { CategoryLabel, IconText, ModeLabel } from "@/components/ui/ServiceIcons";
 import React                  from "react";
 import { Link }               from "@/i18n/navigation";  // locale-aware Link
 import { notFound }           from "next/navigation";
 import type { Metadata }      from "next";
-import { ArrowLeft, MapPin, ImageIcon } from "lucide-react";
+import { openToday } from "@/lib/open-today";
+import { ArrowLeft, MapPin, ImageIcon, Link2, TreePalm, Euro } from "lucide-react";
 
 import { createClient }                        from "@/lib/supabase/server";
 import { setRequestLocale, getTranslations }   from "next-intl/server";
@@ -217,14 +219,6 @@ function InitialsAvatar({
   );
 }
 
-// ── Booking mode emojis (locale-agnostic) ────────────────────
-// Labels are looked up via t("bookingMode.X") inside the component
-const MODE_EMOJI: Record<string, string> = {
-  contact: "📞",
-  date:    "📅",
-  full:    "🗓️",
-};
-
 // ── Review type badge ─────────────────────────────────────────
 function ReviewTypeBadge({ type }: { type: DbReview["type"] }) {
   const t = useTranslations("profile");
@@ -264,7 +258,7 @@ function ReviewTypeBadge({ type }: { type: DbReview["type"] }) {
           fontWeight:      600,
         }}
       >
-        {t("invitedBadge")}
+        <IconText icon={Link2} size={12}>{t("invitedBadge")}</IconText>
       </span>
     );
   }
@@ -498,10 +492,9 @@ export default async function ProfessionalProfilePage({
     date:    t("bookingMode.date"),
     full:    t("bookingMode.full"),
   };
-  const modeMeta = {
-    emoji: MODE_EMOJI[pro.booking_mode] ?? "📞",
-    label: bookingLabels[pro.booking_mode] ?? pro.booking_mode,
-  };
+  const modeLabel = bookingLabels[pro.booking_mode] ?? pro.booking_mode;
+
+  const worksToday = pro.booking_mode === "full" && (await openToday(supabase, pro.id)).has(pro.id);
 
   // Is professional currently on vacation?
   const today    = new Date();
@@ -527,7 +520,8 @@ export default async function ProfessionalProfilePage({
         }
       : undefined,
     ...(pro.avatar_url ? { image: pro.avatar_url } : {}),
-    ...(pro.review_count > 0
+    // Only with reviews that are on the page: search engines penalise ratings nobody can read
+    ...(reviews.length > 0
       ? {
           aggregateRating: {
             "@type":       "AggregateRating",
@@ -693,7 +687,7 @@ export default async function ProfessionalProfilePage({
                 margin:       "0 0 0.25rem",
               }}
             >
-              {cat?.emoji} {catDispName || pro.category_id}
+              <CategoryLabel id={cat?.id} size={18}>{catDispName || pro.category_id}</CategoryLabel>
             </p>
 
             {pro.city && (
@@ -748,11 +742,11 @@ export default async function ProfessionalProfilePage({
                   color:           "var(--color-text)",
                 }}
               >
-                {modeMeta.emoji} {modeMeta.label}
+                <ModeLabel mode={pro.booking_mode}>{modeLabel}</ModeLabel>
               </span>
 
-              {/* Available today (contact-mode = always reachable) */}
-              {pro.booking_mode === "contact" && !onVacation && (
+              {/* Works today, by the professional's own calendar */}
+              {worksToday && !onVacation && (
                 <span
                   style={{
                     display:         "inline-flex",
@@ -787,7 +781,7 @@ export default async function ProfessionalProfilePage({
                     color:           "var(--color-accent)",
                   }}
                 >
-                  {t("onVacationBadge")}
+                  <IconText icon={TreePalm} size={14}>{t("onVacationBadge")}</IconText>
                   {pro.vacation_end && (
                     <>
                       {" · "}
@@ -861,7 +855,7 @@ export default async function ProfessionalProfilePage({
                       color:           "var(--color-primary-dark)",
                     }}
                   >
-                    💰 {pro.price_text}
+                    <IconText icon={Euro}>{pro.price_text}</IconText>
                   </div>
                 )}
               </Section>
@@ -1067,7 +1061,7 @@ export default async function ProfessionalProfilePage({
               {reviews.length === 0 ? (
                 <div style={{ textAlign: "center", padding: "1.5rem 0" }}>
                   <p style={{ fontSize: "0.875rem", color: "var(--color-text-muted)", margin: "0 0 1rem" }}>
-                    {t("noReviews")}
+                    {pro.review_count > 0 ? t("noWrittenReviews") : t("noReviews")}
                   </p>
                   <ReviewActions
                     professionalId={pro.id}

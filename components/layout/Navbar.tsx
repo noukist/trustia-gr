@@ -344,7 +344,8 @@ function LanguageSwitcher() {
   const pathname = usePathname();
 
   const switchTo = (newLocale: string) => {
-    router.push(pathname, { locale: newLocale });
+    // Keep the search: category, place and filters live in the query string
+    router.push(pathname + window.location.search, { locale: newLocale });
   };
 
   return (

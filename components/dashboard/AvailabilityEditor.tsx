@@ -319,7 +319,7 @@ export default function AvailabilityEditor({
               color:      "var(--color-text)",
             }}
           >
-            🗓 Εβδομαδιαίο Πρόγραμμα
+            Εβδομαδιαίο Πρόγραμμα
           </h3>
           <p
             style={{
@@ -542,7 +542,7 @@ export default function AvailabilityEditor({
               color:      "var(--color-text)",
             }}
           >
-            🚫 Αποκλεισμένες Ημερομηνίες
+            Αποκλεισμένες Ημερομηνίες
           </h3>
           <p
             style={{
