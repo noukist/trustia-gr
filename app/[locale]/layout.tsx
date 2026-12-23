@@ -25,6 +25,7 @@ import Navbar              from "@/components/layout/Navbar";
 import Footer              from "@/components/layout/Footer";
 import OffersPrompt        from "@/components/profile/OffersPrompt";
 import AnnouncementBar     from "@/components/layout/AnnouncementBar";
+import PushKeeper          from "@/components/push/PushKeeper";
 
 // ── Metadata (locale-aware) ───────────────────────────────────
 export async function generateMetadata({
@@ -50,6 +51,7 @@ export async function generateMetadata({
       icon:  [{ url: "/favicon.ico", sizes: "48x48" }, { url: "/api/icon", type: "image/svg+xml", sizes: "any" }],
       apple: "/brand/apple-icon.png",
     },
+    appleWebApp: { title: "Trustia" }, // the name under the icon on an iPhone
     openGraph: {
       siteName: "Trustia.gr",
       locale:   isEl ? "el_GR" : "en_US",
@@ -104,6 +106,7 @@ export default async function LocaleLayout({ children, params }: Props) {
       <CategoriesProvider categories={await getCategories()}>
         <AnnouncementBar locale={locale} />
         <Navbar />
+        <PushKeeper />
         <main style={{ minHeight: "calc(100vh - 64px)" }}>{children}</main>
         <Footer />
         <OffersPrompt />

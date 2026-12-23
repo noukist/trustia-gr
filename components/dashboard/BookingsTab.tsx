@@ -24,6 +24,7 @@ import { Link }            from "@/i18n/navigation";
 import BookingActions      from "@/components/booking/BookingActions";
 import { STATUS_STYLE, canSayHappened, hasStarted, momentLabel, statusLabel } from "@/lib/bookings";
 import BookingEmailsSetting from "@/components/profile/BookingEmailsSetting";
+import { PushSetting } from "@/components/push/PushSwitch";
 import { getLocale, getTranslations } from "next-intl/server";
 
 // ── DB row type ───────────────────────────────────────────────
@@ -83,11 +84,11 @@ export default async function BookingsTab({
 
   const rows = (data ?? []) as unknown as DbBooking[];
 
-  // A row means that this person switched the emails off
+  // How they hear of a request. A row means that this person switched the emails off
   const { data: { user } } = await supabase.auth.getUser();
   const { data: off } = await supabase
     .from("email_unsubscribes").select("id").eq("user_id", user?.id ?? "").limit(1);
-  const emailSetting = <BookingEmailsSetting initialOn={!off?.length} forProfessional />;
+  const settings = <><PushSetting /><BookingEmailsSetting initialOn={!off?.length} forProfessional /></>;
 
   // Sort: pending → confirmed → all others (newest booking_date first within each group)
   const pending   = rows.filter((b) => b.status === "pending");
@@ -128,7 +129,7 @@ export default async function BookingsTab({
           </p>
         </div>
       </div>
-      {emailSetting}
+      {settings}
       </div>
     );
   }
@@ -232,7 +233,7 @@ export default async function BookingsTab({
                 </p>
                 <p style={{ fontSize: "0.775rem", color: "var(--color-text-muted)", margin: 0 }}>
                   {t("submittedOn")}{" "}
-                  {new Date(booking.created_at).toLocaleDateString(dateLocale)}
+                  {new Date(booking.created_at).toLocaleDateString(dateLocale, { timeZone: "Europe/Athens" })}
                 </p>
               </div>
 
@@ -389,7 +390,7 @@ export default async function BookingsTab({
         );
       })}
 
-      {emailSetting}
+      {settings}
     </div>
   );
 }

@@ -1,7 +1,8 @@
 // =============================================================
 // supabase/functions/send-notification-emails/index.ts
 // =============================================================
-// Sends the notifications of the site as emails too. Runs at Supabase
+// Sends the notifications of the site to phones (push.ts) and as emails.
+// The name says only emails, because it came first. Runs at Supabase
 // (Edge Function, Deno), not at Vercel, because it needs to read the
 // addresses: the key for that is already here and never leaves.
 //
@@ -23,13 +24,14 @@
 //   with a key of their own, a stranger could read addresses in their log.
 //   A secret RESEND_API_KEY here, if there is one, is used instead.
 //
-// DEPLOY: both files, with the Supabase tools, verify_jwt off because the function checks
+// DEPLOY: all three files, with the Supabase tools, verify_jwt off because the function checks
 // the person itself. A merge on GitHub does not deploy it.
 // =============================================================
 
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { createRemoteJWKSet, jwtVerify } from "npm:jose@6";
 import { type Details, notificationEmail } from "./template.ts"; // how the email looks
+import { sendWaitingPushes } from "./push.ts";                  // phone notifications
 
 // Keep in step with SITE_IS_DEMO in lib/demo.ts
 const SITE_IS_DEMO = true;
@@ -180,6 +182,12 @@ Deno.serve(async (req) => {
     const { data: { user } } = await supabase.auth.getUser(token);
     if (!user) return answer({ error: "Unauthorized" }, 401);
   }
+
+  // Phones first: they are quicker, and need no key of the mail service.
+  // A problem there must not stop the emails.
+  await sendWaitingPushes(supabase).catch((err) => {
+    console.error("[push] run stopped:", err instanceof Error ? err.message : err);
+  });
 
   const key = Deno.env.get("RESEND_API_KEY") || siteKey;
   if (!key) return answer({ ready: false });
