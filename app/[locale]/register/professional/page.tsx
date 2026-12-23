@@ -130,7 +130,7 @@ const BOOKING_MODES: {
     picture: "clock",
     title: ["Πλήρες Ημερολόγιο", "Full calendar"],
     desc:  ["Κατάλογος υπηρεσιών, τιμές, ωράριο.", "Your services, prices and hours."],
-    note:  ["Απαιτεί Επιχειρηματική Σελίδα", "Needs a business page"],
+    note:  ["Χρειάζεται τουλάχιστον 1 υπηρεσία και τις ώρες σας", "Needs at least 1 service and your hours"],
   },
 ];
 
