@@ -34,93 +34,30 @@ async function updateBookingStatus(formData: FormData) {
 
   if (!bookingId || !newStatus) return;
 
-  const supabase = await createClient();
+  // Which status each button may start from; anything else is ignored
+  const from = { confirmed: "pending", declined: "pending", completed: "confirmed", cancelled: "confirmed" }[newStatus];
+  if (!from) return;
 
-  const update: Record<string, string | null> = {
-    status:     newStatus,
-    updated_at: new Date().toISOString(),
-  };
+  const supabase = await createClient();
+  const now      = new Date().toISOString();
+
+  const update: Record<string, string | null> = { status: newStatus, updated_at: now };
 
   // Stamp lifecycle timestamps where appropriate
-  if (newStatus === "confirmed") update.confirmed_at = new Date().toISOString();
-  if (newStatus === "completed") update.completed_at = new Date().toISOString();
+  if (newStatus === "confirmed") update.confirmed_at = now;
+  if (newStatus === "completed") update.completed_at = now;
+  if (newStatus === "cancelled") { update.cancelled_at = now; update.cancelled_by = "professional"; }
 
-  await supabase
+  // The customer is notified by the database (migration 024): the
+  // professional may not write to somebody else's notifications.
+  const { error } = await supabase
     .from("bookings")
     .update(update)
-    .eq("id", bookingId);
+    .eq("id", bookingId)
+    .eq("status", from);
 
-  // ── Customer notifications for status changes ────────────────
-  // Fires for: confirmed, declined, completed.
-  // Silently swallows errors so the status update is never blocked.
-  if (newStatus === "confirmed" || newStatus === "declined" || newStatus === "completed") {
-    try {
-      // Step 1: fetch customer_id + professional_id + booking_date from the booking
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const { data: bk } = await (supabase as any)
-        .from("bookings")
-        .select("customer_id, professional_id, booking_date")
-        .eq("id", bookingId)
-        .single() as { data: { customer_id: string; professional_id: string; booking_date: string } | null };
-
-      if (bk?.customer_id && bk?.professional_id) {
-        // Step 2: parallel — customer user_id + professional name/slug
-        const [custRes, proRes] = await Promise.all([
-          supabase
-            .from("customers")
-            .select("user_id")
-            .eq("id", bk.customer_id)
-            .single(),
-          supabase
-            .from("professionals")
-            .select("slug, first_name, last_name")
-            .eq("id", bk.professional_id)
-            .single(),
-        ]);
-
-        if (custRes.data?.user_id) {
-          const proName = proRes.data
-            ? `${proRes.data.first_name} ${proRes.data.last_name}`
-            : "τον επαγγελματία";
-          const proLink = proRes.data?.slug
-            ? `/professional/${proRes.data.slug}`
-            : null;
-
-          // Format booking date for display: "DD/MM/YYYY"
-          const dateLabel = bk.booking_date
-            ? new Date(bk.booking_date).toLocaleDateString("el-GR")
-            : "";
-
-          // Pick title + body depending on what happened
-          let title: string;
-          let body:  string;
-
-          if (newStatus === "confirmed") {
-            title = `Η κράτησή σου επιβεβαιώθηκε`;
-            body  = `Ο/Η ${proName} αποδέχτηκε το αίτημά σου${dateLabel ? ` για ${dateLabel}` : ""}. Οι λεπτομέρειες θα συζητηθούν απευθείας.`;
-          } else if (newStatus === "declined") {
-            title = `Η κράτησή σου απορρίφθηκε`;
-            body  = `Ο/Η ${proName} δεν μπορεί να εξυπηρετήσει το αίτημά σου${dateLabel ? ` για ${dateLabel}` : ""}. Δοκίμασε άλλον επαγγελματία.`;
-          } else {
-            // completed — prompt for a review
-            title = `Αξιολόγησε τον/την ${proName}`;
-            body  = "Πώς πήγε η συνεργασία; Μοιράσου την εμπειρία σου.";
-          }
-
-          await supabase.from("notifications").insert({
-            user_id: custRes.data.user_id,
-            title,
-            body,
-            link:    proLink,
-            channel: "inbox",
-          });
-        }
-      }
-    } catch (err) {
-      // Non-fatal — notification is best-effort
-      console.error("[BookingsTab] failed to send customer notification:", err);
-    }
-  }
+  // Never fail silently: the person would think the customer was told
+  if (error) throw new Error(`[BookingsTab] status not saved: ${error.message}`);
 
   // Revalidate the dashboard for both locales so the list refreshes
   revalidatePath("/el/dashboard");

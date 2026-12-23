@@ -24,6 +24,10 @@ import React, { useState }  from "react";
 import { X, CalendarDays, AlertCircle, Loader2, Clock } from "lucide-react";
 import { useTranslations }   from "next-intl";
 import { createClient }      from "@/lib/supabase/client";
+import { useSay }            from "@/lib/say";
+import { nowInGreece }       from "@/lib/open-today";
+import { SITE_IS_DEMO }      from "@/lib/demo";
+import { DemoBookingNote, MyBookingsLink, PhoneField, isPhoneOk, useCustomerPhone } from "@/components/professional/BookingExtras";
 
 // ── Props ──────────────────────────────────────────────────────
 interface DateBookingFormProps {
@@ -34,7 +38,7 @@ interface DateBookingFormProps {
 
 // ── Today as YYYY-MM-DD (min value for date picker) ────────────
 function todayISO(): string {
-  return new Date().toISOString().slice(0, 10);
+  return nowInGreece().date; // not toISOString(): in UTC it is still yesterday after midnight
 }
 
 // =============================================================
@@ -48,6 +52,8 @@ export default function DateBookingForm({
 
   const [date,        setDate]        = useState("");
   const [description, setDescription] = useState("");
+  const [phone,       setPhone]       = useCustomerPhone();
+  const say = useSay();
   const [submitting,  setSubmitting]  = useState(false);
   const [success,     setSuccess]     = useState(false);
   const [error,       setError]       = useState("");
@@ -67,6 +73,11 @@ export default function DateBookingForm({
       return;
     }
 
+    if (!isPhoneOk(phone)) {
+      setError(say("Το τηλέφωνο δεν είναι σωστό. Διόρθωσέ το ή άφησέ το κενό.", "The phone number is not valid. Correct it or leave it empty."));
+      return;
+    }
+
     setSubmitting(true);
     try {
       const supabase = createClient();
@@ -77,22 +88,20 @@ export default function DateBookingForm({
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) throw new Error("not authenticated");
 
-      // Try to get existing customer row — also fetch display_name + phone
+      // Try to get existing customer row — also fetch display_name
       // so we can stamp the booking record for the professional's dashboard.
       const { data: existing } = await supabase
         .from("customers")
-        .select("id, display_name, phone")
+        .select("id, display_name")
         .eq("user_id", user.id)
         .maybeSingle();
 
       let customerId:    string;
       let customerName:  string | null = null;
-      let customerPhone: string | null = null;
 
       if (existing) {
         customerId    = existing.id;
         customerName  = existing.display_name ?? null;
-        customerPhone = existing.phone ?? null;
       } else {
         // Create customer row (happens when a professional books someone else's service)
         const nameFromMeta = user.user_metadata?.full_name ?? null;
@@ -119,7 +128,7 @@ export default function DateBookingForm({
           customer_id:     customerId,
           // Stamp customer contact so the professional sees who booked
           customer_name:   customerName,
-          customer_phone:  customerPhone,
+          customer_phone:  phone.trim() || null,
           customer_email:  user.email ?? null,
           booking_date:    date,
           booking_mode:    "date",
@@ -161,6 +170,8 @@ export default function DateBookingForm({
           padding:         "2rem",
           maxWidth:        "440px",
           width:           "100%",
+          maxHeight:       "90vh",
+          overflowY:       "auto",
           position:        "relative",
           boxShadow:       "0 20px 60px rgba(0,0,0,0.25)",
         }}
@@ -202,7 +213,9 @@ export default function DateBookingForm({
             <p style={{ fontSize: "0.9rem", color: "var(--color-text-muted)", margin: "0 0 0.375rem", lineHeight: 1.6 }}>
               {t("bookingSuccessDesc", { firstName })}
             </p>
-            <p
+            <MyBookingsLink />
+            {/* Nobody answers within 48 hours while the site is a demo */}
+            {!SITE_IS_DEMO && <p
               style={{
                 fontSize:        "0.8125rem",
                 color:           "var(--color-primary)",
@@ -215,7 +228,7 @@ export default function DateBookingForm({
               }}
             >
               <IconText icon={Clock}>{t("bookingSuccessNote")}</IconText>
-            </p>
+            </p>}
             <br />
             <button
               type="button"
@@ -268,6 +281,8 @@ export default function DateBookingForm({
                 {t("bookingDateSub", { firstName })}
               </p>
             </div>
+
+            <DemoBookingNote />
 
             <form onSubmit={handleSubmit} noValidate style={{ display: "flex", flexDirection: "column", gap: "1.125rem" }}>
 
@@ -350,6 +365,8 @@ export default function DateBookingForm({
                   }}
                 />
               </div>
+
+              <PhoneField value={phone} onChange={(v) => { setPhone(v); setError(""); }} disabled={submitting} />
 
               {/* Submit */}
               <button

@@ -181,9 +181,10 @@ export default function Navbar() {
             )}
           </div>
 
-          {/* ── Mobile hamburger button (hidden on desktop) ── */}
+          {/* ── Mobile: bell + hamburger button (hidden on desktop) ── */}
+          <div className="md:hidden" style={{ display: "flex", alignItems: "center", gap: "0.25rem", flexShrink: 0 }}>
+          <NotificationBell user={user} />
           <button
-            className="md:hidden"
             aria-label={drawerOpen ? t("closeMenu") : t("openMenu")}
             aria-expanded={drawerOpen}
             onClick={() => setDrawerOpen((v) => !v)}
@@ -202,6 +203,7 @@ export default function Navbar() {
           >
             {drawerOpen ? <X size={24} /> : <Menu size={24} />}
           </button>
+          </div>
         </div>
       </header>
 

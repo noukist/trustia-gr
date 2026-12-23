@@ -28,6 +28,8 @@ import React, { useState, useEffect, useCallback } from "react";
 import { X, ChevronLeft, Loader2 }   from "lucide-react";
 import { useTranslations, useLocale }               from "next-intl";
 import { createClient }                             from "@/lib/supabase/client";
+import { nowInGreece }                              from "@/lib/open-today";
+import { DemoBookingNote, MyBookingsLink, PhoneField, isPhoneOk, useCustomerPhone } from "@/components/professional/BookingExtras";
 
 // ── Types ─────────────────────────────────────────────────────
 
@@ -51,7 +53,7 @@ type Step = 1 | 2 | 3;
 // ── Helpers ───────────────────────────────────────────────────
 
 function todayISO(): string {
-  return new Date().toISOString().slice(0, 10);
+  return nowInGreece().date; // not toISOString(): in UTC it is still yesterday after midnight
 }
 
 /** Parse "HH:MM:SS" or "HH:MM" into total minutes since midnight */
@@ -113,6 +115,7 @@ export default function FullCalendarBookingForm({
   const [loadingSlots,     setLoadingSlots]     = useState(false);
   const [selectedSlot,     setSelectedSlot]     = useState<string | null>(null);
   const [description,      setDescription]      = useState("");
+  const [phone,            setPhone]            = useCustomerPhone();
   const [submitting,       setSubmitting]       = useState(false);
   const [success,          setSuccess]          = useState(false);
   const [error,            setError]            = useState("");
@@ -188,7 +191,9 @@ export default function FullCalendarBookingForm({
       }
 
       // Deduplicate (two overlapping windows could produce the same slot)
-      const unique = [...new Set(slots)].sort();
+      // and leave out the hours of today that have already passed
+      const now    = nowInGreece();
+      const unique = [...new Set(slots)].sort().filter((slot) => date !== now.date || slot > now.time);
       setAvailableSlots(unique);
     } catch (err) {
       console.error("[FullCalendarBookingForm] fetchSlots error:", err);
@@ -242,6 +247,12 @@ export default function FullCalendarBookingForm({
   // ── Submit ────────────────────────────────────────────────
   async function handleSubmit() {
     setError("");
+    if (!isPhoneOk(phone)) {
+      setError(locale === "en"
+        ? "The phone number is not valid. Correct it or leave it empty."
+        : "Το τηλέφωνο δεν είναι σωστό. Διόρθωσέ το ή άφησέ το κενό.");
+      return;
+    }
     setSubmitting(true);
     try {
       const supabase = createClient();
@@ -251,23 +262,21 @@ export default function FullCalendarBookingForm({
       if (!user) throw new Error("not authenticated");
 
       // Resolve / create customer row.
-      // Also fetch display_name + phone so we can stamp the booking
+      // Also fetch display_name so we can stamp the booking
       // record — the professional's BookingsTab reads these columns
       // to show who made the booking.
       const { data: existing } = await supabase
         .from("customers")
-        .select("id, display_name, phone")
+        .select("id, display_name")
         .eq("user_id", user.id)
         .maybeSingle();
 
       let customerId:    string;
       let customerName:  string | null = null;
-      let customerPhone: string | null = null;
 
       if (existing) {
         customerId    = existing.id;
         customerName  = existing.display_name ?? null;
-        customerPhone = existing.phone ?? null;
       } else {
         const nameFromMeta = user.user_metadata?.full_name ?? null;
         const { data: created, error: createErr } = await supabase
@@ -304,7 +313,7 @@ export default function FullCalendarBookingForm({
           // Stamp customer contact so the professional can see who booked
           // without needing a JOIN to the customers table.
           customer_name:   customerName,
-          customer_phone:  customerPhone,
+          customer_phone:  phone.trim() || null,
           customer_email:  user.email ?? null,
           booking_date:    selectedDate,
           start_time:      selectedSlot,
@@ -369,6 +378,7 @@ export default function FullCalendarBookingForm({
             <p style={{ fontSize: "0.875rem", color: "var(--color-text-muted)", marginBottom: "1.5rem" }}>
               <ModeLabel mode="full" size={16}>{formattedDate} · {selectedSlot}</ModeLabel>
             </p>
+            <MyBookingsLink />
             <button
               onClick={onClose}
               style={{
@@ -409,7 +419,9 @@ export default function FullCalendarBookingForm({
               >
                 {completed ? "✓" : n}
               </div>
+              {/* On a phone only the current step has room for its name */}
               <span
+                className={active ? undefined : "hidden sm:inline"}
                 style={{
                   fontSize: "0.75rem", fontWeight: active ? 700 : 400,
                   color: active ? "var(--color-text)" : "var(--color-text-muted)",
@@ -436,6 +448,7 @@ export default function FullCalendarBookingForm({
       <Overlay onClose={onClose}>
         <Card onClose={onClose} title={t("bookingFullStep1")}>
           {stepIndicator}
+          <DemoBookingNote />
 
           {services.length === 0 ? (
             <p style={{ color: "var(--color-text-muted)", fontSize: "0.9rem", textAlign: "center", padding: "2rem 0" }}>
@@ -682,6 +695,10 @@ export default function FullCalendarBookingForm({
             disabled={submitting}
             style={{ ...inputStyle, resize: "vertical", lineHeight: 1.6 }}
           />
+        </div>
+
+        <div style={{ marginBottom: "1.25rem" }}>
+          <PhoneField value={phone} onChange={(v) => { setPhone(v); setError(""); }} disabled={submitting} />
         </div>
 
         {error && (
