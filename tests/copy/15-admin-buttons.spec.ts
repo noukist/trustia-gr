@@ -167,7 +167,7 @@ test("Α12 a report goes through its steps and back", async ({ as }) => {
   await admin.goto("/admin?tab=reports");
   await admin.getByRole("button", { name: "Όλες" }).click();
   // From each state: answer it, then bring it back
-  for (const [name, status] of [[/Επισήμανση|Ελέγχθηκε|Εξετάστηκε/, "reviewed"], ["Επαναφορά", "pending"], ["Επίλυση", "resolved"], ["Επαναφορά", "pending"], ["Απόρριψη", "dismissed"]] as const) {
+  for (const [name, status] of [["Έλεγχος", "reviewed"], ["Επαναφορά", "pending"], ["Επίλυση", "resolved"], ["Επαναφορά", "pending"], ["Απόρριψη", "dismissed"]] as const) {
     await admin.locator("main").getByRole("button", { name }).click();
     await expect.poll(state, `after ${name}`).toBe(status);
   }
