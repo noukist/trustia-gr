@@ -1,36 +1,42 @@
 // =============================================================
 // app/[locale]/admin/page.tsx
 // =============================================================
-// Full admin panel — auth-gated, role-gated Server Component.
+// Admin panel — every member of a staff group sees their own part.
 //
-// AUTH / ROLE FLOW
-//   1. No session                    → redirect /[locale]/login
-//   2. Session but no "admin" role   → redirect /[locale]  (home)
-//   3. Session + admin role          → render panel
+// ACCESS
+//   1. No session              → /[locale]/login, and back here after it
+//   2. Not in any staff group  → a short explanation
+//   3. In a group              → the pages of lib/access/permissions.ts
+//      that the group may open; professionals, reports and categories
+//      only from the categories the group is limited to
+//
+// The rules of the database (migration 028) decide what can be read and
+// written. The checks here keep the page from showing what would be
+// refused, with one exception: active professionals are public, so the
+// limit to some categories must be applied to that list here too.
 //
 // TABS (via ?tab= URL param)
-//   overview      — platform stats (pros, customers, bookings, reports)
+//   overview      — platform stats and the person's groups
+//   inbox         — messages of the contact form, shared (migration 029)
 //   professionals — professionals table with status management
+//   categories    — service categories
 //   reports       — flagged professionals, resolve/dismiss
 //   announcements — announcement bar CRUD
-//   appearance    — the site's three colours, with live preview
+//   appearance    — colours and graphics, with live preview
 //   settings      — platform_settings key-value editor
-//
-// Server Actions used for status changes (activate/ban) and
-// payment verification.  Interactive tabs (reports, announcements,
-// settings) use Client Components that write directly to Supabase.
+//   staff         — groups, members, invitations (Global admin)
+//   history       — who changed what (Global admin)
 // =============================================================
 
 import CategoryLabel from "@/components/ui/CategoryLabel";
 import type { Metadata }                     from "next";
 import { redirect }                          from "next/navigation";
-import { revalidatePath }                    from "next/cache";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { createClient }                      from "@/lib/supabase/server";
-import { CATEGORY_COLUMNS, CATEGORY_REQUEST_SUBJECT, findCategory, type CategoryRow } from "@/lib/categories";
+import { CATEGORY_COLUMNS, CATEGORY_REQUEST_SUBJECT, TIER_NAME, findCategory, type CategoryRow } from "@/lib/categories";
 import { getCategories } from "@/lib/categories-server";
 import {
-  Users, BookOpen, Flag, Star, Building2, ExternalLink
+  Users, BookOpen, Flag, Inbox, Star, Building2, ExternalLink, ShieldCheck
 } from "lucide-react";
 
 import AdminNav          from "@/components/admin/AdminNav";
@@ -45,6 +51,14 @@ import { seasonOn } from "@/lib/graphics";
 import { fetchAll } from "@/lib/supabase/fetch-all";
 import Pager, { currentPage } from "@/components/ui/Pager";
 import SettingsTab       from "@/components/admin/SettingsTab";
+import ProActions        from "@/components/admin/ProActions";
+import StaffTab, { type StaffOverview } from "@/components/admin/StaffTab";
+import InboxTab          from "@/components/admin/InboxTab";
+import { BOXES, INBOX_PER_PAGE, MESSAGE_COLUMNS, type Box, type InboxEntry, type InboxMessage } from "@/lib/inbox";
+import HistoryTab, { HISTORY_AREAS, HISTORY_PER_PAGE, type HistoryRow } from "@/components/admin/HistoryTab";
+import Button            from "@/components/ui/Button";
+import { getStaffAccess } from "@/lib/access/server";
+import { can, canEverywhere, canIn, canOpen, groupLabel, isAdminTab, openTabs, type AdminTab, type PermissionId } from "@/lib/access/permissions";
 
 export const metadata: Metadata = {
   title: "Admin",
@@ -68,6 +82,7 @@ interface DbSubscriptionRow {
 
 interface DbProfessionalRow {
   id:            string;
+  user_id:       string | null;
   slug:          string | null;
   first_name:    string;
   last_name:     string;
@@ -107,11 +122,11 @@ interface DbSetting {
 }
 
 // ── Payment badge style map ───────────────────────────────────
-const PAYMENT_BADGE: Record<string, { bg: string; color: string }> = {
-  pending:  { bg: "#FEF3C7", color: "#D97706" },
-  verified: { bg: "#D1FAE5", color: "#059669" },
-  failed:   { bg: "#FEE2E2", color: "#DC2626" },
-  refunded: { bg: "#F3F4F6", color: "#6B7280" },
+const PAYMENT_BADGE: Record<string, { bg: string; color: string; label: string }> = {
+  pending:  { bg: "#FEF3C7", color: "#D97706", label: "Εκκρεμεί"     },
+  verified: { bg: "#D1FAE5", color: "#059669", label: "Πληρώθηκε"    },
+  failed:   { bg: "#FEE2E2", color: "#DC2626", label: "Απέτυχε"      },
+  refunded: { bg: "#F3F4F6", color: "#6B7280", label: "Επιστράφηκε"  },
 };
 
 const STATUS_BADGE: Record<string, { bg: string; color: string; label: string }> = {
@@ -120,35 +135,6 @@ const STATUS_BADGE: Record<string, { bg: string; color: string; label: string }>
   inactive: { bg: "#F3F4F6", color: "#6B7280", label: "Ανενεργός"     },
   banned:   { bg: "#FEE2E2", color: "#DC2626", label: "Αποκλεισμένος" },
 };
-
-// ── Server Action: verify payment ────────────────────────────
-async function verifyPayment(formData: FormData) {
-  "use server";
-  const subscriptionId = formData.get("subscriptionId") as string;
-  const locale         = (formData.get("locale") as string) ?? "el";
-  if (!subscriptionId) return;
-  const supabase = await createClient();
-  await supabase
-    .from("subscriptions")
-    .update({ payment_status: "verified" })
-    .eq("id", subscriptionId);
-  revalidatePath(`/${locale}/admin`);
-}
-
-// ── Server Action: update professional status ─────────────────
-async function updateProStatus(formData: FormData) {
-  "use server";
-  const proId  = formData.get("proId")  as string;
-  const status = formData.get("status") as string;
-  const locale = (formData.get("locale") as string) ?? "el";
-  if (!proId || !status) return;
-  const supabase = await createClient();
-  await supabase
-    .from("professionals")
-    .update({ status })
-    .eq("id", proId);
-  revalidatePath(`/${locale}/admin`);
-}
 
 /** Rows of the professionals table shown at once */
 const PROS_PER_PAGE = 50;
@@ -177,41 +163,62 @@ export default async function AdminPage({
     redirect(`/${locale}/login?next=${encodeURIComponent(back)}`);
   }
 
-  // ── 2. Admin role check ────────────────────────────────────
-  const { data: roleRows } = await supabase
-    .from("user_roles")
-    .select("roles(name)")
-    .eq("user_id", user.id);
+  // ── 2. What may this person do ─────────────────────────────
+  const access = await getStaffAccess(supabase);
+  if (!access) {
+    return (
+      <main style={{ maxWidth: "520px", margin: "0 auto", padding: "4rem 1.25rem 6rem", textAlign: "center" }}>
+        <ShieldCheck size={40} aria-hidden="true" style={{ margin: "0 auto 1rem", color: "var(--color-text-muted)" }} />
+        <h1 style={{ margin: "0 0 0.75rem", fontSize: "1.375rem", fontWeight: 800 }}>Αυτή η σελίδα είναι για το προσωπικό</h1>
+        <p style={{ margin: "0 0 1.5rem", lineHeight: 1.6, color: "var(--color-text-muted)", overflowWrap: "anywhere" }}>
+          Ο λογαριασμός {user.email} δεν ανήκει σε καμία ομάδα. Αν σε πρόσθεσαν με άλλο email, αποσυνδέσου και μπες με εκείνο.
+        </p>
+        <Button href="/" variant="outline">Αρχική σελίδα</Button>
+      </main>
+    );
+  }
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const isAdmin = roleRows?.some((r: any) => r.roles?.name === "admin") ?? false;
-  if (!isAdmin) redirect(`/${locale}`);
-
-  // ── 3. Read active tab & filter ────────────────────────────
-  const tab    = (sp.tab    as string) ?? "overview";
-  const filter = (sp.filter as string) ?? "all";
+  // ── 3. Read active tab ─────────────────────────────────────
+  const asked: AdminTab = isAdminTab(sp.tab) ? sp.tab : "overview";
+  const refused = !canOpen(access, asked);
+  const tab: AdminTab = refused ? "overview" : asked;
 
   // ── 4. Fetch data for each tab ─────────────────────────────
 
-  // Always-needed: professionals (used in overview + professionals tab)
-  // In batches: Supabase returns at most 1000 rows per request
-  const { data: professionals } = await fetchAll<DbProfessionalRow>((from, to) => supabase
-    .from("professionals")
-    .select(`
-      id, slug, first_name, last_name, email, phone,
-      category_id, status, profile_views, review_count, rating,
-      created_at,
-      subscriptions (
-        id, tier, billing_plan, monthly_price,
-        payment_status, is_founding, ends_at
-      )
-    `)
-    .order("created_at", { ascending: false })
-    .order("id")
-    // Newest first: the page shows subscriptions[0], and a renewal adds a row
-    .order("created_at", { referencedTable: "subscriptions", ascending: false })
-    .range(from, to)
-    .returns<DbProfessionalRow[]>());
+  // Every category, switched off ones too: they say what a limited group reaches
+  const { data: allCategories } = await supabase.from("categories").select(CATEGORY_COLUMNS).is("deleted_at", null).order("sort_order");
+  const everyCategory = (allCategories ?? []) as unknown as CategoryRow[];
+  const reach = (permission: PermissionId) => everyCategory.filter((c) => canIn(access, permission, c)).map((c) => c.id);
+
+  // Only for the tabs that show them. In batches: Supabase returns at
+  // most 1000 rows per request.
+  const listFor: PermissionId | null =
+    tab === "reports" ? "reports.handle"
+    : (tab === "professionals" || tab === "overview") && can(access, "pros.view") ? "pros.view"
+    : tab === "overview" && can(access, "reports.handle") ? "reports.handle"
+    : null;
+  const seesPros = can(access, "pros.view");
+  const { data: professionals } = listFor === null ? { data: [] as DbProfessionalRow[] } : await fetchAll<DbProfessionalRow>((from, to) => {
+    let query = supabase
+      .from("professionals")
+      .select(`
+        id, user_id, slug, first_name, last_name, email, phone,
+        category_id, status, profile_views, review_count, rating,
+        created_at,
+        subscriptions (
+          id, tier, billing_plan, monthly_price,
+          payment_status, is_founding, ends_at
+        )
+      `);
+    if (!canEverywhere(access, listFor)) query = query.in("category_id", reach(listFor));
+    return query
+      .order("created_at", { ascending: false })
+      .order("id")
+      // Newest first: the page shows subscriptions[0], and a renewal adds a row
+      .order("created_at", { referencedTable: "subscriptions", ascending: false })
+      .range(from, to)
+      .returns<DbProfessionalRow[]>();
+  });
 
   // ── Reports tab data ───────────────────────────────────────
   let reports: Array<DbReportRow & {
@@ -219,7 +226,7 @@ export default async function AdminPage({
     professional_slug: string | null;
   }> = [];
 
-  if (tab === "reports" || tab === "overview") {
+  if (tab === "reports" || (tab === "overview" && can(access, "reports.handle"))) {
     const { data: rawReports } = await supabase
       .from("reports")
       .select("id, reason, details, status, created_at, target_id, reporter_id")
@@ -265,18 +272,85 @@ export default async function AdminPage({
   }
 
   // ── Categories tab data ────────────────────────────────────
-  let categoryRows: CategoryRow[] = [];
   let categoryRequests: CategoryRequest[] = [];
   const prosPerCategory: Record<string, number> = {};
   if (tab === "categories") {
-    const [rows, requests] = await Promise.all([
-      supabase.from("categories").select(CATEGORY_COLUMNS).is("deleted_at", null),
+    const [counts, requests] = await Promise.all([
+      supabase.rpc("staff_category_counts"),
       supabase.from("contact_messages").select("id, name, message, created_at")
-        .eq("subject", CATEGORY_REQUEST_SUBJECT).order("created_at", { ascending: false }).limit(30),
+        .eq("subject", CATEGORY_REQUEST_SUBJECT).neq("status", "closed").order("created_at", { ascending: false }).limit(30),
     ]);
-    categoryRows     = (rows.data ?? []) as unknown as CategoryRow[];
-    categoryRequests = (requests.data ?? []) as CategoryRequest[]; // none until migration 020 is on the database
-    for (const p of professionals) prosPerCategory[p.category_id] = (prosPerCategory[p.category_id] ?? 0) + 1;
+    categoryRequests = (requests.data ?? []) as CategoryRequest[];
+    for (const c of (counts.data ?? []) as { category_id: string; professionals: number }[]) prosPerCategory[c.category_id] = Number(c.professionals);
+  }
+
+  // ── Appearance tab data ────────────────────────────────────
+  let sampleSlug: string | undefined;
+  if (tab === "appearance") {
+    const { data } = await supabase.from("professionals").select("slug").eq("status", "active").not("slug", "is", null).limit(1);
+    sampleSlug = data?.[0]?.slug ?? undefined;
+  }
+
+  // ── Staff and history tab data ─────────────────────────────
+  let staff: StaffOverview | null = null;
+  if (tab === "staff") {
+    const { data, error } = await supabase.rpc("staff_overview");
+    if (error) console.error("[admin] staff:", error.message);
+    staff = data as StaffOverview | null;
+  }
+  const area        = typeof sp.area === "string" && Object.hasOwn(HISTORY_AREAS, sp.area) ? sp.area : null;
+  const historyPage = Math.max(1, parseInt(String(sp.page ?? ""), 10) || 1);
+  let history: HistoryRow[] = [];
+  if (tab === "history") {
+    const { data, error } = await supabase.rpc("staff_history", { p_area: area, p_limit: HISTORY_PER_PAGE, p_offset: (historyPage - 1) * HISTORY_PER_PAGE });
+    if (error) console.error("[admin] history:", error.message);
+    history = (data ?? []) as HistoryRow[];
+  }
+
+  // ── Inbox: the number in the menu on every tab, the rest on its own ──
+  const seesInbox = can(access, "inbox.read");
+  const inBox = (b: Box, count: boolean) => {
+    const query = supabase.from("contact_messages").select(count ? "id" : MESSAGE_COLUMNS, { count: "exact", head: count });
+    return b === "new"  ? query.eq("status", "new")
+      : b === "closed"  ? query.eq("status", "closed")
+      : b === "mine"    ? query.eq("assigned_to", user.id).in("status", ["open", "waiting"])
+      : query.in("status", ["open", "waiting"]);
+  };
+  const newMessages = seesInbox ? (await inBox("new", true)).count ?? 0 : 0;
+
+  const box: Box  = typeof sp.box === "string" && Object.hasOwn(BOXES, sp.box) ? (sp.box as Box) : "new";
+  const inboxPage = Math.max(1, parseInt(String(sp.page ?? ""), 10) || 1);
+  let inboxRows: InboxMessage[] = [], inboxTotal = 0;
+  let inboxCounts: Partial<Record<Box, number>> = {};
+  let openMessage: InboxMessage | "gone" | null = null;
+  let inboxEntries: InboxEntry[] = [], otherMessages: InboxMessage[] = [];
+  if (tab === "inbox") {
+    const from = (inboxPage - 1) * INBOX_PER_PAGE;
+    const [list, mine, inProgress] = await Promise.all([
+      inBox(box, false).order("last_activity_at", { ascending: false }).order("id").range(from, from + INBOX_PER_PAGE - 1),
+      inBox("mine", true),
+      inBox("open", true),
+    ]);
+    // Past the last page, for example after closing the only message there
+    if (inboxPage > 1 && !list.data?.length) redirect(`/${locale}/admin?tab=inbox&box=${box}`);
+    if (list.error) console.error("[admin] inbox:", list.error.message);
+    inboxRows   = (list.data ?? []) as unknown as InboxMessage[];
+    inboxTotal  = list.count ?? 0;
+    inboxCounts = { new: newMessages, mine: mine.count ?? 0, open: inProgress.count ?? 0 };
+
+    if (typeof sp.m === "string") {
+      // A broken id in the address gives an error and no row: "gone" as well
+      const { data: one } = await supabase.from("contact_messages").select(MESSAGE_COLUMNS).eq("id", sp.m).maybeSingle<InboxMessage>();
+      openMessage = one ?? "gone";
+      if (one) {
+        const [entries, others] = await Promise.all([
+          supabase.from("contact_message_entries").select("id, kind, author_name, body, created_at").eq("message_id", one.id).order("created_at"),
+          supabase.from("contact_messages").select(MESSAGE_COLUMNS).eq("email", one.email).neq("id", one.id).order("created_at", { ascending: false }).limit(10),
+        ]);
+        inboxEntries  = (entries.data ?? []) as InboxEntry[];
+        otherMessages = (others.data ?? []) as unknown as InboxMessage[];
+      }
+    }
   }
 
   // ── 5. Overview stats ──────────────────────────────────────
@@ -291,7 +365,7 @@ export default async function AdminPage({
   // Customer count (overview only)
   let customerCount = 0;
   let bookingCount  = 0;
-  if (tab === "overview") {
+  if (tab === "overview" && access.global) {
     const [custRes, bookRes] = await Promise.all([
       supabase.from("customers").select("id", { count: "exact", head: true }),
       supabase.from("bookings").select("id", { count: "exact", head: true }),
@@ -299,6 +373,8 @@ export default async function AdminPage({
     customerCount = custRes.count ?? 0;
     bookingCount  = bookRes.count ?? 0;
   }
+
+  const tierOf = (id: string) => everyCategory.find((c) => c.id === id)?.tier ?? "";
 
   // ── 6. Filter professionals table ─────────────────────────
   const proFilter = (sp["pro-filter"] as string) ?? "all";
@@ -321,7 +397,7 @@ export default async function AdminPage({
       }}
     >
       {/* Sidebar */}
-      <AdminNav tab={tab} />
+      <AdminNav tab={tab} tabs={openTabs(access)} newMessages={newMessages} />
 
       {/* Main content */}
       <main
@@ -347,7 +423,18 @@ export default async function AdminPage({
                 </p>
               </div>
 
-              {/* Stats grid */}
+              {refused && (
+                <p role="alert" style={{ margin: "0 0 1.25rem", padding: "0.875rem 1.125rem", backgroundColor: "var(--color-accent-bg)", borderRadius: "10px", fontSize: "0.9375rem" }}>
+                  Η ομάδα σου δεν έχει πρόσβαση σε αυτή τη σελίδα.
+                </p>
+              )}
+              {!access.global && (
+                <p style={{ margin: "0 0 1.5rem", fontSize: "0.9375rem", lineHeight: 1.6 }}>
+                  {access.groups.length === 1 ? "Η ομάδα σου" : "Οι ομάδες σου"}: <b>{access.groups.map(groupLabel).join(", ")}</b>. Στο μενού βλέπεις μόνο τις σελίδες που σε αφορούν.
+                </p>
+              )}
+
+              {/* Stats grid: each number for whoever may open its page */}
               <div
                 style={{
                   display:             "grid",
@@ -357,13 +444,14 @@ export default async function AdminPage({
                 }}
               >
                 {[
-                  { label: "Επαγγελματίες",      value: total,         accent: "var(--color-primary)", icon: <Users      size={18} /> },
-                  { label: "Πελάτες",             value: customerCount, accent: "#7C3AED",              icon: <Users      size={18} /> },
-                  { label: "Κρατήσεις",           value: bookingCount,  accent: "#1D4ED8",              icon: <BookOpen   size={18} /> },
-                  { label: "Εκκρ. Πληρωμές",     value: pendingCount,  accent: "#D97706",              icon: <Star       size={18} /> },
-                  { label: "Εκκρ. Αναφορές",     value: pendingReports, accent: "#DC2626",             icon: <Flag       size={18} /> },
-                  { label: "Αποκλεισμένοι",      value: bannedCount,   accent: "#6B7280",              icon: <Building2  size={18} /> },
-                ].map(({ label, value, accent, icon }) => (
+                  { on: seesInbox, label: "Νέα μηνύματα",       value: newMessages,   accent: "var(--color-primary)", icon: <Inbox      size={18} /> },
+                  { on: seesPros, label: "Επαγγελματίες",      value: total,         accent: "var(--color-primary)", icon: <Users      size={18} /> },
+                  { on: access.global, label: "Πελάτες",             value: customerCount, accent: "#7C3AED",              icon: <Users      size={18} /> },
+                  { on: access.global, label: "Κρατήσεις",           value: bookingCount,  accent: "#1D4ED8",              icon: <BookOpen   size={18} /> },
+                  { on: can(access, "payments.verify"), label: "Εκκρ. Πληρωμές",     value: pendingCount,  accent: "#D97706",              icon: <Star       size={18} /> },
+                  { on: can(access, "reports.handle"), label: "Εκκρ. Αναφορές",     value: pendingReports, accent: "#DC2626",             icon: <Flag       size={18} /> },
+                  { on: seesPros, label: "Αποκλεισμένοι",      value: bannedCount,   accent: "#6B7280",              icon: <Building2  size={18} /> },
+                ].filter((stat) => stat.on).map(({ label, value, accent, icon }) => (
                   <div
                     key={label}
                     style={{
@@ -387,7 +475,7 @@ export default async function AdminPage({
               </div>
 
               {/* Recent professionals (last 5) */}
-              <div style={{ marginBottom: "2rem" }}>
+              {seesPros && professionals.length > 0 && <div style={{ marginBottom: "2rem" }}>
                 <h2 style={{ fontSize: "1rem", fontWeight: 700, color: "var(--color-text)", margin: "0 0 0.875rem" }}>
                   Τελευταίες Εγγραφές
                 </h2>
@@ -436,13 +524,13 @@ export default async function AdminPage({
                           {sbadge.label}
                         </span>
                         <span style={{ fontSize: "0.775rem", color: "var(--color-text-muted)" }}>
-                          {sub?.tier ?? "—"} · {new Date(pro.created_at).toLocaleDateString("el-GR")}
+                          {sub ? TIER_NAME[sub.tier as keyof typeof TIER_NAME] ?? sub.tier : "—"} · {new Date(pro.created_at).toLocaleDateString("el-GR")}
                         </span>
                       </div>
                     );
                   })}
                 </div>
-              </div>
+              </div>}
             </div>
           )}
 
@@ -560,7 +648,7 @@ export default async function AdminPage({
                               style={{ borderBottom: isLast ? "none" : "1px solid var(--color-border)" }}
                             >
                               {/* Name + profile link — always visible */}
-                              <td style={{ padding: "0.875rem", fontWeight: 600, color: "var(--color-text)", whiteSpace: "nowrap" }}>
+                              <td style={{ padding: "0.875rem", fontWeight: 600, color: "var(--color-text)" }}>
                                 <div style={{ display: "flex", alignItems: "center", gap: "0.4rem" }}>
                                   {pro.first_name} {pro.last_name}
                                   {pro.slug && (
@@ -604,7 +692,7 @@ export default async function AdminPage({
 
                               {/* Subscription — hidden on mobile */}
                               <td className="hidden md:table-cell" style={{ padding: "0.875rem", color: "var(--color-text-muted)", fontSize: "0.8rem", whiteSpace: "nowrap" }}>
-                                {sub ? `${sub.tier} · ${sub.billing_plan}${sub.is_founding ? " ★" : ""}` : "—"}
+                                {sub ? `${TIER_NAME[sub.tier as keyof typeof TIER_NAME] ?? sub.tier} · ${sub.billing_plan === "annual" ? "ετήσια" : sub.billing_plan === "monthly" ? "μηνιαία" : sub.billing_plan}${sub.is_founding ? " ★" : ""}` : "—"}
                               </td>
 
                               {/* Payment badge — hidden on mobile */}
@@ -621,7 +709,7 @@ export default async function AdminPage({
                                       whiteSpace:      "nowrap",
                                     }}
                                   >
-                                    {payStatus}
+                                    {pbadge.label}
                                   </span>
                                 ) : "—"}
                               </td>
@@ -640,107 +728,16 @@ export default async function AdminPage({
 
                               {/* Actions — always visible */}
                               <td style={{ padding: "0.875rem", whiteSpace: "nowrap" }}>
-                                <div style={{ display: "flex", gap: "0.4rem" }}>
-                                  {/* Verify payment */}
-                                  {sub && payStatus === "pending" && (
-                                    <form action={verifyPayment}>
-                                      <input type="hidden" name="subscriptionId" value={sub.id} />
-                                      <input type="hidden" name="locale" value={locale} />
-                                      <button
-                                        type="submit"
-                                        style={{
-                                          padding:         "0.3rem 0.7rem",
-                                          backgroundColor: "var(--color-primary)",
-                                          color:           "#fff",
-                                          border:          "none",
-                                          borderRadius:    "6px",
-                                          fontSize:        "0.75rem",
-                                          fontWeight:      700,
-                                          fontFamily:      "inherit",
-                                          cursor:          "pointer",
-                                          whiteSpace:      "nowrap",
-                                        }}
-                                      >
-                                        {t("verifyBtn")}
-                                      </button>
-                                    </form>
-                                  )}
-
-                                  {/* Activate (if inactive/pending status) */}
-                                  {(pro.status === "inactive" || pro.status === "pending") && (
-                                    <form action={updateProStatus}>
-                                      <input type="hidden" name="proId"  value={pro.id}    />
-                                      <input type="hidden" name="status" value="active"    />
-                                      <input type="hidden" name="locale" value={locale}    />
-                                      <button
-                                        type="submit"
-                                        style={{
-                                          padding:         "0.3rem 0.7rem",
-                                          backgroundColor: "#D1FAE5",
-                                          color:           "#059669",
-                                          border:          "1px solid #A7F3D0",
-                                          borderRadius:    "6px",
-                                          fontSize:        "0.75rem",
-                                          fontWeight:      700,
-                                          fontFamily:      "inherit",
-                                          cursor:          "pointer",
-                                        }}
-                                      >
-                                        Ενεργοπ.
-                                      </button>
-                                    </form>
-                                  )}
-
-                                  {/* Ban (if active) */}
-                                  {pro.status === "active" && (
-                                    <form action={updateProStatus}>
-                                      <input type="hidden" name="proId"  value={pro.id}    />
-                                      <input type="hidden" name="status" value="banned"    />
-                                      <input type="hidden" name="locale" value={locale}    />
-                                      <button
-                                        type="submit"
-                                        style={{
-                                          padding:         "0.3rem 0.7rem",
-                                          backgroundColor: "#FEE2E2",
-                                          color:           "#DC2626",
-                                          border:          "1px solid #FECACA",
-                                          borderRadius:    "6px",
-                                          fontSize:        "0.75rem",
-                                          fontWeight:      700,
-                                          fontFamily:      "inherit",
-                                          cursor:          "pointer",
-                                        }}
-                                      >
-                                        Ban
-                                      </button>
-                                    </form>
-                                  )}
-
-                                  {/* Unban */}
-                                  {pro.status === "banned" && (
-                                    <form action={updateProStatus}>
-                                      <input type="hidden" name="proId"  value={pro.id}    />
-                                      <input type="hidden" name="status" value="active"    />
-                                      <input type="hidden" name="locale" value={locale}    />
-                                      <button
-                                        type="submit"
-                                        style={{
-                                          padding:         "0.3rem 0.7rem",
-                                          backgroundColor: "#F3F4F6",
-                                          color:           "#374151",
-                                          border:          "1px solid #D1D5DB",
-                                          borderRadius:    "6px",
-                                          fontSize:        "0.75rem",
-                                          fontWeight:      700,
-                                          fontFamily:      "inherit",
-                                          cursor:          "pointer",
-                                        }}
-                                      >
-                                        Unban
-                                      </button>
-                                    </form>
-                                  )}
-                                </div>
+                                <ProActions
+                                  key={`${pro.status}-${payStatus}`}
+                                  id={pro.id}
+                                  name={`${pro.first_name} ${pro.last_name}`}
+                                  status={pro.status}
+                                  waitingPayment={sub && payStatus === "pending" ? sub.id : null}
+                                  // Nobody decides about their own profile, except a Global admin
+                                  canSetStatus={(access.global || pro.user_id !== user.id) && canIn(access, "pros.status", { id: pro.category_id, tier: tierOf(pro.category_id) })}
+                                  canVerify={(access.global || pro.user_id !== user.id) && can(access, "payments.verify")}
+                                />
                               </td>
                             </tr>
                           );
@@ -781,17 +778,28 @@ export default async function AdminPage({
               saved={(await getThemeColors()) ?? DEFAULT_COLORS}
               graphics={await getGraphics()}
               today={seasonOn(new Date())}
-              sampleSlug={professionals.find((p) => p.status === "active" && p.slug)?.slug ?? undefined}
+              sampleSlug={sampleSlug}
             />
           )}
 
           {tab === "categories" && (
-            <CategoriesTab rows={categoryRows} counts={prosPerCategory} requests={categoryRequests} />
+            <CategoriesTab rows={everyCategory.filter((c) => canIn(access, "categories.edit", c))} canAdd={canEverywhere(access, "categories.edit")} canMoveTier={access.global} counts={prosPerCategory} requests={categoryRequests} />
           )}
 
           {tab === "settings" && (
             <SettingsTab settings={settings} />
           )}
+
+          {tab === "inbox" && (
+            <InboxTab rows={inboxRows} counts={inboxCounts} total={inboxTotal} box={box} page={inboxPage} open={openMessage}
+              entries={inboxEntries} others={otherMessages} me={user.id} canReply={can(access, "inbox.reply")} />
+          )}
+
+          {tab === "staff" && (staff
+            ? <StaffTab data={staff} categories={everyCategory} me={user.id} />
+            : <p role="alert">Δεν διαβάστηκε το προσωπικό. Άνοιξε ξανά τη σελίδα.</p>)}
+
+          {tab === "history" && <HistoryTab rows={history} area={area} page={historyPage} categoryNames={Object.fromEntries(everyCategory.map((c) => [c.id, c.name_el]))} />}
 
         </div>
       </main>

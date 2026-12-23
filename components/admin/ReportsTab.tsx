@@ -4,14 +4,14 @@
 // Admin tab: lists professional reports (flagged by users).
 // Admin can mark each report as reviewed, resolved, or dismissed.
 //
-// CLIENT COMPONENT — uses Supabase client for mutations so the
-// list updates optimistically without a full page reload.
+// CLIENT COMPONENT — the list updates at once and goes back if the
+// database refuses the change.
 // =============================================================
 
 "use client";
 
 import React, { useState, useTransition } from "react";
-import { createClient } from "@/lib/supabase/client";
+import { setReportStatus } from "@/app/actions/staff";
 import { Flag, ExternalLink, CheckCircle, XCircle, Eye } from "lucide-react";
 import Link from "next/link";
 
@@ -56,24 +56,22 @@ export default function ReportsTab({ reports: initial }: ReportsTabProps) {
   const [filter, setFilter]     = useState<"all" | "pending">("pending");
   const [isPending, startTrans] = useTransition();
 
-  const supabase = createClient();
+  const [error, setError]       = useState<string | null>(null);
 
   // Update a report's status optimistically
   async function updateStatus(id: string, status: Report["status"]) {
+    const before = reports.find((r) => r.id === id)?.status;
+    setError(null);
     // Optimistic update
     setReports((prev) =>
       prev.map((r) => (r.id === id ? { ...r, status } : r))
     );
 
     startTrans(async () => {
-      const { error } = await supabase
-        .from("reports")
-        .update({ status })
-        .eq("id", id);
-
-      if (error) {
-        console.error("[ReportsTab] update error:", error.message);
-        // Revert on failure — re-fetch would be cleaner but this is fine for now
+      const result = await setReportStatus(id, status).catch(() => ({ ok: false as const, message: "Δεν αποθηκεύτηκε. Δοκίμασε ξανά." }));
+      if (!result.ok) {
+        setError(result.message);
+        if (before) setReports((prev) => prev.map((r) => (r.id === id ? { ...r, status: before } : r)));
       }
     });
   }
@@ -119,6 +117,8 @@ export default function ReportsTab({ reports: initial }: ReportsTabProps) {
           ))}
         </div>
       </div>
+
+      {error && <p role="alert" style={{ margin: "0 0 1rem", fontSize: "0.875rem", fontWeight: 600, color: "var(--color-danger)" }}>{error}</p>}
 
       {/* Reports list */}
       {visible.length === 0 ? (

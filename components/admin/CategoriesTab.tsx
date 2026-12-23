@@ -17,7 +17,7 @@ import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import ObjectPicture from "@/components/three/ObjectPicture";
 import { saveCategory, type CategoryInput } from "@/app/actions/save-category";
-import { TIER_ORDER, categoryId, pictureOf, type CategoryRow, type Tier } from "@/lib/categories";
+import { TIER_NAME, TIER_ORDER, categoryId, pictureOf, type CategoryRow, type Tier } from "@/lib/categories";
 import { PICTURES } from "@/lib/categoryPictures";
 import { PLAN_OPTIONS } from "@/lib/constants";
 import { normalize } from "@/lib/location";
@@ -30,16 +30,19 @@ export interface CategoryRequest {
   created_at: string;
 }
 
-const TIER_NAME: Record<Tier, string> = { light: "Ελαφριές υπηρεσίες", trades: "Τεχνικοί και ομορφιά", specialists: "Ειδικοί και επιχειρήσεις" };
 const yearly = PLAN_OPTIONS.find((p) => p.id === "annual")!;
 const EMPTY: CategoryInput = { nameEl: "", nameEn: "", tier: "trades", picture: "", active: true };
 
-export default function CategoriesTab({ rows: initial, counts, requests }: {
-  /** Every category, switched off ones too */
+export default function CategoriesTab({ rows: initial, counts, requests, canAdd, canMoveTier }: {
+  /** Every category this person may change, switched off ones too */
   rows:     CategoryRow[];
   /** Professionals per category id */
   counts:   Record<string, number>;
   requests: CategoryRequest[];
+  /** A new category needs the right in all categories */
+  canAdd:      boolean;
+  /** The price group decides the price: Global admin only */
+  canMoveTier: boolean;
 }) {
   const [rows,   setRows]   = useState(initial);
   const [draft,  setDraft]  = useState<CategoryInput | null>(null);
@@ -114,7 +117,7 @@ export default function CategoriesTab({ rows: initial, counts, requests }: {
             <h2>Κατηγορίες</h2>
             <p className="cats-hint">Ό,τι αποθηκεύεις εδώ φαίνεται σε αναζήτηση, εγγραφή, τιμές και σελίδες πόλεων.</p>
           </div>
-          {!draft && <Button icon={Plus} onClick={() => open(EMPTY)}>Νέα κατηγορία</Button>}
+          {!draft && canAdd && <Button icon={Plus} onClick={() => open(EMPTY)}>Νέα κατηγορία</Button>}
         </div>
 
         {saved && (
@@ -144,11 +147,14 @@ export default function CategoriesTab({ rows: initial, counts, requests }: {
               <div className="cats-two">
                 {TIER_ORDER.map((tier) => (
                   <label key={tier} className="cats-tier">
-                    <input type="radio" name="tier" checked={draft.tier === tier} onChange={() => edit({ tier })} />
+                    <input type="radio" name="tier" checked={draft.tier === tier} disabled={!!draft.id && !canMoveTier} onChange={() => edit({ tier })} />
                     <span>{TIER_NAME[tier]}<small>{euros(yearly.perMonth[tier])} τον μήνα στο ετήσιο</small></span>
                   </label>
                 ))}
               </div>
+              {draft.id && !canMoveTier && (
+                <p className="cats-hint" style={{ marginTop: "0.5rem" }}>Η ομάδα τιμής καθορίζει την τιμή, γι’ αυτό την αλλάζει μόνο ο Global admin.</p>
+              )}
               {before && before.tier !== draft.tier && (
                 <p className="cats-hint" style={{ marginTop: "0.5rem" }}>Η νέα τιμή ισχύει για όσους εγγραφούν από εδώ και πέρα.</p>
               )}
@@ -204,6 +210,7 @@ export default function CategoriesTab({ rows: initial, counts, requests }: {
         {/* ── Everything there is, by price group ── */}
         {TIER_ORDER.map((tier) => {
           const list = rows.filter((r) => r.tier === tier).sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
+          if (!list.length) return null;
           return (
             <section key={tier}>
               <h3>{TIER_NAME[tier]} ({list.filter((r) => r.active).length})</h3>

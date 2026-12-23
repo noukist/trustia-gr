@@ -8,52 +8,65 @@
 "use client";
 
 import React             from "react";
-import { useRouter, usePathname, useSearchParams } from "next/navigation";
+import { useRouter, usePathname } from "next/navigation";
 import {
   LayoutDashboard,
   Users,
   Flag,
+  Inbox,
   Shapes,
   Megaphone,
   Palette,
   Settings,
+  History,
+  ShieldCheck,
   LogOut,
 } from "lucide-react";
 import { signOut } from "@/lib/auth/helpers";
+import type { AdminTab } from "@/lib/access/permissions";
 
 // ── Types ──────────────────────────────────────────────────────
 interface NavItem {
-  id:      string;
+  id:      AdminTab;
   labelEl: string;
   shortEl: string;
   icon:    React.ComponentType<{ size?: number }>;
 }
 
 interface AdminNavProps {
-  tab: string;
+  tab:  AdminTab;
+  /** The pages this person may open */
+  tabs: AdminTab[];
+  /** Messages nobody has taken yet */
+  newMessages: number;
 }
 
 // ── Nav items ──────────────────────────────────────────────────
 const NAV_ITEMS: NavItem[] = [
   { id: "overview",       labelEl: "Επισκόπηση",     shortEl: "Αρχική",   icon: LayoutDashboard },
+  { id: "inbox",          labelEl: "Εισερχόμενα",    shortEl: "Μηνύμ.",   icon: Inbox           },
   { id: "professionals",  labelEl: "Επαγγελματίες",  shortEl: "Επαγγ.",   icon: Users           },
   { id: "categories",     labelEl: "Κατηγορίες",     shortEl: "Κατηγ.",   icon: Shapes          },
   { id: "reports",        labelEl: "Αναφορές",       shortEl: "Αναφορές", icon: Flag            },
   { id: "announcements",  labelEl: "Ανακοινώσεις",   shortEl: "Ανακ.",    icon: Megaphone       },
   { id: "appearance",     labelEl: "Εμφάνιση",       shortEl: "Χρώματα",  icon: Palette         },
   { id: "settings",       labelEl: "Ρυθμίσεις",      shortEl: "Ρυθμ.",    icon: Settings        },
+  { id: "staff",          labelEl: "Προσωπικό",      shortEl: "Ομάδες",   icon: ShieldCheck     },
+  { id: "history",        labelEl: "Ιστορικό",       shortEl: "Ιστορ.",   icon: History         },
 ];
 
+/** On phones: scrolls the row of pages until the open one is visible */
+const showActive = (el: HTMLElement | null) => el?.scrollIntoView({ block: "nearest", inline: "center" });
+
 // ── Component ──────────────────────────────────────────────────
-export default function AdminNav({ tab }: AdminNavProps) {
+export default function AdminNav({ tab, tabs, newMessages }: AdminNavProps) {
+  const items       = NAV_ITEMS.filter((item) => tabs.includes(item.id));
   const router      = useRouter();
   const pathname    = usePathname();
-  const searchParams = useSearchParams();
 
   function navigate(id: string) {
-    const params = new URLSearchParams(searchParams.toString());
-    params.set("tab", id);
-    router.push(`${pathname}?${params.toString()}`);
+    // Only the tab: the filter or page number of the last one means nothing here
+    router.push(`${pathname}?tab=${id}`);
   }
 
   async function handleSignOut() {
@@ -104,6 +117,11 @@ export default function AdminNav({ tab }: AdminNavProps) {
         )}
         <Icon size={17} />
         {item.labelEl}
+        {item.id === "inbox" && newMessages > 0 && (
+          <span aria-label={`${newMessages} νέα`} style={{ marginLeft: "auto", minWidth: "1.375rem", padding: "0.0625rem 0.375rem", borderRadius: "99px", backgroundColor: "var(--color-primary)", color: "#fff", fontSize: "0.75rem", fontWeight: 700, textAlign: "center" }}>
+            {newMessages}
+          </span>
+        )}
       </button>
     );
   }
@@ -153,7 +171,7 @@ export default function AdminNav({ tab }: AdminNavProps) {
 
         {/* Nav items */}
         <nav style={{ display: "flex", flexDirection: "column", gap: "0.125rem", flex: 1 }}>
-          {NAV_ITEMS.map((item) => (
+          {items.map((item) => (
             <SidebarItem key={item.id} item={item} />
           ))}
         </nav>
@@ -201,18 +219,20 @@ export default function AdminNav({ tab }: AdminNavProps) {
           borderTop:       "1px solid var(--color-border)",
           alignItems:      "stretch",
           height:          "58px",
+          overflowX:       "auto", // up to ten pages: they scroll sideways instead of shrinking
         }}
       >
-        {NAV_ITEMS.map((item) => {
+        {items.map((item) => {
           const active = tab === item.id;
           const Icon   = item.icon;
           return (
             <button
               key={item.id}
+              ref={active ? showActive : undefined}
               type="button"
               onClick={() => navigate(item.id)}
               style={{
-                flex:            1,
+                flex:            "1 0 60px",
                 display:         "flex",
                 flexDirection:   "column",
                 alignItems:      "center",
