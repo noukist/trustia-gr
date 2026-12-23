@@ -691,6 +691,8 @@ export default function ProfileEditor({
                 placeholder={t("cityPlaceholder")}
                 defaultValue={form.city}
                 onSelect={handleLocationSelect}
+                // Without a pick from the list the typed place counts, as in the registration
+                onTextChange={(text) => setForm((prev) => ({ ...prev, city: text, lat: null, lng: null }))}
                 error={errors.city}
               />
             </FieldGroup>

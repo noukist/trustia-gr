@@ -21,6 +21,7 @@
 
 "use client";
 
+import { FACEBOOK_SIGN_IN } from "@/lib/auth/providers";
 import { useState } from "react";
 import { Link, useRouter } from "@/i18n/navigation";
 import { safeNextPath } from "@/lib/auth/next-path";
@@ -280,7 +281,7 @@ export default function LoginPage() {
               color: "var(--color-text)",
               cursor: "pointer",
               transition: "background-color 0.15s",
-              marginBottom: "0.625rem",
+              marginBottom: FACEBOOK_SIGN_IN ? "0.625rem" : "1.5rem",
             }}
           >
             {loadingGoogle ? (
@@ -292,6 +293,7 @@ export default function LoginPage() {
           </button>
 
           {/* ── OAuth: Facebook ── */}
+          {FACEBOOK_SIGN_IN && (
           <button
             onClick={handleFacebook}
             disabled={loadingGoogle || loadingFacebook || loadingEmail}
@@ -321,6 +323,7 @@ export default function LoginPage() {
             )}
             {t("continueFacebook")}
           </button>
+          )}
 
           {/* ── Divider ── */}
           <div

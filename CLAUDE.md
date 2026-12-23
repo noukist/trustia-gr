@@ -24,6 +24,7 @@ Customers use the platform for free.
 - `supabase/migrations/002_storage_buckets.sql` — Storage buckets setup
 - `components/layout/` — Navbar, Footer, AnnouncementBar (shared across all pages)
 - `components/home/` — Homepage section components
+- `tests/copy/` — Full check on a throwaway copy (sign-in, bookings, access rules). Run `npm run check:all` (needs Docker) or the "Full check" button in GitHub Actions. New table, right or page → add its story there
 
 ## Brand
 - **Name**: TRUSTIA.GR

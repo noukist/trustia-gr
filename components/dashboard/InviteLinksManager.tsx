@@ -302,7 +302,7 @@ export default function InviteLinksManager({
                         color:     "var(--color-text-muted)",
                       }}
                     >
-                      {new Date(link.created_at).toLocaleDateString(say("el-GR", "en-GB"))}
+                      {new Date(link.created_at).toLocaleDateString(say("el-GR", "en-GB"), { timeZone: "Europe/Athens" })}
                       {" · "}
                       <span style={{ color: usageColor, fontWeight: 600 }}>
                         {link.used_count}/{link.max_uses} {say("χρήσεις", "uses")}

@@ -226,7 +226,7 @@ export default function ReportsTab({ reports: initial }: ReportsTabProps) {
                   )}
 
                   <p style={{ margin: "0.375rem 0 0", fontSize: "0.75rem", color: "var(--color-text-muted)" }}>
-                    {new Date(report.created_at).toLocaleString("el-GR")}
+                    {new Date(report.created_at).toLocaleString("el-GR", { timeZone: "Europe/Athens", dateStyle: "short", timeStyle: "short" })}
                   </p>
                 </div>
 
