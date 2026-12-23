@@ -1,7 +1,7 @@
 // =============================================================
 // scripts/new-brand.mjs: the same site under another name
 // =============================================================
-//   node scripts/new-brand.mjs brands/pawlio ../pawlio
+//   node scripts/new-brand.mjs brands/lamprio ../lamprio
 //
 // Writes a NEW folder with a copy of the site that carries the name,
 // addresses and contact details of brands/<brand>/brand.json. This folder is
