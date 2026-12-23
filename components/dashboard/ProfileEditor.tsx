@@ -33,6 +33,7 @@ import React, { useState, useRef, useCallback } from "react";
 import { Check, AlertCircle, Camera, Loader2, Info, TreePalm } from "lucide-react";
 import { useTranslations }      from "next-intl";
 import { useSay }               from "@/lib/say";
+import { shrinkPhoto } from "@/lib/shrink-photo";
 import { createClient }         from "@/lib/supabase/client";
 import Input                    from "@/components/ui/Input";
 import Button                   from "@/components/ui/Button";
@@ -218,8 +219,9 @@ export default function ProfileEditor({
     const file = e.target.files?.[0];
     if (!file) return;
 
-    // Client-side validation (5MB, image types)
-    const MAX_BYTES     = 5 * 1024 * 1024;
+    // As picked. shrinkPhoto makes it far smaller than the limit of the
+    // bucket and drops the place where the phone took it.
+    const MAX_BYTES     = 25 * 1024 * 1024;
     const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
     if (!ALLOWED_TYPES.includes(file.type)) {
@@ -246,8 +248,8 @@ export default function ProfileEditor({
       const storagePath = `${userId}/profile.jpg`;
       const { error: uploadErr } = await supabase.storage
         .from("avatars")
-        .upload(storagePath, file, {
-          contentType: file.type,
+        .upload(storagePath, await shrinkPhoto(file), {
+          contentType: "image/jpeg",
           upsert:      true,
         });
 
