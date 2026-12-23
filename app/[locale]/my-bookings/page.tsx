@@ -25,6 +25,7 @@ import { IconText, ModeLabel } from "@/components/ui/ServiceIcons";
 import type { Metadata }      from "next";
 import { redirect }            from "next/navigation";
 import BookingEmailsSetting from "@/components/profile/BookingEmailsSetting";
+import { PushSetting } from "@/components/push/PushSwitch";
 import { setRequestLocale, getTranslations } from "next-intl/server";
 import { CalendarDays, Clock }        from "lucide-react";
 import { Link }                from "@/i18n/navigation";
@@ -155,8 +156,9 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
         </p>
       </div>
 
-      {/* ── Emails on/off, at the top so that it is not lost under a long list ── */}
-      <div style={{ marginBottom: "1.25rem" }}>
+      {/* ── Phone and emails on/off, at the top so that they are not lost under a long list ── */}
+      <div style={{ marginBottom: "1.25rem", display: "flex", flexDirection: "column", gap: "0.75rem" }}>
+        <PushSetting />
         <BookingEmailsSetting initialOn={!emailsOff?.length} />
       </div>
 

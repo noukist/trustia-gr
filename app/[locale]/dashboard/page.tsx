@@ -47,6 +47,7 @@ import ServicesEditor  from "@/components/dashboard/ServicesEditor";
 import PortfolioEditor from "@/components/dashboard/PortfolioEditor";
 import BookingsTab          from "@/components/dashboard/BookingsTab";
 import ProfileQr from "@/components/dashboard/ProfileQr";
+import { PushInvite } from "@/components/push/PushSwitch";
 import ReviewsTab           from "@/components/dashboard/ReviewsTab";
 import AvailabilityEditor   from "@/components/dashboard/AvailabilityEditor";
 import BusinessPageEditor  from "@/components/dashboard/BusinessPageEditor";
@@ -403,6 +404,8 @@ function OverviewTab({
         <StatCard icon={Calendar} label={t("overview.stats.bookings")} value={bookingsCount}      sub={t("overview.stats.total")} />
         <StatCard icon={Star}     label={t("overview.stats.rating")}   value={pro.review_count}   sub={pro.rating > 0 ? `★ ${pro.rating.toFixed(1)}` : "—"} />
       </div>
+
+      <PushInvite reason="requests" />
 
       {/* ── The code for cards and for sending: only once the profile can be seen ── */}
       {pro.profile_complete && pro.slug && <ProfileQr slug={pro.slug} />}

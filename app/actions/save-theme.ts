@@ -1,12 +1,12 @@
 // =============================================================
 // app/actions/save-theme.ts
 // =============================================================
-// Server Action: stores the site's three colours (admin only).
+// Server Action: stores the site's three colours (staff with "appearance.edit").
 //
 // TABLE: platform_settings, key "theme"
 //   value = { "primary": "#…", "accent": "#…", "deep": "#…" }
-//   The policy settings_admin_write lets only admins write, so the
-//   database refuses anyone else even if they call this directly.
+//   Rules of migration 028: Global admins and staff with
+//   "appearance.edit". The database refuses anyone else even if they call this directly.
 // =============================================================
 
 "use server";
@@ -39,7 +39,7 @@ export async function saveTheme(input: ThemeColors): Promise<{ ok: boolean; mess
 
   if (error || !data?.length) {
     console.error("[saveTheme] DB error:", error?.message ?? "no row written");
-    return { ok: false, message: "Δεν αποθηκεύτηκε. Χρειάζονται δικαιώματα διαχειριστή." };
+    return { ok: false, message: "Δεν αποθηκεύτηκε. Δεν έχεις δικαίωμα για αυτό." };
   }
 
   updateTag(THEME_CACHE_TAG); // the next page view already has the new colours

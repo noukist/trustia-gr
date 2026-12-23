@@ -66,6 +66,8 @@ export default function LicenceChecks() {
       console.error("[LicenceChecks]", rpcError.message);
       setError(rpcError.code === "P0002"
         ? "Ο επαγγελματίας άλλαξε τα στοιχεία στο μεταξύ. Δες τα ξανά."
+        : rpcError.message === "own_profile" ? "Είναι η δική σου άδεια. Πρέπει να την ελέγξει κάποιος άλλος."
+        : rpcError.message === "not_allowed" ? "Δεν έχεις δικαίωμα για αυτό."
         : "Δεν αποθηκεύτηκε. Δοκίμασε ξανά.");
     }
     show(await readWaiting());

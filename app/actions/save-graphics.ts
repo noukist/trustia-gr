@@ -1,11 +1,11 @@
 // =============================================================
 // app/actions/save-graphics.ts
 // =============================================================
-// Server Action: stores the graphics settings (admin only).
+// Server Action: stores the graphics settings (staff with "appearance.edit").
 //
 // TABLE: platform_settings, key "graphics"
 //   value = { "season": "auto|none|christmas|easter", "category3d": true }
-//   The policy settings_admin_write lets only admins write.
+//   Rules of migration 028 decide who may write it.
 // =============================================================
 
 "use server";
@@ -34,7 +34,7 @@ export async function saveGraphics(input: GraphicsSettings): Promise<{ ok: boole
 
   if (error || !data?.length) {
     console.error("[saveGraphics] DB error:", error?.message ?? "no row written");
-    return { ok: false, message: "Δεν αποθηκεύτηκε. Χρειάζονται δικαιώματα διαχειριστή." };
+    return { ok: false, message: "Δεν αποθηκεύτηκε. Δεν έχεις δικαίωμα για αυτό." };
   }
 
   updateTag(GRAPHICS_CACHE_TAG); // the next page view already follows the new settings
