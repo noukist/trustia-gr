@@ -67,7 +67,7 @@ async function cancelBooking(formData: FormData) {
     .eq("customer_id", customer.id)
     .eq("status", "pending"); // only cancel pending bookings
 
-  after(sendNotificationEmails); // the professional also gets it by email
+  after(() => sendNotificationEmails(supabase)); // the professional also gets it by email
 
   revalidatePath("/my-bookings");
   revalidatePath("/el/my-bookings");
@@ -89,7 +89,7 @@ async function tryAnswer(formData: FormData) {
   });
   if (error) throw new Error(`[my-bookings] demo answer not saved: ${error.message}`);
 
-  after(sendNotificationEmails);
+  after(() => sendNotificationEmails(supabase));
 
   revalidatePath("/my-bookings");
   revalidatePath("/el/my-bookings");
@@ -184,8 +184,9 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
     }
   }
 
-  // Only the person's own row is readable; a row means the emails are off
-  const { data: emailsOff } = await supabase.from("email_unsubscribes").select("id").limit(1);
+  // A row means that this person switched the emails off
+  const { data: emailsOff } = await supabase
+    .from("email_unsubscribes").select("id").eq("user_id", user.id).limit(1);
 
   // Sort: pending → confirmed → others (Supabase already sorts by created_at desc)
   const pending   = rows.filter((b) => b.status === "pending");

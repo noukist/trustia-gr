@@ -182,7 +182,7 @@ export default function Navbar() {
           </div>
 
           {/* ── Mobile: bell + hamburger button (hidden on desktop) ── */}
-          <div className="md:hidden" style={{ display: "flex", alignItems: "center", gap: "0.25rem", flexShrink: 0 }}>
+          <div className="flex md:hidden" style={{ alignItems: "center", gap: "0.25rem", flexShrink: 0 }}>
           <NotificationBell user={user} />
           <button
             aria-label={drawerOpen ? t("closeMenu") : t("openMenu")}
