@@ -9,7 +9,7 @@
 
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Link }             from "@/i18n/navigation";
 import { Lock, Eye, EyeOff, CheckCircle2, AlertCircle, Loader2 } from "lucide-react";
 import { createClient }     from "@/lib/supabase/client";
@@ -29,9 +29,18 @@ export default function ResetPasswordForm() {
   // "invalid": the link is old, already used, or opened in another browser.
   const [linkState, setLinkState] = useState<"checking" | "ok" | "invalid">("checking");
 
-  // getSession() waits until the client has read the code in the address
+  // Our email carries a one-time token that works on any device. It is used only when
+  // the new password is sent, because mail scanners open links before people do.
+  const tokenHash = useRef<string | null>(null);
+
+  // Without a token, getSession() waits until the client has read the code in the address
   useEffect(() => {
     let gone = false;
+    tokenHash.current = new URLSearchParams(window.location.search).get("token_hash");
+    if (tokenHash.current) {
+      setLinkState("ok");
+      return;
+    }
     createClient().auth.getSession()
       .then(({ data }) => { if (!gone) setLinkState(data.session ? "ok" : "invalid"); })
       .catch(() => { if (!gone) setLinkState("invalid"); });
@@ -53,6 +62,13 @@ export default function ResetPasswordForm() {
 
     setLoading(true);
     try {
+      if (tokenHash.current) {
+        const { error: linkErr } = await supabase.auth.verifyOtp({ type: "recovery", token_hash: tokenHash.current });
+        // A refused token is old or used; anything else, such as no network, can be tried again
+        if (linkErr?.code === "otp_expired") { setLinkState("invalid"); return; }
+        if (linkErr) throw linkErr;
+        tokenHash.current = null; // now signed in, a second try must not use it again
+      }
       const { error: updateErr } = await supabase.auth.updateUser({ password });
       if (updateErr) throw updateErr;
       setSuccess(true);

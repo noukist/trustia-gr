@@ -384,6 +384,21 @@
       "resetFailed": "Failed to send email. Check the address and try again.",
       "alreadyRegistered": "An account with this email already exists. Log in or reset your password."
     },
+    "confirm": {
+      "pageTitle": "Activate account",
+      "checking": "Activating your account…",
+      "okTitle": "Your account is ready",
+      "okDesc": "Your email is confirmed and you are already signed in.",
+      "okButton": "Find a professional",
+      "okPro": "I am a professional",
+      "invalidTitle": "This link no longer works",
+      "invalidDesc": "If you have pressed it before, your account is active and you can sign in. Otherwise sign up again to get a new email.",
+      "login": "Sign in",
+      "register": "Sign up",
+      "errorTitle": "Something went wrong",
+      "errorDesc": "Your account is not active yet. Check your connection and try again.",
+      "retry": "Try again"
+    },
     "resetPassword": {
       "pageTitle": "New Password",
       "title": "New Password",
