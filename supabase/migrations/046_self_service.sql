@@ -108,6 +108,47 @@ AS $$
 $$;
 REVOKE EXECUTE ON FUNCTION private.forget_name(uuid, uuid, text, text) FROM PUBLIC, anon, authenticated;
 
+-- The free period is given once. Deleting and registering again with the
+-- same address continues the old one, it does not start another. Only a
+-- one-way code of the address is kept, for two years, never the address.
+CREATE TABLE IF NOT EXISTS private.used_free_periods (
+  email_code text        PRIMARY KEY,
+  ends_at    timestamptz NOT NULL,
+  kept_at    timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE private.used_free_periods ENABLE ROW LEVEL SECURITY; -- no rule: only the functions here read it
+REVOKE ALL ON private.used_free_periods FROM PUBLIC, anon, authenticated;
+
+CREATE OR REPLACE FUNCTION private.email_code(p_email text)
+RETURNS text
+LANGUAGE sql IMMUTABLE
+SET search_path = ''
+AS $$ SELECT encode(sha256(convert_to(lower(btrim(p_email)), 'UTF8')), 'hex') $$;
+REVOKE EXECUTE ON FUNCTION private.email_code(text) FROM PUBLIC, anon, authenticated;
+
+CREATE OR REPLACE FUNCTION private.continue_free_period()
+RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  old_end timestamptz;
+BEGIN
+  -- Only the first period of a profile is the free one
+  IF EXISTS (SELECT 1 FROM public.subscriptions WHERE professional_id = NEW.professional_id) THEN RETURN NEW; END IF;
+  SELECT f.ends_at INTO old_end
+  FROM public.professionals p JOIN auth.users u ON u.id = p.user_id
+  JOIN private.used_free_periods f ON f.email_code = private.email_code(u.email)
+  WHERE p.id = NEW.professional_id AND f.kept_at > now() - interval '2 years';
+  IF old_end IS NOT NULL THEN NEW.ends_at := least(NEW.ends_at, greatest(old_end, NEW.starts_at)); END IF;
+  RETURN NEW;
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION private.continue_free_period() FROM PUBLIC, anon, authenticated;
+DROP TRIGGER IF EXISTS trg_continue_free_period ON public.subscriptions;
+CREATE TRIGGER trg_continue_free_period BEFORE INSERT ON public.subscriptions
+  FOR EACH ROW EXECUTE FUNCTION private.continue_free_period();
+
 CREATE OR REPLACE FUNCTION public.delete_my_account()
 RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER
@@ -177,6 +218,14 @@ BEGIN
     FOR b IN SELECT id FROM public.bookings WHERE professional_id = pro.id LOOP
       PERFORM private.forget_name(b.id, me, nullif(btrim(concat_ws(' ', pro.first_name, pro.last_name)), ''), 'Επαγγελματίας');
     END LOOP;
+    DELETE FROM private.used_free_periods WHERE kept_at < now() - interval '2 years';
+    INSERT INTO private.used_free_periods (email_code, ends_at)
+    SELECT private.email_code(mail), max(ends_at) FROM public.subscriptions
+    WHERE professional_id = pro.id AND deleted_at IS NULL HAVING max(ends_at) IS NOT NULL
+    ON CONFLICT (email_code) DO UPDATE SET ends_at = EXCLUDED.ends_at, kept_at = now();
+    -- Somebody else may take the place among the founding members
+    UPDATE public.subscriptions SET is_founding = false WHERE professional_id = pro.id AND is_founding;
+
     -- The address of the profile follows the name (trigger of the table)
     UPDATE public.professionals
     SET first_name = 'Διαγραμμένος', last_name = 'λογαριασμός', phone = '', email = '', bio = NULL, bio_en = NULL,
@@ -197,6 +246,12 @@ BEGIN
     END IF;
   END LOOP;
   DELETE FROM public.notification_requests WHERE lower(email) = lower(mail);
+
+  -- The log of the sign-ins has the address too. It is not our table: without the right to it, it stays
+  BEGIN
+    DELETE FROM auth.audit_log_entries WHERE payload ->> 'actor_id' = me::text;
+  EXCEPTION WHEN insufficient_privilege OR undefined_table THEN NULL;
+  END;
 
   -- The sign-in: no address, no password, no Google, no open sessions.
   -- The address is free for a new account at once.
@@ -254,7 +309,8 @@ DECLARE t text;
 BEGIN
   FOREACH t IN ARRAY ARRAY['reviews', 'review_photos', 'review_replies', 'review_invitations', 'reports', 'bookings', 'customers', 'customer_addresses',
                            'favorites', 'professionals', 'professional_services', 'professional_areas', 'availability_slots',
-                           'portfolio_photos', 'business_pages', 'push_devices'] LOOP
+                           'portfolio_photos', 'business_pages', 'push_devices',
+                           'phone_reveal_limits', 'service_reminders', 'ai_calls'] LOOP -- reveal_phone() writes there before it answers
     IF to_regclass('public.' || t) IS NOT NULL THEN
       EXECUTE format('DROP TRIGGER IF EXISTS trg_a_refuse_gone ON public.%I', t);
       EXECUTE format('CREATE TRIGGER trg_a_refuse_gone BEFORE INSERT OR UPDATE ON public.%I

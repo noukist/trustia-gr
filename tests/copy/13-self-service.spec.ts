@@ -223,5 +223,29 @@ test("Χ41 a stopped professional cannot start again by deleting, and a deleted 
   expect((await me.db.from("bookings").insert({ professional_id: other.id, customer_id: customer?.id, booking_date: day(3), booking_mode: "date" })).error?.message).toBe("signed_out");
   await me.db.from("customers").update({ display_name: "Ξανά εδώ" }).eq("user_id", me.uid);
   expect(JSON.stringify(await must(root.from("customers").select("*").eq("user_id", me.uid)))).not.toContain("Ξανά εδώ");
+  expect((await me.db.rpc("reveal_phone", { p_professional_id: other.id })).data?.phone).toBeUndefined();
   expect((await me.db.storage.from("avatars").upload(`${me.uid}/b.jpg`, DOT, { contentType: "image/jpeg" })).error).not.toBeNull();
+});
+
+test("Ε22 deleting and registering again continues the free period, it does not start another", async () => {
+  const trial = async (userId: string, email: string) => {
+    const made = await must(root.from("professionals").insert({ user_id: userId, first_name: "Ξανά", last_name: "Εδώ", phone: "2107777777",
+      email, category_id: "plumber", tier: "trades", status: "active" }).select("id").single());
+    const year = new Date(Date.now() + 365 * 864e5).toISOString();
+    return must(root.from("subscriptions").insert({ professional_id: made.id, tier: "trades", billing_plan: "annual", monthly_price: 1, total_amount: 12,
+      payment_status: "pending", starts_at: new Date().toISOString(), ends_at: year, is_founding: true }).select("id, ends_at").single());
+  };
+  const me = await someone("Ξανά Εδώ");
+  const first = await trial(me.uid, me.email);
+  const left = new Date(Date.now() + 10 * 864e5).toISOString();
+  await must(root.from("subscriptions").update({ ends_at: left }).eq("id", first.id).select("id"));
+  expect((await me.db.rpc("delete_my_account")).error).toBeNull();
+  expect((await must(root.from("subscriptions").select("is_founding").eq("id", first.id).single())).is_founding).toBe(false);
+  // The same address, in other letters
+  const again = await root.auth.admin.createUser({ email: me.email.toUpperCase(), password: PASSWORD, email_confirm: true });
+  const second = await trial(again.data.user!.id, me.email);
+  expect(Math.abs(Date.parse(second.ends_at) - Date.parse(left))).toBeLessThan(1000);
+  // Somebody new gets the whole period
+  const other = await someone("Πρώτη Φορά");
+  expect(Date.parse((await trial(other.uid, other.email)).ends_at)).toBeGreaterThan(Date.now() + 360 * 864e5);
 });
