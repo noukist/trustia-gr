@@ -16,6 +16,7 @@
 // limit to some categories must be applied to that list here too.
 //
 // TABS (via ?tab= URL param)
+//   stats         — searches, bookings, answers in numbers (migration 100)
 //   overview      — platform stats and the person's groups
 //   inbox         — messages of the contact form, shared (migration 029)
 //   professionals — professionals table with status management
@@ -53,6 +54,7 @@ import { fetchAll } from "@/lib/supabase/fetch-all";
 import Pager, { currentPage } from "@/components/ui/Pager";
 import SettingsTab       from "@/components/admin/SettingsTab";
 import ProActions        from "@/components/admin/ProActions";
+import StatsTab, { statsChoice, type Statistics } from "@/components/admin/StatsTab";
 import StaffTab, { type StaffOverview } from "@/components/admin/StaffTab";
 import InboxTab          from "@/components/admin/InboxTab";
 import { BOXES, INBOX_PER_PAGE, MESSAGE_COLUMNS, type Box, type InboxEntry, type InboxMessage } from "@/lib/inbox";
@@ -259,6 +261,15 @@ export default async function AdminPage({
     ]);
     categoryRequests = (requests.data ?? []) as CategoryRequest[];
     for (const c of (counts.data ?? []) as { category_id: string; professionals: number }[]) prosPerCategory[c.category_id] = Number(c.professionals);
+  }
+
+  // ── Statistics tab data ────────────────────────────────────
+  const statsAsked = statsChoice(sp);
+  let statistics: Statistics | null = null;
+  if (tab === "stats") {
+    const { data, error } = await supabase.rpc("owner_statistics", { p_days: statsAsked.days, p_demo: statsAsked.demo });
+    if (error) console.error("[admin] stats:", error.message);
+    statistics = data as Statistics | null;
   }
 
   // ── Appearance tab data ────────────────────────────────────
@@ -784,6 +795,11 @@ export default async function AdminPage({
           {tab === "inbox" && (
             <InboxTab rows={inboxRows} counts={inboxCounts} total={inboxTotal} box={box} page={inboxPage} open={openMessage}
               entries={inboxEntries} others={otherMessages} me={user.id} canReply={can(access, "inbox.reply")} />
+          )}
+
+          {tab === "stats" && (
+            <StatsTab data={statistics} choice={statsAsked} coverage={(openTabs(access) as string[]).includes("coverage")}
+              categoryNames={Object.fromEntries(everyCategory.map((c) => [c.id, c.name_el]))} />
           )}
 
           {tab === "staff" && (staff

@@ -12,6 +12,7 @@ import { useRouter, usePathname } from "next/navigation";
 import {
   LayoutDashboard,
   Users,
+  ChartNoAxesColumn,
   Flag,
   Inbox,
   Shapes,
@@ -44,6 +45,7 @@ interface AdminNavProps {
 // ── Nav items ──────────────────────────────────────────────────
 const NAV_ITEMS: NavItem[] = [
   { id: "overview",       labelEl: "Επισκόπηση",     shortEl: "Αρχική",   icon: LayoutDashboard },
+  { id: "stats",          labelEl: "Στατιστικά",     shortEl: "Στατ.",    icon: ChartNoAxesColumn },
   { id: "inbox",          labelEl: "Εισερχόμενα",    shortEl: "Μηνύμ.",   icon: Inbox           },
   { id: "professionals",  labelEl: "Επαγγελματίες",  shortEl: "Επαγγ.",   icon: Users           },
   { id: "categories",     labelEl: "Κατηγορίες",     shortEl: "Κατηγ.",   icon: Shapes          },
