@@ -161,7 +161,9 @@ export default async function AdminPage({
   // ── 1. Auth check ──────────────────────────────────────────
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) {
-    redirect(`/${locale}/login?next=/${locale}/admin`);
+    // Come back to the same tab after signing in
+    const back = `/${locale}/admin${typeof sp.tab === "string" ? `?tab=${encodeURIComponent(sp.tab)}` : ""}`;
+    redirect(`/${locale}/login?next=${encodeURIComponent(back)}`);
   }
 
   // ── 2. Admin role check ────────────────────────────────────

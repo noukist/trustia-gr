@@ -20,13 +20,16 @@
 // =============================================================
 
 import { createClient } from "@/lib/supabase/server";
+import { NEXT_COOKIE, safeNextPath } from "@/lib/auth/next-path";
 import { NextResponse, type NextRequest } from "next/server";
 
 export async function GET(request: NextRequest) {
   const url      = new URL(request.url);
   const code     = url.searchParams.get("code");
   // Optional ?next= parameter lets protected pages redirect back after auth
-  const next     = url.searchParams.get("next") ?? "/";
+  // or, after Google/Facebook, the cookie that lib/auth/next-path.ts left
+  const wanted   = safeNextPath(url.searchParams.get("next"))
+    ?? safeNextPath(request.cookies.get(NEXT_COOKIE)?.value);
   const origin   = url.origin;
 
   // No code → something went wrong upstream; send to login with error
@@ -102,7 +105,7 @@ export async function GET(request: NextRequest) {
       .eq("user_id", user.id)
       .maybeSingle();
 
-    if (professional) {
+    if (professional && !wanted) {
       return NextResponse.redirect(new URL("/dashboard", origin));
     }
   } catch {
@@ -110,5 +113,7 @@ export async function GET(request: NextRequest) {
   }
 
   // Customer or new user → homepage (or ?next= destination)
-  return NextResponse.redirect(new URL(next, origin));
+  const response = NextResponse.redirect(new URL(wanted ?? "/", origin));
+  response.cookies.delete(NEXT_COOKIE);
+  return response;
 }

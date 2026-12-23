@@ -21,6 +21,7 @@
 //   to / or /dashboard based on their role.
 // =============================================================
 
+import { rememberNextPath } from "@/lib/auth/next-path";
 import { createClient } from "@/lib/supabase/client";
 
 // ---------------------------------------------------------------
@@ -29,6 +30,7 @@ import { createClient } from "@/lib/supabase/client";
 
 /** Sign in (or sign up) via Google OAuth. Redirects browser away. */
 export async function signInWithGoogle() {
+  rememberNextPath();
   const supabase = createClient();
   return supabase.auth.signInWithOAuth({
     provider: "google",
@@ -40,6 +42,7 @@ export async function signInWithGoogle() {
 
 /** Sign in (or sign up) via Facebook OAuth. Redirects browser away. */
 export async function signInWithFacebook() {
+  rememberNextPath();
   const supabase = createClient();
   return supabase.auth.signInWithOAuth({
     provider: "facebook",

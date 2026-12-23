@@ -31,6 +31,7 @@
 
 import { useState } from "react";
 import { Link, useRouter } from "@/i18n/navigation";
+import Logo from "@/components/ui/Logo";
 import { useTranslations } from "next-intl";
 import { Mail, Lock, Eye, EyeOff, Loader2, AlertCircle, Check } from "lucide-react";
 import {
@@ -346,11 +347,7 @@ export default function RegisterPage() {
         >
           {/* ── Logo ── */}
           <div style={{ textAlign: "center", marginBottom: "1.75rem" }}>
-            <Link href="/" style={{ textDecoration: "none" }}>
-              <span style={{ fontSize: "1.5rem", fontWeight: 800, letterSpacing: "-0.03em", color: "var(--color-primary)" }}>
-                TRUSTIA<span style={{ color: "var(--color-accent)" }}>.GR</span>
-              </span>
-            </Link>
+            <Logo size="lg" />
             <h1 style={{ fontSize: "1.25rem", fontWeight: 700, color: "var(--color-text)", margin: "0.5rem 0 0.25rem", letterSpacing: "-0.02em" }}>
               {t("registerTitle")}
             </h1>

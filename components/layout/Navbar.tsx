@@ -136,7 +136,7 @@ export default function Navbar() {
         {/* Max-width container */}
         <div
           style={{
-            maxWidth: "1200px",
+            maxWidth: "1248px", // 1200 plus the padding: lines up with the page content
             margin: "0 auto",
             padding: "0 1.5rem",
             height: "64px",
@@ -233,7 +233,7 @@ export default function Navbar() {
           zIndex: 49,
           width: "min(320px, 85vw)",
           backgroundColor: "#ffffff",
-          boxShadow: "-4px 0 32px rgba(0, 0, 0, 0.12)",
+          boxShadow: drawerOpen ? "-4px 0 32px rgba(0, 0, 0, 0.12)" : "none" /* closed, it still showed along the edge of the page */,
           display: "flex",
           flexDirection: "column",
           transform: drawerOpen ? "translateX(0)" : "translateX(100%)",
