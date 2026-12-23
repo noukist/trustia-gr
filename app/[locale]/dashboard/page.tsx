@@ -34,7 +34,7 @@ import {
 } from "lucide-react";
 
 import { createClient }  from "@/lib/supabase/server";
-import { CATEGORIES } from "@/lib/constants";
+import { CATEGORIES, PLAN_OPTIONS } from "@/lib/constants";
 import { setRequestLocale, getTranslations } from "next-intl/server";
 import { useLocale, useTranslations } from "next-intl";
 import DashboardNav    from "@/components/dashboard/DashboardNav";
@@ -49,6 +49,8 @@ import BusinessPageEditor  from "@/components/dashboard/BusinessPageEditor";
 import ReferralsTab         from "@/components/dashboard/ReferralsTab";
 import PayNowButton         from "@/components/dashboard/PayNowButton";
 import PlanChooser          from "@/components/dashboard/PlanChooser";
+import PaymentDemo          from "@/components/payments/PaymentDemo";
+import { PAYMENTS_DEMO }    from "@/lib/payments";
 import AreasEditor          from "@/components/dashboard/AreasEditor";
 
 // ── Next.js 16: params/searchParams are Promises ─────────────
@@ -595,6 +597,11 @@ function SubscriptionTab({
   const isRenewal       = !isPaid && sub.starts_at === sub.ends_at;
   const endDate         = new Date(sub.ends_at).toLocaleDateString(say("el-GR", "en-GB"), { day: "numeric", month: "long", year: "numeric" });
 
+  // Payment demo: when the subscription would end if it were paid now. As in
+  // migration 023, the months go after the current end, or start today if over.
+  const demoEnd = new Date(isExpired ? new Date() : sub.ends_at);
+  demoEnd.setMonth(demoEnd.getMonth() + (PLAN_OPTIONS.find((plan) => plan.id === sub.billing_plan)?.months ?? 0));
+
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "1.25rem" }}>
 
@@ -834,8 +841,21 @@ function SubscriptionTab({
         </div>
       </Card>}
 
-      {/* ── Payment methods ── */}
-      {!isPaid && (
+      {/* ── Payment methods: a demo that charges nothing (lib/payments.ts) ── */}
+      {!isPaid && PAYMENTS_DEMO && (
+        <Card>
+          <CardTitle>{t("subscription.paymentMethodsTitle")}</CardTitle>
+          <PaymentDemo
+            key={sub.id + sub.billing_plan}
+            amount={sub.total_amount}
+            planLabel={`${PLAN_LABEL[sub.billing_plan]}, ${TIER_LABEL[sub.tier]}`}
+            until={demoEnd.toLocaleDateString(say("el-GR", "en-GB"), { day: "numeric", month: "long", year: "numeric" })}
+          />
+        </Card>
+      )}
+
+      {/* ── Payment methods, real ── */}
+      {!isPaid && !PAYMENTS_DEMO && (
         <Card>
           <CardTitle>{t("subscription.paymentMethodsTitle")}</CardTitle>
 
