@@ -24,6 +24,8 @@
 
 "use client";
 
+import ObjectPicture from "@/components/three/ObjectPicture";
+import { CATEGORY_PICTURE } from "@/lib/categoryPictures";
 import ToolboxProgress from "@/components/professional/ToolboxProgress";
 import React, { useState, useEffect } from "react";
 import { useRouter }        from "@/i18n/navigation";
@@ -97,23 +99,24 @@ const TIER_META: Record<Tier, { labelEl: string }> = {
 
 // ── Booking mode options ───────────────────────────────────────
 const BOOKING_MODES: {
-  id: BookingMode; emoji: string; title: string; desc: string; note?: string;
+  /** `picture`: a 3D object from public/img/objects, the same as on the homepage */
+  id: BookingMode; picture: string; title: string; desc: string; note?: string;
 }[] = [
   {
     id:    "contact",
-    emoji: "📞",
+    picture: "phone",
     title: "Μόνο Τηλέφωνο",
     desc:  "Οι πελάτες βλέπουν τα στοιχεία σας και σας καλούν.",
   },
   {
     id:    "date",
-    emoji: "📅",
+    picture: "calendar",
     title: "Κράτηση Ημερομηνίας",
     desc:  "Οι πελάτες επιλέγουν ημερομηνία, εσείς επιβεβαιώνετε.",
   },
   {
     id:    "full",
-    emoji: "🗓️",
+    picture: "clock",
     title: "Πλήρες Ημερολόγιο",
     desc:  "Κατάλογος υπηρεσιών, τιμές, ωράριο.",
     note:  "Απαιτεί Επιχειρηματική Σελίδα",
@@ -176,22 +179,22 @@ function Step1({
                   onClick={() => selectCategory(cat.id)}
                   style={{
                     ...styles.categoryCard,
+                    // a light tint, so that the teal pictures stay visible
                     backgroundColor: isSelected
-                      ? "var(--color-primary)"
+                      ? "var(--color-primary-bg)"
                       : "#fff",
                     borderColor: isSelected
                       ? "var(--color-primary)"
                       : "var(--color-border)",
-                    color: isSelected ? "#fff" : "var(--color-text)",
+                    color: isSelected ? "var(--color-primary-dark)" : "var(--color-text)",
                   }}
+                  aria-pressed={isSelected}
                 >
-                  <span style={{ fontSize: "1.5rem", lineHeight: 1 }}>
-                    {cat.emoji}
-                  </span>
+                  <ObjectPicture name={CATEGORY_PICTURE[cat.id] ?? "home"} size={64} />
                   <span
                     style={{
                       fontSize:   "0.8rem",
-                      fontWeight: 500,
+                      fontWeight: isSelected ? 700 : 500,
                       lineHeight: 1.3,
                       textAlign:  "center",
                     }}
@@ -222,7 +225,8 @@ function Step1({
           fontSize:        "0.9rem",
         }}
       >
-        ❓ Δεν βρίσκω την κατηγορία μου
+        <ObjectPicture name="home" size={40} />
+        Δεν βρίσκω την κατηγορία μου
       </button>
 
       {showOther && (
@@ -308,6 +312,8 @@ function Step2({
                 {isSelected && <Check size={11} color="#fff" strokeWidth={3} />}
               </span>
 
+              <div style={{ flexShrink: 0 }}><ObjectPicture name={mode.picture} size={56} /></div>
+
               <div style={{ flex: 1 }}>
                 <p
                   style={{
@@ -317,7 +323,7 @@ function Step2({
                     color:      "var(--color-text)",
                   }}
                 >
-                  {mode.emoji} {mode.title}
+                  {mode.title}
                 </p>
                 <p
                   style={{
@@ -701,10 +707,10 @@ function Step5({
         }}
       >
         <SummaryRow label="Κατηγορία">
-          {category ? `${category.emoji} ${category.nameEl}` : data.categoryOther}
+          {category ? <WithPicture name={CATEGORY_PICTURE[category.id]}>{category.nameEl}</WithPicture> : data.categoryOther}
         </SummaryRow>
         <SummaryRow label="Κράτηση">
-          {modeMeta?.emoji} {modeMeta?.title}
+          {modeMeta && <WithPicture name={modeMeta.picture}>{modeMeta.title}</WithPicture>}
         </SummaryRow>
         <SummaryRow label="Πλάνο">
           {plan?.labelEl} —{" "}
@@ -728,7 +734,7 @@ function Step5({
             fontWeight:      500,
           }}
         >
-          🎉 Οι πρώτοι 3 μήνες είναι ΔΩΡΕΑΝ. Δεν απαιτείται πληρωμή σήμερα.
+          Οι πρώτοι 3 μήνες είναι ΔΩΡΕΑΝ. Δεν απαιτείται πληρωμή σήμερα.
         </div>
       </div>
 
@@ -810,12 +816,22 @@ function SummaryRow({
   );
 }
 
+// ── A picture in front of a word, in the summary ──────────────
+function WithPicture({ name, children }: { name?: string; children: React.ReactNode }) {
+  return (
+    <span style={{ display: "inline-flex", alignItems: "center", justifyContent: "flex-end", gap: "0.375rem" }}>
+      {name && <ObjectPicture name={name} size={32} />}
+      {children}
+    </span>
+  );
+}
+
 // ── Thank-you screen for "other" category ─────────────────────
 function ThankYouOther() {
   const router = useRouter();
   return (
     <div style={{ ...styles.card, textAlign: "center", paddingBlock: "3rem" }}>
-      <p style={{ fontSize: "3rem", marginBottom: "1rem" }}>📬</p>
+      <div style={{ display: "flex", justifyContent: "center", marginBottom: "1rem" }}><ObjectPicture name="phone" size={120} /></div>
       <h2 style={{ fontSize: "1.375rem", fontWeight: 700, marginBottom: "0.75rem" }}>
         Λάβαμε το αίτημά σου!
       </h2>
