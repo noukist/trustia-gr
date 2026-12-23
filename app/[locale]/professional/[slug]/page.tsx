@@ -35,6 +35,7 @@ import { createClient }                        from "@/lib/supabase/server";
 import { setRequestLocale, getTranslations }   from "next-intl/server";
 import { useTranslations, useLocale }          from "next-intl";
 import { CATEGORIES }                          from "@/lib/constants";
+import { isDemoProfessional }                  from "@/lib/demo";
 import ActionPanel                             from "@/components/professional/ActionPanel";
 import ShareButton                             from "@/components/professional/ShareButton";
 import ProfileViewTracker                      from "@/components/professional/ProfileViewTracker";
@@ -314,7 +315,7 @@ export async function generateMetadata({
 
   const { data } = await supabase
     .from("professionals")
-    .select("first_name, last_name, category_id, city, rating, review_count")
+    .select("id, first_name, last_name, category_id, city, rating, review_count")
     .eq("slug", slug)
     .eq("status", "active")
     .single();
@@ -342,6 +343,8 @@ export async function generateMetadata({
       description: t("metaOgDesc"),
       type:        "profile",
     },
+    // Made-up test profiles stay out of search engines
+    ...(isDemoProfessional(data.id) ? { robots: { index: false, follow: false } } : {}),
   };
 }
 
@@ -545,11 +548,13 @@ export default async function ProfessionalProfilePage({
         paddingBottom:   "80px",
       }}
     >
-      {/* ── JSON-LD structured data ── */}
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
-      />
+      {/* ── JSON-LD structured data (never for made-up test profiles) ── */}
+      {!isDemoProfessional(pro.id) && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        />
+      )}
       {/* ── Profile view tracker (client-only, renders null) ── */}
       <ProfileViewTracker professionalId={pro.id} />
       {/* Track this visit in customer's recently-viewed history (skipped for non-customers) */}

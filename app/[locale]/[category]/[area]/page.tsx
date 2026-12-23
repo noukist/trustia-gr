@@ -38,6 +38,7 @@ import { CATEGORIES, REGIONS, getAllAreas } from "@/lib/constants";
 import type { Category, Region }        from "@/lib/constants";
 import { getRegionCityNames }           from "@/lib/location";
 import Button                           from "@/components/ui/Button";
+import { isDemoProfessional }           from "@/lib/demo";
 import CategoryObject                   from "@/components/three/CategoryObject";
 import { CATEGORY_PICTURE }             from "@/lib/categoryPictures";
 import { getGraphics }                  from "@/lib/graphics-server";
@@ -338,7 +339,9 @@ export default async function SeoLandingPage({ params }: { params: PageParams })
     .slice(0, 6);
 
   // ── Schema.org JSON-LD ────────────────────────────────────
-  // ItemList of LocalBusiness entries, one per professional
+  // ItemList of LocalBusiness entries, one per professional.
+  // Made-up test profiles are on the page, but not in the data for search engines.
+  const listedPros = professionals.filter((pro) => !isDemoProfessional(pro.id));
   const schemaJsonLd = {
     "@context": "https://schema.org",
     "@type": "ItemList",
@@ -347,8 +350,8 @@ export default async function SeoLandingPage({ params }: { params: PageParams })
       ? `Trusted ${catName.toLowerCase()} professionals in ${areaName}, ${regionName}`
       : `Αξιόπιστοι επαγγελματίες ${catName.toLowerCase()} στη ${areaName}`,
     "url": `https://trustia.gr/${isEn ? "en/" : ""}${categoryId}/${areaId}`,
-    "numberOfItems": professionals.length,
-    "itemListElement": professionals.slice(0, 10).map((pro, idx) => ({
+    "numberOfItems": listedPros.length,
+    "itemListElement": listedPros.slice(0, 10).map((pro, idx) => ({
       "@type": "ListItem",
       "position": idx + 1,
       "item": {
