@@ -27,6 +27,7 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import { createClient }                      from "@/lib/supabase/server";
 import CustomerProfileForm                   from "@/components/profile/CustomerProfileForm";
 import { CalendarDays }                      from "lucide-react";
+import DeleteAccount                         from "@/components/profile/DeleteAccount";
 
 // Dynamic metadata — layout template appends "| Trustia.gr"
 export async function generateMetadata({ params }: { params: PageParams }): Promise<Metadata> {
@@ -332,6 +333,7 @@ export default async function ProfilePage({
           isOAuth={isOAuth}
         />
 
+        <DeleteAccount />
       </div>
     </main>
   );

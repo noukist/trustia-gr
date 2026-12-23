@@ -58,6 +58,7 @@ import PlanChooser          from "@/components/dashboard/PlanChooser";
 import PaymentDemo          from "@/components/payments/PaymentDemo";
 import { PAYMENTS_DEMO }    from "@/lib/payments";
 import AreasEditor          from "@/components/dashboard/AreasEditor";
+import DeleteAccount        from "@/components/profile/DeleteAccount";
 
 // ── Next.js 16: params/searchParams are Promises ─────────────
 type PageSearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -1309,6 +1310,8 @@ export default async function DashboardPage({
         ) : (
           <OverviewTab pro={pro} sub={sub} showWelcome={showWelcome} bookingsCount={bookingsCount ?? 0} />
         )}
+        {/* The very end of the profile tab */}
+        {tab === "profile" && <DeleteAccount forProfessional />}
       </main>
     </div>
   );

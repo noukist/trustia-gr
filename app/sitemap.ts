@@ -22,6 +22,7 @@ import { fetchAll }           from "@/lib/supabase/fetch-all";
 import { CITY_PLACES, isListed, servesAreaPage } from "@/lib/areaPages";
 import { getCategories } from "@/lib/categories-server";
 import { NOT_DEMO_FILTER }    from "@/lib/demo";
+import { ARTICLES }           from "@/lib/help/articles";
 
 const BASE = "https://trustia.gr";
 
@@ -37,6 +38,8 @@ const STATIC_PATHS = [
   { path: "/professionals",          priority: 0.8, changeFrequency: "monthly" as const },
   { path: "/professionals/pricing",  priority: 0.7, changeFrequency: "monthly" as const },
   { path: "/contact",                priority: 0.5, changeFrequency: "monthly" as const },
+  { path: "/help",                   priority: 0.5, changeFrequency: "monthly" as const },
+  ...ARTICLES.map((a) => ({ path: `/help/${a.slug}`, priority: 0.4, changeFrequency: "monthly" as const })),
   { path: "/reviews-policy",         priority: 0.4, changeFrequency: "yearly"  as const },
   { path: "/terms",                  priority: 0.2, changeFrequency: "yearly"  as const },
   { path: "/privacy",                priority: 0.2, changeFrequency: "yearly"  as const },

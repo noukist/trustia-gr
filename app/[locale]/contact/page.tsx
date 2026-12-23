@@ -2,7 +2,7 @@
 import PictureGroup from "@/components/three/PictureGroup";
 import type { Metadata } from "next";
 import { Link } from "@/i18n/navigation";
-import { Mail, MapPin, Clock } from "lucide-react";
+import { Mail, MapPin, Clock, LifeBuoy } from "lucide-react";
 import { setRequestLocale } from "next-intl/server";
 import ContactForm from "@/components/contact/ContactForm";
 
@@ -39,7 +39,7 @@ export default async function ContactPage({
         {say("Επικοινωνία", "Contact")}
       </h1>
       <p style={{ fontSize: "1rem", color: "var(--color-text-muted)", margin: 0, lineHeight: 1.6 }}>
-        {say("Η ομάδα μας είναι εδώ για να σας βοηθήσει. Στείλτε μας email και θα απαντήσουμε εντός 24 ωρών.", "Our team is here to help. Send us an email and we will reply within 24 hours.")}
+        {say("Γράψε μας από τη φόρμα και σου απαντάει άνθρωπος, συνήθως σε 2 εργάσιμες.", "Write to us with the form and a person answers you, usually within 2 working days.")}
       </p>
        </div>
        <PictureGroup main="mail" left="phone" right="clock" size={210} />
@@ -92,7 +92,7 @@ export default async function ContactPage({
           </div>
         </div>
 
-        {/* Support email */}
+        {/* Help articles: most questions already have an answer */}
         <div
           style={{
             backgroundColor: "#fff",
@@ -115,18 +115,18 @@ export default async function ContactPage({
               justifyContent:  "center",
             }}
           >
-            <Mail size={20} style={{ color: "var(--color-primary)" }} />
+            <LifeBuoy size={20} style={{ color: "var(--color-primary)" }} />
           </div>
           <div>
             <p style={{ fontWeight: 700, color: "var(--color-text)", margin: "0 0 0.25rem", fontSize: "0.9375rem" }}>
-              {say("Υποστήριξη", "Support")}
+              {say("Βοήθεια", "Help")}
             </p>
-            <a
-              href="mailto:support@trustia.gr"
+            <Link
+              href="/help"
               style={{ color: "var(--color-primary)", fontWeight: 600, fontSize: "0.9rem", textDecoration: "none" }}
             >
-              support@trustia.gr
-            </a>
+              {say("Βρες απάντηση αμέσως", "Find an answer now")}
+            </Link>
           </div>
         </div>
 
@@ -195,7 +195,7 @@ export default async function ContactPage({
               {say("Απόκριση", "Reply time")}
             </p>
             <p style={{ color: "var(--color-text-muted)", fontSize: "0.9rem", margin: 0 }}>
-              {say("Εντός 24 ωρών", "Within 24 hours")}
+              {say("Συνήθως σε 2 εργάσιμες", "Usually within 2 working days")}
             </p>
           </div>
         </div>
