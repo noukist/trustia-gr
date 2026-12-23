@@ -18,6 +18,7 @@
 
 import type { MetadataRoute } from "next";
 import { createClient }       from "@/lib/supabase/server";
+import { fetchAll }           from "@/lib/supabase/fetch-all";
 import { CATEGORIES, getAllAreas } from "@/lib/constants";
 
 const BASE = "https://trustia.gr";
@@ -60,12 +61,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   let proEntries: MetadataRoute.Sitemap = [];
   try {
     const supabase = await createClient();
-    const { data: professionals } = await supabase
+    const { data: professionals } = await fetchAll((from, to) => supabase
       .from("professionals")
       .select("slug, updated_at")
       .eq("status", "active")
       .is("deleted_at", null)
-      .not("slug", "is", null);
+      .not("slug", "is", null)
+      .order("id")
+      .range(from, to));
 
     proEntries = (professionals ?? []).flatMap((pro) => {
       if (!pro.slug) return [];

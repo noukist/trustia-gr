@@ -37,6 +37,10 @@ import AnnouncementsTab  from "@/components/admin/AnnouncementsTab";
 import AppearanceTab     from "@/components/admin/AppearanceTab";
 import { DEFAULT_COLORS } from "@/lib/theme";
 import { getThemeColors, THEME_SETTING_KEY } from "@/lib/theme-server";
+import { getGraphics, GRAPHICS_SETTING_KEY } from "@/lib/graphics-server";
+import { seasonOn } from "@/lib/graphics";
+import { fetchAll } from "@/lib/supabase/fetch-all";
+import Pager, { currentPage } from "@/components/ui/Pager";
 import SettingsTab       from "@/components/admin/SettingsTab";
 
 export const metadata: Metadata = {
@@ -143,6 +147,9 @@ async function updateProStatus(formData: FormData) {
   revalidatePath(`/${locale}/admin`);
 }
 
+/** Rows of the professionals table shown at once */
+const PROS_PER_PAGE = 50;
+
 // ── Page ──────────────────────────────────────────────────────
 export default async function AdminPage({
   params,
@@ -183,7 +190,8 @@ export default async function AdminPage({
   // ── 4. Fetch data for each tab ─────────────────────────────
 
   // Always-needed: professionals (used in overview + professionals tab)
-  const { data: rawPros } = await supabase
+  // In batches: Supabase returns at most 1000 rows per request
+  const { data: professionals } = await fetchAll<DbProfessionalRow>((from, to) => supabase
     .from("professionals")
     .select(`
       id, slug, first_name, last_name, email, phone,
@@ -195,9 +203,9 @@ export default async function AdminPage({
       )
     `)
     .order("created_at", { ascending: false })
-    .returns<DbProfessionalRow[]>();
-
-  const professionals = rawPros ?? [];
+    .order("id")
+    .range(from, to)
+    .returns<DbProfessionalRow[]>());
 
   // ── Reports tab data ───────────────────────────────────────
   let reports: Array<DbReportRow & {
@@ -245,7 +253,7 @@ export default async function AdminPage({
     const { data } = await supabase
       .from("platform_settings")
       .select("key, value, description")
-      .neq("key", THEME_SETTING_KEY) // edited in the "Εμφάνιση" tab, not as raw JSON
+      .not("key", "in", `(${THEME_SETTING_KEY},${GRAPHICS_SETTING_KEY})`) // edited in the "Εμφάνιση" tab, not as raw JSON
       .order("key");
     settings = (data ?? []) as DbSetting[];
   }
@@ -278,6 +286,9 @@ export default async function AdminPage({
     : proFilter === "banned"
     ? professionals.filter((p) => p.status === "banned")
     : professionals;
+  const proPages  = Math.ceil(visiblePros.length / PROS_PER_PAGE);
+  const proPage   = currentPage(String(sp.page ?? ""), proPages);
+  const shownPros = visiblePros.slice((proPage - 1) * PROS_PER_PAGE, proPage * PROS_PER_PAGE);
 
   // ── Render ─────────────────────────────────────────────────
   return (
@@ -514,13 +525,13 @@ export default async function AdminPage({
                         </tr>
                       </thead>
                       <tbody>
-                        {visiblePros.map((pro, idx) => {
+                        {shownPros.map((pro, idx) => {
                           const sub       = pro.subscriptions?.[0];
                           const payStatus = sub?.payment_status;
                           const pbadge    = payStatus ? PAYMENT_BADGE[payStatus] : null;
                           const sbadge    = STATUS_BADGE[pro.status] ?? STATUS_BADGE.pending;
                           const cat       = CATEGORIES.find((c) => c.id === pro.category_id);
-                          const isLast    = idx === visiblePros.length - 1;
+                          const isLast    = idx === shownPros.length - 1;
 
                           return (
                             <tr
@@ -717,6 +728,12 @@ export default async function AdminPage({
                     </table>
                   </div>
                 )}
+                <Pager
+                  page={proPage}
+                  pages={proPages}
+                  href={(n) => `/admin?tab=professionals&pro-filter=${proFilter}&page=${n}`}
+                  labels={{ previous: "Προηγούμενα", next: "Επόμενα", status: `Σελίδα ${proPage} από ${proPages}`, nav: "Σελίδες επαγγελματιών" }}
+                />
               </div>
             </div>
           )}
@@ -741,6 +758,8 @@ export default async function AdminPage({
           {tab === "appearance" && (
             <AppearanceTab
               saved={(await getThemeColors()) ?? DEFAULT_COLORS}
+              graphics={await getGraphics()}
+              today={seasonOn(new Date())}
               sampleSlug={professionals.find((p) => p.status === "active" && p.slug)?.slug ?? undefined}
             />
           )}

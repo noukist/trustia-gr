@@ -8,6 +8,8 @@
 
 import { Suspense } from "react";
 import { setRequestLocale } from "next-intl/server";
+import { activeSeason, isSeason } from "@/lib/graphics";
+import { getGraphics } from "@/lib/graphics-server";
 import EntryDoor       from "@/components/home/EntryDoor";
 import HeroSection     from "@/components/home/HeroSection";
 import BrandStatement  from "@/components/home/BrandStatement";
@@ -20,11 +22,17 @@ import ProCTA          from "@/components/home/ProCTA";
 
 export default async function HomePage({
   params,
+  searchParams,
 }: {
   params: Promise<{ locale: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { locale } = await params;
   setRequestLocale(locale);
+
+  // /?season=easter shows a season before its time: used by the preview in the admin panel
+  const asked  = (await searchParams).season;
+  const season = activeSeason({ ...(await getGraphics()), ...(isSeason(asked) && { season: asked }) });
 
   return (
     <>
@@ -32,7 +40,7 @@ export default async function HomePage({
       <HeroSection />
       <BrandStatement />
       <CategoryGrid />
-      <OpeningHouse />
+      <OpeningHouse season={season} />
       <HowItWorks />
       <Suspense fallback={null}>
         <CityMap locale={locale} />
