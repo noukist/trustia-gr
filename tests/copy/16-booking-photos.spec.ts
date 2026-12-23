@@ -127,6 +127,15 @@ test("Χ50 nobody else can see, add, replace or delete a photo", async () => {
   expect((await boss.move(path, `${b.id}/3.jpg`)).error).not.toBeNull();
   expect(await inBooking(b.id)).toEqual(["1.jpg"]);
   expect((await (await bucketOf("admin")).download(path)).error).toBeNull();
+
+  // Banned: the photos of open requests close too
+  const id = (await pro("pro2")).id;
+  await must(root.from("professionals").update({ status: "banned" }).eq("id", id).select("id"));
+  try {
+    expect((await boss.download(path)).error).not.toBeNull();
+  } finally {
+    await must(root.from("professionals").update({ status: "active" }).eq("id", id).select("id"));
+  }
 });
 
 test("Χ51 only three places, only JPEG, only while the appointment is ahead", async () => {
@@ -161,7 +170,7 @@ test("Χ52 after a no the professional no longer sees it, and the photo goes alo
   expect((await mine.copy(`${b.id}/1.jpg`, `${foreign.id}/1.jpg`)).error).not.toBeNull();
 });
 
-test("Χ53 after 30 days the photo is due, not before, and only the server may ask", async () => {
+test("Χ53 30 days after the job, 3 days after a no, the photo is due, not before, and only the server may ask", async () => {
   const mine = await bucketOf("customer");
   const put = async (extra: Record<string, unknown>) => {
     const b = await makeBooking("customer", "pro2");
@@ -172,10 +181,12 @@ test("Χ53 after 30 days the photo is due, not before, and only the server may a
   const old    = await put({ status: "completed", booking_date: day(-31) });
   const recent = await put({ status: "completed", booking_date: day(-29) });
   const justNo = await put({ status: "declined" });
+  // Its day was 4 days ago; the closing counts from the earlier of the two
+  const oldNo  = await put({ status: "expired", booking_date: day(-4) });
   const gone   = await put({});
   await must(root.from("bookings").delete().eq("id", gone.slice(0, 36)).select("id"));
 
-  expect((await must(root.rpc("booking_photos_due"))).sort()).toEqual([old, gone].sort());
+  expect((await must(root.rpc("booking_photos_due"))).sort()).toEqual([old, gone, oldNo].sort());
   const boss = await bucketOf("pro2");
   expect((await boss.download(old)).error).not.toBeNull();
   expect((await boss.download(recent)).error).toBeNull();
@@ -187,7 +198,7 @@ test("Χ53 after 30 days the photo is due, not before, and only the server may a
   const me = await customerId("customer");
   try {
     await must(root.from("customers").update({ deleted_at: new Date().toISOString() }).eq("id", me).select("id"));
-    expect((await must(root.rpc("booking_photos_due"))).sort()).toEqual([old, gone, recent, justNo].sort());
+    expect((await must(root.rpc("booking_photos_due"))).sort()).toEqual([old, gone, oldNo, recent, justNo].sort());
     expect((await boss.download(recent)).error).not.toBeNull();
   } finally {
     await must(root.from("customers").update({ deleted_at: null }).eq("id", me).select("id"));

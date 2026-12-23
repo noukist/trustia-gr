@@ -12,10 +12,14 @@
 --         deletes: the customer, at any time
 --         sees:    the customer; the professional, but no longer after a
 --                  "no", a cancellation or no answer; a Global admin
--- UNTIL   30 days after the appointment, or after the request closed.
+-- UNTIL   30 days after the appointment. After a "no", a cancellation or no
+--         answer only 3 days, enough to send the request to someone else.
 --         From then on the professional cannot open them, and the function
 --         `delete-old-photos` removes the files once a day. At once when the
 --         customer deletes their account.
+-- LIMIT   whoever may open a photo can also save it, or make a link that
+--         works until the file is deleted. No rule here can stop that, so
+--         the site says it, and the time after a "no" is short.
 -- =============================================================
 
 INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
@@ -33,14 +37,14 @@ $$;
 -- Until when the photos of a booking are kept
 CREATE OR REPLACE FUNCTION private.photos_kept_until(b public.bookings)
 RETURNS timestamptz LANGUAGE sql STABLE SET search_path = '' AS $$
-  SELECT interval '30 days' + CASE
+  SELECT CASE
     WHEN b.deleted_at IS NOT NULL THEN '-infinity'::timestamptz
     -- The customer deleted their account: the booking stays without a name, their home must not
     WHEN EXISTS (SELECT 1 FROM public.customers c WHERE c.id = b.customer_id AND c.deleted_at IS NOT NULL) THEN '-infinity'::timestamptz
     -- Closed before its day: count from the closing, which may be months earlier
     WHEN b.status IN ('declined', 'expired', 'cancelled')
-      THEN least(b.updated_at, public.booking_starts(b.booking_date, b.start_time))
-    ELSE public.booking_starts(b.booking_date, b.start_time) END;
+      THEN least(b.updated_at, public.booking_starts(b.booking_date, b.start_time)) + interval '3 days'
+    ELSE public.booking_starts(b.booking_date, b.start_time) + interval '30 days' END;
 $$;
 
 -- p_what: 'add', 'see' or 'delete'
@@ -54,7 +58,8 @@ RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
           THEN p_what IN ('see', 'delete')
                OR (p_what = 'add' AND b.deleted_at IS NULL AND b.status IN ('pending', 'confirmed')
                    AND now() < public.booking_starts(b.booking_date, b.start_time))
-        WHEN EXISTS (SELECT 1 FROM public.professionals p WHERE p.id = b.professional_id AND p.user_id = auth.uid())
+        WHEN EXISTS (SELECT 1 FROM public.professionals p WHERE p.id = b.professional_id AND p.user_id = auth.uid()
+                     AND p.status = 'active')  -- not somebody we have banned
           THEN p_what = 'see' AND b.status IN ('pending', 'confirmed', 'completed', 'no_show')
                AND now() < private.photos_kept_until(b)
         ELSE false END);

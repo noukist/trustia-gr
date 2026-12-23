@@ -85,7 +85,7 @@ export default function BookingPhotos({ bookingId, mine, canAdd }: {
       {result && <ActionResult ok={result.ok}>{result.text}</ActionResult>}
       {mine && photos && (photos.length > 0 || canAdd) && (
         <p style={{ margin: 0, fontSize: "0.75rem", lineHeight: 1.5, color: "var(--color-text-muted)" }}>
-          {say("Τις βλέπει μόνο ο επαγγελματίας αυτού του αιτήματος. Σβήνονται 30 μέρες μετά.", "Only the professional of this request sees them. They are deleted 30 days later.")}
+          {say("Τις βλέπει μόνο ο επαγγελματίας αυτού του αιτήματος. Σβήνονται 30 μέρες μετά το ραντεβού, ή 3 μέρες αν δεν προχωρήσει.", "Only the professional of this request sees them. They are deleted 30 days after the appointment, or 3 days if it does not go ahead.")}
           {photos.length > 0 && <>{" "}{say("Αν στείλεις το ίδιο αίτημα σε άλλον επαγγελματία, πάνε μαζί.", "If you send the same request to another professional, they go along.")}</>}
         </p>
       )}
