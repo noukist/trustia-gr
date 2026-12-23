@@ -15,20 +15,15 @@
 
 import { Link } from "@/i18n/navigation";
 import { getTranslations, getLocale } from "next-intl/server";
-import { CATEGORIES, POPULAR_CATEGORY_IDS } from "@/lib/constants";
-import type { Category } from "@/lib/constants";
-import { CATEGORY_PICTURE } from "@/lib/categoryPictures";
+import { popularCategories } from "@/lib/categories";
+import { getCategories } from "@/lib/categories-server";
 import ObjectPicture from "@/components/three/ObjectPicture";
 
-// Resolve the 12 popular IDs to full Category objects, preserving order
-const POPULAR: Category[] = POPULAR_CATEGORY_IDS
-  .map((id) => CATEGORIES.find((c) => c.id === id))
-  .filter((c): c is Category => c !== undefined);
-
 export default async function CategoryGrid() {
-  const [t, locale] = await Promise.all([
+  const [t, locale, categories] = await Promise.all([
     getTranslations("home"),
     getLocale(),
+    getCategories(),
   ]);
 
   return (
@@ -112,15 +107,14 @@ export default async function CategoryGrid() {
           in @theme don't affect structural utilities.
         */}
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 md:gap-4">
-          {POPULAR.map((cat) => (
+          {popularCategories(categories).map((cat) => (
             <Link
               key={cat.id}
               href={`/services?category=${cat.id}`}
               className="trustia-cat-card"
               aria-label={locale === "en" ? cat.nameEn : cat.nameEl}
             >
-              {/* Every popular category has a picture; see lib/categoryPictures.ts */}
-              <ObjectPicture name={CATEGORY_PICTURE[cat.id]} size={104} />
+              <ObjectPicture name={cat.picture} size={104} />
 
               {/* Category name — locale-aware */}
               <span

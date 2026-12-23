@@ -23,7 +23,8 @@
 //   Extra bottom padding ensures content is never hidden behind bar.
 // =============================================================
 
-import { CategoryLabel, IconText, ModeLabel } from "@/components/ui/ServiceIcons";
+import CategoryLabel from "@/components/ui/CategoryLabel";
+import { IconText, ModeLabel } from "@/components/ui/ServiceIcons";
 import React                  from "react";
 import { Link }               from "@/i18n/navigation";  // locale-aware Link
 import { notFound }           from "next/navigation";
@@ -36,7 +37,8 @@ import { ArrowLeft, MapPin, Link2, TreePalm, Euro } from "lucide-react";
 import { createClient }                        from "@/lib/supabase/server";
 import { setRequestLocale, getTranslations }   from "next-intl/server";
 import { useTranslations, useLocale }          from "next-intl";
-import { CATEGORIES }                          from "@/lib/constants";
+import { findCategory } from "@/lib/categories";
+import { getCategories } from "@/lib/categories-server";
 import { isDemoProfessional }                  from "@/lib/demo";
 import ActionPanel                             from "@/components/professional/ActionPanel";
 import ShareButton                             from "@/components/professional/ShareButton";
@@ -327,7 +329,7 @@ export async function generateMetadata({
     return { title: t("metaNotFound") };
   }
 
-  const cat     = CATEGORIES.find((c) => c.id === data.category_id);
+  const cat     = findCategory(await getCategories(), data.category_id);
   const catName = locale === "en" && cat?.nameEn ? cat.nameEn : cat?.nameEl ?? "";
   const name    = `${data.first_name} ${data.last_name}`;
 
@@ -490,7 +492,7 @@ export default async function ProfessionalProfilePage({
 
   // ── 4. Derived values ────────────────────────────────────
   const t   = await getTranslations("profile");
-  const cat = CATEGORIES.find((c) => c.id === pro.category_id);
+  const cat = findCategory(await getCategories(), pro.category_id);
   // Locale-aware category name
   const catDispName = locale === "en" && cat?.nameEn ? cat.nameEn : cat?.nameEl ?? "";
   const name        = `${pro.first_name} ${pro.last_name}`;

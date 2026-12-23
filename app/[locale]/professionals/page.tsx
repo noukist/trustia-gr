@@ -20,6 +20,7 @@
 import ObjectPicture from "@/components/three/ObjectPicture";
 import React       from "react";
 import type { Metadata } from "next";
+import { use } from "react";
 import { useTranslations } from "next-intl";
 import { Check, X, ArrowRight } from "lucide-react";
 import { setRequestLocale, getTranslations } from "next-intl/server";
@@ -27,7 +28,7 @@ import { Link } from "@/i18n/navigation";
 
 import PlanCards from "@/components/professionals/PlanCards";
 import PictureGroup from "@/components/three/PictureGroup";
-import { CATEGORIES } from "@/lib/constants";
+import { getCategories } from "@/lib/categories-server";
 
 export async function generateMetadata({
   params,
@@ -129,6 +130,7 @@ function SectionHeading({
 // =============================================================
 function Hero() {
   const t = useTranslations("professionals");
+  const count = use(getCategories()).length;
   return (
     <section
       style={{
@@ -183,7 +185,7 @@ function Hero() {
             backdropFilter:  "blur(4px)",
           }}
         >
-          {t("heroBadge")}
+          {t("heroBadge", { count })}
         </span>
 
         {/* Headline */}
@@ -274,7 +276,7 @@ function Hero() {
           }}
         >
           {[
-            { n: String(CATEGORIES.length), label: t("heroStat1Label") },
+            { n: String(count), label: t("heroStat1Label") },
             { n: "0%",  label: t("heroStat2Label") },
             { n: "3",   label: t("heroStat3Label") },
           ].map(({ n, label }) => (

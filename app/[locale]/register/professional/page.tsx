@@ -25,7 +25,9 @@
 
 import { useSay } from "@/lib/say";
 import ObjectPicture from "@/components/three/ObjectPicture";
-import { CATEGORY_PICTURE } from "@/lib/categoryPictures";
+import { sendContactMessage } from "@/app/actions/send-contact-message";
+import { CATEGORY_REQUEST_SUBJECT } from "@/lib/categories";
+import { useCategories } from "@/components/CategoriesProvider";
 import ToolboxProgress from "@/components/professional/ToolboxProgress";
 import React, { useState, useEffect } from "react";
 import { Link, useRouter }  from "@/i18n/navigation";
@@ -38,7 +40,7 @@ import {
 } from "lucide-react";
 
 import { createClient }            from "@/lib/supabase/client";
-import { CATEGORIES, PLAN_OPTIONS } from "@/lib/constants";
+import { PLAN_OPTIONS } from "@/lib/constants";
 import Button                      from "@/components/ui/Button";
 import Input                       from "@/components/ui/Input";
 import LocationAutocomplete, {
@@ -53,7 +55,7 @@ type PlanId      = "monthly" | "semi" | "annual";
 
 interface WizardData {
   // Step 1
-  categoryId:    string;   // "" | CATEGORIES[n].id | "other"
+  categoryId:    string;   // "" | id of a category | "other"
   categoryOther: string;   // description when categoryId === "other"
   // Step 2
   bookingMode:   BookingMode;
@@ -148,8 +150,9 @@ function Step1({
   onChange: (d: Partial<WizardData>) => void;
 }) {
   const say = useSay();
+  const categories = useCategories();
   // Categories pre-split by tier so the render stays clean
-  const byTier = (tier: Tier) => CATEGORIES.filter((c) => c.tier === tier);
+  const byTier = (tier: Tier) => categories.filter((c) => c.tier === tier);
   const [showOther, setShowOther] = useState(data.categoryId === "other");
 
   function selectCategory(id: string) {
@@ -197,7 +200,7 @@ function Step1({
                   }}
                   aria-pressed={isSelected}
                 >
-                  <ObjectPicture name={CATEGORY_PICTURE[cat.id] ?? "home"} size={64} />
+                  <ObjectPicture name={cat.picture} size={64} />
                   <span
                     style={{
                       fontSize:   "0.8rem",
@@ -702,7 +705,7 @@ function Step5({
 }) {
   const say = useSay();
   // Find the selected category and plan for the summary
-  const category = CATEGORIES.find((c) => c.id === data.categoryId);
+  const category = useCategories().find((c) => c.id === data.categoryId);
   const plan     = PLAN_OPTIONS.find((p) => p.id === data.billingPlan);
   const tier     = category?.tier ?? "trades";
   const modeMeta = BOOKING_MODES.find((m) => m.id === data.bookingMode);
@@ -722,7 +725,7 @@ function Step5({
         }}
       >
         <SummaryRow label={say("Κατηγορία", "Category")}>
-          {category ? <WithPicture name={CATEGORY_PICTURE[category.id]}>{say(category.nameEl, category.nameEn)}</WithPicture> : data.categoryOther}
+          {category ? <WithPicture name={category.picture}>{say(category.nameEl, category.nameEn)}</WithPicture> : data.categoryOther}
         </SummaryRow>
         <SummaryRow label={say("Κράτηση", "Bookings")}>
           {modeMeta && <WithPicture name={modeMeta.picture}>{say(...modeMeta.title)}</WithPicture>}
@@ -877,12 +880,13 @@ export default function ProfessionalRegistrationPage() {
   // ?ref= captures the referrer's slug so we can record the referral after sign-up
   const refSlug = searchParams.get("ref");
 
+  const categories   = useCategories();
   const [step,         setStep]         = useState(1);
   const [data,         setData]         = useState<WizardData>(() => ({
     ...INITIAL_DATA,
     // ?plan= and ?category= come from the price pages; anything unknown is ignored
     billingPlan: PLAN_OPTIONS.find((p) => p.id === searchParams.get("plan"))?.id ?? INITIAL_DATA.billingPlan,
-    categoryId:  CATEGORIES.find((c) => c.id === searchParams.get("category"))?.id ?? INITIAL_DATA.categoryId,
+    categoryId:  categories.find((c) => c.id === searchParams.get("category"))?.id ?? INITIAL_DATA.categoryId,
   }));
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError,  setSubmitError]  = useState<string | null>(null);
@@ -957,15 +961,24 @@ export default function ProfessionalRegistrationPage() {
       return;
     }
 
-    // 2. "Other" category — skip DB inserts
+    // 2. "Other" category: no profile yet. The request is kept for the
+    // admin tab "Κατηγορίες", and we thank only once it is really saved.
     if (data.categoryId === "other") {
-      setThankYou(true);
+      const sent = await sendContactMessage({
+        name:    `${data.firstName} ${data.lastName}`,
+        email:   data.email.trim() || user.email || "",
+        subject: CATEGORY_REQUEST_SUBJECT,
+        message: `${data.categoryOther.trim()}\n${data.city}, ${data.phone.trim()}`,
+        locale,
+      }).catch(() => ({ ok: false }));
+      if (sent.ok) setThankYou(true);
+      else setSubmitError(say("Το αίτημά σου δεν στάλθηκε. Δοκίμασε ξανά σε λίγο.", "Your request was not sent. Please try again in a while."));
       setIsSubmitting(false);
       return;
     }
 
     try {
-      const category = CATEGORIES.find((c) => c.id === data.categoryId)!;
+      const category = categories.find((c) => c.id === data.categoryId)!;
       const tier     = category.tier as Tier;
       const plan     = PLAN_OPTIONS.find((p) => p.id === data.billingPlan)!;
 
@@ -1012,7 +1025,7 @@ export default function ProfessionalRegistrationPage() {
 
   // ── Derive tier from selected category ────────────────────
   const selectedTier: Tier =
-    (CATEGORIES.find((c) => c.id === data.categoryId)?.tier as Tier) ?? "trades";
+    (categories.find((c) => c.id === data.categoryId)?.tier as Tier) ?? "trades";
 
   // ── Render: "other" thank-you screen ─────────────────────
   if (thankYou) return <ThankYouOther />;

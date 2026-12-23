@@ -24,8 +24,9 @@
 // =============================================================
 
 import ObjectPicture from "@/components/three/ObjectPicture";
-import { CategoryLabel, ModeLabel } from "@/components/ui/ServiceIcons";
-import React                            from "react";
+import CategoryLabel from "@/components/ui/CategoryLabel";
+import { ModeLabel } from "@/components/ui/ServiceIcons";
+import React, { use }                            from "react";
 import { notFound }                     from "next/navigation";
 import type { Metadata }                from "next";
 import { MapPin, Star, UserCircle2, ArrowRight } from "lucide-react";
@@ -34,13 +35,14 @@ import { useTranslations, useLocale }   from "next-intl";
 import { Link }                         from "@/i18n/navigation";
 
 import { createClient }                 from "@/lib/supabase/server";
-import { CATEGORIES, REGIONS, getAllAreas } from "@/lib/constants";
+import { REGIONS, getAllAreas } from "@/lib/constants";
+import { findCategory } from "@/lib/categories";
+import { getCategories } from "@/lib/categories-server";
 import type { Category, Region }        from "@/lib/constants";
 import { getRegionCityNames }           from "@/lib/location";
 import Button                           from "@/components/ui/Button";
 import { isDemoProfessional }           from "@/lib/demo";
 import CategoryObject                   from "@/components/three/CategoryObject";
-import { CATEGORY_PICTURE }             from "@/lib/categoryPictures";
 import { getGraphics }                  from "@/lib/graphics-server";
 
 // ── Next.js 16: params are a Promise ─────────────────────────
@@ -122,7 +124,7 @@ function Stars({ rating }: { rating: number }) {
 function ProfessionalCard({ pro }: { pro: DbProfessional }) {
   const locale  = useLocale();
   const en      = locale === "en";
-  const cat     = CATEGORIES.find((c) => c.id === pro.category_id);
+  const cat     = findCategory(use(getCategories()), pro.category_id);
   const catName = locale === "en" && cat?.nameEn ? cat.nameEn : cat?.nameEl;
   const href    = pro.slug ? `/professional/${pro.slug}` : "#";
 
@@ -237,7 +239,7 @@ function ProfessionalCard({ pro }: { pro: DbProfessional }) {
 export async function generateMetadata({ params }: { params: PageParams }): Promise<Metadata> {
   const { locale, category: categoryId, area: areaId } = await params;
 
-  const cat    = CATEGORIES.find((c) => c.id === categoryId);
+  const cat    = findCategory(await getCategories(), categoryId);
   const found  = findAreaById(areaId);
   if (!cat || !found) return {};
 
@@ -274,11 +276,12 @@ export async function generateMetadata({ params }: { params: PageParams }): Prom
 // ── Static params — pre-render all category × area combos ─────
 export async function generateStaticParams() {
   const allAreas     = getAllAreas();
+  const categories   = await getCategories();
   const locales      = ["el", "en"];
   const params: { locale: string; category: string; area: string }[] = [];
 
   for (const locale of locales) {
-    for (const cat of CATEGORIES) {
+    for (const cat of categories) {
       for (const area of allAreas) {
         params.push({ locale, category: cat.id, area: area.id });
       }
@@ -296,7 +299,7 @@ export default async function SeoLandingPage({ params }: { params: PageParams })
   setRequestLocale(locale);
 
   // Validate both slugs exist in our constants
-  const cat   = CATEGORIES.find((c) => c.id === categoryId);
+  const cat   = findCategory(await getCategories(), categoryId);
   const found = findAreaById(areaId);
   if (!cat || !found) notFound();
 
@@ -334,7 +337,7 @@ export default async function SeoLandingPage({ params }: { params: PageParams })
   const siblingAreas = getSiblingAreas(areaId).slice(0, 8);
 
   // ── Related categories (same tier) ─────────────────────────
-  const relatedCats = CATEGORIES
+  const relatedCats = (await getCategories())
     .filter((c) => c.tier === cat.tier && c.id !== cat.id)
     .slice(0, 6);
 
@@ -512,7 +515,7 @@ export default async function SeoLandingPage({ params }: { params: PageParams })
             }
           </p>
          </div>
-         {show3d && CATEGORY_PICTURE[cat.id] && <CategoryObject name={CATEGORY_PICTURE[cat.id]} />}
+         {show3d && <CategoryObject name={cat.picture} />}
         </div>
 
         {/* ── Professionals grid ───────────────────────────── */}

@@ -1,8 +1,8 @@
 // =============================================================
 // lib/categoryPictures.ts
 // =============================================================
-// Which 3D object stands for which category. Categories that are
-// not here keep their emoji: a wrong picture is worse than none.
+// Which 3D object stands for which category, and which objects an
+// admin can pick for a new one (tab "Κατηγορίες").
 // Object names are the keys of `make` in lib/three/objects.js and
 // lib/three/objects-more.js, and
 // each has a ready picture in public/img/objects/.
@@ -77,3 +77,24 @@ export const LENS_RING: { categoryId: string; object: string }[] = [
   { categoryId: "gardening",      object: "gardener" },
   { categoryId: "house-cleaning", object: "cleaning" },
 ];
+
+/** The objects in lib/three/objects.js, which the lens can show without loading more */
+export const LENS_OBJECTS = [
+  "electrician", "plumber", "hairdresser", "painter", "gardener", "cleaning", "makeup",
+  "renovation", "hvac", "nails", "handyman", "moving", "pest", "solar", "key",
+];
+
+/** What an admin can pick from, with the word that finds it. The names are stored in categories.icon. */
+export const PICTURES: Record<string, string> = {
+  car: "Αυτοκίνητο", carlift: "Συνεργείο", bodywork: "Φανοποιείο, βαφή", battery: "Μπαταρία", tyre: "Λάστιχο",
+  carwash: "Πλύσιμο αυτοκινήτου", motorbike: "Μηχανή", laptop: "Υπολογιστής", photo: "Φωτογραφική", dumbbell: "Γυμναστική",
+  handyman: "Σφυρί", toolbox: "Εργαλειοθήκη", plumber: "Βρύση", electrician: "Λάμπα", painter: "Ρολό βαφής", key: "Κλειδί",
+  renovation: "Κράνος", bricks: "Τούβλα", digger: "Εκσκαφέας", cone: "Κώνος", moving: "Φορτηγό", cleaning: "Καθαριστικό",
+  gardener: "Φυτό", fence: "Φράχτης", pool: "Πισίνα", solar: "Φωτοβολταϊκό", hvac: "Κλιματιστικό", heating: "Θέρμανση",
+  fireplace: "Τζάκι", insulation: "Μόνωση", washer: "Πλυντήριο", ironing: "Σίδερο", kitchen: "Κουζίνα", armchair: "Πολυθρόνα",
+  carpentry: "Πριόνι", flooring: "Πάτωμα", tiles: "Πλακάκια", plastering: "Σοβάς", drywall: "Γυψοσανίδα", wallpaper: "Ταπετσαρία",
+  window: "Παράθυρο", glazing: "Τζάμι", shutter: "Ρολό παραθύρου", awning: "Τέντα", safedoor: "Πόρτα ασφαλείας",
+  railing: "Κάγκελο", elevator: "Ανελκυστήρας", camera: "Κάμερα ασφαλείας", smart: "Κινητό", pest: "Έντομο", architect: "Σχέδιο",
+  hairdresser: "Ψαλίδι", makeup: "Κραγιόν", nails: "Βερνίκι", lashes: "Βλεφαρίδες", pet: "Ζώο", baby: "Μωρό", care: "Φροντίδα",
+  books: "Βιβλία", heart: "Καρδιά", gift: "Δώρο", bag: "Τσάντα", phone: "Τηλέφωνο", clock: "Ρολόι", star: "Αστέρι", home: "Σπίτι",
+};

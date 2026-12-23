@@ -13,6 +13,7 @@ import {
   LayoutDashboard,
   Users,
   Flag,
+  Shapes,
   Megaphone,
   Palette,
   Settings,
@@ -36,6 +37,7 @@ interface AdminNavProps {
 const NAV_ITEMS: NavItem[] = [
   { id: "overview",       labelEl: "Επισκόπηση",     shortEl: "Αρχική",   icon: LayoutDashboard },
   { id: "professionals",  labelEl: "Επαγγελματίες",  shortEl: "Επαγγ.",   icon: Users           },
+  { id: "categories",     labelEl: "Κατηγορίες",     shortEl: "Κατηγ.",   icon: Shapes          },
   { id: "reports",        labelEl: "Αναφορές",       shortEl: "Αναφορές", icon: Flag            },
   { id: "announcements",  labelEl: "Ανακοινώσεις",   shortEl: "Ανακ.",    icon: Megaphone       },
   { id: "appearance",     labelEl: "Εμφάνιση",       shortEl: "Χρώματα",  icon: Palette         },

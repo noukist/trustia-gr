@@ -18,7 +18,8 @@
 //   )
 // =============================================================
 
-import { CategoryLabel, IconText, ModeLabel } from "@/components/ui/ServiceIcons";
+import CategoryLabel from "@/components/ui/CategoryLabel";
+import { IconText, ModeLabel } from "@/components/ui/ServiceIcons";
 import type { Metadata }      from "next";
 import { redirect }            from "next/navigation";
 import { revalidatePath }      from "next/cache";
@@ -26,7 +27,8 @@ import { setRequestLocale, getTranslations } from "next-intl/server";
 import { CalendarDays, Clock }        from "lucide-react";
 import { Link }                from "@/i18n/navigation";
 import { createClient }        from "@/lib/supabase/server";
-import { CATEGORIES }          from "@/lib/constants";
+import { findCategory } from "@/lib/categories";
+import { getCategories } from "@/lib/categories-server";
 import CancelBookingButton     from "./CancelBookingButton";
 import ReviewButton            from "./ReviewButton";
 
@@ -109,6 +111,7 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
   const { locale } = await params;
   const say = (greek: string, english: string) => (locale === "en" ? english : greek);
   setRequestLocale(locale);
+  const categories = await getCategories();
 
   const t          = await getTranslations({ locale, namespace: "myBookings" });
   const tStatuses  = await getTranslations({ locale, namespace: "dashboard.bookings" });
@@ -267,7 +270,7 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
 
           {ordered.map((booking) => {
             const pro    = booking.professionals;
-            const cat    = pro ? CATEGORIES.find((c) => c.id === pro.category_id) : null;
+            const cat    = pro ? findCategory(categories, pro.category_id) : null;
             const style  = STATUS_STYLE[booking.status] ?? STATUS_STYLE.pending;
             const label  = statusLabel[booking.status]  ?? booking.status;
             const isPending = booking.status === "pending";

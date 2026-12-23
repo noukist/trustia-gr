@@ -14,7 +14,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { LENS_RING } from "@/lib/categoryPictures";
+import { useCategories } from "@/components/CategoriesProvider";
+import { lensRing } from "@/lib/categories";
 import { onPaletteChange, readObjectPalette, type ObjectPalette } from "@/lib/three/palette";
 
 interface Lens {
@@ -32,6 +33,8 @@ export default function HeroLens({ categoryId, paused, onPick, label }: {
   onPick:     (categoryId: string) => void;
   label:      string;
 }) {
+  const ring   = lensRing(useCategories());
+  const rings  = useRef(ring); // the lens is built once, with the categories of that moment
   const canvas = useRef<HTMLCanvasElement>(null);
   const lens   = useRef<Lens | null>(null);
   const pick   = useRef(onPick);
@@ -49,10 +52,10 @@ export default function HeroLens({ categoryId, paused, onPick, label }: {
         const { createLens } = await import("@/lib/three/lens");
         if (gone || !canvas.current) return;
         lens.current = createLens(canvas.current, {
-          services: LENS_RING.map((r) => ({ id: r.object })),
+          services: rings.current.map((r) => ({ id: r.object })),
           palette:  readObjectPalette(),
           still:    matchMedia("(prefers-reduced-motion: reduce)").matches,
-          onPick:   (i: number) => pick.current(LENS_RING[i].categoryId),
+          onPick:   (i: number) => pick.current(rings.current[i].categoryId),
         }) as Lens;
         setReady(true);
       } catch (err) {
@@ -86,7 +89,7 @@ export default function HeroLens({ categoryId, paused, onPick, label }: {
     if (chosen.current === categoryId) return;
     chosen.current = categoryId;
     lens.current?.setPlaying(false);
-    lens.current?.go(Math.max(0, LENS_RING.findIndex((r) => r.categoryId === categoryId)));
+    lens.current?.go(Math.max(0, rings.current.findIndex((r) => r.categoryId === categoryId)));
   }, [categoryId]);
 
   return (

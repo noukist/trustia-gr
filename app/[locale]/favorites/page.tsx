@@ -17,14 +17,15 @@
 // =============================================================
 
 import ObjectPicture from "@/components/three/ObjectPicture";
-import { CategoryLabel } from "@/components/ui/ServiceIcons";
+import CategoryLabel from "@/components/ui/CategoryLabel";
 import type { Metadata }                     from "next";
 import { redirect }                          from "next/navigation";
 import { Link }                              from "@/i18n/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { revalidatePath }                    from "next/cache";
 import { createClient }                      from "@/lib/supabase/server";
-import { CATEGORIES }                        from "@/lib/constants";
+import { findCategory } from "@/lib/categories";
+import { getCategories } from "@/lib/categories-server";
 import { Heart, Star, MapPin, X, Clock }     from "lucide-react";
 
 // ── Metadata ─────────────────────────────────────────────────
@@ -91,6 +92,7 @@ export default async function FavoritesPage({
 }) {
   const { locale } = await params;
   setRequestLocale(locale);
+  const categories = await getCategories();
 
   const t        = await getTranslations("favorites");
   const supabase = await createClient();
@@ -263,7 +265,7 @@ export default async function FavoritesPage({
             {favorites.map((fav) => {
               const pro  = fav.professionals;
               const name = `${pro.first_name} ${pro.last_name}`;
-              const cat  = CATEGORIES.find((c) => c.id === pro.category_id);
+              const cat  = findCategory(categories, pro.category_id);
               const catName = locale === "en" && cat?.nameEn ? cat.nameEn : cat?.nameEl ?? "";
               const slug = pro.slug ?? pro.id;
 
@@ -475,7 +477,7 @@ export default async function FavoritesPage({
               {recentlyViewed.map((rv) => {
                 const pro      = rv.professionals;
                 const name     = `${pro.first_name} ${pro.last_name}`;
-                const cat      = CATEGORIES.find((c) => c.id === pro.category_id);
+                const cat      = findCategory(categories, pro.category_id);
                 const catName  = locale === "en" && cat?.nameEn ? cat.nameEn : cat?.nameEl ?? "";
                 const slug     = pro.slug ?? pro.id;
                 const initials = (pro.first_name[0] + (pro.last_name[0] ?? "")).toUpperCase();
