@@ -123,6 +123,20 @@ AS $$
   );
 $$;
 
+-- Which professional is a report about? A report can also be about a
+-- booking (customer and professional disagree whether the job was done).
+-- Other kinds have none, and only a Global admin sees those.
+CREATE OR REPLACE FUNCTION private.report_professional(p_target_type text, p_target_id uuid)
+RETURNS uuid
+LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path = ''
+AS $$
+  SELECT CASE p_target_type
+    WHEN 'professional' THEN (SELECT p.id FROM public.professionals p WHERE p.id = p_target_id)
+    WHEN 'booking'      THEN (SELECT b.professional_id FROM public.bookings b WHERE b.id = p_target_id)
+  END;
+$$;
+
 REVOKE EXECUTE ON ALL FUNCTIONS IN SCHEMA private FROM PUBLIC;
 GRANT  EXECUTE ON FUNCTION private.staff_can(text)          TO authenticated, service_role;
 GRANT  EXECUTE ON FUNCTION private.staff_categories(text[]) TO authenticated, service_role;
@@ -159,18 +173,28 @@ CREATE POLICY user_roles_admin ON public.user_roles FOR SELECT TO authenticated 
 REVOKE INSERT, UPDATE, DELETE ON public.roles, public.role_permissions, public.user_roles, public.audit_log FROM anon, authenticated;
 
 -- Professionals: read only. Changes go through staff_set_professional_status().
--- Whoever handles reports must be able to see who was reported.
+-- Whoever handles reports gets the name through staff_reports().
 DROP POLICY IF EXISTS professionals_staff_read ON public.professionals;
 CREATE POLICY professionals_staff_read ON public.professionals FOR SELECT TO authenticated USING (
-  category_id IN (SELECT private.staff_categories('pros.view', 'reports.handle')));
+  category_id IN (SELECT private.staff_categories('pros.view')));
 
 DROP POLICY IF EXISTS subscriptions_staff_read ON public.subscriptions;
 CREATE POLICY subscriptions_staff_read ON public.subscriptions FOR SELECT TO authenticated USING ((SELECT private.staff_can('payments.verify')));
 
+CREATE OR REPLACE FUNCTION private.staff_report_ids()
+RETURNS SETOF uuid
+LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path = ''
+AS $$
+  SELECT r.id FROM public.reports r
+  LEFT JOIN public.professionals p ON p.id = private.report_professional(r.target_type, r.target_id)
+  WHERE public.is_admin() OR p.category_id IN (SELECT private.staff_categories('reports.handle'));
+$$;
+REVOKE EXECUTE ON FUNCTION private.staff_report_ids() FROM PUBLIC;
+GRANT  EXECUTE ON FUNCTION private.staff_report_ids() TO authenticated;
 DROP POLICY IF EXISTS reports_staff_read ON public.reports;
 CREATE POLICY reports_staff_read ON public.reports FOR SELECT TO authenticated USING (
-  target_type = 'professional' AND target_id IN (
-    SELECT p.id FROM public.professionals p WHERE p.category_id IN (SELECT private.staff_categories('reports.handle'))));
+  id IN (SELECT private.staff_report_ids()));
 
 -- Categories: their own ones; a new one only with the right everywhere
 DROP POLICY IF EXISTS categories_staff_update ON public.categories;
@@ -274,7 +298,7 @@ BEGIN
     CASE TG_ARGV[0]
       WHEN 'professional' THEN concat_ws(' ', one ->> 'first_name', one ->> 'last_name')
       WHEN 'payment'      THEN (SELECT concat_ws(' ', p.first_name, p.last_name) FROM public.professionals p WHERE p.id = (one ->> 'professional_id')::uuid)
-      WHEN 'report'       THEN (SELECT concat_ws(' ', p.first_name, p.last_name) FROM public.professionals p WHERE p.id = (one ->> 'target_id')::uuid)
+      WHEN 'report'       THEN (SELECT concat_ws(' ', p.first_name, p.last_name) FROM public.professionals p WHERE p.id = private.report_professional(one ->> 'target_type', (one ->> 'target_id')::uuid))
       WHEN 'category'     THEN one ->> 'name_el'
       WHEN 'announcement' THEN one ->> 'text_el'
       WHEN 'setting'      THEN one ->> 'key'
@@ -367,11 +391,11 @@ AS $$
 DECLARE
   pro public.professionals%ROWTYPE;
 BEGIN
-  SELECT p.* INTO pro FROM public.reports r JOIN public.professionals p ON p.id = r.target_id
-  WHERE r.id = p_report_id AND r.target_type = 'professional';
-  IF pro.id IS NULL OR pro.category_id NOT IN (SELECT private.staff_categories('reports.handle')) THEN
+  IF p_report_id IS NULL OR p_report_id NOT IN (SELECT private.staff_report_ids()) THEN
     RAISE EXCEPTION 'not_allowed' USING ERRCODE = '42501';
   END IF;
+  SELECT p.* INTO pro FROM public.reports r JOIN public.professionals p ON p.id = private.report_professional(r.target_type, r.target_id)
+  WHERE r.id = p_report_id;
   IF pro.user_id = auth.uid() AND NOT public.is_admin() THEN
     RAISE EXCEPTION 'own_profile' USING ERRCODE = '42501';
   END IF;
@@ -379,6 +403,24 @@ BEGIN
     resolved_by = CASE WHEN p_status = 'pending' THEN NULL ELSE auth.uid() END
   WHERE id = p_report_id;
 END;
+$$;
+
+-- The newest reports the caller may handle, with what the page needs to
+-- show them: staff may not read the bookings or all the professionals
+CREATE OR REPLACE FUNCTION public.staff_reports()
+RETURNS TABLE (id uuid, reason text, details text, status public.report_status, created_at timestamptz,
+               professional_name text, professional_slug text, booking_date date, booking_customer text)
+LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path = ''
+AS $$
+  SELECT r.id, r.reason, r.details, r.status, r.created_at,
+         nullif(concat_ws(' ', p.first_name, p.last_name), ''), p.slug::text, b.booking_date, b.customer_name
+  FROM public.reports r
+  LEFT JOIN public.professionals p ON p.id = private.report_professional(r.target_type, r.target_id)
+  LEFT JOIN public.bookings b ON r.target_type = 'booking' AND b.id = r.target_id
+  WHERE r.id IN (SELECT private.staff_report_ids())
+  ORDER BY r.created_at DESC
+  LIMIT 200;
 $$;
 
 -- How many professionals each category has: the tab "Κατηγορίες" needs
@@ -657,17 +699,17 @@ CREATE TRIGGER trg_keep_a_global_admin BEFORE DELETE OR UPDATE ON public.user_ro
 -- Functions are open to everyone unless told otherwise
 REVOKE EXECUTE ON FUNCTION
   private.write_audit(text, text, uuid, text, jsonb, jsonb), private.audit_change(), private.require_global_admin(),
-  private.group_grants(uuid), private.keep_a_global_admin()
+  private.group_grants(uuid), private.keep_a_global_admin(), private.report_professional(text, uuid)
 FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION
   public.my_staff_access(), public.staff_set_professional_status(uuid, text), public.staff_verify_payment(uuid),
-  public.staff_set_report_status(uuid, text), public.staff_category_counts(), public.save_staff_group(uuid, text, text, jsonb),
+  public.staff_set_report_status(uuid, text), public.staff_reports(), public.staff_category_counts(), public.save_staff_group(uuid, text, text, jsonb),
   public.delete_staff_group(uuid), public.add_staff_member(text, uuid), public.remove_staff_member(uuid, uuid),
   public.cancel_staff_invitation(uuid), public.accept_staff_invitations(), public.staff_overview(), public.staff_history(text, integer, integer)
 FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION
   public.my_staff_access(), public.staff_set_professional_status(uuid, text), public.staff_verify_payment(uuid),
-  public.staff_set_report_status(uuid, text), public.staff_category_counts(), public.save_staff_group(uuid, text, text, jsonb),
+  public.staff_set_report_status(uuid, text), public.staff_reports(), public.staff_category_counts(), public.save_staff_group(uuid, text, text, jsonb),
   public.delete_staff_group(uuid), public.add_staff_member(text, uuid), public.remove_staff_member(uuid, uuid),
   public.cancel_staff_invitation(uuid), public.accept_staff_invitations(), public.staff_overview(), public.staff_history(text, integer, integer)
 TO authenticated;

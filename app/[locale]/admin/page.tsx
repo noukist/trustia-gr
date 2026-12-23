@@ -20,7 +20,7 @@
 //   inbox         — messages of the contact form, shared (migration 029)
 //   professionals — professionals table with status management
 //   categories    — service categories
-//   reports       — flagged professionals, resolve/dismiss
+//   reports       — flagged professionals and disputed bookings
 //   announcements — announcement bar CRUD
 //   appearance    — colours and graphics, with live preview
 //   settings      — platform_settings key-value editor
@@ -58,7 +58,7 @@ import { BOXES, INBOX_PER_PAGE, MESSAGE_COLUMNS, type Box, type InboxEntry, type
 import HistoryTab, { HISTORY_AREAS, HISTORY_PER_PAGE, type HistoryRow } from "@/components/admin/HistoryTab";
 import Button            from "@/components/ui/Button";
 import { getStaffAccess } from "@/lib/access/server";
-import { can, canEverywhere, canIn, canOpen, groupLabel, isAdminTab, openTabs, type AdminTab, type PermissionId } from "@/lib/access/permissions";
+import { can, canEverywhere, canIn, canOpen, groupLabel, isAdminTab, openTabs, type AdminTab } from "@/lib/access/permissions";
 
 export const metadata: Metadata = {
   title: "Admin",
@@ -101,8 +101,11 @@ interface DbReportRow {
   details:     string | null;
   status:      "pending" | "reviewed" | "resolved" | "dismissed";
   created_at:  string;
-  target_id:   string;
-  reporter_id: string | null;
+  professional_name: string | null;
+  professional_slug: string | null;
+  /** Only when the report is about a booking */
+  booking_date:      string | null;
+  booking_customer:  string | null;
 }
 
 interface DbAnnouncement {
@@ -186,17 +189,12 @@ export default async function AdminPage({
   // Every category, switched off ones too: they say what a limited group reaches
   const { data: allCategories } = await supabase.from("categories").select(CATEGORY_COLUMNS).is("deleted_at", null).order("sort_order");
   const everyCategory = (allCategories ?? []) as unknown as CategoryRow[];
-  const reach = (permission: PermissionId) => everyCategory.filter((c) => canIn(access, permission, c)).map((c) => c.id);
 
   // Only for the tabs that show them. In batches: Supabase returns at
   // most 1000 rows per request.
-  const listFor: PermissionId | null =
-    tab === "reports" ? "reports.handle"
-    : (tab === "professionals" || tab === "overview") && can(access, "pros.view") ? "pros.view"
-    : tab === "overview" && can(access, "reports.handle") ? "reports.handle"
-    : null;
   const seesPros = can(access, "pros.view");
-  const { data: professionals } = listFor === null ? { data: [] as DbProfessionalRow[] } : await fetchAll<DbProfessionalRow>((from, to) => {
+  const listPros = seesPros && (tab === "professionals" || tab === "overview");
+  const { data: professionals } = !listPros ? { data: [] as DbProfessionalRow[] } : await fetchAll<DbProfessionalRow>((from, to) => {
     let query = supabase
       .from("professionals")
       .select(`
@@ -208,7 +206,7 @@ export default async function AdminPage({
           payment_status, is_founding, ends_at
         )
       `);
-    if (!canEverywhere(access, listFor)) query = query.in("category_id", reach(listFor));
+    if (!canEverywhere(access, "pros.view")) query = query.in("category_id", everyCategory.filter((c) => canIn(access, "pros.view", c)).map((c) => c.id));
     return query
       .order("created_at", { ascending: false })
       .order("id")
@@ -219,33 +217,13 @@ export default async function AdminPage({
   });
 
   // ── Reports tab data ───────────────────────────────────────
-  let reports: Array<DbReportRow & {
-    professional_name: string | null;
-    professional_slug: string | null;
-  }> = [];
-
+  // About professionals and about bookings; the function knows which ones
+  // this person may handle (migration 028)
+  let reports: DbReportRow[] = [];
   if (tab === "reports" || (tab === "overview" && can(access, "reports.handle"))) {
-    const { data: rawReports } = await supabase
-      .from("reports")
-      .select("id, reason, details, status, created_at, target_id, reporter_id")
-      .eq("target_type", "professional")
-      .order("created_at", { ascending: false })
-      .limit(200);
-
-    if (rawReports) {
-      // Enrich with professional name/slug
-      const proMap = new Map(professionals.map((p) => [
-        p.id,
-        { name: `${p.first_name} ${p.last_name}`, slug: p.slug },
-      ]));
-
-      reports = rawReports.map((r) => ({
-        ...r,
-        status: r.status as "pending" | "reviewed" | "resolved" | "dismissed",
-        professional_name: proMap.get(r.target_id)?.name ?? null,
-        professional_slug: proMap.get(r.target_id)?.slug ?? null,
-      }));
-    }
+    const { data, error } = await supabase.rpc("staff_reports");
+    if (error) console.error("[admin] reports:", error.message);
+    reports = (data ?? []) as DbReportRow[];
   }
 
   // ── Announcements tab data ─────────────────────────────────

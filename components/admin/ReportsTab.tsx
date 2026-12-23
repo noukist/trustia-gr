@@ -1,7 +1,8 @@
 // =============================================================
 // components/admin/ReportsTab.tsx
 // =============================================================
-// Admin tab: lists professional reports (flagged by users).
+// Admin tab: professionals flagged by users, and bookings where the
+// customer and the professional disagree whether the job was done.
 // Admin can mark each report as reviewed, resolved, or dismissed.
 //
 // CLIENT COMPONENT — the list updates at once and goes back if the
@@ -22,11 +23,12 @@ interface Report {
   details:     string | null;
   status:      "pending" | "reviewed" | "resolved" | "dismissed";
   created_at:  string;
-  target_id:   string;
-  reporter_id: string | null;
   // joined
   professional_name: string | null;
   professional_slug: string | null;
+  /** Only when the report is about a booking */
+  booking_date:      string | null;
+  booking_customer:  string | null;
 }
 
 interface ReportsTabProps {
@@ -40,6 +42,7 @@ const REASON_LABELS: Record<string, string> = {
   scam:          "Απάτη / Scam",
   spam:          "Spam",
   other:         "Άλλο",
+  did_it_happen: "Διαφωνούν αν έγινε η δουλειά",
 };
 
 // ── Status badge styles ────────────────────────────────────────
@@ -205,6 +208,13 @@ export default function ReportsTab({ reports: initial }: ReportsTabProps) {
                       ) : (
                         <span style={{ fontWeight: 600 }}>{report.professional_name}</span>
                       )}
+                    </p>
+                  )}
+
+                  {/* The booking, when the report is about one */}
+                  {report.booking_date && (
+                    <p style={{ margin: "0 0 0.25rem", fontSize: "0.8375rem", color: "var(--color-text-muted)" }}>
+                      Κράτηση: {report.booking_date.split("-").reverse().join("/")}{report.booking_customer && `, πελάτης ${report.booking_customer}`}
                     </p>
                   )}
 
