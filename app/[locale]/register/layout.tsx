@@ -12,7 +12,7 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
     title:       en ? "Free customer sign-up" : "Δωρεάν εγγραφή πελάτη",
     description: en
       ? "Create a free account to see phone numbers, book appointments and write reviews."
-      : "Φτιάξε δωρεάν λογαριασμό για να βλέπεις τηλέφωνα, να κλείνεις ραντεβού και να γράφεις κριτικές.",
+      : "Φτιάξε δωρεάν λογαριασμό για να βλέπεις τηλέφωνα και να γράφεις κριτικές.",
   });
 }
 

@@ -13,6 +13,7 @@ import { Link } from "@/i18n/navigation";
 import { pageMetadata } from "@/lib/seo";
 import { annualOf } from "@/lib/pricing";
 import { formatter } from "@/lib/format";
+import { getCategories } from "@/lib/categories-server";
 import { getPlans } from "@/lib/prices-server";
 import Button from "@/components/ui/Button";
 import PageHead from "@/components/ui/PageHead";
@@ -34,7 +35,9 @@ export async function generateMetadata({
 export default async function HowItWorksPage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
   setRequestLocale(locale);
-  const [t, plans] = await Promise.all([getTranslations("howItWorks"), getPlans()]);
+  const [t, plans, categories] = await Promise.all([getTranslations("howItWorks"), getPlans(), getCategories()]);
+  // Everything about bookings shows only while some trade takes them (migration 180)
+  const canBook = categories.some((c) => c.booking);
   const price = formatter(locale === "en").price(Math.min(...Object.values(annualOf(plans).perMonth)));
 
   return (
@@ -52,18 +55,18 @@ export default async function HowItWorksPage({ params }: { params: Promise<{ loc
           <Link href="/services"><Button variant="primary" size="lg">{t("ctaBtn")}</Button></Link>
         </section>
 
-        <section className="sheet part">
+        {canBook && <section className="sheet part">
           <h2>{t("modesTitle")}</h2>
           <dl className="answers">
             {([1, 2, 3] as const).map((n) => (
               <div key={n}><dt>{t(`mode${n}Title`)}</dt><dd>{t(`mode${n}Sees`)}</dd></div>
             ))}
           </dl>
-        </section>
+        </section>}
 
         <section className="sheet part">
           <h2>{t("faqTitle")}</h2>
-          {([1, 2, 3, 4, 5, 6] as const).map((n) => (
+          {([1, 2, 3, 4, 5, 6] as const).filter((n) => canBook || n !== 4).map((n) => ( // 4: cancelling an appointment
             <details key={n} className="question">
               <summary>{t(`faq${n}Q`)}<ChevronDown size={20} aria-hidden="true" /></summary>
               <p>{t(`faq${n}A`, { price })}</p>

@@ -164,6 +164,12 @@ const STATUS_BADGE: Record<string, { bg: string; color: string; label: string }>
   banned:   { bg: "var(--color-danger-bg)", color: "var(--color-danger-text)", label: "Αποκλεισμένος" },
 };
 
+/** "opened", never "called": a call we do not see. The people are of the last 12 months (migration 182) */
+function openedPhone({ times, people }: { times: number; people: number }): string {
+  const { count } = formatter(false);
+  return `Άνοιξαν το τηλέφωνο ${count(times, ["φορά", "φορές"], ["time", "times"])}, ${count(people, ["άνθρωπος", "άνθρωποι"], ["person", "people"])}`;
+}
+
 /** Rows of the professionals table shown at once */
 const PROS_PER_PAGE = 50;
 
@@ -494,6 +500,15 @@ export default async function AdminPage({
     for (const s of data ?? []) heardFrom.set(s.professional_id, s.heard_from);
   }
 
+  // How often their phone was opened, and by how many people (migration 182).
+  // The professionals themselves read only the first number
+  const opened = new Map<string, { times: number; people: number }>();
+  if (tab === "professionals" && shownPros.length) {
+    const { data, error } = await supabase.rpc("staff_phone_counts", { p_ids: shownPros.map((p) => p.id) });
+    if (error) console.error("[admin] opened phones:", error.message);
+    for (const o of (data ?? []) as { id: string; times: number; people: number }[]) opened.set(o.id, o);
+  }
+
   // ── Render ─────────────────────────────────────────────────
   return (
     <div
@@ -782,6 +797,11 @@ export default async function AdminPage({
                                 {heardFrom.has(pro.id) && (
                                   <span style={{ display: "block", maxWidth: "16rem", overflowWrap: "anywhere", fontSize: "0.775rem", fontWeight: 400, color: "var(--color-text-muted)" }}>
                                     Ποιος μίλησε για εμάς: {heardFrom.get(pro.id)}
+                                  </span>
+                                )}
+                                {!!opened.get(pro.id)?.times && (
+                                  <span style={{ display: "block", fontSize: "0.775rem", fontWeight: 400, color: "var(--color-text-muted)" }}>
+                                    {openedPhone(opened.get(pro.id)!)}
                                   </span>
                                 )}
                               </td>

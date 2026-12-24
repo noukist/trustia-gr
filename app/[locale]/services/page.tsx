@@ -483,6 +483,7 @@ export default async function ServicesPage({
 
   // The database finds, orders and counts them (migration 170). Who comes up
   // for a place: lib/nearby.ts. Every fifth place: lib/new-members.ts.
+  const canBook = categories.some((c) => c.booking);
   const point = hasLocation ? { lat: userLat!, lng: userLng! } : null;
   const { total, totalReal, villageKnown, people: shown } = await searchProfessionals(supabase, {
     category:    categoryId,
@@ -490,9 +491,10 @@ export default async function ServicesPage({
     trade:       meantId,
     point,
     minRating:   parseFloat(minRating) || undefined,
-    mode:        modeFilter, // "full" is labeled "Online"
+    // An old link with one of these two finds everybody while no trade takes bookings on the site
+    mode:        canBook ? modeFilter : "", // "full" is labeled "Online"
     withReviews: reviewsOnly,
-    openToday:   availToday,
+    openToday:   canBook && availToday,
     place:       location && maxKm !== null ? { name: location, km: maxKm, pickedKm: maxDistRaw !== "", areas: place.areas } : null,
     village:     unlisted?.id,
     sort:        sortBy,

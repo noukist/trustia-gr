@@ -32,7 +32,7 @@ export interface CategoryRequest {
   created_at: string;
 }
 
-const EMPTY: CategoryInput = { nameEl: "", nameEn: "", tier: "trades", picture: "", active: true };
+const EMPTY: CategoryInput = { nameEl: "", nameEn: "", tier: "trades", picture: "", active: true, booking: false };
 
 export default function CategoriesTab({ rows: initial, counts, requests, missing, canAdd, canMoveTier }: {
   /** Every category this person may change, switched off ones too */
@@ -190,6 +190,14 @@ export default function CategoriesTab({ rows: initial, counts, requests, missing
               </label>
             )}
 
+            <label style={{ display: "flex", gap: "0.625rem", marginTop: "1.25rem", fontSize: "0.875rem", cursor: "pointer" }}>
+              <input type="checkbox" checked={draft.booking} onChange={(e) => edit({ booking: e.target.checked })} />
+              <span>
+                <b>Δέχεται online ραντεβού</b>
+                <span className="cats-hint" style={{ display: "block", fontSize: "0.75rem" }}>Κλειστό: ο πελάτης βλέπει μόνο το τηλέφωνο. Ανοιχτό: κλείνει και από το site, σε όσους επαγγελματίες το έχουν διαλέξει. Όσα ραντεβού υπάρχουν ήδη συνεχίζουν κανονικά.</span>
+              </span>
+            </label>
+
             {error && <p role="alert" style={{ margin: "1rem 0 0", fontSize: "0.875rem", fontWeight: 600, color: "var(--color-danger-text)" }}>{error}</p>}
             <div className="cats-actions">
               <Button type="submit" loading={busy}>{draft.id ? "Αποθήκευση" : "Δημιουργία κατηγορίας"}</Button>
@@ -224,11 +232,11 @@ export default function CategoriesTab({ rows: initial, counts, requests, missing
               <div className="cats-list">
                 {list.map((r) => (
                   <button key={r.id} type="button" className="cats-row" data-off={r.active ? undefined : ""}
-                    onClick={() => open({ id: r.id, nameEl: r.name_el, nameEn: r.name_en ?? "", tier: r.tier as Tier, picture: pictureOf(r), active: r.active })}>
+                    onClick={() => open({ id: r.id, nameEl: r.name_el, nameEn: r.name_en ?? "", tier: r.tier as Tier, picture: pictureOf(r), active: r.active, booking: r.online_booking })}>
                     <ObjectPicture name={pictureOf(r)} size={44} />
                     <span style={{ minWidth: 0 }}>
                       <b>{r.name_el}</b>
-                      <small>{r.active ? `${r.name_en}, ${counts[r.id] ?? 0} επαγγελματίες` : "Κλειστή"}</small>
+                      <small>{r.active ? `${r.name_en}, ${counts[r.id] ?? 0} επαγγελματίες${r.online_booking ? ", με ραντεβού" : ""}` : "Κλειστή"}</small>
                     </span>
                   </button>
                 ))}

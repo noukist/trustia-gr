@@ -167,10 +167,10 @@ export function PushSetting() {
       ) : (
         <p style={muted}>
           {{
-            on:          say("Είναι ανοιχτές. Μαθαίνεις αμέσως τα νέα για τα ραντεβού σου, ακόμα και με κλειστό το Trustia.", "They are on. You hear at once about your appointments, even when Trustia is closed."),
+            on:          say("Είναι ανοιχτές. Μαθαίνεις αμέσως τα νέα σου, ακόμα και με κλειστό το Trustia.", "They are on. You hear your news at once, even when Trustia is closed."),
             off:         lost
               ? say("Σταμάτησαν σε αυτή τη συσκευή χωρίς να τις κλείσεις εσύ. Άνοιξέ τις ξανά με ένα πάτημα.", "They stopped on this device without you turning them off. Turn them on again with one press.")
-              : say("Άνοιξέ τις για να μαθαίνεις αμέσως τα νέα για τα ραντεβού σου. Δεν κατεβάζεις τίποτα. Είναι δωρεάν, και μόνο για ό,τι σε αφορά.", "Turn them on to hear at once about your appointments. Nothing to download. Free, and only about your own bookings."),
+              : say("Άνοιξέ τις για να μαθαίνεις αμέσως τα νέα σου. Δεν κατεβάζεις τίποτα. Είναι δωρεάν, και μόνο για ό,τι σε αφορά.", "Turn them on to hear your news at once. Nothing to download. Free, and only about your own bookings."),
             blocked:     say("Είναι κλειστές από τις ρυθμίσεις της συσκευής. Άνοιξε εκεί τις ειδοποιήσεις για το Trustia ή τον browser σου και γύρνα εδώ.", "They are blocked in the settings of your device. Allow notifications there for Trustia or your browser, then come back."),
             "in-app":    say("Άνοιξε το Trustia στο Safari ή στο Chrome. Μέσα από άλλη εφαρμογή δεν γίνεται.", "Open Trustia in Safari or Chrome. It cannot be done from inside another app."),
             unsupported: say("Αυτός ο browser δεν τις υποστηρίζει. Σε iPhone χρειάζεται iOS 16.4 ή νεότερο.", "This browser does not support them. An iPhone needs iOS 16.4 or later."),
@@ -195,7 +195,7 @@ export function PushSetting() {
 // ── The question ─────────────────────────────────────────────
 export function PushInvite({ reason = "news", inApp = false }: {
   /** What the person is waiting for right now */
-  reason?: "answer" | "requests" | "news";
+  reason?: "answer" | "requests" | "reviews" | "news";
   /** For the one in the layout: shown only when opened from the icon, the others only in a browser */
   inApp?:  boolean;
 }) {
@@ -235,7 +235,7 @@ export function PushInvite({ reason = "news", inApp = false }: {
         </p>
         {alsoOn && state === "off" && <Button size="sm" variant="ghost" loading={busy} onClick={turnOn}>{say("Άνοιξέ τες και εδώ", "Turn them on here too")}</Button>}
         {!inApp && (
-          <Link href={`${reason === "requests" ? "/dashboard?tab=bookings" : "/my-bookings"}#phone-notifications`} style={{ fontSize: "0.875rem", fontWeight: 600, color: "var(--color-primary-text)", padding: "0.375rem 0" }}>
+          <Link href={`${{ requests: "/dashboard?tab=bookings", reviews: "/dashboard?tab=reviews", answer: "/my-bookings", news: "/my-bookings" }[reason]}#phone-notifications`} style={{ fontSize: "0.875rem", fontWeight: 600, color: "var(--color-primary-text)", padding: "0.375rem 0" }}>
             {say("Ρυθμίσεις ειδοποιήσεων", "Notification settings")}
           </Link>
         )}
@@ -256,7 +256,9 @@ export function PushInvite({ reason = "news", inApp = false }: {
             {{
               answer:   say("Να σου στείλουμε ειδοποίηση μόλις απαντήσει;", "Want a notification when the answer comes?"),
               requests: say("Να σου έρχεται ειδοποίηση όταν σε ζητάνε;", "Want a notification when a customer asks for you?"),
-              news:     say("Να μαθαίνεις αμέσως τα νέα σου;", "Want to hear about your bookings right away?"),
+              // A professional with the phone only: nobody asks for them through the site
+              reviews:  say("Να μαθαίνεις αμέσως όταν γράφουν κριτική για σένα;", "Want to hear at once when somebody reviews you?"),
+              news:     say("Να μαθαίνεις αμέσως τα νέα σου;", "Want to hear your news right away?"),
             }[reason]}
           </h2>
           <p style={{ ...muted, marginTop: "0.25rem" }}>

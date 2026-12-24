@@ -28,6 +28,7 @@ import { createClient }              from "@/lib/supabase/server";
 import { getLocale, getTranslations } from "next-intl/server";
 import AskForReview                   from "@/components/dashboard/AskForReview";
 import FirstReviews                    from "@/components/dashboard/FirstReviews";
+import FavouriteReview                from "@/components/dashboard/FavouriteReview";
 import ReviewReply                    from "@/components/dashboard/ReviewReply";
 import { formatter } from "@/lib/format";
 
@@ -43,6 +44,8 @@ interface DbReview {
   weight:     number;
   created_at: string;
   edited_at: string | null;
+  /** The one they put first on the profile (migration 181) */
+  favourite: boolean;
   /** The professional's public answer */
   review_replies: { text: string } | null;
 }
@@ -101,7 +104,7 @@ export default async function ReviewsTab({ professionalId }: { professionalId: s
 
   const { data, error } = await supabase
     .from("reviews")
-    .select("id, rating, text, type, weight, created_at, edited_at, professional_disagrees, review_replies(text)")
+    .select("id, rating, text, type, weight, created_at, edited_at, favourite, professional_disagrees, review_replies(text)")
     .eq("professional_id", professionalId)
     .is("deleted_at", null)
     .eq("status", "active")
@@ -344,6 +347,7 @@ export default async function ReviewsTab({ professionalId }: { professionalId: s
               </p>
             )}
 
+            <FavouriteReview reviewId={review.id} on={review.favourite} />
             <ReviewReply reviewId={review.id} initial={review.review_replies?.text ?? null} />
             <div><ReportButton professionalId={professionalId} professionalName={locale === "en" ? "In your profile" : "Στο προφίλ σου"} signedIn reviewId={review.id} /></div>
           </div>

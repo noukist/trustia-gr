@@ -51,7 +51,7 @@ test("Ζ31 the trade is found by typing, also in greeklish, and an unknown one b
   await page.getByRole("button", { name: "Δεν βρίσκω τη δουλειά μου" }).click();
   await expect(page.getByLabel("Πες μας τι δουλειά κάνεις"), "not typed again").toHaveValue("ξεματιάστρα");
   await next(page).click();
-  await expect(page.getByText(/Βήμα 2 από 4/)).toBeVisible();
+  await expect(page.getByText(/Βήμα 2 από 3/), "a trade we do not have yet starts by phone only").toBeVisible();
 });
 
 test("Ζ32 missing answers are named beside their field, and the email is not asked without an account", async ({ page }) => {

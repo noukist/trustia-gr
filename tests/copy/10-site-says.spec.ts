@@ -79,10 +79,10 @@ test("Λ4 the overview says what the numbers mean, on a phone too", async ({ as 
   await expect(boss.locator('main a[href="mailto:support@trustia.gr"]')).toHaveCount(0);
   await expect(boss.getByText("Χρειάζεται τουλάχιστον 1 υπηρεσία και τις ώρες σου")).toBeVisible();
   await boss.goto("/dashboard");
-  await expect(boss.getByText("Άνοιξαν το τηλέφωνο")).toBeVisible();
+  await expect(boss.getByText(/το τηλέφωνό σου/).first()).toBeVisible();
   await boss.setViewportSize({ width: 375, height: 800 });
   expect(await boss.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
-  await boss.getByText("Άνοιξαν το τηλέφωνο").scrollIntoViewIfNeeded();
+  await boss.getByText(/το τηλέφωνό σου/).first().scrollIntoViewIfNeeded();
 });
 
 test("Λ5 texts for visitors, both languages", async ({ page }) => {

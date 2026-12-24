@@ -48,7 +48,7 @@ test("Α6 a new trade appears for visitors, changes name, and is hidden again", 
   await expect(page.getByText("Δοκιμαστής Κήπων").first()).toBeAttached();
   await admin.getByRole("button", { name: /Δοκιμαστής Κήπων/ }).click();
   await admin.locator("#cat-el").fill("Δοκιμαστής Αυλών");
-  await admin.locator("form input[type=checkbox]").uncheck();
+  await admin.getByRole("checkbox", { name: "Φαίνεται στο site" }).uncheck();
   await admin.getByRole("button", { name: "Αποθήκευση", exact: true }).click();
   await expect(admin.getByRole("button", { name: /Δοκιμαστής Αυλών/ })).toBeVisible();
   await page.reload();

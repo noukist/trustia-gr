@@ -8,8 +8,8 @@
 //
 //   customerId === null  → "Log in to review" link
 //   customerId + no existingReview  → "Write a review" button
-//   customerId + existingReview     → "Edit your review" button for a month,
-//                                     then "Write a new review" (migration 141)
+//   customerId + existingReview     → "Edit your review" button for a month, and
+//                                     then once every six months (migration 181)
 //   takenDown                       → why it was taken down (migration 105)
 //
 // On modal success: calls router.refresh() to reload the review
@@ -22,7 +22,7 @@ import { useState }           from "react";
 import { Link, useRouter }    from "@/i18n/navigation";
 import { useSay }             from "@/lib/say";
 import { formatter } from "@/lib/format";
-import { contactAgain, contactFirst, waitAfterDelete } from "@/lib/review-kinds";
+import { alreadyWritten, contactFirst, waitAfterDelete } from "@/lib/review-kinds";
 import { createClient }       from "@/lib/supabase/client";
 import { useLocale, useTranslations } from "next-intl";
 import { PenLine, LogIn }     from "lucide-react";
@@ -52,8 +52,15 @@ interface ReviewActionsProps {
   takenDown?:         string | null;
   /** Until when they may correct their latest review; null = no longer (migration 140) */
   until?:             string | null;
+  /** After those days: from when it can change once more, and whether that day has come (migration 181) */
+  changeFrom?:        string | null;
+  canChange?:         boolean;
+  /** Every how many months it changes; a new one after deleting waits as long */
+  months?:            number;
   /** They deleted one: from when a new one */
   wait?:              string | null;
+  /** They wrote with another address of the same mailbox */
+  elsewhere?:         boolean;
 }
 
 // ── Component ─────────────────────────────────────────────────
@@ -63,25 +70,27 @@ export default function ReviewActions({
   professionalName,
   professionalSlug,
   customerId,
-  existingReview: latest,
+  existingReview,
   completedBookingId,
   inviteCode: invite = null,
   sawPhone = false,
   openNow = false,
   takenDown = null,
   until = null,
+  changeFrom = null,
+  canChange = false,
+  months = 6,
   wait = null,
+  elsewhere = false,
 }: ReviewActionsProps) {
   const t      = useTranslations("profile");
   const router = useRouter();
   const say    = useSay();
   const locale = useLocale();
-  const day    = until ? formatter(locale === "en").long(until) : undefined;
+  const fmt    = formatter(locale === "en");
 
-  // After a month the latest review stays as it is, and the next one is a new one.
   // The link for a first review is only for somebody who has written nothing
-  const existingReview = until ? latest : null;
-  const inviteCode     = latest ? null : invite;
+  const inviteCode = existingReview ? null : invite;
 
   // One of the three things that let somebody write, or the link for a first review
   const ready = !!completedBookingId || !!inviteCode || sawPhone;
@@ -158,8 +167,26 @@ export default function ReviewActions({
     return <p role="status" style={{ margin: 0, fontSize: "0.875rem", lineHeight: 1.6, color: "var(--color-text-muted)" }}>{waitAfterDelete(say, formatter(locale === "en").long(wait))}</p>;
   }
 
+  // ── Written with another address → one review for each person ──
+  if (!existingReview && elsewhere) {
+    return <p role="status" style={{ margin: 0, fontSize: "0.875rem", lineHeight: 1.6, color: "var(--color-text-muted)" }}>{alreadyWritten(say)}</p>;
+  }
+
+  // ── Written, and too early to change it again → from when ──
+  if (existingReview && !until && !canChange) {
+    return (
+      <div>
+        <p role="status" style={{ margin: 0, fontSize: "0.875rem", lineHeight: 1.6, color: "var(--color-text-muted)" }}>
+          {changeFrom ? say(`Μπορείς να αλλάξεις την κριτική σου από ${fmt.long(changeFrom)}.`, `You can change your review from ${fmt.long(changeFrom)}.`)
+            : say("Η κριτική σου δεν αλλάζει τώρα.", "Your review cannot be changed now.")}
+        </p>
+        <DeleteReview reviewId={existingReview.id} months={months} />
+      </div>
+    );
+  }
+
   // ── Logged in → open review modal ─────────────────────────
-  const label = existingReview ? t("editReview") : latest ? say("Γράψε νέα κριτική", "Write a new review") : t("writeReview");
+  const label = existingReview ? t("editReview") : t("writeReview");
 
   return (
     <>
@@ -194,20 +221,15 @@ export default function ReviewActions({
         {label}
       </button>
 
-      <p role="status" style={{ margin: first ? "0.75rem 0 0" : 0, fontSize: "0.875rem", lineHeight: 1.6, color: "var(--color-text)" }}>{first && (latest ? contactAgain(say) : contactFirst(say))}</p>
+      <p role="status" style={{ margin: first ? "0.75rem 0 0" : 0, fontSize: "0.875rem", lineHeight: 1.6, color: "var(--color-text)" }}>{first && contactFirst(say)}</p>
 
-      {existingReview && day && (
+      {existingReview && (
         <>
-          <p style={{ margin: "0.5rem 0 0", fontSize: "0.8125rem", color: "var(--color-text-muted)" }}>{say(`Τη διορθώνεις μέχρι ${day}.`, `You can correct it until ${day}.`)}</p>
-          <DeleteReview reviewId={existingReview.id} until={day} />
-        </>
-      )}
-
-      {/* The days for corrections have passed: it stays, or goes */}
-      {latest && !existingReview && (
-        <>
-          <p style={{ margin: "0.5rem 0 0", fontSize: "0.8125rem", color: "var(--color-text-muted)" }}>{say("Η προηγούμενη κριτική σου δεν αλλάζει πια.", "Your earlier review can no longer be changed.")}</p>
-          <DeleteReview reviewId={latest.id} until={null} />
+          <p style={{ margin: "0.5rem 0 0", fontSize: "0.8125rem", color: "var(--color-text-muted)" }}>
+            {until ? say(`Τη διορθώνεις όσες φορές θέλεις μέχρι ${fmt.long(until)}.`, `You can correct it as often as you like until ${fmt.long(until)}.`)
+              : say(`Την αλλάζεις μία φορά, και μετά ξανά σε ${fmt.count(months, ["μήνα", "μήνες"], ["month", "months"])}.`, `You can change it once, and then again in ${fmt.count(months, ["μήνα", "μήνες"], ["month", "months"])}.`)}
+          </p>
+          <DeleteReview reviewId={existingReview.id} months={months} />
         </>
       )}
 

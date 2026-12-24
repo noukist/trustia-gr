@@ -35,7 +35,7 @@ import CustomerFact, { type Fact } from "@/components/booking/CustomerFact";
 import SimilarProfessionals from "@/components/booking/SimilarProfessionals";
 import { jobPlaceLine } from "@/lib/job-place";
 import { createClient } from "@/lib/supabase/server";
-import { findCategory } from "@/lib/categories";
+import { bookingWay, findCategory, type BookingWay } from "@/lib/categories";
 import { getCategories } from "@/lib/categories-server";
 import { REVIEW_REASONS, type ReviewReason } from "@/lib/review-reasons";
 import { SITE_IS_DEMO, isDemoProfessional } from "@/lib/demo";
@@ -60,7 +60,7 @@ interface Booking extends Proposal {
   services: { name: string; duration: number; price: number | null }[] | null; total_price: number | null;
   created_at: string; response_deadline: string | null; repeat_of: string | null;
   customer_happened: boolean | null; professional_happened: boolean | null;
-  professionals: { user_id: string | null; first_name: string; last_name: string; slug: string | null; category_id: string } | null;
+  professionals: { user_id: string | null; first_name: string; last_name: string; slug: string | null; category_id: string; category_ids?: string[]; booking_mode?: BookingWay } | null;
 }
 
 export async function generateMetadata({ params }: { params: PageParams }): Promise<Metadata> {
@@ -144,7 +144,7 @@ export default async function BookingPage({ params }: { params: PageParams }) {
       "id, customer_id, professional_id, status, cancelled_by, booking_date, start_time, end_time, arrival_minutes, description, address, area_id, " +
       "customer_name, customer_phone, customer_email, decline_reason, cancel_reason, services, total_price, created_at, " +
       "category_id, response_deadline, repeat_of, booking_mode, proposed_by, proposed_date, proposed_start, customer_happened, professional_happened, " +
-      "professionals(user_id, first_name, last_name, slug, category_id)",
+      "professionals(user_id, first_name, last_name, slug, category_id, category_ids, booking_mode)",
     ).eq("id", id).maybeSingle(),
     supabase.from("customers").select("id").eq("user_id", user.id).maybeSingle(),
     getCategories(),
@@ -166,6 +166,8 @@ export default async function BookingPage({ params }: { params: PageParams }) {
   const pro        = b.professionals ?? (hidden && { ...hidden, user_id: null, slug: null });
   const proName    = pro ? `${pro.first_name} ${pro.last_name}` : say("Επαγγελματίας", "Professional");
   const other      = isCustomer ? proName : b.customer_name?.trim() || say("Πελάτης", "Customer");
+  // Their trade no longer takes bookings on the site: this one goes on, the next is a call
+  const callAgain  = !!pro && bookingWay(categories, pro) === "contact";
   // Empty when the professional has several trades and we do not know which one it was
   const category   = findCategory(categories, b.category_id);
   const trade      = b.category_id ?? pro?.category_id ?? "";
@@ -329,9 +331,9 @@ export default async function BookingPage({ params }: { params: PageParams }) {
           <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: "0.75rem" }}>
             <p style={{ margin: 0, flex: "1 1 200px", fontSize: "0.9375rem", lineHeight: 1.5, color: "var(--color-text)" }}>
               <strong>{say("Θέλεις το ίδιο ξανά;", "Want the same again?")}</strong>{" "}
-              {say("Το αίτημα είναι έτοιμο, διαλέγεις μόνο μέρα.", "The request is ready, you only choose the day.")}
+              {callAgain ? say("Το τηλέφωνο είναι στο προφίλ.", "The phone number is on the profile.") : say("Το αίτημα είναι έτοιμο, διαλέγεις μόνο μέρα.", "The request is ready, you only choose the day.")}
             </p>
-            <Button variant={b.status === "completed" && !reviewed ? "outline" : "primary"} href={`/professional/${pro.slug}?again=${b.id}`}><RotateCcw size={16} aria-hidden="true" />{say("Κλείσε ξανά", "Book again")}</Button>
+            <Button variant={b.status === "completed" && !reviewed ? "outline" : "primary"} href={`/professional/${pro.slug}${callAgain ? "" : `?again=${b.id}`}`}>{callAgain ? <Phone size={16} aria-hidden="true" /> : <RotateCcw size={16} aria-hidden="true" />}{callAgain ? say("Κάλεσε ξανά", "Call again") : say("Κλείσε ξανά", "Book again")}</Button>
           </div>
           {offersReminder && (
             <div style={{ borderTop: "1px solid var(--color-border)", paddingTop: "0.5rem" }}>

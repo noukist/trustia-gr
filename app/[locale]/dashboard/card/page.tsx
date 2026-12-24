@@ -60,7 +60,7 @@ export default async function CardPage({ params }: { params: Promise<{ locale: s
                 {/* The card has a fixed size: a very long name gets smaller letters, or it pushes the address off the paper */}
                 <strong className="card-sheet-name" style={`${pro.first_name} ${pro.last_name}`.length > 32 ? { fontSize: "3.6mm" } : undefined}>{pro.first_name} {pro.last_name}</strong>
                 <span>{[category && (locale === "en" ? category.nameEn : category.nameEl), pro.city && placeName(pro.city, locale)].filter(Boolean).join(", ")}</span>
-                <span className="card-sheet-call">{say("Δες τη δουλειά μου, κλείσε ραντεβού, πες τη γνώμη σου.", "See my work, book me, leave a review.")}</span>
+                <span className="card-sheet-call">{say("Δες τη δουλειά μου, πάρε με τηλέφωνο, πες τη γνώμη σου.", "See my work, call me, leave a review.")}</span>
                 <span className="card-sheet-site">trustia.gr</span>
               </div>
               <QrCode url={`https://www.trustia.gr/professional/${pro.slug}?${FROM_OWN_LINK}`} size="30mm" label={say("QR για το προφίλ", "QR for the profile")} />

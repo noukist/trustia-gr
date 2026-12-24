@@ -2,7 +2,7 @@
 // app/[locale]/reviews-policy/page.tsx
 // =============================================================
 // How reviews work, in plain words. Every sentence here must be true in
-// the database (migrations 022, 031, 036, 085, 086, 105, 140): change both together.
+// the database (migrations 022, 031, 036, 085, 086, 105, 140, 181): change both together.
 // =============================================================
 
 import type { Metadata } from "next";
@@ -25,10 +25,10 @@ export default async function ReviewsPolicyPage({ params }: { params: PageParams
   setRequestLocale(locale);
   const say = (greek: string, english: string) => (locale === "en" ? english : greek);
 
-  // Three numbers that the admin can change
-  const { data: numbers } = await (await createClient()).from("platform_settings").select("key, value").in("key", ["first_review_links", "first_reviews_until", "review_edit_days"]);
+  // Four numbers that the admin can change
+  const { data: numbers } = await (await createClient()).from("platform_settings").select("key, value").in("key", ["first_review_links", "first_reviews_until", "review_edit_days", "review_change_months"]);
   const number = (key: string, otherwise: number) => Number(numbers?.find((n) => n.key === key)?.value ?? otherwise);
-  const links = number("first_review_links", 5), until = number("first_reviews_until", 10), days = Math.max(number("review_edit_days", 30), 1);
+  const links = number("first_review_links", 5), until = number("first_reviews_until", 10), days = Math.max(number("review_edit_days", 30), 1), months = Math.max(number("review_change_months", 6), 1);
 
   const parts: { title: string; lines: string[] }[] = [
     {
@@ -76,6 +76,7 @@ export default async function ReviewsPolicyPage({ params }: { params: PageParams
       title: say("Τι μπορεί να κάνει", "What they can do"),
       lines: [
         say("Να απαντήσει δημόσια, μία απάντηση κάτω από κάθε κριτική.", "Answer in public, one answer under each review."),
+        say("Να βάλει μία κριτική πρώτη στο προφίλ του. Γράφει «Την ξεχώρισε ο επαγγελματίας», και οι άλλες φαίνονται όλες από κάτω.", "Show one review first on their profile. It says \"Picked by the professional\", and all the others show below it."),
         say("Να αναφέρει μια κριτική, όπως κάθε χρήστης. Την κοιτάζει άνθρωπος, και μέχρι τότε η κριτική μένει στη θέση της.", "Report a review, as any user can. A person looks into it, and until then the review stays where it is."),
       ],
     },
@@ -92,9 +93,9 @@ export default async function ReviewsPolicyPage({ params }: { params: PageParams
       lines: [
         say("Κριτική γράφεις αφού ανοίξεις εδώ το τηλέφωνο του επαγγελματία, ή αφού περάσει ένα ραντεβού που δέχτηκε. Ένας σύνδεσμος ή ένα QR δεν αρκεί. Μόνη εξαίρεση είναι οι πρώτοι πελάτες.", "You can write a review after opening the professional's phone number here, or once an appointment that they accepted has passed. A link or a QR code is not enough. The only exception is the first customers."),
         say("Επαγγελματίας της ίδιας δουλειάς γράφει μόνο μετά από ραντεβού.", "A professional in the same trade can write only after an appointment."),
-        say(`Για ${days} μέρες διορθώνεις την κριτική σου, και δίπλα γράφει «διορθώθηκε» με την ημερομηνία. Μετά μένει όπως είναι.`, `For ${days} days you can correct your review, and it then says "corrected" with the date. After that it stays as it is.`),
-        say("Αργότερα γράφεις νέα, αν περάσει κι άλλο ραντεβού ή ανοίξεις ξανά το τηλέφωνο. Φαίνονται όλες, αλλά στα αστέρια μετράει μόνο η τελευταία σου.", "Later you can write a new one, if another appointment has passed or you open the phone number again. All of them are shown, but only your latest counts in the stars."),
-        say(`Τη σβήνεις όποτε θέλεις. Νέα γράφεις αφού περάσουν οι ${days} μέρες.`, `You can delete it whenever you like. You can write a new one once the ${days} days have passed.`),
+        say("Κάθε άνθρωπος γράφει μία κριτική για κάθε επαγγελματία. Οι παραλλαγές του ίδιου email, π.χ. με «+», είναι ο ίδιος άνθρωπος.", "Each person writes one review of each professional. Variants of the same email, for example with \"+\", are the same person."),
+        say(`Για ${days} μέρες διορθώνεις την κριτική σου, όσες φορές θέλεις. Μετά την αλλάζεις μία φορά κάθε ${months} μήνες. Δίπλα γράφει «διορθώθηκε» με την ημερομηνία.`, `For ${days} days you can correct your review as often as you like. After that you can change it once every ${months} months. It then says "corrected" with the date.`),
+        say(`Τη σβήνεις όποτε θέλεις. Νέα γράφεις μετά από ${months} μήνες.`, `You can delete it whenever you like. You can write a new one after ${months} months.`),
         say("Δίπλα της φαίνεται το μικρό σου όνομα και ένα αρχικό, π.χ. «Μαρία Π.». Ποτέ ολόκληρο το επίθετο.", "Next to it people see your first name and an initial, for example \"Maria P.\". Never your full surname."),
         say("Αν άνοιξες ένα τηλέφωνο, σου γράφουμε μία φορά, λίγες μέρες μετά, ότι μπορείς να αφήσεις κριτική. Δεν ρωτάμε αν έγινε δουλειά.", "If you opened a phone number, we write to you once, a few days later, that you can leave a review. We do not ask whether there was a job."),
         say("Κάθε πρόσκληση ισχύει για έναν πελάτη και για 30 μέρες.", "Each invitation is for one customer and lasts 30 days."),

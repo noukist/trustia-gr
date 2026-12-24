@@ -112,8 +112,8 @@ export async function generateMetadata({ params }: { params: PageParams }): Prom
   // Do NOT add it manually here or it will appear twice.
   const title       = `${catName} – ${areaName}`;
   const description = locale === "en"
-    ? `${catName} in ${areaName}: compare professionals by customer reviews, call or book online on Trustia.gr. No commission.`
-    : `${catName}, ${areaName}: σύγκρινε επαγγελματίες από τις κριτικές πελατών, κάλεσε ή κλείσε ραντεβού στο Trustia.gr. Μηδέν προμήθεια.`;
+    ? `${catName} in ${areaName}: compare professionals by customer reviews and call directly from Trustia.gr. No commission.`
+    : `${catName}, ${areaName}: σύγκρινε επαγγελματίες από τις κριτικές πελατών και πάρε τηλέφωνο. Μηδέν προμήθεια.`;
 
   // Visitors can open every page; search engines list only the useful ones
   return pageMetadata({ locale, path: `/${categoryId}/${areaId}`, title, description, index: listed });

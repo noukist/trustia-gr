@@ -27,6 +27,8 @@ export interface CategoryInput {
   tier:    Tier;
   picture: string;
   active:  boolean;
+  /** Its professionals take bookings on the site (migration 180) */
+  booking: boolean;
 }
 
 type Result = { ok: true; row: CategoryRow } | { ok: false; message: string };
@@ -58,7 +60,7 @@ export async function saveCategory(input: CategoryInput): Promise<Result> {
     (normalize(r.name_el) === normalize(nameEl) || normalize(r.name_en ?? "") === normalize(nameEn)));
   if (twin) return no(`Υπάρχει ήδη η κατηγορία «${twin.name_el}»${twin.active ? "" : ", αλλά είναι κλειστή. Άνοιξέ την από τη λίστα"}.`);
 
-  const values = { name_el: nameEl, name_en: nameEn, tier: input.tier, icon: input.picture };
+  const values = { name_el: nameEl, name_en: nameEn, tier: input.tier, icon: input.picture, online_booking: input.booking === true };
   let write;
 
   if (input.id) {

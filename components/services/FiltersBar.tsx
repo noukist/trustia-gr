@@ -29,6 +29,7 @@ import { SlidersHorizontal, X, RotateCcw, Search, MapPin } from "lucide-react";
 import { ANY_DISTANCE, DEFAULT_RADIUS_KM } from "@/lib/location";
 import LocationAutocomplete, { type LocationResult } from "@/components/ui/LocationAutocomplete";
 import { useFormat } from "@/lib/format";
+import { useCategories } from "@/components/CategoriesProvider";
 
 // ── Types ──────────────────────────────────────────────────────
 interface FiltersBarProps {
@@ -71,6 +72,9 @@ export default function FiltersBar({ hasLocation, serviceQ = "" }: FiltersBarPro
     { value: "120", label: `≤ ${fmt.distance(120)}` },
   ] as const;
 
+  // Ways of booking, and who works today by their calendar, mean something only while some trade takes bookings
+  const canBook = useCategories().some((c) => c.booking);
+
   // Mobile panel open/close state
   const [mobileOpen, setMobileOpen] = useState(false);
   // Local search input — initialised from the URL prop so it's in sync
@@ -78,10 +82,10 @@ export default function FiltersBar({ hasLocation, serviceQ = "" }: FiltersBarPro
 
   // ── Read current values from URL ───────────────────────────
   const currentRating   = searchParams.get("rating")    ?? "";
-  const currentMode     = searchParams.get("mode")      ?? "";
+  const currentMode     = (canBook && searchParams.get("mode"))      || "";
   const currentReviews  = searchParams.get("reviews")   ?? "";
   const currentDistance = searchParams.get("distance")  ?? "";
-  const currentAvail    = searchParams.get("available") ?? "";
+  const currentAvail    = (canBook && searchParams.get("available")) || "";
   // Location context (set here or from homepage hero search)
   const currentLocation = searchParams.get("location")  ?? "";
 
@@ -313,8 +317,8 @@ export default function FiltersBar({ hasLocation, serviceQ = "" }: FiltersBarPro
         ))}
       </FilterGroup>
 
-      {/* ── Booking mode ── */}
-      <FilterGroup label={t("filterMode")}>
+      {/* ── Booking mode: only while some trade takes bookings ── */}
+      {canBook && <FilterGroup label={t("filterMode")}>
         {MODE_OPTIONS.map((opt) => (
           <RadioChip
             key={opt.value}
@@ -323,7 +327,7 @@ export default function FiltersBar({ hasLocation, serviceQ = "" }: FiltersBarPro
             onClick={() => setFilter("mode", opt.value)}
           />
         ))}
-      </FilterGroup>
+      </FilterGroup>}
 
       {/* ── Reviews ── */}
       <FilterGroup label={t("filterReviewsGroup")}>
@@ -354,8 +358,8 @@ export default function FiltersBar({ hasLocation, serviceQ = "" }: FiltersBarPro
         </FilterGroup>
       )}
 
-      {/* ── Available today ── */}
-      <FilterGroup label={t("filterAvailability")}>
+      {/* ── Available today, by the calendar ── */}
+      {canBook && <FilterGroup label={t("filterAvailability")}>
         <label
           style={{
             display:    "flex",
@@ -407,7 +411,7 @@ export default function FiltersBar({ hasLocation, serviceQ = "" }: FiltersBarPro
           </button>
           {t("filterAvailable")}
         </label>
-      </FilterGroup>
+      </FilterGroup>}
 
       {/* ── Reset ── */}
       {activeCount > 0 && (
