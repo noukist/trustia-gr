@@ -7,7 +7,7 @@
 // =============================================================
 
 import type { Page } from "@playwright/test";
-import { day, expect, must, pro, root, test } from "./lib";
+import { cleanSlate, day, expect, must, pro, root, test } from "./lib";
 
 const PHONE = { width: 375, height: 667 };
 const field = (page: Page) => page.locator("[data-location-autocomplete] input").first();
@@ -170,3 +170,54 @@ test("Υ8 η Google αρνείται ή αργεί: οι προτάσεις βγ
   await field(page).press("Enter");
   await expect(page).toHaveURL(/services\?/);
 });
+
+// The second height is what a phone leaves when its keyboard is open. Only the size: the copy has no real keyboard.
+for (const [state, height] of [["χωρίς πληκτρολόγιο", 664], ["με όσο χώρο αφήνει το πληκτρολόγιο", 400]] as const) {
+  test(`Υ9 σε κινητό, ${state}: οι προτάσεις φαίνονται ολόκληρες, πουθενά πίσω από κουμπιά`, async ({ page, as }) => {
+    /** Types, and looks at what a finger would touch at each of the first places */
+    const inSight = async (on: Page, where: string, input = field(on)) => {
+      await input.fill("Θερμ");
+      await expect.soft(options(on).nth(1), where).toBeVisible();
+      for (const i of [0, 1]) {
+        await expect.configure({ soft: true }).poll(() => options(on).nth(i).evaluate((o) => {
+          const { left, right, top, bottom } = o.getBoundingClientRect(), x = (left + right) / 2;
+          return [top + 3, bottom - 3].every((y) => o.contains(document.elementFromPoint(x, y)));
+        }), { message: `${where}, place ${i + 1}` }).toBe(true);
+      }
+      // What is being typed stays in sight too
+      expect(await input.evaluate((f) => { const b = f.getBoundingClientRect(); return f.contains(document.elementFromPoint(b.left + 60, b.top + b.height / 2)); }), `${where}, the field`).toBe(true);
+    };
+    const size = { width: 390, height };
+    await page.setViewportSize(size);
+    await page.goto("/");
+    await inSight(page, "home");
+    await page.goto("/services?category=electrician");
+    await inSight(page, "Πού;", page.getByRole("region", { name: "Πού;" }).getByRole("combobox"));
+    await page.goto("/services?category=electrician&rating=1"); // with few names a phone shows the filters only while one is on
+    await page.getByRole("button", { name: /Φίλτρα/ }).filter({ visible: true }).first().click();
+    await inSight(page, "filters", page.getByPlaceholder("Αναζήτηση περιοχής…").filter({ visible: true }));
+    await page.goto("/register/professional?category=plumber");
+    for (let i = 0; i < 2; i++) await page.getByRole("button", { name: "Επόμενο" }).click();
+    await inSight(page, "registration", page.getByPlaceholder("π.χ. Θεσσαλονίκη"));
+
+    const nikos = await as("pro");
+    await nikos.setViewportSize(size);
+    await nikos.goto("/dashboard?tab=profile");
+    await inSight(nikos, "profile editor");
+    const maria = await as("customer");
+    await maria.setViewportSize(size);
+    await maria.goto(`/professional/${(await pro("pro2")).slug}`);
+    await maria.getByRole("button", { name: "Ραντεβού", exact: true }).filter({ visible: true }).first().click();
+    await inSight(maria, "booking form", maria.getByPlaceholder("Χωριό ή περιοχή"));
+    // The other form, with service, day and hour. Its title stays on top while it scrolls
+    await cleanSlate();
+    await maria.goto(`/professional/${(await pro("pro")).slug}`);
+    await maria.getByRole("button", { name: /ραντεβού|κράτηση/i }).filter({ visible: true }).first().click();
+    await maria.getByRole("checkbox").first().check();
+    await maria.getByRole("button", { name: /Επόμενο/ }).click();
+    await maria.locator("input[type=date]").fill(day(4));
+    await maria.getByRole("button", { name: "11:00", exact: true }).click();
+    await maria.getByRole("button", { name: /Επόμενο/ }).click();
+    await inSight(maria, "form with hours", maria.getByPlaceholder("Χωριό ή περιοχή"));
+  });
+}

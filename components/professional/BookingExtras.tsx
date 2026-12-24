@@ -223,14 +223,17 @@ export function JobPlaceField({ value, start, onChange }: { value: JobPlace | nu
       <span style={{ fontSize: "0.8125rem", fontWeight: 600, color: "var(--color-text)" }}>
         {say("Σε ποια περιοχή; (προαιρετικό)", "Which area? (optional)")}
       </span>
-      <LocationAutocomplete
-        key={start} // the place of the search arrives a moment after the field
-        ownOnly
-        defaultValue={start}
-        placeholder={say("Χωριό ή περιοχή", "Village or area")}
-        onTextChange={() => { if (value) onChange(null); }}
-        onSelect={(p) => onChange({ id: p.placeId.replace(/^own-/, ""), name: p.displayName })}
-      />
+      {/* In a box of its own: the field asks for 180px of its row, which in this column was height */}
+      <div>
+        <LocationAutocomplete
+          key={start} // the place of the search arrives a moment after the field
+          ownOnly
+          defaultValue={start}
+          placeholder={say("Χωριό ή περιοχή", "Village or area")}
+          onTextChange={() => { if (value) onChange(null); }}
+          onSelect={(p) => onChange({ id: p.placeId.replace(/^own-/, ""), name: p.displayName })}
+        />
+      </div>
       <span style={{ fontSize: "0.75rem", color: "var(--color-text-muted)" }}>
         {say("Για να ξέρει ο επαγγελματίας πόσο μακριά είναι.", "So that the professional knows how far it is.")}
       </span>

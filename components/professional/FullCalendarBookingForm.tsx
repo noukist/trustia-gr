@@ -752,7 +752,7 @@ function Card({
         boxShadow: "0 24px 64px rgba(0,0,0,0.2)", position: "relative",
       }}
     >
-      <div
+      <div data-stays-on-top
         style={{
           display: "flex", alignItems: "center", justifyContent: "space-between",
           padding: "1.25rem 1.5rem", borderBottom: "1px solid var(--color-border)",
