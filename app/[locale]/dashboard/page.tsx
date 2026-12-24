@@ -24,7 +24,6 @@ import { placeName } from "@/lib/places";
 import { useSay } from "@/lib/say";
 import ObjectPicture from "@/components/three/ObjectPicture";
 import CategoryLabel from "@/components/ui/CategoryLabel";
-import { IconText } from "@/components/ui/ServiceIcons";
 import React, { use }          from "react";
 import { Link }          from "@/i18n/navigation";   // locale-aware Link
 import { redirect }       from "next/navigation";     // redirect — we prefix locale manually below
@@ -32,7 +31,7 @@ import type { Metadata } from "next";
 import {
   CheckCircle2, AlertCircle, ExternalLink,
   Eye, Phone, Calendar, Star,
-  CreditCard, Clock, Building2, Trophy, Lock,
+  CreditCard, Clock, Building2, Lock,
 } from "lucide-react";
 
 import { createClient }  from "@/lib/supabase/server";
@@ -62,6 +61,8 @@ import LicenceEditor        from "@/components/dashboard/LicenceEditor";
 import ReferralsTab         from "@/components/dashboard/ReferralsTab";
 import PayNowButton         from "@/components/dashboard/PayNowButton";
 import PlanChooser          from "@/components/dashboard/PlanChooser";
+import MembershipCard       from "@/components/dashboard/MembershipCard";
+import type { Membership }  from "@/lib/member-deals";
 import PaymentDemo          from "@/components/payments/PaymentDemo";
 import { PAYMENTS_DEMO }    from "@/lib/payments";
 import EmailTrouble from "@/components/profile/EmailTrouble";
@@ -122,9 +123,11 @@ interface DbSubscription {
   total_amount:        number;
   payment_reference:   string;
   payment_status:      "pending" | "verified" | "failed" | "refunded";
-  is_founding:         boolean;
   starts_at:           string;
+  /** The end of what they have, a free place included */
   ends_at:             string;
+  /** An unpaid renewal: it has no period of its own yet */
+  is_renewal:          boolean;
 }
 
 // Bank, IRIS and PayPal details below are placeholders (an all-zero IBAN),
@@ -146,7 +149,7 @@ function daysUntil(iso: string): number {
 
 /** Progress through a period: 0-100 */
 function periodProgress(startsAt: string, endsAt: string): number {
-  if (startsAt === endsAt) return 100; // a renewal that is not paid yet has no period of its own
+  if (startsAt >= endsAt) return 100; // a renewal that is not paid yet has no period of its own
   const total   = new Date(endsAt).getTime() - new Date(startsAt).getTime();
   const elapsed = Date.now()               - new Date(startsAt).getTime();
   return Math.min(100, Math.max(0, (elapsed / total) * 100));
@@ -459,12 +462,15 @@ function SubscriptionTab({
   pro,
   sub,
   plans,
+  membership,
   payment,
 }: {
   pro: DbProfessional;
   sub: DbSubscription | null;
   /** With the prices this professional pays */
   plans: PlanOption[];
+  /** Null when it could not be read */
+  membership: Membership | null;
   /** ?payment= after coming back from Stripe: "success", "cancelled" or "" */
   payment: string;
 }) {
@@ -513,8 +519,8 @@ function SubscriptionTab({
   const isPaid          = sub.payment_status === "verified";
 
   const canRenew        = isPaid && daysLeft <= RENEWAL_WINDOW_DAYS;
-  // An unpaid renewal starts and ends at the end of the previous period
-  const isRenewal       = !isPaid && sub.starts_at === sub.ends_at;
+  const isRenewal       = sub.is_renewal;
+  const isFree          = membership?.nothingToPay ?? false; // a free place with more than 30 days left
   const endDate         = fmt.long(sub.ends_at);
 
   // Payment demo: when the subscription would end if it were paid now. As in
@@ -547,8 +553,10 @@ function SubscriptionTab({
         </div>
       )}
 
-      {/* ── Plan overview card ── */}
-      <Card>
+      {membership && <MembershipCard membership={membership} />}
+
+      {/* ── Plan overview card: with a free place there is no plan ── */}
+      {!isFree && <Card>
         <CardTitle>{t("subscription.currentPlan")}</CardTitle>
 
         <div
@@ -586,22 +594,6 @@ function SubscriptionTab({
             </p>
             <p style={{ fontWeight: 800, color: "var(--color-primary-text)", margin: 0, fontSize: "1.25rem" }}>
               {fmt.price(sub.monthly_price)}
-              {sub.is_founding && (
-                <span
-                  style={{
-                    marginLeft:      "0.5rem",
-                    backgroundColor: "var(--color-accent)",
-                    color:           "var(--color-on-accent)",
-                    borderRadius:    "6px",
-                    padding:         "0.1rem 0.45rem",
-                    fontSize:        "0.65rem",
-                    fontWeight:      700,
-                    verticalAlign:   "middle",
-                  }}
-                >
-                  <IconText icon={Trophy} size={12}>{t("subscription.foundingBadge")}</IconText>
-                </span>
-              )}
             </p>
           </div>
 
@@ -643,31 +635,11 @@ function SubscriptionTab({
             />
             {statusMeta.label}
           </span>
-
-          {/* Founding member badge */}
-          {sub.is_founding && (
-            <span
-              style={{
-                display:         "inline-flex",
-                alignItems:      "center",
-                gap:             "0.3rem",
-                backgroundColor: "color-mix(in srgb, var(--color-accent) 10%, transparent)",
-                color:           "var(--color-accent-text)",
-                border:          "1px solid color-mix(in srgb, var(--color-accent) 30%, transparent)",
-                borderRadius:    "6px",
-                padding:         "0.25rem 0.75rem",
-                fontSize:        "0.8125rem",
-                fontWeight:      600,
-              }}
-            >
-              <IconText icon={Trophy}>{t("subscription.foundingMember")}</IconText>
-            </span>
-          )}
         </div>
-      </Card>
+      </Card>}
 
-      {/* ── Trial / subscription period ── */}
-      <Card>
+      {/* ── Trial / subscription period: not for a place without an end ── */}
+      {!membership?.noEnd && <Card>
         <CardTitle>
           {isPaid || isRenewal ? t("subscription.subscriptionPeriod") : t("subscription.trialPeriod")}
         </CardTitle>
@@ -703,10 +675,10 @@ function SubscriptionTab({
         <p style={{ fontSize: "0.775rem", color: "var(--color-text-muted)", marginTop: "0.5rem" }}>
           {t("subscription.startDate")} {fmt.long(sub.starts_at)}
         </p>
-      </Card>
+      </Card>}
 
       {/* ── Change the plan before paying, or renew ── */}
-      {(!isPaid || canRenew) && (
+      {!isFree && (!isPaid || canRenew) && (
         <Card>
           <CardTitle>{isPaid ? say("Ανανέωση συνδρομής", "Renew your subscription") : say("Το πλάνο που θα πληρώσεις", "The plan you will pay for")}</CardTitle>
           <p style={{ color: "var(--color-text-muted)", margin: "0 0 1rem", fontSize: "0.875rem" }}>
@@ -762,7 +734,7 @@ function SubscriptionTab({
       </Card>}
 
       {/* ── Payment methods: a demo that charges nothing (lib/payments.ts) ── */}
-      {!isPaid && PAYMENTS_DEMO && (
+      {!isFree && !isPaid && PAYMENTS_DEMO && (
         <Card>
           <CardTitle>{t("subscription.paymentMethodsTitle")}</CardTitle>
           <PaymentDemo
@@ -775,7 +747,7 @@ function SubscriptionTab({
       )}
 
       {/* ── Payment methods, real ── */}
-      {!isPaid && !PAYMENTS_DEMO && (
+      {!isFree && !isPaid && !PAYMENTS_DEMO && (
         <Card>
           <CardTitle>{t("subscription.paymentMethodsTitle")}</CardTitle>
 
@@ -1095,16 +1067,29 @@ export default async function DashboardPage({
     .from("subscriptions")
     .select(
       "id, professional_id, tier, billing_plan, monthly_price, total_amount, " +
-      "payment_reference, payment_status, is_founding, starts_at, ends_at",
+      "payment_reference, payment_status, starts_at, ends_at",
     )
     .eq("professional_id", pro.id)
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle();
 
-  const sub = subRaw as unknown as DbSubscription | null;
+  const row = subRaw as unknown as Omit<DbSubscription, "is_renewal"> | null;
 
-  // ── What this professional pays (founding members: their own price) ──
+  // ── A free place, a discount or a kept price (migration 125) ──
+  const { data: ownTerms, error: termsError } = await supabase.rpc("my_membership");
+  if (termsError) console.error("[dashboard] membership not read:", termsError.message);
+  const membership = ownTerms as Membership | null;
+
+  const sub: DbSubscription | null = row && {
+    ...row,
+    // An unpaid renewal starts and ends at the end of the previous period
+    is_renewal: row.payment_status !== "verified" && row.starts_at === row.ends_at,
+    // "No end" is a far day here, so that nothing counts down to it
+    ends_at:    membership?.noEnd ? "9999-12-31T00:00:00Z" : membership?.coveredUntil ?? row.ends_at,
+  };
+
+  // ── What this professional pays: their own price ──
   const { data: ownPrices, error: priceError } = await supabase.rpc("my_subscription_prices");
   if (priceError) console.error("[dashboard] own prices not read:", priceError.message);
   const plans = priceError ? await getPlans() : toPlans(ownPrices);
@@ -1187,7 +1172,7 @@ export default async function DashboardPage({
 
         {/* Tab content */}
         {tab === "subscription" ? (
-          <SubscriptionTab pro={pro} sub={sub} plans={plans} payment={str("payment")} />
+          <SubscriptionTab pro={pro} sub={sub} plans={plans} membership={membership} payment={str("payment")} />
         ) : tab === "profile" ? (
           <>
             <ProfileEditor

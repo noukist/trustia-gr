@@ -72,6 +72,8 @@ import InboxTab          from "@/components/admin/InboxTab";
 import { BOXES, ENTRY_COLUMNS, INBOX_PER_PAGE, MESSAGE_COLUMNS, type Box, type InboxEntry, type InboxMessage } from "@/lib/inbox";
 import HistoryTab, { HISTORY_AREAS, HISTORY_PER_PAGE, type HistoryRow } from "@/components/admin/HistoryTab";
 import CoverageTab, { COVERAGE_ROWS, coverageChoice, type Coverage } from "@/components/admin/CoverageTab";
+import DealsTab from "@/components/admin/DealsTab";
+import type { DealsHome, FoundMember, MemberCard } from "@/lib/member-deals";
 import Button            from "@/components/ui/Button";
 import { getStaffAccess } from "@/lib/access/server";
 import { can, canEverywhere, canIn, canOpen, groupLabel, isAdminTab, openTabs, type AdminTab } from "@/lib/access/permissions";
@@ -92,8 +94,8 @@ interface DbSubscriptionRow {
   tier:           string;
   billing_plan:   string;
   monthly_price:  number;
+  total_amount:   number;
   payment_status: "pending" | "verified" | "failed" | "refunded";
-  is_founding:    boolean;
   ends_at:        string;
 }
 
@@ -226,8 +228,8 @@ export default async function AdminPage({
         category_id, category_ids, status, profile_views, review_count, rating,
         created_at,
         subscriptions (
-          id, tier, billing_plan, monthly_price,
-          payment_status, is_founding, ends_at
+          id, tier, billing_plan, monthly_price, total_amount,
+          payment_status, ends_at
         )
       `)
       .is("deleted_at", null); // who deleted the account is no longer somebody to manage
@@ -351,6 +353,24 @@ export default async function AdminPage({
     statistics = data as Statistics | null;
   }
 
+  // ── Deals tab data ─────────────────────────────────────────
+  let deals: DealsHome | null = null;
+  let member: MemberCard | null = null;
+  let found: FoundMember[] = [];
+  const memberId = typeof sp.pro === "string" ? sp.pro : null;
+  const dealsQuery = typeof sp.q === "string" ? sp.q.trim().slice(0, 60) : "";
+  if (tab === "deals") {
+    const [home, one, some] = await Promise.all([
+      supabase.rpc("staff_deals"),
+      memberId ? supabase.rpc("staff_member", { p_professional_id: memberId }) : null,
+      dealsQuery ? supabase.rpc("staff_find_member", { p_text: dealsQuery }) : null,
+    ]);
+    if (home.error) console.error("[admin] deals:", home.error.message);
+    deals  = home.data as DealsHome | null;
+    member = (one?.data ?? null) as MemberCard | null;   // a broken id in the address gives an error: not found
+    found  = (some?.data ?? []) as FoundMember[];
+  }
+
   // ── Appearance tab data ────────────────────────────────────
   let sampleSlug: string | undefined;
   if (tab === "appearance") {
@@ -423,9 +443,9 @@ export default async function AdminPage({
   // ── 5. Overview stats ──────────────────────────────────────
   const total         = professionals.length;
   const activeCount   = professionals.filter((p) => p.status === "active").length;
-  const pendingCount  = professionals.filter((p) =>
-    p.subscriptions?.some((s) => s.payment_status === "pending")
-  ).length;
+  // An amount of 0 is a free place (migration 125): nobody waits for that money
+  const waitsPayment  = (p: DbProfessionalRow) => !!p.subscriptions?.some((s) => s.payment_status === "pending" && Number(s.total_amount) !== 0);
+  const pendingCount  = professionals.filter(waitsPayment).length;
   const bannedCount   = professionals.filter((p) => p.status === "banned").length;
   const pendingReports = reports.filter((r) => r.status === "pending").length;
 
@@ -446,7 +466,7 @@ export default async function AdminPage({
   // ── 6. Filter professionals table ─────────────────────────
   const proFilter = (sp["pro-filter"] as string) ?? "all";
   const visiblePros = proFilter === "pending"
-    ? professionals.filter((p) => p.subscriptions?.some((s) => s.payment_status === "pending"))
+    ? professionals.filter(waitsPayment)
     : proFilter === "banned"
     ? professionals.filter((p) => p.status === "banned")
     : professionals;
@@ -730,7 +750,8 @@ export default async function AdminPage({
                         {shownPros.map((pro, idx) => {
                           const sub       = pro.subscriptions?.[0];
                           const payStatus = sub?.payment_status;
-                          const pbadge    = payStatus ? PAYMENT_BADGE[payStatus] : null;
+                          const isFree    = payStatus === "pending" && Number(sub?.total_amount) === 0;
+                          const pbadge    = isFree ? { ...PAYMENT_BADGE.verified, label: "Δωρεάν" } : payStatus ? PAYMENT_BADGE[payStatus] : null;
                           const sbadge    = STATUS_BADGE[pro.status] ?? STATUS_BADGE.pending;
                           const cat       = findCategory(categories, pro.category_id);
                           const isLast    = idx === shownPros.length - 1;
@@ -792,7 +813,7 @@ export default async function AdminPage({
 
                               {/* Subscription — hidden on mobile */}
                               <td className="hidden md:table-cell" style={{ padding: "0.875rem", color: "var(--color-text-muted)", fontSize: "0.8rem", whiteSpace: "nowrap" }}>
-                                {sub ? `${TIER_NAME[sub.tier as keyof typeof TIER_NAME] ?? sub.tier} · ${sub.billing_plan === "annual" ? "ετήσια" : sub.billing_plan === "monthly" ? "μηνιαία" : sub.billing_plan}${sub.is_founding ? " ★" : ""}` : "—"}
+                                {sub ? `${TIER_NAME[sub.tier as keyof typeof TIER_NAME] ?? sub.tier} · ${sub.billing_plan === "annual" ? "ετήσια" : sub.billing_plan === "monthly" ? "μηνιαία" : sub.billing_plan}` : "—"}
                               </td>
 
                               {/* Payment badge — hidden on mobile */}
@@ -833,7 +854,8 @@ export default async function AdminPage({
                                   id={pro.id}
                                   name={`${pro.first_name} ${pro.last_name}`}
                                   status={pro.status}
-                                  waitingPayment={sub && payStatus === "pending" ? sub.id : null}
+                                  waitingPayment={sub && payStatus === "pending" && !isFree ? sub.id : null}
+                                  canDeal={can(access, "deals.forgive")}
                                   // Nobody decides about their own profile, except a Global admin
                                   canSetStatus={(access.global || pro.user_id !== user.id) && canIn(access, "pros.status", { id: pro.category_id, tier: tierOf(pro.category_id) })}
                                   canVerify={(access.global || pro.user_id !== user.id) && can(access, "payments.verify")}
@@ -896,6 +918,11 @@ export default async function AdminPage({
           {tab === "prices" && (plans
             ? <PricesTab plans={plans} tiers={TIER_ORDER.filter((tier) => canIn(access, "prices.edit", { id: "", tier }))} />
             : <p role="alert">Οι τιμές δεν φορτώθηκαν. Άνοιξε ξανά τη σελίδα.</p>
+          )}
+
+          {tab === "deals" && (deals
+            ? <DealsTab home={deals} member={member} asked={!!memberId && !member} query={dealsQuery} found={found} canGive={can(access, "deals.give")} categories={categories} now={new Date().getTime()} />
+            : <p role="alert">Οι συμφωνίες δεν φορτώθηκαν. Άνοιξε ξανά τη σελίδα.</p>
           )}
 
           {tab === "settings" && (

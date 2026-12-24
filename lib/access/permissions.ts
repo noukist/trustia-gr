@@ -17,7 +17,8 @@
 export type PermissionId =
   | "pros.view" | "pros.status" | "pros.hide" | "payments.verify" | "reports.handle"
   | "categories.edit" | "announcements.edit" | "appearance.edit" | "settings.edit"
-  | "inbox.read" | "inbox.reply" | "licences.check" | "prices.edit" | "coverage.view" | "stats.view";
+  | "inbox.read" | "inbox.reply" | "licences.check" | "prices.edit" | "coverage.view" | "stats.view"
+  | "deals.forgive" | "deals.give";
 
 export interface Permission {
   id:      PermissionId;
@@ -39,6 +40,8 @@ export const PERMISSIONS: Permission[] = [
   { id: "reports.handle",     label: "Χειρίζεται αναφορές",         hint: "Όσα αναφέρουν οι χρήστες για επαγγελματίες.",       scoped: true },
   { id: "categories.edit",    label: "Αλλάζει κατηγορίες",          hint: "Όνομα, εικονίδιο, ανοιχτή ή κλειστή. Όχι την τιμή.", scoped: true },
   { id: "prices.edit",        label: "Αλλάζει τιμές συνδρομής",     hint: "Για ολόκληρες ομάδες τιμής. Δώσ' το σε πολύ λίγους.", scoped: true, tierOnly: true },
+  { id: "deals.forgive",      label: "Συγχωρεί μικρή καθυστέρηση",  hint: "Κρατά την τιμή σε όποιον ανανέωσε λίγο αργά. Τις μέρες τις ορίζουν οι ρυθμίσεις.", scoped: false },
+  { id: "deals.give",         label: "Δίνει συμφωνίες",             hint: "Δωρεάν θέση ή έκπτωση, και κάθε καθυστέρηση. Δώσ' το σε πολύ λίγους.", scoped: false, needs: "deals.forgive" },
   { id: "payments.verify",    label: "Επιβεβαιώνει πληρωμές",       hint: "Σημειώνει ότι μια συνδρομή πληρώθηκε.",             scoped: false, needs: "pros.view" },
   { id: "announcements.edit", label: "Γράφει ανακοινώσεις",         hint: "Τη γραμμή στην κορυφή κάθε σελίδας.",               scoped: false },
   { id: "appearance.edit",    label: "Αλλάζει την εμφάνιση",        hint: "Χρώματα και γραφικά του site.",                     scoped: false },
@@ -86,7 +89,7 @@ export function canIn(access: StaffAccess, permission: PermissionId, category: {
 
 // ── Pages of the admin ────────────────────────────────────────
 export type AdminTab =
-  | "overview" | "stats" | "inbox" | "professionals" | "coverage" | "categories" | "prices" | "reports" | "danger" | "announcements"
+  | "overview" | "stats" | "inbox" | "professionals" | "coverage" | "categories" | "prices" | "deals" | "reports" | "danger" | "announcements"
   | "appearance" | "settings" | "staff" | "history";
 
 /** "any": everyone on the staff. "global": only Global admins. */
@@ -98,6 +101,7 @@ const TAB_NEEDS: Record<AdminTab, PermissionId | "any" | "global"> = {
   coverage:      "coverage.view",
   categories:    "categories.edit",
   prices:        "prices.edit",
+  deals:         "deals.forgive",
   reports:       "reports.handle",
   danger:        "pros.hide",
   announcements: "announcements.edit",

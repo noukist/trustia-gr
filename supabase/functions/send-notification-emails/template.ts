@@ -246,6 +246,15 @@ const PLAIN: Record<string, { picture: string; button: (say: Say) => string; /**
   details_decided:    { picture: "general",   button: (say) => say("Δες το προφίλ σου", "See your profile"), other: true },
   profile_hidden:     { picture: "general",   button: (say) => say("Δες το και αποφάσισε", "Look and decide"), other: true },
   report_answered:    { picture: "general",   button: (say) => say("Γράψε μας", "Write to us"), other: true },
+  // The subscription (migrations 125, 126)
+  deal_given:       { picture: "confirmed", button: (say) => say("Δες τη συνδρομή σου", "See your subscription"), other: true },
+  deal_stopped:     { picture: "general",   button: (say) => say("Δες τη συνδρομή σου", "See your subscription"), other: true },
+  price_paused:     { picture: "general",   button: (say) => say("Δες τη συνδρομή σου", "See your subscription"), other: true },
+  price_kept:       { picture: "confirmed", button: (say) => say("Δες τη συνδρομή σου", "See your subscription"), other: true },
+  price_let_go:     { picture: "general",   button: (say) => say("Δες τη συνδρομή σου", "See your subscription"), other: true },
+  period_ends:      { picture: "general",   button: (say) => say("Διάλεξε πλάνο", "Choose a plan"), other: true },
+  period_ended:     { picture: "general",   button: (say) => say("Διάλεξε πλάνο", "Choose a plan"), other: true },
+  deal_decision:    { picture: "general",   button: (say) => say("Δες το και αποφάσισε", "Look and decide"), other: true }, // to staff
   service_reminder: { picture: "general",   button: (say) => say("Κλείσε ραντεβού", "Book an appointment"), other: true },
   // Reviews; review_down and review_back come with migration 105
   // To staff (migration 151)

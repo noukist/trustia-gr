@@ -146,7 +146,7 @@ export type { Area, Municipality, Region, Side } from "./regions";
 // SUBSCRIPTION PLANS — Billing period options (PRD Section 49)
 //
 // These are the "Τιμή Γνωριμίας" (Founding / Introductory) prices.
-// First 50 professionals lock this rate forever.
+// The first 100 who pay keep their price (docs/member-prices.md).
 //
 // DB mapping (billing_plan enum):
 //   "3mo"  → "monthly"   (shortest commitment)
