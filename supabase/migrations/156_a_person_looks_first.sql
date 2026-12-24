@@ -140,6 +140,8 @@ BEGIN
   END IF;
 
   INSERT INTO private.profile_cases (professional_id, kind, details) VALUES (NEW.id, found_kind, found_what);
+  -- A row that arrives visible waits too, or the case would say something untrue
+  UPDATE public.professionals SET status = 'inactive' WHERE id = NEW.id AND status::text = 'active';
   -- "Your profile is ready" (043) would not be true
   DELETE FROM public.notifications WHERE user_id = NEW.user_id AND kind = 'welcome_professional' AND created_at >= now() AND email_status IS DISTINCT FROM 'sent';
   PERFORM public.tell(NEW.user_id, 'profile_waits', '/dashboard', NULL,

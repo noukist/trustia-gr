@@ -107,6 +107,9 @@ function story(b: Booking, side: BookingSide, other: string, ask: boolean, revie
                : say("Ο πελάτης μπορεί να το διορθώσει, αν έγινε τελικά.", "The customer can correct this, if it did happen.")];
     default: if (b.cancelled_by === "admin" && !customer) return [say("Το ραντεβού ακυρώθηκε", "The appointment was cancelled"),
         say("Το ακύρωσε το Trustia και ο πελάτης ειδοποιήθηκε. Μην πας στο ραντεβού.", "Trustia cancelled it and told the customer. Please do not go.")];
+      // The message (155) may say that there were complaints. The page does not repeat it
+      if (b.cancelled_by === "admin") return [say("Το ραντεβού ακυρώθηκε", "The appointment was cancelled"),
+        say("Ο επαγγελματίας δεν είναι πια στο Trustia.", "The professional is no longer on Trustia.")];
       return b.cancelled_by === side
       ? [say("Το ακύρωσες", "You cancelled it"), say("Η άλλη πλευρά ειδοποιήθηκε.", "We have let the other side know.")]
       : [say("Το ραντεβού ακυρώθηκε", "The appointment was cancelled"),

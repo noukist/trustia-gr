@@ -35,6 +35,7 @@ export default function StopForm({ why, onChange, disabled }: { why: Why; onChan
         <textarea value={why.note} disabled={disabled} rows={3} maxLength={500} onChange={(e) => onChange({ ...why, note: e.target.value })} style={{ ...field, resize: "vertical" }} />
       </label>
       <span style={{ color: "var(--color-text-muted)" }}>Τα διαβάζει ο ίδιος. Μη γράψεις ποιος τον ανέφερε. Μια κακή κριτική ή μια διαφωνία δεν είναι αιτία.</span>
+      {why.reason === "complaints" && <span style={{ fontWeight: 600 }}>Διάλεξέ το μόνο αν υπήρξαν πράγματι πολλά παράπονα: αν ακυρωθούν ραντεβού, οι πελάτες διαβάζουν ότι ο λογαριασμός έκλεισε ύστερα από παράπονα χρηστών.</span>}
     </>
   );
 }

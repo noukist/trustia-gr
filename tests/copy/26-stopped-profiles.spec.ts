@@ -369,3 +369,88 @@ test("Τ12 the lists agree with the database, and the order is danger, somebody 
   expect(answerFor(READY_ANSWERS[0], "Please delete this")).toMatch(/^Hello/);
   expect(answerFor(READY_ANSWERS[0], "Σβήστε το review")).toMatch(/^Καλησπέρα/);
 });
+
+const setting = (key: string, value: number) => must(root.from("platform_settings").update({ value }).eq("key", key).select("key"));
+const told = async (uid: string, kind: string) => (await must(root.from("notifications").select("title, body").eq("user_id", uid).eq("kind", kind))) as { title: string; body: string }[];
+
+test("Τ13 many disagreements in a few days stop new requests until a person looks, and nothing else", async ({ as }) => {
+  const boss = await dbAs("pro2");
+  const { id } = await pro("pro2");
+  const admin = await dbAs("admin");
+  const before = (await must(root.from("professionals").select("booking_enabled").eq("id", id).single())).booking_enabled;
+  const reports = async () => (await must(root.from("reports").select("status").eq("reason", "did_it_happen"))).map((r) => r.status);
+  /** The customer says no, the professional says yes */
+  const disagree = async (who: "customer" | "customer2", ago: number) => {
+    const b = await makeBooking(who, "pro2", { status: "confirmed", booking_date: day(-ago) });
+    ok(await (await dbAs(who)).rpc("booking_action", { p_booking_id: b.id, p_action: "not_happened" }));
+    ok(await boss.rpc("booking_action", { p_booking_id: b.id, p_action: "happened" }));
+  };
+  const request = async () => (await root.from("bookings").insert({ customer_id: await customerId("customer"), professional_id: id, customer_name: "Μαρία", booking_date: day(9), booking_mode: "date", status: "pending" }).select("id")).error?.message;
+  const paused = async () => (await waiting()).filter((c) => c.professional_id === id && c.kind === "many_disagreements");
+  await setting("disagreements_to_pause", 2);
+  try {
+    const booked = await makeBooking("customer2", "pro2", { status: "confirmed", booking_date: day(6), start_time: "10:00", end_time: "11:00" });
+    // The same customer twice counts once
+    await disagree("customer", 1); await disagree("customer", 2);
+    expect(await paused()).toHaveLength(0);
+    await disagree("customer2", 1);
+    expect(await paused()).toMatchObject([{ details: { customers: 2, days: 7 } }]);
+    expect(await reports(), "one matter in one place").not.toContain("pending");
+    expect(await request()).toContain("not_for_you");
+    expect(await must(root.from("professionals").select("status, booking_enabled").eq("id", id).single())).toEqual({ status: "active", booking_enabled: false });
+    expect((await must(root.from("bookings").select("status").eq("id", booked.id).single())).status, "what is booked stands").toBe("confirmed");
+    expect(await told(boss.uid, "requests_paused")).toHaveLength(1);
+    expect(await told(admin.uid, "look_needed")).toHaveLength(1);
+    // Turning it on by hand, past the site, does not open the requests
+    await boss.from("professionals").update({ booking_enabled: true }).eq("id", id);
+    expect(await request()).toContain("not_for_you");
+
+    const mine = await as("pro2");
+    await mine.goto("/dashboard");
+    const box = mine.getByRole("status").filter({ hasText: "Τα νέα αιτήματα σταμάτησαν" });
+    await box.getByRole("button", { name: "Πες μας τη δική σου πλευρά" }).click();
+    await box.getByLabel(/Τι πιστεύεις/).fill("Ήμουν εκεί και τις δύο φορές.");
+    await box.getByRole("button", { name: "Στείλε το" }).click();
+    await expect(box).toContainText("Λάβαμε όσα μας έγραψες", wait);
+
+    const staff = await as("admin");
+    await staff.goto("/admin?tab=professionals");
+    const row = staff.locator("#cases li").filter({ hasText: "Πολλές διαφωνίες" });
+    await expect(row).toContainText("Ήμουν εκεί και τις δύο φορές.");
+    await row.getByRole("button", { name: /^Να δέχεται ξανά αιτήματα/ }).click();
+    const sure = row.getByRole("button", { name: /^Ναι/ });
+    if (await sure.isVisible().catch(() => false)) await sure.click();
+    await expect(staff.locator("#cases")).toHaveCount(0, wait);
+    expect(await told(boss.uid, "requests_open")).toHaveLength(1);
+    expect((await must(root.from("professionals").select("booking_enabled").eq("id", id).single())).booking_enabled).toBe(before);
+    expect(await request()).toBeUndefined();
+    // What a person has looked at does not count again
+    await disagree("customer", 3);
+    expect(await paused()).toHaveLength(0);
+    // With 0 it never happens by itself
+    await setting("disagreements_to_pause", 0);
+    await disagree("customer2", 3);
+    expect(await paused()).toHaveLength(0);
+  } finally {
+    await setting("disagreements_to_pause", 5);
+    await root.from("professionals").update({ booking_enabled: before }).eq("id", id);
+  }
+});
+
+test("Τ14 after a ban the customers hear of complaints only if complaints were the reason, never details or money", async ({ as }) => {
+  const { id } = await pro("pro2");
+  const customer = await dbAs("customer");
+  for (const [reason, first] of [["complaints", "Κλείσαμε τον λογαριασμό αυτού του επαγγελματία ύστερα από παράπονα χρηστών."], ["fraud", "Ο επαγγελματίας δεν είναι πια στο Trustia."]] as const) {
+    await cleanSlate();
+    const b = await makeBooking("customer", "pro2", { status: "confirmed", booking_date: day(6), start_time: "10:00", end_time: "11:00" });
+    ok(await decide(id, "banned", { p_cancel_jobs: true, p_reason: reason, p_note: "Μυστική σημείωση" }));
+    const [y, m, d] = day(6).split("-");
+    expect((await told(customer.uid, "cancelled_by_trustia")).map((n) => n.body)).toEqual([`${first} Το ραντεβού σου στις ${d}/${m}/${y} ακυρώθηκε. Δες άλλους κοντά σου.`]);
+    expect(await told(customer.uid, "cancelled_by_professional")).toEqual([]);
+    const page = await as("customer");
+    await page.goto(`/bookings/${b.id}`);
+    await expect(page.getByText("Ο επαγγελματίας δεν είναι πια στο Trustia.")).toBeVisible();
+    await expect(page.locator("main")).not.toContainText(/παράπονα|εξαπάτηση|Μυστική/);
+    ok(await decide(id, "active"));
+  }
+});

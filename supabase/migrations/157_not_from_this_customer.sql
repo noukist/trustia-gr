@@ -11,7 +11,7 @@
 --   3. Whoever reported something hears once how it ended.
 --
 -- The customer does not hear who stopped their requests, only that a
--- request can not be sent there. Safe to run again. Needs 028 and 131.
+-- request can not be sent there. Safe to run again. Needs 028, 131 and 155.
 -- =============================================================
 
 CREATE TABLE IF NOT EXISTS private.customer_blocks (
@@ -73,7 +73,9 @@ LANGUAGE plpgsql SECURITY DEFINER
 SET search_path = ''
 AS $$
 BEGIN
-  IF EXISTS (SELECT 1 FROM private.customer_blocks WHERE professional_id = NEW.professional_id AND customer_id = NEW.customer_id) THEN
+  IF EXISTS (SELECT 1 FROM private.customer_blocks WHERE professional_id = NEW.professional_id AND customer_id = NEW.customer_id)
+     -- or new requests are paused until a person looks (158)
+     OR EXISTS (SELECT 1 FROM private.profile_cases WHERE professional_id = NEW.professional_id AND kind = 'many_disagreements' AND closed_at IS NULL) THEN
     RAISE EXCEPTION 'not_for_you';
   END IF;
   RETURN NEW;

@@ -30,7 +30,7 @@ test("Σ1 a ban shows the coming jobs first; cancelling them tells every custome
 
     expect(await statusOf(booked.id)).toEqual({ status: "cancelled", cancelled_by: "admin" });
     expect((await statusOf(asked.id)).status).toBe("declined");
-    expect((await kinds(booked.id)).map((n) => n.kind)).toContain("cancelled_by_professional");
+    expect((await kinds(booked.id)).map((n) => n.kind)).toContain("cancelled_by_trustia");
     expect((await kinds(asked.id)).map((n) => n.kind)).toContain("declined");
     const owner = user_id ?? (await must(root.from("professionals").select("user_id").eq("id", id).single())).user_id;
     const own = await must(root.from("notifications").select("body").eq("user_id", owner).eq("kind", "jobs_cancelled"));

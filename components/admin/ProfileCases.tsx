@@ -2,11 +2,12 @@
 // components/admin/ProfileCases.tsx
 // =============================================================
 // Admin, tab "Επαγγελματίες": the profiles that wait for a person
-// (migrations 155 and 156). Shows nothing when none waits. Four kinds:
+// (migrations 155, 156, 158). Shows nothing when none waits. The kinds:
 //   quick        hidden for danger by somebody with the right pros.hide
 //   objection    a stopped professional told us their side
 //   returning / same_phone   a new registration that is not visible yet
 //   new_details  a new name or phone; the old one is shown meanwhile
+//   many_disagreements   visible, but takes no new requests meanwhile
 // Every row says what we know, what each button does, and nothing more.
 // =============================================================
 
@@ -22,13 +23,13 @@ import { STOP_REASONS, isStopReason } from "@/lib/stop-reasons";
 
 export interface ProfileCase {
   id: string; professional_id: string; name: string; slug: string | null; category_id: string; city: string | null;
-  kind: "stop" | "returning" | "same_phone" | "new_details";
+  kind: "stop" | "returning" | "same_phone" | "new_details" | "many_disagreements";
   reason: string | null; note: string | null; quick: boolean; objection: string | null; created_at: string;
   /** It is the reader's own profile */
   own: boolean;
   /** The other profile, with the same phone or stopped before */
   other_name: string | null; other_slug: string | null;
-  details: { was?: "stopped" | "left"; rating?: number; reviews?: number; left_at?: string; why?: string; name?: string; phone?: string; phone_too?: boolean };
+  details: { was?: "stopped" | "left"; rating?: number; reviews?: number; left_at?: string; why?: string; name?: string; phone?: string; phone_too?: boolean; customers?: number; days?: number };
 }
 
 const when = (date: string) => new Date(date).toLocaleDateString("el-GR", { timeZone: "Europe/Athens", day: "numeric", month: "long", year: "numeric" });
@@ -39,6 +40,7 @@ function title(c: ProfileCase): string {
   if (c.kind === "stop")        return c.objection ? "Μας είπε τη δική του πλευρά" : "Κρύφτηκε για κίνδυνο";
   if (c.kind === "returning")   return "Επιστρέφει";
   if (c.kind === "same_phone")  return "Ίδιο τηλέφωνο με άλλο προφίλ";
+  if (c.kind === "many_disagreements") return "Πολλές διαφωνίες, δεν δέχεται νέα αιτήματα";
   return "Θέλει να αλλάξει στοιχεία";
 }
 
@@ -50,6 +52,12 @@ function Facts({ c }: { c: ProfileCase }) {
     ? <p style={line}>Διέγραψε προφίλ με μέσο όρο <b>{Number(c.details.rating).toLocaleString("el-GR", { maximumFractionDigits: 1 })}</b> από {c.details.reviews} {c.details.reviews === 1 ? "κριτική" : "κριτικές"} ({c.details.left_at && when(c.details.left_at)}) και ξαναγράφτηκε με το ίδιο email ή τηλέφωνο. Μπορεί να επιστρέψει, αποφασίζεις αν θα το γράφει το προφίλ.</p>
     : <p style={line}>Έχει ίδιο email ή τηλέφωνο με προφίλ που έχουμε κρύψει: {other}.</p>;
   if (c.kind === "same_phone") return <p style={line}>Το τηλέφωνο το έχει ήδη: {other}. Μπορεί να είναι συνεργάτες ή το ίδιο πρόσωπο, μπορεί και ένας από τους δύο να έβαλε ξένο αριθμό.</p>;
+  if (c.kind === "many_disagreements") return (
+    <>
+      <p style={line}>Διαφώνησε με <b>{c.details.customers} διαφορετικούς πελάτες</b> σε {c.details.days} μέρες για το αν έγινε η δουλειά. Όλοι είχαν κλείσει ραντεβού από το Trustia. Δεν χρειάζεται να βρεις ποιος έχει δίκιο, μόνο αν μένει στο site.</p>
+      {c.objection && <p style={quote}>{c.objection}</p>}
+    </>
+  );
   if (c.kind === "new_details") return (
     <>
       {c.details.name && <p style={line}>Νέο όνομα: <b>{c.details.name}</b>. Το προφίλ έχει κριτικές. Αν το πήρε άλλος άνθρωπος, οι κριτικές δεν είναι δικές του.</p>}
@@ -102,6 +110,7 @@ function StaysHidden({ id, name }: { id: string; name: string }) {
 
 function Row({ c, mayDecide }: { c: ProfileCase; mayDecide: boolean }) {
   const [wasMember, setWasMember] = useState(true);
+  const paused = c.kind === "many_disagreements";
   const waits = c.kind === "returning" || c.kind === "same_phone";
   return (
     <li style={{ padding: "1rem 1.25rem", borderTop: "1px solid var(--color-border)", fontSize: "0.9375rem", overflowWrap: "anywhere" }}>
@@ -127,10 +136,10 @@ function Row({ c, mayDecide }: { c: ProfileCase; mayDecide: boolean }) {
               </>
             ) : (
               <>
-                <ConfirmButton variant="primary" label={`Να φαίνεται στο site: ${c.name}`} action={() => setProfessionalStatus(c.professional_id, "active", { wasMember: c.kind === "returning" && wasMember })}>
-                  {waits ? "Ναι, να φαίνεται" : "Να φαίνεται ξανά"}
+                <ConfirmButton variant="primary" label={`${paused ? "Να δέχεται ξανά αιτήματα" : "Να φαίνεται στο site"}: ${c.name}`} action={() => setProfessionalStatus(c.professional_id, "active", { wasMember: c.kind === "returning" && wasMember })}>
+                  {paused ? "Να δέχεται ξανά αιτήματα" : waits ? "Ναι, να φαίνεται" : "Να φαίνεται ξανά"}
                 </ConfirmButton>
-                {c.objection ? <StaysHidden id={c.id} name={c.name} /> : <BanButton id={c.professional_id} name={c.name} />}
+                {c.objection && !paused ? <StaysHidden id={c.id} name={c.name} /> : <BanButton id={c.professional_id} name={c.name} />}
               </>
             )}
           </div>
