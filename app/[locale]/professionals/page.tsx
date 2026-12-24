@@ -27,6 +27,7 @@ import { setRequestLocale, getTranslations } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
 
 import PlanCards from "@/components/professionals/PlanCards";
+import WorkbenchStory from "@/components/professionals/WorkbenchStory";
 import BeforeAfterSlider from "@/components/ui/BeforeAfterSlider";
 import PictureGroup from "@/components/three/PictureGroup";
 import { getCategories } from "@/lib/categories-server";
@@ -633,6 +634,23 @@ function HowItWorksSection() {
 }
 
 // =============================================================
+// HOW A NAME IS BUILT: from an empty page to one people trust
+// =============================================================
+function StartSection() {
+  const t = useTranslations("professionals");
+  return (
+    <section className="room-section">
+      <div className="room-head">
+        <h2>{t("benchTitle")}</h2>
+        <p>{t("benchIntro")}</p>
+      </div>
+      <WorkbenchStory />
+      <p className="room-note">{t("benchNote")}</p>
+    </section>
+  );
+}
+
+// =============================================================
 // YOUR WORK: the before/after gallery every profile can have
 // =============================================================
 function WorkSection() {
@@ -805,6 +823,7 @@ export default async function ProfessionalsPage({
     <main>
       <Hero />
       <ComparisonSection />
+      <StartSection />
       <PricingSection />
       <WorkSection />
       <HowItWorksSection />
