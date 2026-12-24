@@ -11,7 +11,7 @@ import { useEffect } from "react";
 import Button from "@/components/ui/Button";
 import { useSay } from "@/lib/say";
 
-export default function PageError({ error, unstable_retry }: { error: Error & { digest?: string }; unstable_retry: () => void }) {
+export default function PageError({ error, retry }: { error: Error & { digest?: string }; retry: () => void }) {
   const say = useSay();
   useEffect(() => { console.error(error); }, [error]);
 
@@ -24,7 +24,7 @@ export default function PageError({ error, unstable_retry }: { error: Error & { 
         {say("Το λάθος είναι δικό μας. Δοκίμασε ξανά, και αν επιμένει, γράψε μας.", "This one is on us. Try again, and if it keeps happening, write to us.")}
       </p>
       <div style={{ display: "flex", flexWrap: "wrap", gap: "0.625rem", justifyContent: "center" }}>
-        <Button onClick={() => unstable_retry()}>{say("Δοκίμασε ξανά", "Try again")}</Button>
+        <Button onClick={() => retry()}>{say("Δοκίμασε ξανά", "Try again")}</Button>
         <Button href="/contact" variant="outline">{say("Γράψε μας", "Write to us")}</Button>
       </div>
     </div>

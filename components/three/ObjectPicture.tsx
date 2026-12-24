@@ -30,7 +30,7 @@ function draw(name: string, palette: ObjectPalette): Promise<string> {
       applyPalette(palette);
       return picture(name) as Promise<string>;
     });
-    queue = url.catch(() => {}); // one failure must not stop the rest
+    queue = url.catch(() => { drawn.delete(key); }); // one failure must not stop the rest, and may be tried again
     drawn.set(key, url);
   }
   return url;

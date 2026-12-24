@@ -34,16 +34,41 @@ import Logo              from "@/components/ui/Logo";
 import Button            from "@/components/ui/Button";
 import ThemeSwitch, { ThemeButton } from "@/components/ui/ThemeSwitch";
 import { withSession }   from "@/lib/supabase/on-demand";
+import { useSay }        from "@/lib/say";
 import { AVATAR_COLORS } from "@/lib/theme";
 
 // Only people who are signed in need the bell and the sign-out, so both load
 // with them. See lib/supabase/on-demand.ts.
-const NotificationBell = dynamic(() => import("@/components/ui/NotificationBell"));
+// A file that does not arrive must not take the page with it: the menu is
+// outside every error page, so here the bell is simply left out.
+const NotificationBell = dynamic(() => import("@/components/ui/NotificationBell").catch(() => ({ default: () => null })));
 
-async function leave() {
-  const { signOut } = await import("@/lib/auth/helpers");
-  await signOut();
-  window.location.href = "/";
+/** Signing out. On a shared computer it matters to know when it did not work. */
+function useLeave() {
+  const [state, setState] = useState<"idle" | "busy" | "failed">("idle");
+  async function leave() {
+    setState("busy");
+    try {
+      const { signOut } = await import("@/lib/auth/helpers");
+      const { error } = await signOut();
+      if (error) throw error;
+      window.location.href = "/";
+    } catch (err) {
+      console.error("[Navbar] sign-out failed:", err);
+      setState("failed");
+    }
+  }
+  return { state, leave };
+}
+
+/** Said right under the button that did not work */
+function LeaveFailed() {
+  const say = useSay();
+  return (
+    <p role="alert" style={{ margin: "0.375rem 0.625rem", fontSize: "0.8125rem", color: "var(--color-danger-text)" }}>
+      {say("Δεν έγινε αποσύνδεση. Έλεγξε τη σύνδεσή σου και δοκίμασε ξανά.", "You are still signed in. Check your connection and try again.")}
+    </p>
+  );
 }
 
 // ---------------------------------------------------------------
@@ -521,10 +546,7 @@ function UserMenu({ user, isPro, isAdmin, t }: { user: User; isPro: boolean; isA
     return () => document.removeEventListener("keydown", handleKey);
   }, [open]);
 
-  async function handleSignOut() {
-    setOpen(false);
-    await leave();
-  }
+  const { state: leaving, leave } = useLeave(); // the menu stays open: the page changes when it is done
 
   return (
     <div ref={containerRef} style={{ position: "relative" }}>
@@ -640,7 +662,8 @@ function UserMenu({ user, isPro, isAdmin, t }: { user: User; isPro: boolean; isA
             <button
               type="button"
               role="menuitem"
-              onClick={handleSignOut}
+              onClick={() => void leave()}
+              disabled={leaving === "busy"}
               style={{
                 display:         "flex",
                 alignItems:      "center",
@@ -664,6 +687,7 @@ function UserMenu({ user, isPro, isAdmin, t }: { user: User; isPro: boolean; isA
               <LogOut size={15} />
               {t("logout")}
             </button>
+            {leaving === "failed" && <LeaveFailed />}
           </div>
         </div>
       )}
@@ -725,10 +749,7 @@ function DrawerUserFooter({
 }) {
   const displayName = getDisplayName(user);
 
-  async function handleSignOut() {
-    onClose();
-    await leave();
-  }
+  const { state: leaving, leave } = useLeave(); // the menu stays open: the page changes when it is done
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "0.625rem" }}>
@@ -845,7 +866,8 @@ function DrawerUserFooter({
 
       <button
         type="button"
-        onClick={handleSignOut}
+        onClick={() => void leave()}
+              disabled={leaving === "busy"}
         style={{
           display:         "flex",
           alignItems:      "center",
@@ -865,6 +887,7 @@ function DrawerUserFooter({
         <LogOut size={15} />
         {t("logout")}
       </button>
+            {leaving === "failed" && <LeaveFailed />}
     </div>
   );
 }
