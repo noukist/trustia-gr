@@ -24,15 +24,21 @@
 
 import { ModeLabel } from "@/components/ui/ServiceIcons";
 import LandingObjects from "@/components/three/LandingObjects";
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import { X, ChevronLeft, Loader2 }   from "lucide-react";
 import { useTranslations, useLocale }               from "next-intl";
 import { sendWaitingEmails } from "@/app/actions/send-notification-emails";
 import Button from "@/components/ui/Button";
 import { useSay } from "@/lib/say";
+import { useDialogFocus } from "@/hooks/useDialogFocus";
+import { useEscape } from "@/hooks/useEscape";
+import { useKeepFocus } from "@/hooks/useKeepFocus";
 import { createClient }                             from "@/lib/supabase/client";
 import { nowInGreece }                              from "@/lib/open-today";
-import { DemoBookingNote, BookingSent, refusalText, type SentBooking, PhoneField, isPhoneOk, useCustomerPhone, JobPlaceField, useJobPlace } from "@/components/professional/BookingExtras";
+import { freeSlots, minToTime, timeToMin }          from "@/lib/slots";
+import { PhotoPicker, useNewPhotos } from "@/components/booking/PhotoPicker";
+import { addBookingPhotos } from "@/lib/booking-photos";
+import { DemoBookingNote, BookingSent, refusalText, type AgainBooking, type SentBooking, PhoneField, isPhoneOk, useCustomerPhone, JobPlaceField, useJobPlace } from "@/components/professional/BookingExtras";
 
 // ── Types ─────────────────────────────────────────────────────
 
@@ -48,6 +54,8 @@ interface FullCalendarBookingFormProps {
   professionalId: string;
   proName:        string;
   services:       ServiceItem[];
+  /** "Book again": what the last booking had */
+  again?:         AgainBooking | null;
   onClose:        () => void;
 }
 
@@ -59,51 +67,13 @@ function todayISO(): string {
   return nowInGreece().date; // not toISOString(): in UTC it is still yesterday after midnight
 }
 
-/** Parse "HH:MM:SS" or "HH:MM" into total minutes since midnight */
-function timeToMin(t: string): number {
-  const [h, m] = t.split(":").map(Number);
-  return h * 60 + m;
-}
-
-/** Format minutes since midnight as "HH:MM" */
-function minToTime(m: number): string {
-  return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
-}
-
-/**
- * Generate all possible start times (as "HH:MM") for a service block of
- * `durationMin` minutes, stepping every 30 min within the availability
- * window, excluding any slot that overlaps with an existing booking.
- */
-function generateSlots(
-  windowStart:   string,
-  windowEnd:     string,
-  durationMin:   number,
-  booked: Array<{ start_time: string; end_time: string }>,
-): string[] {
-  const winStart = timeToMin(windowStart);
-  const winEnd   = timeToMin(windowEnd);
-  const slots: string[] = [];
-
-  for (let s = winStart; s + durationMin <= winEnd; s += 30) {
-    const e = s + durationMin;
-    const overlaps = booked.some(({ start_time, end_time }) => {
-      const bs = timeToMin(start_time);
-      const be = timeToMin(end_time);
-      return s < be && e > bs; // half-open interval overlap
-    });
-    if (!overlaps) slots.push(minToTime(s));
-  }
-
-  return slots;
-}
-
 // ── Component ─────────────────────────────────────────────────
 
 export default function FullCalendarBookingForm({
   professionalId,
   proName,
   services,
+  again,
   onClose,
 }: FullCalendarBookingFormProps) {
   const t      = useTranslations("profile");
@@ -111,18 +81,20 @@ export default function FullCalendarBookingForm({
   const firstName = proName.split(" ")[0];
 
   // ── State ─────────────────────────────────────────────────
-  const [step,             setStep]             = useState<Step>(1);
-  const [selectedIds,      setSelectedIds]      = useState<Set<string>>(new Set());
+  const [step,             setStep]             = useState<Step>(() => services.some((s) => again?.serviceIds.includes(s.id)) ? 2 : 1); // "book again" starts at the day
+  const [selectedIds,      setSelectedIds]      = useState<Set<string>>(() => new Set(services.filter((s) => again?.serviceIds.includes(s.id)).map((s) => s.id)));
   const [selectedDate,     setSelectedDate]     = useState("");
   const [availableSlots,   setAvailableSlots]   = useState<string[]>([]);
   const [loadingSlots,     setLoadingSlots]     = useState(false);
   const [selectedSlot,     setSelectedSlot]     = useState<string | null>(null);
-  const [description,      setDescription]      = useState("");
+  const [description,      setDescription]      = useState(again?.description ?? "");
   const say = useSay();
   const [phone,            setPhone]            = useCustomerPhone();
   const [jobPlace, setJobPlace, searchedPlace] = useJobPlace();
   const [submitting,       setSubmitting]       = useState(false);
   const [sent,             setSent]             = useState<SentBooking | null>(null);
+  const newPhotos = useNewPhotos();
+  const [lostPhotos, setLostPhotos] = useState(0);
   const [error,            setError]            = useState("");
   const [validationMsg,    setValidationMsg]    = useState("");
 
@@ -132,11 +104,7 @@ export default function FullCalendarBookingForm({
   const totalPrice       = selectedServices.reduce((sum, s) => sum + Number(s.price), 0);
 
   // ── Close on Escape ───────────────────────────────────────
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  useEscape(onClose);
 
   // ── Prevent body scroll ───────────────────────────────────
   useEffect(() => {
@@ -155,51 +123,7 @@ export default function FullCalendarBookingForm({
     setSelectedSlot(null);
 
     try {
-      const supabase     = createClient();
-      const dayOfWeek    = new Date(date + "T12:00:00").getDay(); // use noon to avoid TZ issues
-
-      // Parallel: availability windows, date blocks, existing bookings
-      const [availRes, blockedRes, bookedRes] = await Promise.all([
-        // Recurring availability windows for this day of week
-        supabase
-          .from("availability_slots")
-          .select("start_time, end_time")
-          .eq("professional_id", professionalId)
-          .eq("day_of_week", dayOfWeek)
-          .eq("is_blocked", false),
-        // Specific-date blocks (professional marked this day off)
-        supabase
-          .from("availability_slots")
-          .select("id")
-          .eq("professional_id", professionalId)
-          .eq("blocked_date", date)
-          .eq("is_blocked", true),
-        // Taken hours of this date. A customer may not read the bookings of
-        // others, so this function returns the hours only (migration 022).
-        supabase.rpc("busy_times", { p_professional_id: professionalId, p_date: date }),
-      ]);
-
-      // If the date is specifically blocked, no slots available
-      if ((blockedRes.data?.length ?? 0) > 0) {
-        setAvailableSlots([]);
-        setLoadingSlots(false);
-        return;
-      }
-
-      const windows = availRes.data ?? [];
-      const booked  = (bookedRes.data ?? []) as Array<{ start_time: string; end_time: string }>;
-
-      // Generate available slots across all availability windows
-      const slots: string[] = [];
-      for (const w of windows) {
-        slots.push(...generateSlots(w.start_time, w.end_time, totalDuration, booked));
-      }
-
-      // Deduplicate (two overlapping windows could produce the same slot)
-      // and leave out the hours of today that have already passed
-      const now    = nowInGreece();
-      const unique = [...new Set(slots)].sort().filter((slot) => date !== now.date || slot > now.time);
-      setAvailableSlots(unique);
+      setAvailableSlots(await freeSlots(createClient(), professionalId, date, totalDuration));
     } catch (err) {
       console.error("[FullCalendarBookingForm] fetchSlots error:", err);
       setAvailableSlots([]);
@@ -263,8 +187,8 @@ export default function FullCalendarBookingForm({
       const supabase = createClient();
 
       // Auth check
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) throw new Error("not authenticated");
+      const { data: { user }, error: signInError } = await supabase.auth.getUser();
+      if (!user) throw signInError ?? new Error("not authenticated");
 
       // Resolve / create customer row.
       // Also fetch display_name so we can stamp the booking
@@ -338,6 +262,9 @@ export default function FullCalendarBookingForm({
       if (bookingErr) throw bookingErr;
       // Email the professional; the booking stands even if this fails
       void sendWaitingEmails().catch(() => {});
+      // The photos need the booking's id. If they fail, the request has still been sent
+      if (newPhotos.photos.length > 0)
+        setLostPhotos(await addBookingPhotos(supabase, saved.id, newPhotos.photos.map((p) => p.blob)).catch(() => newPhotos.photos.length));
       setSent(saved);
     } catch (err: unknown) {
       console.error("[FullCalendarBookingForm] submit error:", err);
@@ -381,7 +308,7 @@ export default function FullCalendarBookingForm({
             <p style={{ fontSize: "0.875rem", color: "var(--color-text-muted)", marginBottom: "1.5rem" }}>
               <ModeLabel mode="full" size={16}>{formattedDate} · {selectedSlot}</ModeLabel>
             </p>
-            <BookingSent booking={sent} />
+            <BookingSent booking={sent} lostPhotos={lostPhotos} />
             <Button variant="ghost" fullWidth onClick={onClose}>{t("bookingFullClose")}</Button>
           </div>
         </Card>
@@ -473,7 +400,7 @@ export default function FullCalendarBookingForm({
                       style={{ width: "16px", height: "16px", accentColor: "var(--color-primary)", flexShrink: 0, cursor: "pointer" }}
                     />
                     <div style={{ flex: 1, minWidth: 0 }}>
-                      <p style={{ fontWeight: 600, fontSize: "0.9rem", color: "var(--color-text)", margin: 0 }}>
+                      <p style={{ fontWeight: 600, fontSize: "0.9rem", color: "var(--color-text)", margin: 0, overflowWrap: "anywhere" }}>
                         {name}
                       </p>
                       <p style={{ fontSize: "0.8rem", color: "var(--color-text-muted)", margin: "0.15rem 0 0" }}>
@@ -543,10 +470,11 @@ export default function FullCalendarBookingForm({
 
           {/* Date picker */}
           <div style={{ marginBottom: "1.25rem" }}>
-            <label style={{ display: "block", fontWeight: 600, fontSize: "0.875rem", color: "var(--color-text)", marginBottom: "0.5rem" }}>
+            <label htmlFor="booking-date" style={{ display: "block", fontWeight: 600, fontSize: "0.875rem", color: "var(--color-text)", marginBottom: "0.5rem" }}>
               {t("bookingDateLabel")}
             </label>
             <input
+              id="booking-date"
               type="date"
               value={selectedDate}
               min={todayISO()}
@@ -561,10 +489,10 @@ export default function FullCalendarBookingForm({
 
           {/* Time slots */}
           {selectedDate && (
-            <div style={{ marginBottom: "1.25rem" }}>
-              <label style={{ display: "block", fontWeight: 600, fontSize: "0.875rem", color: "var(--color-text)", marginBottom: "0.625rem" }}>
+            <div role="group" aria-labelledby="booking-time-label" style={{ marginBottom: "1.25rem" }}>
+              <span id="booking-time-label" style={{ display: "block", fontWeight: 600, fontSize: "0.875rem", color: "var(--color-text)", marginBottom: "0.625rem" }}>
                 {t("bookingFullPickTime")}
-              </label>
+              </span>
               {loadingSlots ? (
                 <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", color: "var(--color-text-muted)", fontSize: "0.875rem" }}>
                   <Loader2 size={16} style={{ animation: "spin 1s linear infinite" }} />
@@ -582,6 +510,7 @@ export default function FullCalendarBookingForm({
                       <button
                         key={slot}
                         type="button"
+                        aria-pressed={isSelected}
                         onClick={() => { setSelectedSlot(slot); setValidationMsg(""); }}
                         style={{
                           padding:         "0.5rem 0.875rem",
@@ -658,8 +587,8 @@ export default function FullCalendarBookingForm({
           {selectedServices.map((s) => {
             const name = locale === "en" && s.name_en ? s.name_en : s.name_el;
             return (
-              <div key={s.id} style={{ display: "flex", justifyContent: "space-between", fontSize: "0.875rem" }}>
-                <span style={{ color: "var(--color-text)" }}>{name}</span>
+              <div key={s.id} style={{ display: "flex", justifyContent: "space-between", gap: "0.75rem", fontSize: "0.875rem" }}>
+                <span style={{ color: "var(--color-text)", minWidth: 0, overflowWrap: "anywhere" }}>{name}</span>
                 <span style={{ color: "var(--color-text-muted)" }}>
                   {s.price > 0 ? `€${Number(s.price).toFixed(2)}` : t("bookingFullFree")}
                 </span>
@@ -678,10 +607,11 @@ export default function FullCalendarBookingForm({
 
         {/* Description */}
         <div style={{ marginBottom: "1.25rem" }}>
-          <label style={{ display: "block", fontWeight: 600, fontSize: "0.875rem", color: "var(--color-text)", marginBottom: "0.5rem" }}>
+          <label htmlFor="booking-desc" style={{ display: "block", fontWeight: 600, fontSize: "0.875rem", color: "var(--color-text)", marginBottom: "0.5rem" }}>
             {t("bookingDescLabel")}
           </label>
           <textarea
+            id="booking-desc"
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             rows={3}
@@ -694,11 +624,18 @@ export default function FullCalendarBookingForm({
 
         <div style={{ marginBottom: "1.25rem" }}>
           <JobPlaceField value={jobPlace} start={searchedPlace} onChange={setJobPlace} />
+        </div>
+
+        <div style={{ marginBottom: "1.25rem" }}>
+          <PhotoPicker value={newPhotos} disabled={submitting} />
+        </div>
+
+        <div style={{ marginBottom: "1.25rem" }}>
           <PhoneField value={phone} onChange={(v) => { setPhone(v); setError(""); }} disabled={submitting} />
         </div>
 
         {error && (
-          <p style={{ color: "var(--color-danger-text)", fontSize: "0.875rem", margin: "0 0 0.75rem" }}>{error}</p>
+          <p role="alert" style={{ color: "var(--color-danger-text)", fontSize: "0.875rem", margin: "0 0 0.75rem" }}>{error}</p>
         )}
 
         <div style={{ display: "flex", gap: "0.75rem" }}>
@@ -764,8 +701,15 @@ function Card({
   title?:   string;
 }) {
   const tc = useTranslations("common");
+  const box = useRef<HTMLDivElement>(null);
+  useDialogFocus(box);
+  useKeepFocus(box, children); // every step has other buttons
   return (
     <div
+      ref={box}
+      role="dialog"
+      aria-modal="true"
+      aria-label={title ?? "Κράτηση"}
       onClick={(e) => e.stopPropagation()}
       style={{
         backgroundColor: "var(--color-bg-elevated)", borderRadius: "20px",

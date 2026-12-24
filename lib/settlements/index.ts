@@ -19,6 +19,7 @@ import data from "./data.json";
 import { EVERYWHERE, findPlaces, type FoundPlace } from "@/lib/area-choice";
 import { kmBetween } from "@/lib/location";
 import { areaById, listedAreas } from "@/lib/areas";
+import { englishName } from "@/lib/places";
 import { soundWords } from "@/lib/search-words";
 
 export interface Settlement {
@@ -32,6 +33,8 @@ export interface Settlement {
 }
 interface Known extends Settlement {
   sounds: string[];
+  /** "corfu", in small letters, for the few with an English name of their own */
+  english?: string;
   whereWords: string[];
   /** The same place, by name, is in our own list: a city, a side of it or an area */
   ours: boolean;
@@ -54,8 +57,8 @@ function all(): Known[] {
     const [id, name, at, latText, lngText, , others] = row.split("|");
     const lat = Number(latText), lng = Number(lngText);
     return {
-      id: `gn-${id}`, name, where: where[Number(at)].name, whereWords: where[Number(at)].words, lat, lng,
-      sounds: [name, ...(others ? others.split(",") : [])].map(sound),
+      id: `gn-${id}`, name, english: englishName(name)?.toLowerCase(), where: where[Number(at)].name, whereWords: where[Number(at)].words, lat, lng,
+      sounds: [name, ...(others ? others.split(",") : []), englishName(name) ?? []].flat().map(sound),
       ours: (own.get(sound(name)) ?? []).some((p) => kmBetween(p.lat, p.lng, lat, lng) < SAME_KM),
     };
   });
@@ -82,8 +85,9 @@ export function placeById(id: string): Settlement | null {
   return area ? { id: area.id, name: area.name, where: "", lat: area.lat, lng: area.lng } : settlementById(id);
 }
 
-/** 0: the whole name, 1: it starts so, 2: a later word or an older name does, 3: name and municipality together, null: no */
-function rank(s: Known, typed: string, words: string[]): number | null {
+/** -1: the English name ("Corfu" also sounds like Κόρμπι), 0: the whole name, 1: it starts so, 2: a later word or an older name does, 3: name and municipality together, null: no */
+function rank(s: Known, typed: string, words: string[], written: string): number | null {
+  if (s.english === written) return -1;
   const [name] = s.sounds; // the others are older names or other spellings
   if (name === typed) return 0;
   if (name.startsWith(typed)) return 1;
@@ -98,9 +102,9 @@ function rank(s: Known, typed: string, words: string[]): number | null {
 
 /** Villages and towns by the beginning of their name. Those that our own list already has are left out. */
 function findSettlements(text: string, max: number): Settlement[] {
-  const words = soundWords(text.replace(/δήμος|dimos|νομός|nomos/gi, " ")), typed = words.join(" ");
+  const words = soundWords(text.replace(/δήμος|dimos|νομός|nomos/gi, " ")), typed = words.join(" "), written = text.trim().toLowerCase();
   if (typed.length < 2) return [];
-  return all().map((s) => ({ s, rank: rank(s, typed, words) }))
+  return all().map((s) => ({ s, rank: rank(s, typed, words, written) }))
     .filter((f): f is { s: Known; rank: number } => f.rank !== null)
     .sort((a, b) => a.rank - b.rank) // equal ones stay in order of size
     .filter(({ s }) => !s.ours)

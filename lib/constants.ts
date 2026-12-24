@@ -46,7 +46,7 @@ export interface Category {
 }
 
 // NOTE: The old TierPricing / TIERS object has been removed.
-// Use PLAN_OPTIONS (below) as the single source of truth for pricing.
+// Prices live in the database (see lib/pricing.ts); PLAN_OPTIONS below is the fallback.
 // PLAN_OPTIONS reflects the correct "Τιμή Γνωριμίας" figures from PRD §49.
 
 // -------------------------------------------------------------

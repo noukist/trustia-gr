@@ -20,9 +20,10 @@ import { MapPin, User, Phone, Mail } from "lucide-react";
 import ObjectPicture from "@/components/three/ObjectPicture";
 import { IconText } from "@/components/ui/ServiceIcons";
 import { createClient }    from "@/lib/supabase/server";
+import { mustRead } from "@/lib/supabase/must-read";
 import { Link }            from "@/i18n/navigation";
 import BookingActions      from "@/components/booking/BookingActions";
-import { STATUS_STYLE, canSayHappened, hasStarted, momentLabel, statusLabel } from "@/lib/bookings";
+import { STATUS_STYLE, canSayHappened, hasStarted, momentLabel, statusLabel, type Proposal } from "@/lib/bookings";
 import BookingEmailsSetting from "@/components/profile/BookingEmailsSetting";
 import { PushSetting } from "@/components/push/PushSwitch";
 import { jobPlaceLine } from "@/lib/job-place";
@@ -38,8 +39,10 @@ interface BookingService {
   price:       number;
 }
 
-interface DbBooking {
-  id:             string;
+interface DbBooking extends Proposal {
+  id:              string;
+  professional_id: string;
+  end_time:        string | null;
   booking_date:   string;
   start_time:     string | null;
   booking_mode:   string;
@@ -70,22 +73,25 @@ export default async function BookingsTab({
   const supabase = await createClient();
   const say = (greek: string, english: string) => (locale === "en" ? english : greek);
 
-  const { data, error } = await supabase
+  // Open ones are read on their own. In one list of 50 by date, a busy
+  // professional's request for tomorrow was pushed out by 50 later bookings.
+  const read = (open: boolean) => supabase
     .from("bookings")
     .select(
-      "id, booking_date, start_time, booking_mode, status, " +
+      "id, professional_id, booking_date, start_time, end_time, booking_mode, status, " +
       "description, customer_name, customer_phone, customer_email, " +
-      "total_price, services, created_at, response_deadline, professional_happened, area_id",
+      "total_price, services, created_at, response_deadline, professional_happened, " +
+      "proposed_by, proposed_date, proposed_start, area_id",
     )
     .eq("professional_id", professionalId)
+    .filter("status", open ? "in" : "not.in", "(pending,confirmed)")
     .order("booking_date", { ascending: false })
-    .limit(50);
+    .limit(open ? 500 : 50);
 
-  if (error) {
-    console.error("[BookingsTab] fetch error:", error.message);
-  }
+  const [open, past] = await Promise.all([read(true), read(false)]);
+  mustRead("bookings of the professional", open.error ?? past.error); // not "no bookings yet"
 
-  const rows = (data ?? []) as unknown as DbBooking[];
+  const rows = [...(open.data ?? []), ...(past.data ?? [])] as unknown as DbBooking[];
 
   // To say when a job is outside the areas they chose
   const { data: areas } = await supabase.from("professional_areas").select("area_id").eq("professional_id", professionalId);
@@ -336,11 +342,12 @@ export default async function BookingsTab({
                       display:        "flex",
                       justifyContent: "space-between",
                       alignItems:     "center",
+                      gap:            "0.75rem",
                       fontSize:       "0.875rem",
                       color:          "var(--color-text)",
                     }}
                   >
-                    <span>
+                    <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>
                       {svc.name}
                       <span style={{ color: "var(--color-text-muted)", marginLeft: "0.375rem" }}>
                         ({svc.duration} {t("minutes")})
@@ -386,7 +393,7 @@ export default async function BookingsTab({
               </p>
             )}
 
-            {isPending && booking.response_deadline && (
+            {isPending && !booking.proposed_by && booking.response_deadline && (
               <p style={{ fontSize: "0.875rem", color: "var(--color-text-muted)", margin: 0 }}>
                 {say("Απάντησε έως:", "Answer by:")} {momentLabel(booking.response_deadline, locale === "en")}
               </p>
@@ -396,9 +403,9 @@ export default async function BookingsTab({
               bookingId={booking.id} side="professional" status={booking.status}
               started={hasStarted(booking.booking_date, booking.start_time)}
               canSayDone={canSayHappened(booking.booking_date, booking.start_time)}
-              answered={booking.professional_happened}
+              answered={booking.professional_happened} booking={booking}
             />
-            <Link href={`/bookings/${booking.id}`} style={{ alignSelf: "flex-start", fontSize: "0.875rem", fontWeight: 700, color: "var(--color-primary-text)" }}>
+            <Link href={`/bookings/${booking.id}`} style={{ alignSelf: "flex-start", padding: "0.375rem 0", fontSize: "0.875rem", fontWeight: 700, color: "var(--color-primary-text)" }}>
               {say("Δες το ραντεβού", "See the appointment")}
             </Link>
           </div>

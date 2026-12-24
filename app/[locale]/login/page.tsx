@@ -25,9 +25,12 @@ import { FACEBOOK_SIGN_IN } from "@/lib/auth/providers";
 import { useState } from "react";
 import { Link, useRouter } from "@/i18n/navigation";
 import { safeNextPath } from "@/lib/auth/next-path";
+import KeepEarlyTyping from "@/components/ui/KeepEarlyTyping";
+import { useNextQuery } from "@/lib/auth/use-next-query";
 import Logo from "@/components/ui/Logo";
 import ObjectPicture from "@/components/three/ObjectPicture";
 import { useTranslations } from "next-intl";
+import OAuthTermsNote from "@/components/auth/OAuthTermsNote";
 import { Mail, Lock, Eye, EyeOff, Loader2, AlertCircle } from "lucide-react";
 import {
   signInWithGoogle,
@@ -75,6 +78,7 @@ export default function LoginPage() {
   const [showPassword,  setShowPassword]  = useState(false);
 
   // Loading flags — separate per button to show the right spinner
+  const nextQuery = useNextQuery();
   const [loadingGoogle,   setLoadingGoogle]   = useState(false);
   const [loadingFacebook, setLoadingFacebook] = useState(false);
   const [loadingEmail,    setLoadingEmail]    = useState(false);
@@ -324,6 +328,7 @@ export default function LoginPage() {
             {t("continueFacebook")}
           </button>
           )}
+          <OAuthTermsNote />
 
           {/* ── Divider ── */}
           <div
@@ -419,6 +424,7 @@ export default function LoginPage() {
           ) : (
             /* ── Email / password form ── */
             <form onSubmit={handleEmailLogin}>
+              <KeepEarlyTyping />
               {/* Email */}
               <div style={{ marginBottom: "1rem" }}>
                 <label
@@ -475,7 +481,7 @@ export default function LoginPage() {
                     type="button"
                     aria-label={showPassword ? t("hidePassword") : t("showPassword")}
                     onClick={() => setShowPassword((v) => !v)}
-                    style={{ position: "absolute", right: "0.5rem", top: "50%", transform: "translateY(-50%)", background: "none", border: "none", cursor: "pointer", color: "var(--color-text-muted)", padding: "0.25rem" }}
+                    style={{ position: "absolute", right: "0.25rem", top: "50%", transform: "translateY(-50%)", display: "flex", background: "none", border: "none", cursor: "pointer", color: "var(--color-text-muted)", padding: "0.625rem" }}
                   >
                     {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                   </button>
@@ -533,7 +539,7 @@ export default function LoginPage() {
           >
             {t("noAccount")}{" "}
             <Link
-              href="/register"
+              href={`/register${nextQuery}`}
               style={{ color: "var(--color-primary-text)", fontWeight: 600, textDecoration: "none" }}
             >
               {t("registerLink")}

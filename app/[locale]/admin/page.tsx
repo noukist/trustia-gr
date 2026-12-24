@@ -16,9 +16,11 @@
 // limit to some categories must be applied to that list here too.
 //
 // TABS (via ?tab= URL param)
+//   stats         — searches, bookings, answers in numbers (migration 100)
 //   overview      — platform stats and the person's groups
-//   inbox         — messages of the contact form, shared (migration 029)
+//   inbox         — contact form and emails to info@, shared (029, 040)
 //   professionals — professionals table with status management
+//   coverage      — which services are missing in which big cities (migration 065)
 //   categories    — service categories
 //   reports       — flagged professionals and disputed bookings
 //   announcements — announcement bar CRUD
@@ -33,7 +35,7 @@ import type { Metadata }                     from "next";
 import { redirect }                          from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { createClient }                      from "@/lib/supabase/server";
-import { CATEGORY_COLUMNS, CATEGORY_REQUEST_SUBJECT, TIER_NAME, findCategory, type CategoryRow } from "@/lib/categories";
+import { CATEGORY_COLUMNS, CATEGORY_REQUEST_SUBJECT, TIER_NAME, TIER_ORDER, findCategory, type CategoryRow } from "@/lib/categories";
 import { getCategories } from "@/lib/categories-server";
 import {
   Users, BookOpen, Flag, Inbox, Star, Building2, ExternalLink, ShieldCheck
@@ -43,9 +45,13 @@ import AdminNav          from "@/components/admin/AdminNav";
 import LicenceChecks     from "@/components/admin/LicenceChecks";
 import ReportsTab        from "@/components/admin/ReportsTab";
 import AnnouncementsTab  from "@/components/admin/AnnouncementsTab";
+import PricesTab from "@/components/admin/PricesTab";
+import { PRICE_COLUMNS, toPlans, type PlanOption } from "@/lib/pricing";
+import DemandList, { groupDemand, type DemandRow } from "@/components/admin/DemandList";
 import CategoriesTab, { type CategoryRequest } from "@/components/admin/CategoriesTab";
 import MissingPlaces, { type AddedPlaceRow, type MissingPlaceRow } from "@/components/admin/MissingPlaces";
 import { settlementById } from "@/lib/settlements";
+import type { MissingServiceRow } from "@/components/admin/MissingServices";
 import AppearanceTab     from "@/components/admin/AppearanceTab";
 import { DEFAULT_COLORS } from "@/lib/theme";
 import { getThemeColors, THEME_SETTING_KEY } from "@/lib/theme-server";
@@ -54,11 +60,16 @@ import { seasonOn } from "@/lib/graphics";
 import { fetchAll } from "@/lib/supabase/fetch-all";
 import Pager, { currentPage } from "@/components/ui/Pager";
 import SettingsTab       from "@/components/admin/SettingsTab";
+import TriagePanel       from "@/components/admin/TriagePanel";
+import { TRIAGE_SETTING_KEY, isEnabled } from "@/lib/ai/settings";
+import { connectedModel } from "@/lib/ai/triage/model";
 import ProActions        from "@/components/admin/ProActions";
+import StatsTab, { statsChoice, type Statistics } from "@/components/admin/StatsTab";
 import StaffTab, { type StaffOverview } from "@/components/admin/StaffTab";
 import InboxTab          from "@/components/admin/InboxTab";
-import { BOXES, INBOX_PER_PAGE, MESSAGE_COLUMNS, type Box, type InboxEntry, type InboxMessage } from "@/lib/inbox";
+import { BOXES, ENTRY_COLUMNS, INBOX_PER_PAGE, MESSAGE_COLUMNS, type Box, type InboxEntry, type InboxMessage } from "@/lib/inbox";
 import HistoryTab, { HISTORY_AREAS, HISTORY_PER_PAGE, type HistoryRow } from "@/components/admin/HistoryTab";
+import CoverageTab, { COVERAGE_ROWS, coverageChoice, type Coverage } from "@/components/admin/CoverageTab";
 import Button            from "@/components/ui/Button";
 import { getStaffAccess } from "@/lib/access/server";
 import { can, canEverywhere, canIn, canOpen, groupLabel, isAdminTab, openTabs, type AdminTab } from "@/lib/access/permissions";
@@ -109,6 +120,11 @@ interface DbReportRow {
   /** Only when the report is about a booking */
   booking_date:      string | null;
   booking_customer:  string | null;
+  /** Only when the report is about one review (086, 105) */
+  review_id:         string | null;
+  review_rating:     number | null;
+  review_text:       string | null;
+  review_down:       string | null;
 }
 
 interface DbAnnouncement {
@@ -208,7 +224,8 @@ export default async function AdminPage({
           id, tier, billing_plan, monthly_price,
           payment_status, is_founding, ends_at
         )
-      `);
+      `)
+      .is("deleted_at", null); // who deleted the account is no longer somebody to manage
     if (!canEverywhere(access, "pros.view")) query = query.in("category_id", everyCategory.filter((c) => canIn(access, "pros.view", c)).map((c) => c.id));
     return query
       .order("created_at", { ascending: false })
@@ -241,6 +258,7 @@ export default async function AdminPage({
 
   // ── Settings tab data ──────────────────────────────────────
   let settings: DbSetting[] = [];
+  let triageUsage: { day: number; month: number } | null = null;
   if (tab === "settings") {
     const { data } = await supabase
       .from("platform_settings")
@@ -248,20 +266,27 @@ export default async function AdminPage({
       .not("key", "in", `(${THEME_SETTING_KEY},${GRAPHICS_SETTING_KEY})`) // edited in the "Εμφάνιση" tab, not as raw JSON
       .order("key");
     settings = (data ?? []) as DbSetting[];
+    if (connectedModel()) triageUsage = (await supabase.rpc("ai_usage", { p_feature: "triage" })).data;
   }
 
   // ── Categories tab data ────────────────────────────────────
   let categoryRequests: CategoryRequest[] = [];
+  let missingServices: MissingServiceRow[] = [];
+  let demand: ReturnType<typeof groupDemand> | null = null; // only a Global admin may read the requests
   const prosPerCategory: Record<string, number> = {};
   let missingPlaces: MissingPlaceRow[] = [];
   let addedPlaces: AddedPlaceRow[] = [];
   if (tab === "categories") {
-    const [counts, requests, villages, added] = await Promise.all([
+    const [counts, requests, villages, added, missing, wanted] = await Promise.all([
       supabase.rpc("staff_category_counts"),
       supabase.from("contact_messages").select("id, name, message, created_at")
         .eq("subject", CATEGORY_REQUEST_SUBJECT).neq("status", "closed").order("created_at", { ascending: false }).limit(30),
       supabase.rpc("staff_missing_places"),
       supabase.from("service_areas").select("id, name, place").not("name", "is", null).order("name").limit(500),
+      supabase.rpc("staff_missing_services"),
+      access.global
+        ? supabase.from("notification_requests").select("category_id, location, email, notified_at").order("created_at", { ascending: false }).limit(1000)
+        : null,
     ]);
     // The names are in our own list; a number that is no village is passed over
     missingPlaces = ((villages.data ?? []) as { settlement_id: number; times: number; last_at: string; hidden: boolean }[]).flatMap((row) => {
@@ -269,14 +294,47 @@ export default async function AdminPage({
       return village ? [{ id: row.settlement_id, name: village.name, where: village.where, times: row.times, last_at: row.last_at, hidden: row.hidden }] : [];
     });
     addedPlaces = (added.data ?? []).map((a) => ({ id: Number(a.id.slice(3)), name: a.name as string, where: (a.place as string | null) ?? "" }));
+    if (missing.error) console.error("[admin] missing services:", missing.error.message);
+    missingServices = (missing.data ?? []) as MissingServiceRow[];
+    if (wanted?.error) console.error("[admin] demand not read:", wanted.error.message);
+    else if (wanted) demand = groupDemand(wanted.data as DemandRow[]);
     categoryRequests = (requests.data ?? []) as CategoryRequest[];
     for (const c of (counts.data ?? []) as { category_id: string; professionals: number }[]) prosPerCategory[c.category_id] = Number(c.professionals);
+  }
+
+  // ── Prices tab data ────────────────────────────────────────
+  // Straight from the table: the cached ones may be minutes old
+  let plans: PlanOption[] | null = null;
+  if (tab === "prices") {
+    const { data, error } = await supabase.from("subscription_prices").select(PRICE_COLUMNS);
+    if (error) console.error("[admin] prices not read:", error.message);
+    else plans = toPlans(data);
+  }
+
+  // ── Coverage tab data ──────────────────────────────────────
+  const cover = coverageChoice(sp);
+  let coverage: Coverage | null = null;
+  if (tab === "coverage") {
+    const { data, error } = await supabase.rpc("coverage_gaps", {
+      p_goal: cover.goal, p_km: cover.km, p_demo: cover.demo, p_city: cover.city, p_limit: cover.city ? 60 : COVERAGE_ROWS,
+    });
+    if (error) console.error("[admin] coverage:", error.message);
+    coverage = data as Coverage | null;
+  }
+
+  // ── Statistics tab data ────────────────────────────────────
+  const statsAsked = statsChoice(sp);
+  let statistics: Statistics | null = null;
+  if (tab === "stats") {
+    const { data, error } = await supabase.rpc("owner_statistics", { p_days: statsAsked.days, p_demo: statsAsked.demo });
+    if (error) console.error("[admin] stats:", error.message);
+    statistics = data as Statistics | null;
   }
 
   // ── Appearance tab data ────────────────────────────────────
   let sampleSlug: string | undefined;
   if (tab === "appearance") {
-    const { data } = await supabase.from("professionals").select("slug").eq("status", "active").not("slug", "is", null).limit(1);
+    const { data } = await supabase.from("professionals").select("slug").eq("status", "active").is("deleted_at", null).not("slug", "is", null).limit(1);
     sampleSlug = data?.[0]?.slug ?? undefined;
   }
 
@@ -333,7 +391,7 @@ export default async function AdminPage({
       openMessage = one ?? "gone";
       if (one) {
         const [entries, others] = await Promise.all([
-          supabase.from("contact_message_entries").select("id, kind, author_name, body, created_at").eq("message_id", one.id).order("created_at"),
+          supabase.from("contact_message_entries").select(ENTRY_COLUMNS).eq("message_id", one.id).order("created_at"),
           supabase.from("contact_messages").select(MESSAGE_COLUMNS).eq("email", one.email).neq("id", one.id).order("created_at", { ascending: false }).limit(10),
         ]);
         inboxEntries  = (entries.data ?? []) as InboxEntry[];
@@ -509,7 +567,7 @@ export default async function AdminPage({
                           <p style={{ margin: "0 0 0.1rem", fontWeight: 700, fontSize: "0.875rem", color: "var(--color-text)" }}>
                             {pro.first_name} {pro.last_name}
                           </p>
-                          <p style={{ margin: 0, fontSize: "0.775rem", color: "var(--color-text-muted)" }}>
+                          <p style={{ margin: 0, fontSize: "0.775rem", color: "var(--color-text-muted)", overflowWrap: "anywhere" }}>
                             {emailOf.get(pro.id)}
                           </p>
                         </div>
@@ -662,9 +720,9 @@ export default async function AdminPage({
                                       target="_blank"
                                       rel="noopener noreferrer"
                                       aria-label={`Προφίλ: ${pro.first_name} ${pro.last_name}`}
-                                      style={{ color: "var(--color-text-muted)", lineHeight: 1 }}
+                                      style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0, width: "24px", height: "24px", margin: "-6px 0", color: "var(--color-text-muted)" }}
                                     >
-                                      <ExternalLink size={12} />
+                                      <ExternalLink size={14} aria-hidden="true" />
                                     </a>
                                   )}
                                 </div>
@@ -791,16 +849,38 @@ export default async function AdminPage({
           {/* The right to change categories everywhere also covers the areas: the database checks it */}
           {tab === "categories" && canEverywhere(access, "categories.edit") && <MissingPlaces wanted={missingPlaces} added={addedPlaces} />}
           {tab === "categories" && (
-            <CategoriesTab rows={everyCategory.filter((c) => canIn(access, "categories.edit", c))} canAdd={canEverywhere(access, "categories.edit")} canMoveTier={access.global} counts={prosPerCategory} requests={categoryRequests} />
+            <>
+            {demand && <DemandList {...demand} names={Object.fromEntries(everyCategory.map((c) => [c.id, c.name_el]))} />}
+            <CategoriesTab rows={everyCategory.filter((c) => canIn(access, "categories.edit", c))} canAdd={canEverywhere(access, "categories.edit")} canMoveTier={access.global} counts={prosPerCategory} requests={categoryRequests} missing={missingServices} />
+            </>
+          )}
+
+          {tab === "prices" && (plans
+            ? <PricesTab plans={plans} tiers={TIER_ORDER.filter((tier) => canIn(access, "prices.edit", { id: "", tier }))} />
+            : <p role="alert">Οι τιμές δεν φορτώθηκαν. Άνοιξε ξανά τη σελίδα.</p>
           )}
 
           {tab === "settings" && (
-            <SettingsTab settings={settings} />
+            <>
+              <TriagePanel
+                enabled={isEnabled(settings.find((s) => s.key === TRIAGE_SETTING_KEY)?.value)}
+                model={connectedModel()?.name ?? null}
+                usage={triageUsage}
+              />
+              {/* The switch above is not repeated as raw JSON */}
+              <SettingsTab settings={settings.filter((s) => s.key !== TRIAGE_SETTING_KEY)} />
+            </>
           )}
 
           {tab === "inbox" && (
             <InboxTab rows={inboxRows} counts={inboxCounts} total={inboxTotal} box={box} page={inboxPage} open={openMessage}
               entries={inboxEntries} others={otherMessages} me={user.id} canReply={can(access, "inbox.reply")} />
+          )}
+
+          {tab === "coverage" && <CoverageTab data={coverage} choice={cover} categoryNames={Object.fromEntries(everyCategory.map((c) => [c.id, c.name_el]))} />}
+          {tab === "stats" && (
+            <StatsTab data={statistics} choice={statsAsked} coverage={(openTabs(access) as string[]).includes("coverage")}
+              categoryNames={Object.fromEntries(everyCategory.map((c) => [c.id, c.name_el]))} />
           )}
 
           {tab === "staff" && (staff

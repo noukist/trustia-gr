@@ -3,8 +3,10 @@
 // =============================================================
 // Admin tab: edit platform_settings key-value store.
 //
-// The table stores JSONB values.  This UI treats them as strings
-// (JSON.stringify / JSON.parse) so the admin can edit any type.
+// KNOWN names the settings that something reads, in plain words, and checks
+// what is typed. UNUSED are rows from the first version of the database that
+// nothing reads: a switch that does nothing misleads, so they are not shown.
+// A setting in neither list appears with its raw name and JSON value.
 //
 // CLIENT COMPONENT — inline editing with save per row.
 // =============================================================
@@ -22,12 +24,32 @@ interface Setting {
   description: string | null;
 }
 
+/** What each setting does. A number unless onOff is set */
+const KNOWN: Record<string, { label: string; help: string; unit?: string; min?: number; max?: number; onOff?: true }> = {
+  free_trial_months:             { label: "Δωρεάν μήνες", help: "Για κάθε νέο επαγγελματία. Οι σελίδες του site γράφουν τον αριθμό ξεχωριστά, άλλαξέ τον και εκεί.", unit: "μήνες", min: 0, max: 36 },
+  early_free_trial_months:       { label: "Δωρεάν μήνες για τους πρώτους", help: "Όσο υπάρχουν θέσεις. Οι σελίδες του site γράφουν τον αριθμό ξεχωριστά.", unit: "μήνες", min: 0, max: 36 },
+  early_free_trial_limit:        { label: "Πόσοι είναι οι πρώτοι", help: "Οι δοκιμαστικοί επαγγελματίες δεν μετράνε. Οι σελίδες του site γράφουν τον αριθμό ξεχωριστά.", unit: "επαγγελματίες", min: 0, max: 100000 },
+  founding_member_limit:         { label: "Σταθερή τιμή για πάντα", help: "Πόσοι πρώτοι επαγγελματίες κρατούν την τιμή τους.", unit: "επαγγελματίες", min: 0, max: 100000 },
+  auto_activate_without_payment: { label: "Το προφίλ βγαίνει αμέσως", help: "Αν το κλείσεις, κάθε νέο προφίλ περιμένει να το ενεργοποιήσει ένας διαχειριστής.", onOff: true },
+  grace_period_days:             { label: "Περιθώριο μετά τη λήξη", help: "Πόσες μέρες μένει κάποιος στην αναζήτηση αφού λήξει η συνδρομή του.", unit: "μέρες", min: 0, max: 365 },
+  response_deadline_hours:       { label: "Χρόνος για απάντηση σε αίτημα", help: "Μετά το αίτημα κλείνει και ο πελάτης βλέπει άλλους.", unit: "ώρες", min: 1, max: 168 },
+};
+const UNUSED = new Set([
+  "auto_deactivate_enabled", "auto_deactivate_days", "payment_alert_days", "max_categories_per_professional",
+  "second_category_discount", "max_portfolio_photos", "max_review_photos", "max_invitation_links_month",
+  "vacation_max_days", "maintenance_mode", "maintenance_message",
+]);
+
+/** The known ones in the order above, then any other */
+const place = (key: string) => { const i = Object.keys(KNOWN).indexOf(key); return i < 0 ? Infinity : i; };
+
 interface SettingsTabProps {
   settings: Setting[];
 }
 
 // ── Component ──────────────────────────────────────────────────
-export default function SettingsTab({ settings: initial }: SettingsTabProps) {
+export default function SettingsTab({ settings: all }: SettingsTabProps) {
+  const initial = all.filter((s) => !UNUSED.has(s.key)).sort((a, b) => place(a.key) - place(b.key) || a.key.localeCompare(b.key));
   // editing[key] = current draft string value
   const [editing, setEditing] = useState<Record<string, string>>({});
   const [saving,  setSaving]  = useState<Record<string, boolean>>({});
@@ -53,13 +75,33 @@ export default function SettingsTab({ settings: initial }: SettingsTabProps) {
   async function saveKey(key: string, originalValue: unknown) {
     const draft = getDraft(key, originalValue);
 
-    // Parse the draft back to JSON value
-    let parsedValue: unknown;
-    try {
-      parsedValue = JSON.parse(draft);
-    } catch {
-      // If not valid JSON, treat as raw string
-      parsedValue = draft;
+    // A setting keeps its kind. The database counts with the numbers, so a word
+    // in the free months would stop every new registration.
+    const text = draft.trim();
+    let parsedValue: unknown = draft;
+    let wrong = "";
+    if (typeof originalValue === "number") {
+      parsedValue = Number(text);
+      if (!/^\d+(\.\d+)?$/.test(text)) wrong = "Γράψε έναν αριθμό, από 0 και πάνω.";
+    } else if (typeof originalValue === "boolean") {
+      parsedValue = text === "true";
+      if (text !== "true" && text !== "false") wrong = "Γράψε true για ναι ή false για όχι.";
+    } else if (typeof originalValue !== "string") {
+      try { parsedValue = JSON.parse(draft); } catch { wrong = "Δεν είναι σωστό JSON."; }
+    }
+    if (wrong) {
+      setErrors((prev) => ({ ...prev, [key]: `${wrong} Δεν αποθηκεύτηκε.` }));
+      return;
+    }
+
+    // The database reads these as whole numbers: anything else would break registration or bookings
+    const known = KNOWN[key];
+    if (known && !known.onOff) {
+      const min = known.min ?? 0, max = known.max ?? Infinity;
+      if (!Number.isInteger(parsedValue) || (parsedValue as number) < min || (parsedValue as number) > max) {
+        setErrors((prev) => ({ ...prev, [key]: `Γράψε έναν ακέραιο αριθμό από ${min} έως ${max}.` }));
+        return;
+      }
     }
 
     setSaving((prev) => ({ ...prev, [key]: true }));
@@ -90,7 +132,7 @@ export default function SettingsTab({ settings: initial }: SettingsTabProps) {
           Ρυθμίσεις Πλατφόρμας
         </h2>
         <p style={{ color: "var(--color-text-muted)", fontSize: "0.875rem", margin: 0 }}>
-          Επεξεργασία διαμορφώσιμων παραμέτρων — τιμές σε JSON format
+          Κάθε αλλαγή ισχύει αμέσως για όλο το site.
         </p>
       </div>
 
@@ -120,6 +162,8 @@ export default function SettingsTab({ settings: initial }: SettingsTabProps) {
           {initial.map((s, idx) => {
             const isLast  = idx === initial.length - 1;
             const draft   = getDraft(s.key, s.value);
+            const known   = Object.hasOwn(KNOWN, s.key) ? KNOWN[s.key] : undefined;
+            const helpId  = `setting-${s.key}-help`;
             const isMulti = draft.includes("\n") || draft.length > 60;
 
             return (
@@ -139,26 +183,36 @@ export default function SettingsTab({ settings: initial }: SettingsTabProps) {
                   <p
                     style={{
                       margin:     "0 0 0.2rem",
-                      fontFamily: "monospace",
-                      fontSize:   "0.8375rem",
+                      fontFamily: known ? "inherit" : "monospace",
+                      fontSize:   known ? "0.9375rem" : "0.8375rem",
                       fontWeight: 700,
                       color:      "var(--color-text)",
                     }}
                   >
-                    {s.key}
+                    <label htmlFor={`setting-${s.key}`}>{known?.label ?? s.key}</label>
                   </p>
-                  {s.description && (
-                    <p style={{ margin: 0, fontSize: "0.775rem", color: "var(--color-text-muted)", lineHeight: 1.4 }}>
-                      {s.description}
+                  {(known?.help ?? s.description) && (
+                    <p id={helpId} style={{ margin: 0, fontSize: "0.775rem", color: "var(--color-text-muted)", lineHeight: 1.4 }}>
+                      {known?.help ?? s.description}
                     </p>
                   )}
                 </div>
 
                 {/* Value editor */}
                 <div style={{ flex: 1, minWidth: "180px" }}>
-                  {isMulti ? (
+                  {known?.onOff ? (
+                    <input
+                      id={`setting-${s.key}`}
+                      type="checkbox"
+                      role="switch"
+                      aria-describedby={helpId}
+                      checked={draft === "true"}
+                      onChange={(e) => setDraft(s.key, String(e.target.checked))}
+                      style={{ width: "22px", height: "22px", accentColor: "var(--color-primary)", cursor: "pointer" }}
+                    />
+                  ) : isMulti ? (
                     <textarea
-                      aria-label={s.key}
+                      id={`setting-${s.key}`}
                       value={draft}
                       onChange={(e) => setDraft(s.key, e.target.value)}
                       rows={3}
@@ -175,25 +229,29 @@ export default function SettingsTab({ settings: initial }: SettingsTabProps) {
                       }}
                     />
                   ) : (
+                    <>
                     <input
+                      id={`setting-${s.key}`}
                       type="text"
-                      aria-label={s.key}
+                      inputMode={known ? "numeric" : undefined}
+                      aria-describedby={helpId}
                       value={draft}
                       onChange={(e) => setDraft(s.key, e.target.value)}
                       style={{
-                        width:        "100%",
+                        width:        known ? "7rem" : "100%",
                         boxSizing:    "border-box",
                         padding:      "0.5rem 0.75rem",
                         border:       `1.5px solid ${errors[s.key] ? "var(--color-danger-text)" : "var(--color-border)"}`,
                         borderRadius: "8px",
-                        fontFamily:   "monospace",
-                        fontSize:     "0.825rem",
-                        outline:      "none",
+                        fontFamily:   known ? "inherit" : "monospace",
+                        fontSize:     known ? "0.9375rem" : "0.825rem",
                       }}
                     />
+                    {known?.unit && <span style={{ marginLeft: "0.5rem", fontSize: "0.875rem", color: "var(--color-text-muted)" }}>{known.unit}</span>}
+                    </>
                   )}
                   {errors[s.key] && (
-                    <p style={{ margin: "0.25rem 0 0", fontSize: "0.775rem", color: "var(--color-danger-text)" }}>
+                    <p role="alert" style={{ margin: "0.25rem 0 0", fontSize: "0.8125rem", color: "var(--color-danger-text)" }}>
                       {errors[s.key]}
                     </p>
                   )}
@@ -202,6 +260,7 @@ export default function SettingsTab({ settings: initial }: SettingsTabProps) {
                 {/* Save button */}
                 <button
                   type="button"
+                  aria-label={`Αποθήκευση: ${known?.label ?? s.key}`}
                   onClick={() => saveKey(s.key, s.value)}
                   disabled={saving[s.key]}
                   style={{
@@ -222,8 +281,8 @@ export default function SettingsTab({ settings: initial }: SettingsTabProps) {
                     transition:      "background-color 0.2s, color 0.2s",
                   }}
                 >
-                  <Save size={14} />
-                  {saving[s.key] ? "…" : saved[s.key] ? "✓" : "Αποθήκευση"}
+                  <Save size={14} aria-hidden="true" />
+                  {saving[s.key] ? "Αποθηκεύεται…" : saved[s.key] ? "Αποθηκεύτηκε" : "Αποθήκευση"}
                 </button>
               </div>
             );

@@ -7,9 +7,11 @@
 
 "use client";
 
+import KeepEarlyTyping from "@/components/ui/KeepEarlyTyping";
 import React, { useState }          from "react";
 import { Send, CheckCircle2, Loader2 } from "lucide-react";
 import { sendContactMessage }        from "@/app/actions/send-contact-message";
+import HelpSuggestions               from "@/components/help/HelpSuggestions";
 
 interface ContactFormProps {
   locale: string;
@@ -66,8 +68,8 @@ export default function ContactForm({ locale }: ContactFormProps) {
         </h3>
         <p style={{ fontSize: "0.9rem", color: "var(--color-text-muted)", margin: 0, lineHeight: 1.6 }}>
           {label(
-            "Θα σας απαντήσουμε εντός 24 ωρών στο " + email + ".",
-            "We'll reply within 24 hours to " + email + ".",
+            "Απαντάμε συνήθως σε 2 εργάσιμες, στο " + email + ".",
+            "We usually reply within 2 working days, to " + email + ".",
           )}
         </p>
       </div>
@@ -101,19 +103,20 @@ export default function ContactForm({ locale }: ContactFormProps) {
         gap:             "1.125rem",
       }}
     >
+      <KeepEarlyTyping />
       <h2 style={{ fontWeight: 800, fontSize: "1.125rem", color: "var(--color-text)", margin: 0 }}>
         {label("Στείλτε μήνυμα", "Send a message")}
       </h2>
 
       {/* Error */}
       {error && (
-        <p style={{ fontSize: "0.875rem", color: "var(--color-danger-text)", margin: 0, padding: "0.625rem 0.875rem", backgroundColor: "var(--color-danger-bg)", borderRadius: "8px", border: "1px solid var(--color-danger-border)" }}>
+        <p role="alert" style={{ fontSize: "0.875rem", color: "var(--color-danger-text)", margin: 0, padding: "0.625rem 0.875rem", backgroundColor: "var(--color-danger-bg)", borderRadius: "8px", border: "1px solid var(--color-danger-border)" }}>
           {error}
         </p>
       )}
 
       {/* Name + Email row */}
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.75rem" }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 200px), 1fr))", gap: "0.75rem" }}>
         <div style={{ display: "flex", flexDirection: "column", gap: "0.375rem" }}>
           <label htmlFor="contact-name" style={{ fontSize: "0.8125rem", fontWeight: 600, color: "var(--color-text)" }}>
             {label("Όνομα", "Name")} *
@@ -184,6 +187,9 @@ export default function ContactForm({ locale }: ContactFormProps) {
           {message.length}/2000
         </p>
       </div>
+
+      {/* The answer may already exist. Never in the way of sending */}
+      <HelpSuggestions text={`${subject} ${message}`} />
 
       {/* Submit */}
       <button

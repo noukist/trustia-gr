@@ -9,6 +9,7 @@
 //   customerId === null  → "Log in to review" link
 //   customerId + no existingReview  → "Write a review" button
 //   customerId + existingReview     → "Edit your review" button
+//   takenDown                       → why it was taken down (migration 105)
 //
 // On modal success: calls router.refresh() to reload the review
 // list from the server without a full navigation.
@@ -17,7 +18,8 @@
 "use client";
 
 import { useState }           from "react";
-import { useRouter }          from "@/i18n/navigation";
+import { Link, useRouter }    from "@/i18n/navigation";
+import { useSay }             from "@/lib/say";
 import { useTranslations }    from "next-intl";
 import { PenLine, LogIn }     from "lucide-react";
 import WriteReviewModal, {
@@ -37,6 +39,8 @@ interface ReviewActionsProps {
   completedBookingId: string | null;
   /** Invite code from ?invite= URL param — pre-sets modal to invitation type */
   inviteCode?:        string | null;
+  /** Why staff took this customer's review down, in words; null = they did not */
+  takenDown?:         string | null;
 }
 
 // ── Component ─────────────────────────────────────────────────
@@ -49,9 +53,11 @@ export default function ReviewActions({
   existingReview,
   completedBookingId,
   inviteCode = null,
+  takenDown = null,
 }: ReviewActionsProps) {
   const t      = useTranslations("profile");
   const router = useRouter();
+  const say    = useSay();
 
   // Auto-open when arriving via an invite link (and no review written yet)
   const [modalOpen, setModalOpen] = useState(
@@ -91,6 +97,16 @@ export default function ReviewActions({
         <LogIn size={14} />
         {t("loginToReview")}
       </a>
+    );
+  }
+
+  // ── Taken down → why, and who to talk to ──────────────────
+  if (takenDown) {
+    return (
+      <p id="my-review" style={{ scrollMarginTop: "96px", margin: 0, padding: "0.75rem 1rem", borderRadius: "10px", backgroundColor: "var(--color-bg-light)", fontSize: "0.875rem", lineHeight: 1.6, color: "var(--color-text)" }}>
+        {takenDown}{" "}
+        <Link href="/contact" style={{ color: "var(--color-primary-text, var(--color-primary-dark))", fontWeight: 600 }}>{say("Γράψε μας αν διαφωνείς", "Write to us if you disagree")}</Link>
+      </p>
     );
   }
 

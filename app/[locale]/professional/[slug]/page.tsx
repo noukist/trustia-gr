@@ -26,18 +26,20 @@
 import { placeName } from "@/lib/places";
 import { jsonLdText } from "@/lib/json-ld";
 import CategoryLabel from "@/components/ui/CategoryLabel";
+import DemoLabel from "@/components/ui/DemoLabel";
 import { IconText, ModeLabel } from "@/components/ui/ServiceIcons";
 import React                  from "react";
 import { Link }               from "@/i18n/navigation";  // locale-aware Link
-import { notFound }           from "next/navigation";
+import { notFound, redirect }           from "next/navigation";
 import type { Metadata }      from "next";
-import { openToday } from "@/lib/open-today";
+import { isOnVacation, openToday } from "@/lib/open-today";
 import ObjectPicture from "@/components/three/ObjectPicture";
 import BeforeAfterSlider from "@/components/ui/BeforeAfterSlider";
 import { ArrowLeft, Building2, MapPin, Link2, TreePalm, Euro } from "lucide-react";
 
 import { pageMetadata, pageUrl }                from "@/lib/seo";
 import { createClient }                        from "@/lib/supabase/server";
+import { mustRead } from "@/lib/supabase/must-read";
 import { setRequestLocale, getTranslations }   from "next-intl/server";
 import { useTranslations, useLocale }          from "next-intl";
 import { findCategory } from "@/lib/categories";
@@ -46,10 +48,14 @@ import { isDemoProfessional }                  from "@/lib/demo";
 import WhatWeChecked from "@/components/profile/WhatWeChecked";
 import { licenceRule, type PublicLicence } from "@/lib/licences";
 import ActionPanel                             from "@/components/professional/ActionPanel";
+import type { AgainBooking }                   from "@/components/professional/BookingExtras";
 import ShareButton                             from "@/components/professional/ShareButton";
 import ProfileViewTracker                      from "@/components/professional/ProfileViewTracker";
 import RecentlyViewedTracker                   from "@/components/professional/RecentlyViewedTracker";
 import ReviewActions                           from "@/components/reviews/ReviewActions";
+import { REVIEW_REASONS, type ReviewReason }   from "@/lib/review-reasons";
+import ReviewFacts                             from "@/components/reviews/ReviewFacts";
+import { FACTS_EMBED, type ReviewFacts as Facts } from "@/lib/review-facts";
 import FavoriteButton                         from "@/components/professional/FavoriteButton";
 import ReportButton                            from "@/components/professional/ReportButton";
 import { AVATAR_COLORS } from "@/lib/theme";
@@ -73,12 +79,12 @@ interface DbProfessional {
   price_text:      string | null;
   rating:          number;
   review_count:    number;
+  review_facts:    Facts | null;
   rank:            number;
   booking_mode:    "contact" | "date" | "full";
   booking_enabled: boolean;
   vacation_start:  string | null;
   vacation_end:    string | null;
-  featured:        boolean;
   created_at:      string;
 }
 
@@ -108,11 +114,8 @@ interface DbReview {
   type:       "verified" | "invitation" | "user";
   weight:     number;
   created_at: string;
-  // Nested join: reviews.customer_id → customers
-  customer: {
-    display_name: string | null;
-    avatar_url:   string | null;
-  } | null;
+  /** "Μαρία Π.", or null: shown as "Ανώνυμος" (migration 106) */
+  author_name: string | null;
   /** The professional's public answer (migration 036) */
   review_replies: { text: string } | null;
 }
@@ -321,12 +324,13 @@ export async function generateMetadata({
   const t       = await getTranslations({ locale, namespace: "profile" });
   const supabase = await createClient();
 
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("professionals")
     .select("id, first_name, last_name, category_id, city, rating, review_count")
     .eq("slug", slug)
     .eq("status", "active")
-    .single();
+    .maybeSingle();
+  mustRead("professional title", error);
 
   if (!data) {
     // Layout template appends "| Trustia.gr" — no manual suffix here
@@ -370,6 +374,9 @@ export default async function ProfessionalProfilePage({
   // and pre-sets the review type to 'invitation' (weight 1.0).
   const inviteCode = (Array.isArray(sp["invite"]) ? sp["invite"][0] : sp["invite"]) || null;
 
+  // ── "Book again": the id of an older booking (?again=) ────
+  const againId = /^[0-9a-f-]{36}$/i.test(String(sp["again"])) ? String(sp["again"]) : null;
+
   setRequestLocale(locale);
   const supabase  = await createClient();
 
@@ -381,15 +388,16 @@ export default async function ProfessionalProfilePage({
     .select(
       "id, slug, first_name, last_name, avatar_url, " +
       "category_id, tier, city, bio, price_text, " +
-      "rating, review_count, rank, booking_mode, booking_enabled, " +
-      "vacation_start, vacation_end, featured, created_at",
+      `${FACTS_EMBED}, ` + "rating, review_count, rank, booking_mode, booking_enabled, " +
+      "vacation_start, vacation_end, created_at",
     )
     .eq("slug", slug)
     .eq("status", "active")
     .is("deleted_at", null)
-    .single();
+    .maybeSingle();
+  mustRead("professional", proError);
 
-  if (proError || !proRaw) {
+  if (!proRaw) {
     notFound();
   }
 
@@ -417,12 +425,12 @@ export default async function ProfessionalProfilePage({
       .order("sort_order")
       .limit(20),
 
-    // Reviews with customer display names (FK join via customer_id)
+    // author_name: first name and initial, written by the database (migration 106)
     supabase
       .from("reviews")
       .select(
         "id, rating, text, type, weight, created_at, " +
-        "customer:customer_id(display_name, avatar_url), review_replies(text)",
+        "author_name, review_replies(text)",
       )
       .eq("professional_id", pro.id)
       .eq("status", "active")
@@ -460,8 +468,16 @@ export default async function ProfessionalProfilePage({
 
   let reviewCustomerId:         string | null = null;
   let reviewCompletedBookingId: string | null = null;
+  let takenDown:                string | null = null;
   let reviewExisting: { id: string; rating: number; text: string | null; type: string } | null = null;
   let isFavorited = false;
+  let again: AgainBooking | null = null;
+
+  // From a reminder, perhaps weeks after the last visit: sign in and come back
+  if (againId && !user) {
+    const prefix = locale === "en" ? "/en" : "";
+    redirect(`/${locale}/login?next=${encodeURIComponent(`${prefix}/professional/${pro.slug ?? slug}?again=${againId}`)}`);
+  }
 
   if (user) {
     // Step 1: get customer row for this user
@@ -475,7 +491,7 @@ export default async function ProfessionalProfilePage({
       reviewCustomerId = custRow.id;
 
       // Step 2: parallel — completed booking + existing review + favorite
-      const [bookingRes, reviewRes, favoriteRes] = await Promise.all([
+      const [bookingRes, reviewRes, favoriteRes, againRes, downRes] = await Promise.all([
         supabase
           .from("bookings")
           .select("id")
@@ -489,6 +505,7 @@ export default async function ProfessionalProfilePage({
           .select("id, rating, text, type")
           .eq("professional_id", pro.id)
           .eq("customer_id", custRow.id)
+          .eq("status", "active") // a Global admin can also read the ones that are down
           .is("deleted_at", null)
           .maybeSingle(),
         supabase
@@ -497,7 +514,24 @@ export default async function ProfessionalProfilePage({
           .eq("professional_id", pro.id)
           .eq("customer_id", custRow.id)
           .maybeSingle(),
+        // Only their own booking, with this professional
+        againId
+          ? supabase
+              .from("bookings")
+              .select("description, services")
+              .eq("id", againId)
+              .eq("professional_id", pro.id)
+              .eq("customer_id", custRow.id)
+              .maybeSingle()
+          : { data: null },
+        supabase.rpc("my_review_down", { p_professional_id: pro.id }),
       ]);
+      const reason = REVIEW_REASONS[downRes.data as ReviewReason]?.author(say);
+      if (reason) takenDown = say(`Κατεβάσαμε την κριτική σου. Λόγος: ${reason}.`, `We took your review down. Reason: ${reason}.`);
+      if (againRes.data) {
+        const had = (againRes.data.services ?? []) as { service_id?: string }[];
+        again = { description: againRes.data.description ?? "", serviceIds: had.flatMap((s) => s.service_id ?? []) };
+      }
 
       reviewCompletedBookingId = bookingRes.data?.id ?? null;
       reviewExisting = reviewRes.data ?? null;
@@ -522,11 +556,7 @@ export default async function ProfessionalProfilePage({
   const worksToday = pro.booking_mode === "full" && (await openToday(supabase, pro.id)).has(pro.id);
 
   // Is professional currently on vacation?
-  const today    = new Date();
-  const onVacation =
-    pro.vacation_start && pro.vacation_end
-      ? today >= new Date(pro.vacation_start) && today <= new Date(pro.vacation_end)
-      : false;
+  const onVacation = isOnVacation(pro);
 
   // ── 5. Build JSON-LD structured data ────────────────────
   // Schema.org LocalBusiness / Person markup for rich search results.
@@ -594,10 +624,10 @@ export default async function ProfessionalProfilePage({
             maxWidth:       "1100px",
             margin:         "0 auto",
             display:        "flex",
-            flexWrap:       "wrap",
-            gap:            "0.5rem",
             justifyContent: "space-between",
             alignItems:     "center",
+            flexWrap:       "wrap",
+            gap:            "0.5rem",
           }}
         >
           {/* Back to results */}
@@ -611,6 +641,7 @@ export default async function ProfessionalProfilePage({
               textDecoration: "none",
               fontSize:       "0.875rem",
               fontWeight:     500,
+              padding:        "0.25rem 0",
             }}
           >
             <ArrowLeft size={16} />
@@ -618,7 +649,7 @@ export default async function ProfessionalProfilePage({
           </Link>
 
           {/* Right group: Favorite + Share + Report */}
-          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "0.5rem" }}>
+          <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "flex-end", alignItems: "center", gap: "0.5rem", minWidth: 0 }}>
             <FavoriteButton
               professionalId={pro.id}
               customerId={reviewCustomerId}
@@ -702,23 +733,8 @@ export default async function ProfessionalProfilePage({
                 margin:       "0 0 0.3rem",
               }}
             >
-              {name}
-              {pro.featured && (
-                <span
-                  style={{
-                    marginLeft:      "0.625rem",
-                    backgroundColor: "var(--color-accent)",
-                    color:           "var(--color-on-accent)",
-                    borderRadius:    "6px",
-                    padding:         "0.1rem 0.5rem",
-                    fontSize:        "0.7rem",
-                    fontWeight:      700,
-                    verticalAlign:   "middle",
-                  }}
-                >
-                  {t("featuredBadge")}
-                </span>
-              )}
+              {name}{" "}
+              <DemoLabel id={pro.id} />
             </h1>
 
             {/* Category + city */}
@@ -751,7 +767,7 @@ export default async function ProfessionalProfilePage({
             {/* Their business page */}
             {businessResult.data && (
               <p style={{ margin: "0 0 0.75rem", fontSize: "0.875rem", overflowWrap: "anywhere" }}>
-                <Link href={`/business/${businessResult.data.slug}`} style={{ color: "var(--color-primary-text)", fontWeight: 600 }}>
+                <Link href={`/business/${businessResult.data.slug}`} style={{ display: "inline-block", padding: "0.25rem 0", color: "var(--color-primary-text)", fontWeight: 600 }}>
                   <IconText icon={Building2}>{say("Η επιχείρηση", "The business")}: {businessResult.data.business_name}</IconText>
                 </Link>
               </p>
@@ -927,12 +943,21 @@ export default async function ProfessionalProfilePage({
                 </p>
               ) : (
                 <div style={{ display: "flex", flexDirection: "column", gap: "0" }}>
+                  {/* On a phone the name has its own line, with duration and price under it */}
+                  <style>{`
+                    .svc-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 0.5rem; }
+                    .svc-row > :first-child { overflow-wrap: anywhere; }
+                    @media (max-width: 480px) {
+                      .svc-head { display: none !important; }
+                      .svc-row { grid-template-columns: minmax(0, 1fr) auto; gap: 0.25rem 0.5rem; }
+                      .svc-row > :first-child { grid-column: 1 / -1; }
+                      .svc-row > :nth-child(2) { text-align: left !important; }
+                    }
+                  `}</style>
                   {/* Table header */}
                   <div
+                    className="svc-row svc-head"
                     style={{
-                      display:       "grid",
-                      gridTemplateColumns: "minmax(0, 1fr) auto auto",
-                      gap:           "0.5rem",
                       padding:       "0.5rem 0",
                       borderBottom:  "2px solid var(--color-border)",
                       fontSize:      "0.75rem",
@@ -951,10 +976,8 @@ export default async function ProfessionalProfilePage({
                   {services.map((svc, idx) => (
                     <div
                       key={svc.id}
+                      className="svc-row"
                       style={{
-                        display:             "grid",
-                        gridTemplateColumns: "minmax(0, 1fr) auto auto",
-                        gap:                 "0.5rem",
                         padding:             "0.75rem 0",
                         borderBottom:
                           idx < services.length - 1
@@ -1093,6 +1116,7 @@ export default async function ProfessionalProfilePage({
               <p style={{ margin: "0 0 1rem", fontSize: "0.8125rem" }}>
                 <Link href="/reviews-policy" style={{ color: "var(--color-primary-text)", fontWeight: 600 }}>{say("Πώς λειτουργούν οι κριτικές;", "How do reviews work?")}</Link>
               </p>
+              <ReviewFacts facts={pro.review_facts} say={say} />
               {reviews.length === 0 ? (
                 <div style={{ textAlign: "center", padding: "1.5rem 0" }}>
                   <p style={{ fontSize: "0.875rem", color: "var(--color-text-muted)", margin: "0 0 1rem" }}>
@@ -1106,6 +1130,7 @@ export default async function ProfessionalProfilePage({
                     existingReview={reviewExisting}
                     completedBookingId={reviewCompletedBookingId}
                     inviteCode={inviteCode}
+                    takenDown={takenDown}
                   />
                 </div>
               ) : (
@@ -1142,7 +1167,7 @@ export default async function ProfessionalProfilePage({
                               margin:     0,
                             }}
                           >
-                            {review.customer?.display_name ?? t("anonymous")}
+                            {review.author_name ?? t("anonymous")}
                           </p>
                           <p
                             style={{
@@ -1183,6 +1208,12 @@ export default async function ProfessionalProfilePage({
                           {review.review_replies.text}
                         </p>
                       )}
+                      {/* Not under their own review: that one they can change */}
+                      {user && review.id !== reviewExisting?.id && (
+                        <div style={{ marginTop: "0.375rem" }}>
+                          <ReportButton professionalId={pro.id} professionalName={name} userId={user.id} reviewId={review.id} />
+                        </div>
+                      )}
                     </article>
                   ))}
 
@@ -1196,6 +1227,7 @@ export default async function ProfessionalProfilePage({
                       existingReview={reviewExisting}
                       completedBookingId={reviewCompletedBookingId}
                       inviteCode={inviteCode}
+                      takenDown={takenDown}
                     />
                   </div>
                 </div>
@@ -1215,6 +1247,8 @@ export default async function ProfessionalProfilePage({
               bookingEnabled={pro.booking_enabled}
               proName={name}
               services={services}
+              again={again}
+              wide
             />
           </div>
         </div>
@@ -1227,6 +1261,7 @@ export default async function ProfessionalProfilePage({
             bookingEnabled={pro.booking_enabled}
             proName={name}
             services={services}
+            again={again}
           />
         </div>
 

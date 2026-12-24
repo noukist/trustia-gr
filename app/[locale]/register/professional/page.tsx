@@ -24,13 +24,14 @@
 "use client";
 
 import { useSay } from "@/lib/say";
+import { OFFERS_TEXT, latestOffersAnswer, saveOffersAnswer } from "@/lib/consent";
 import ObjectPicture from "@/components/three/ObjectPicture";
 import { sendWaitingEmails } from "@/app/actions/send-notification-emails";
 import { sendContactMessage } from "@/app/actions/send-contact-message";
 import { CATEGORY_REQUEST_SUBJECT } from "@/lib/categories";
 import { useCategories } from "@/components/CategoriesProvider";
 import ToolboxProgress from "@/components/professional/ToolboxProgress";
-import React, { useMemo, useState, useEffect } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useRouter }  from "@/i18n/navigation";
 import { useLocale }        from "next-intl";
 import { useSearchParams }  from "next/navigation";
@@ -41,7 +42,8 @@ import {
 } from "lucide-react";
 
 import { createClient }            from "@/lib/supabase/client";
-import { PLAN_OPTIONS } from "@/lib/constants";
+import { usePlans } from "@/components/PlansProvider";
+import { clearDraft, isMine, leaveForLogin, loadDraft, saveDraft, type RegistrationDraft } from "@/lib/registration-draft";
 import { LICENCE_ISSUER_MAX, LICENCE_NUMBER_MAX, licenceRule } from "@/lib/licences";
 import { describeChoice }          from "@/lib/area-choice";
 import { pointOfPlace }            from "@/lib/areas";
@@ -222,6 +224,8 @@ function Step1({
                       fontWeight: isSelected ? 700 : 500,
                       lineHeight: 1.3,
                       textAlign:  "center",
+                      maxWidth:   "100%",
+                      overflowWrap: "anywhere",
                     }}
                   >
                     {say(cat.nameEl, cat.nameEn)}
@@ -398,6 +402,7 @@ function Step3({
   onChange: (d: Partial<WizardData>) => void;
 }) {
   const say = useSay();
+  const plans = usePlans();
   return (
     <div>
       <h2 style={styles.stepTitle}>{say("Επίλεξε πλάνο συνδρομής", "Choose a subscription plan")}</h2>
@@ -449,7 +454,7 @@ function Step3({
 
       {/* Plan cards — horizontal scroll on mobile */}
       <div style={styles.planGrid}>
-        {PLAN_OPTIONS.map((plan) => {
+        {plans.map((plan) => {
           const isSelected  = data.billingPlan === plan.id;
           const isAnnual    = plan.id === "annual";
           const total       = plan.total[tier];
@@ -772,7 +777,7 @@ function Step5({
   const locale = useLocale();
   // Find the selected category and plan for the summary
   const category = useCategories().find((c) => c.id === data.categoryId);
-  const plan     = PLAN_OPTIONS.find((p) => p.id === data.billingPlan);
+  const plan     = usePlans().find((p) => p.id === data.billingPlan);
   const tier     = category?.tier ?? "trades";
   const modeMeta = BOOKING_MODES.find((m) => m.id === data.bookingMode);
 
@@ -857,10 +862,7 @@ function Step5({
           style={{ width: "16px", height: "16px", flexShrink: 0, marginTop: "2px" }}
         />
         <span style={{ color: "var(--color-text-muted)" }}>
-          {say(
-            "Θέλω να λαμβάνω ενημερώσεις, προσφορές και διαφημίσεις από το Trustia.gr και συνεργαζόμενες επιχειρήσεις.",
-            "I want to receive news, offers and advertising from Trustia.gr and its partners.",
-          )}
+          {say(OFFERS_TEXT.el, OFFERS_TEXT.en)}
         </span>
       </label>
 
@@ -950,23 +952,58 @@ export default function ProfessionalRegistrationPage() {
   const searchParams = useSearchParams();
 
   // ?ref= captures the referrer's slug so we can record the referral after sign-up
-  const refSlug = searchParams.get("ref");
+  const [refSlug, setRefSlug] = useState(searchParams.get("ref"));
 
   const categories   = useCategories();
+  const plans        = usePlans();
   const [step,         setStep]         = useState(1);
   const [data,         setData]         = useState<WizardData>(() => ({
     ...INITIAL_DATA,
     // ?plan= and ?category= come from the price pages; anything unknown is ignored
-    billingPlan: PLAN_OPTIONS.find((p) => p.id === searchParams.get("plan"))?.id ?? INITIAL_DATA.billingPlan,
+    billingPlan: plans.find((p) => p.id === searchParams.get("plan"))?.id ?? INITIAL_DATA.billingPlan,
     categoryId:  categories.find((c) => c.id === searchParams.get("category"))?.id ?? INITIAL_DATA.categoryId,
   }));
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError,  setSubmitError]  = useState<string | null>(null);
   const [thankYou,     setThankYou]     = useState(false);
 
-  // ── Pre-fill email from the auth session ──────────────────
+  // Signed in? null until we know
+  const [signedIn, setSignedIn] = useState<boolean | null>(null);
+  const [restored, setRestored] = useState(false);
+  /** Something was answered on this visit, so there is something to keep */
+  const touched = useRef(false);
+  /** When the last answer was given, and by which account */
+  const answeredAt = useRef(0);
+  const owner      = useRef<string | null>(null);
+  /** Answers on this device that may belong to somebody else: we ask first */
+  const [found, setFound] = useState<RegistrationDraft<WizardData> | null>(null);
+
+  function restore(draft: RegistrationDraft<WizardData>) {
+    // A category or plan in the address was chosen just now, so it wins
+    // over the kept one, and the person sees the steps from the start
+    const known    = (id?: string) => id === "other" || categories.some((c) => c.id === id);
+    const category = data.categoryId || (known(draft.data.categoryId) ? draft.data.categoryId! : "");
+    const plan     = searchParams.get("plan") ? data.billingPlan : draft.data.billingPlan ?? data.billingPlan;
+    const same     = category !== "" && category === draft.data.categoryId && plan === draft.data.billingPlan;
+    touched.current    = true;
+    answeredAt.current = draft.savedAt;
+    setData((prev) => ({ ...INITIAL_DATA, ...draft.data, email: draft.data.email || prev.email, categoryId: category, billingPlan: plan }));
+    setStep(same ? Math.min(Math.max(1, draft.step), TOTAL_STEPS) : 1);
+    setRefSlug((now) => now ?? draft.ref);
+    setFound(null);
+    setRestored(true);
+  }
+
+  // ── Answers of an earlier visit, and the email of the account ──
   useEffect(() => {
     supabase.auth.getUser().then(({ data: { user } }) => {
+      setSignedIn(user !== null);
+      const draft = touched.current ? null : loadDraft<WizardData>();
+      owner.current = user?.id ?? null;
+      const mine = draft && isMine(draft, owner.current);
+      if (mine === "yes") restore(draft!);
+      else if (mine === "ask") setFound(draft);
+      else if (mine === "no") clearDraft();
       if (user?.email) {
         setData((prev) =>
           prev.email ? prev : { ...prev, email: user.email! },
@@ -976,8 +1013,30 @@ export default function ProfessionalRegistrationPage() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // ── Keep the answers on this device (lib/registration-draft.ts) ──
+  useEffect(() => {
+    if (touched.current) saveDraft({ data, step, ref: refSlug, owner: owner.current, savedAt: answeredAt.current });
+  }, [data, step, refSlug]);
+
+  /** The registration is done, or the person wants an empty form */
+  function forgetAnswers() {
+    touched.current = false;
+    clearDraft();
+  }
+
+  function startOver() {
+    forgetAnswers();
+    setData((prev) => ({ ...INITIAL_DATA, email: signedIn ? prev.email : "" }));
+    setStep(1);
+    setRestored(false);
+    setFound(null);
+  }
+
   // ── Partial data update helper ────────────────────────────
   function update(partial: Partial<WizardData>) {
+    touched.current    = true;
+    answeredAt.current = Date.now();
+    setFound(null);
     setData((prev) => ({ ...prev, ...partial }));
   }
 
@@ -1030,7 +1089,10 @@ export default function ProfessionalRegistrationPage() {
     // 1. Verify session
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) {
-      router.push("/login?next=/register/professional");
+      // The answers wait on this device. Not through the router's language, as in the sign-in page
+      const back = `${locale === "en" ? "/en" : ""}/register/professional`;
+      leaveForLogin();
+      router.push(`/login?next=${encodeURIComponent(back)}`);
       return;
     }
 
@@ -1044,7 +1106,7 @@ export default function ProfessionalRegistrationPage() {
         message: `${data.categoryOther.trim()}\n${data.city}, ${data.phone.trim()}`,
         locale,
       }).catch(() => ({ ok: false }));
-      if (sent.ok) setThankYou(true);
+      if (sent.ok) { forgetAnswers(); setThankYou(true); }
       else setSubmitError(say("Το αίτημά σου δεν στάλθηκε. Δοκίμασε ξανά σε λίγο.", "Your request was not sent. Please try again in a while."));
       setIsSubmitting(false);
       return;
@@ -1053,7 +1115,7 @@ export default function ProfessionalRegistrationPage() {
     try {
       const category = categories.find((c) => c.id === data.categoryId)!;
       const tier     = category.tier as Tier;
-      const plan     = PLAN_OPTIONS.find((p) => p.id === data.billingPlan)!;
+      const plan     = plans.find((p) => p.id === data.billingPlan)!;
 
       // 3. Profile, free period and referral are saved together in the
       // database (register_professional, migration 023): all or nothing,
@@ -1079,18 +1141,23 @@ export default function ProfessionalRegistrationPage() {
 
       if (regError) {
         console.error("[register] register_professional error:", regError.message);
+        if (regError.message === "price_changed") {
+          router.refresh(); // brings the new prices, what was typed stays
+          throw new Error(say("Η τιμή μόλις άλλαξε. Δες τη νέα πιο πάνω και πάτα ξανά.", "The price has just changed. See the new one above and press again."));
+        }
         // 23505 = this account already has a professional profile
         throw new Error(regError.code === "23505"
           ? say("Φαίνεται ότι έχεις ήδη λογαριασμό επαγγελματία.", "It looks like you already have a professional account.")
           : say("Σφάλμα εγγραφής. Παρακαλώ δοκιμάστε ξανά.", "Registration failed. Please try again."));
       }
 
-      // 4. News and offers: saved only when ticked, so an earlier yes on the
-      // customer form is not undone here. The account is ready either way.
-      if (data.marketingConsent) {
-        const { error: consentError } = await supabase
-          .from("customers").update({ marketing_consent: true }).eq("user_id", user.id);
-        if (consentError) console.error("[register] consent not saved:", consentError.message);
+      forgetAnswers(); // the profile exists now
+
+      // 4. News and offers. An empty box counts as a no only for someone who
+      // has never answered, so an earlier yes is not undone here. The account
+      // is ready either way.
+      if (data.marketingConsent || (await latestOffersAnswer(supabase, user.id)) === null) {
+        await saveOffersAnswer(supabase, data.marketingConsent, "register_professional", locale);
       }
 
       // 5. Licence, in the trades that need one. The account exists already,
@@ -1150,7 +1217,7 @@ export default function ProfessionalRegistrationPage() {
           gap: 0.5rem;
         }
         @media (min-width: 480px) {
-          .pro-category-grid { grid-template-columns: repeat(3, 1fr); }
+          .pro-category-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
         }
       `}</style>
       <div style={{ maxWidth: "680px", margin: "0 auto" }}>
@@ -1202,9 +1269,9 @@ export default function ProfessionalRegistrationPage() {
         <div
           style={{
             display:        "flex",
-            flexWrap:       "wrap",
-            gap:            "0.5rem",
             justifyContent: "space-between",
+            flexWrap:       "wrap", // very large letters: the steps take two lines
+            gap:            "0.5rem 0.25rem",
             marginBottom:   "1.75rem",
             padding:        "0 0.25rem",
           }}
@@ -1260,6 +1327,34 @@ export default function ProfessionalRegistrationPage() {
           })}
         </div>
 
+        {/* ── Say early that an account is needed, and that nothing gets lost ── */}
+        {(found || restored || signedIn === false) && (
+          <div role="status" style={styles.notice}>
+            {/* No name here: it may be somebody else's */}
+            {found && (
+              <p style={{ margin: 0 }}>
+                {say("Σε αυτή τη συσκευή υπάρχει μια εγγραφή που δεν τελείωσε. Είναι δική σου;", "There is an unfinished registration on this device. Is it yours?")}{" "}
+                <button type="button" onClick={() => restore(found)} style={styles.noticeButton}>{say("Ναι, συνέχισέ την", "Yes, continue it")}</button>{" "}
+                <button type="button" onClick={startOver} style={styles.noticeButton}>{say("Όχι, σβήσ’ την", "No, delete it")}</button>
+              </p>
+            )}
+            {restored && (
+              <p style={{ margin: 0 }}>
+                {say("Κρατήσαμε τις απαντήσεις σου.", "We kept your answers.")}{" "}
+                <button type="button" onClick={startOver} style={styles.noticeButton}>{say("Ξεκίνα από την αρχή", "Start over")}</button>
+              </p>
+            )}
+            {signedIn === false && (
+              <p style={{ margin: 0 }}>
+                {say(
+                  "Στο τέλος θα χρειαστείς έναν δωρεάν λογαριασμό. Οι απαντήσεις σου μένουν σε αυτή τη συσκευή για 24 ώρες, οπότε δεν θα τις ξαναγράψεις.",
+                  "At the end you will need a free account. Your answers stay on this device for 24 hours, so you will not write them again.",
+                )}
+              </p>
+            )}
+          </div>
+        )}
+
         {/* ── Main card ── */}
         <div style={styles.card}>
           {step === 1 && <Step1 data={data} onChange={update} />}
@@ -1313,7 +1408,9 @@ export default function ProfessionalRegistrationPage() {
                 disabled={!isStepValid(5) || isSubmitting}
                 onClick={handleSubmit}
               >
-                {say("Ολοκλήρωση Εγγραφής", "Complete registration")}
+                {signedIn === false
+                  ? say("Συνέχεια με λογαριασμό", "Continue with an account")
+                  : say("Ολοκλήρωση Εγγραφής", "Complete registration")}
               </Button>
             )}
           </div>
@@ -1345,6 +1442,16 @@ const styles = {
     borderRadius:    "16px",
     padding:         "2rem",
     boxShadow:       "0 2px 24px rgba(0,0,0,0.07)",
+  } satisfies React.CSSProperties,
+
+  notice: {
+    display: "flex", flexDirection: "column" as const, gap: "0.375rem", marginBottom: "1rem", padding: "0.75rem 1rem",
+    borderRadius: "10px", backgroundColor: "var(--color-primary-bg)", color: "var(--color-text)", fontSize: "0.875rem", lineHeight: 1.5,
+  } satisfies React.CSSProperties,
+
+  noticeButton: {
+    padding: 0, border: "none", background: "none", font: "inherit", fontWeight: 600,
+    color: "var(--color-primary-dark)", textDecoration: "underline", cursor: "pointer",
   } satisfies React.CSSProperties,
 
   stepTitle: {

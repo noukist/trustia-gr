@@ -8,7 +8,7 @@
 
 import { areasIn, REGIONS, type Area, type Municipality, type Region, type Side } from "@/lib/regions";
 import { cityAreas, pointOfPlace } from "@/lib/areas";
-import { placeName } from "@/lib/places";
+import { englishName, placeName } from "@/lib/places";
 import { soundWords } from "@/lib/search-words";
 
 export interface FoundArea { area: Area; side?: Side; region: Region }
@@ -40,10 +40,12 @@ export function tabsWith(added: AddedArea[]): Tab[] {
 }
 
 const sound = (text: string) => soundWords(text).join(" ");
+/** How a name can sound: in Greek, and in English where that is another word ("Athens") */
+const soundsOf = (names: string[]) => names.flatMap((n) => [n, englishName(n) ?? []].flat()).map(sound);
 
 /** Every area once, with the ways it can be written, by sound: greeklish and missing accents work too */
 const ALL = REGIONS.flatMap((region) => (region.sides.length > 0 ? region.sides : [undefined]).flatMap((side) =>
-  areasIn(side ?? region).map((area) => ({ area, side, region, sounds: [area.name, ...area.also].map(sound) }))));
+  areasIn(side ?? region).map((area) => ({ area, side, region, sounds: soundsOf([area.name, ...area.also]) }))));
 
 /** 0: a name starts with what was typed, 1: a later word of it does, 2: neither */
 const rank = (sounds: string[], typed: string) =>
@@ -69,9 +71,9 @@ export const EVERYWHERE: (FoundPlace & { sounds: string[] })[] = [
   ...REGIONS.map((r) => {
     const name = r.id === "attiki" ? "Αθήνα" : r.name;
     const { lat, lng } = cityAreas(r)[0];
-    return { id: r.id, name, where: "Ελλάδα", lat, lng, sounds: [sound(name)] };
+    return { id: r.id, name, where: "Ελλάδα", lat, lng, sounds: soundsOf([name]) };
   }),
-  ...REGIONS.flatMap((r) => r.sides.map((s) => ({ id: s.id, name: s.name, where: r.name, ...pointOfPlace(s.name)!, sounds: [s.name, ...s.also].map(sound) }))),
+  ...REGIONS.flatMap((r) => r.sides.map((s) => ({ id: s.id, name: s.name, where: r.name, ...pointOfPlace(s.name)!, sounds: soundsOf([s.name, ...s.also]) }))),
   ...ALL.filter(({ area }) => !area.name.startsWith("Κέντρο ")) // the same as the city
     .map((f) => ({ id: f.area.id, name: f.area.name, where: whereIs(f, "el"), lat: f.area.lat, lng: f.area.lng, sounds: f.sounds })),
 ];

@@ -20,6 +20,7 @@
 "use client";
 
 import { useSay } from "@/lib/say";
+import { useLocale }                         from "next-intl";
 import React, { useState }                   from "react";
 import { Mail, Check, Loader2 }              from "lucide-react";
 import { saveNotificationRequest }           from "@/app/actions/save-notification-request";
@@ -31,14 +32,20 @@ interface EmailCaptureFormProps {
   categoryId:   string;
   /** Location display name (empty string if no location was set) */
   location:     string;
+  /** The point of the location, when the search knows it */
+  lat:          number | null;
+  lng:          number | null;
 }
 
 export default function EmailCaptureForm({
   categoryName,
   categoryId,
   location,
+  lat,
+  lng,
 }: EmailCaptureFormProps) {
   const say = useSay();
+  const locale = useLocale();
   const [email,     setEmail]     = useState("");
   const [submitted, setSubmitted] = useState(false);
   const [loading,   setLoading]   = useState(false);
@@ -62,10 +69,13 @@ export default function EmailCaptureForm({
         email:      email.trim(),
         categoryId,
         location:   location ?? "",
+        lat,
+        lng,
+        locale,
       });
 
       if (!result.ok) {
-        setError(result.message ?? say("Κάτι πήγε στραβά. Δοκιμάστε ξανά.", "Something went wrong. Please try again."));
+        setError(say("Κάτι πήγε στραβά. Δοκιμάστε ξανά.", "Something went wrong. Please try again."));
         return;
       }
 
@@ -118,6 +128,7 @@ export default function EmailCaptureForm({
           disabled={loading}
           style={{
             flex:         "1 1 180px",
+            minWidth:     0,
             padding:      "0.5rem 0.875rem",
             border:       `1.5px solid ${error ? "var(--color-danger-text)" : "var(--color-border)"}`,
             borderRadius: "8px",

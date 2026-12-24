@@ -27,11 +27,13 @@
 // =============================================================
 
 import CategoryLabel from "@/components/ui/CategoryLabel";
+import DemoLabel from "@/components/ui/DemoLabel";
 import { ModeLabel } from "@/components/ui/ServiceIcons";
 import React, { use } from "react";
 import { Link }  from "@/i18n/navigation";     // locale-aware Link (auto-prepends /en/ etc.)
 import type { Metadata } from "next";
-import { UserCircle2, Star, MapPin, Phone, Calendar, CalendarDays } from "lucide-react";
+import { UserCircle2, Star, MapPin, Phone, Calendar, CalendarDays, ThumbsUp } from "lucide-react";
+import { FACTS_EMBED, strongestFact, type ReviewFacts } from "@/lib/review-facts";
 import { setRequestLocale, getTranslations } from "next-intl/server";
 import { useTranslations, useLocale } from "next-intl"; // useLocale for cat name locale-switch
 
@@ -39,7 +41,8 @@ import { createClient }  from "@/lib/supabase/server";
 import { pageMetadata }  from "@/lib/seo";
 import { isCategoryListed } from "@/lib/areaPages";
 import { isDemoProfessional, NOT_DEMO_FILTER } from "@/lib/demo";
-import { openToday }     from "@/lib/open-today";
+import { mustRead } from "@/lib/supabase/must-read";
+import { isOnVacation, nowInGreece, openToday } from "@/lib/open-today";
 import { fetchAll }      from "@/lib/supabase/fetch-all";
 import { findCategory } from "@/lib/categories";
 import { getCategories } from "@/lib/categories-server";
@@ -51,6 +54,8 @@ import { fullName } from "@/lib/settlements";
 import MissingPlace from "@/components/services/MissingPlace";
 import { findServices } from "@/lib/search-words";
 import FiltersBar        from "@/components/services/FiltersBar";
+import SearchCounter     from "@/components/services/SearchCounter";
+import AskPlace          from "@/components/services/AskPlace";
 import SortSelect        from "@/components/services/SortSelect";
 import Button            from "@/components/ui/Button";
 import Pager, { currentPage } from "@/components/ui/Pager";
@@ -59,6 +64,7 @@ import PictureGroup      from "@/components/three/PictureGroup";
 import ObjectPicture     from "@/components/three/ObjectPicture";
 import { getGraphics }   from "@/lib/graphics-server";
 import EmailCaptureForm  from "@/components/services/EmailCaptureForm";
+import MissingService    from "@/components/services/MissingService";
 
 // ── Types ──────────────────────────────────────────────────────
 
@@ -76,6 +82,7 @@ interface DbProfessional {
   lng:          number | null;
   rating:       number;
   review_count: number;
+  review_facts?: ReviewFacts | null;
   price_text:   string | null;
   booking_mode: "contact" | "date" | "full";
   booking_enabled: boolean;
@@ -214,6 +221,8 @@ function ProfessionalCard({ pro, place }: { pro: ProfessionalWithDistance; place
   const locale   = useLocale();
   const name     = `${pro.first_name} ${pro.last_name}`;
   const cat      = findCategory(use(getCategories()), pro.category_id);
+  // One line of what customers answered, only if most said yes
+  const fact = strongestFact(pro.review_facts, (greek, english) => (locale === "en" ? english : greek));
   // Show English category name when available and locale is EN
   const catName  = locale === "en" && cat?.nameEn ? cat.nameEn : cat?.nameEl;
 
@@ -303,12 +312,14 @@ function ProfessionalCard({ pro, place }: { pro: ProfessionalWithDistance; place
                 fontWeight:   700,
                 fontSize:     "1rem",
                 color:        "var(--color-text)",
-                whiteSpace:   "nowrap",
-                overflow:     "hidden",
-                textOverflow: "ellipsis",
+                display:      "flex",
+                alignItems:   "center",
+                gap:          "0.1rem 0.4rem",
+                flexWrap:     "wrap",
               }}
             >
-              {name}
+              <span style={{ maxWidth: "100%", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{name}</span>
+              <DemoLabel id={pro.id} />
             </p>
             {cat && (
               <p
@@ -385,6 +396,12 @@ function ProfessionalCard({ pro, place }: { pro: ProfessionalWithDistance; place
             ({pro.review_count} {t("reviews")})
           </span>
         </div>
+        {fact && (
+          <p style={{ display: "flex", alignItems: "center", gap: "0.375rem", margin: "-0.375rem 0 0.875rem", fontSize: "0.8125rem", color: "var(--color-text)" }}>
+            <ThumbsUp size={14} aria-hidden="true" style={{ flexShrink: 0, color: "var(--color-primary)" }} />
+            {fact.label}: <strong>{locale === "en" ? `${fact.yes} of ${fact.all}` : `${fact.yes} από ${fact.all}`}</strong>
+          </p>
+        )}
 
         {/* ── Badges row ── */}
         <div style={{ display: "flex", flexWrap: "wrap", gap: "0.375rem" }}>
@@ -456,12 +473,17 @@ function ZeroResults({
   categoryId,
   location,
   place,
+  lat,
+  lng,
   nearbyPros,
 }: {
   categoryName: string;
   categoryId:   string;
   location:     string;
   place:        string | null;
+  /** null when the search has only the name of the place */
+  lat:          number | null;
+  lng:          number | null;
   nearbyPros:   ProfessionalWithDistance[];
 }) {
   const locale = useLocale();
@@ -515,7 +537,9 @@ function ZeroResults({
       )}
 
       {/* Email capture (PRD §9) — extracted to a Client Component
-          so the parent Server Component doesn't have event handlers */}
+          so the parent Server Component doesn't have event handlers.
+          A search by text alone has no category to wait for. */}
+      {categoryId && (
       <div
         style={{
           backgroundColor: "var(--color-primary-bg)",
@@ -546,8 +570,9 @@ function ZeroResults({
         >
           {categoryId ? t("notifySub", { catName: categoryName }) : t("notifySubAny")}{location ? ` (${placeName(location, locale)})` : ""}.
         </p>
-        <EmailCaptureForm categoryName={categoryName} categoryId={categoryId} location={location} />
+        <EmailCaptureForm categoryName={categoryName} categoryId={categoryId} location={location} lat={lat} lng={lng} />
       </div>
+      )}
 
       {/* Pro recruitment CTA */}
       <p style={{ fontSize: "0.875rem", color: "var(--color-text-muted)" }}>
@@ -690,6 +715,8 @@ function BrowseMode({ pictures }: {
           </div>
         </section>
       ))}
+
+      <MissingService />
     </div>
   );
 }
@@ -776,6 +803,8 @@ export default async function ServicesPage({
       .range(from, to));
     const [elResult, enResult] = await Promise.all([named("name_el"), named("name_en")]);
 
+    mustRead("services by name", elResult.error ?? enResult.error);
+
     const ids = new Set<string>();
     for (const row of elResult.data) ids.add(row.professional_id);
     for (const row of enResult.data) ids.add(row.professional_id);
@@ -793,7 +822,8 @@ export default async function ServicesPage({
   // ── Subscription expiry filter ───────────────────────────
   // Professionals whose free or paid period, plus the days of grace, is
   // over. The function returns only ids: subscriptions are private.
-  const { data: expiredIds } = await supabase.rpc("expired_professional_ids");
+  const { data: expiredIds, error: expiredError } = await supabase.rpc("expired_professional_ids", undefined, { get: true }); // GET: a read, tried again when it fails
+  mustRead("expired professionals", expiredError);
   const expiredProIds = (expiredIds ?? []) as string[];
 
   // ── Areas chosen by the professionals (lib/areas.ts) ─────
@@ -802,19 +832,21 @@ export default async function ServicesPage({
   const placeAreas = location && maxKm !== null ? place.areas : [];
   // Also those who go close to it: how close is a setting of the admin
   const lookNear = location !== "" && maxKm !== null && place.point !== null;
-  const [{ data: setting }, { data: added }] = !lookNear ? [{ data: null }, { data: [] }] : await Promise.all([
+  const [{ data: setting }, { data: added, error: addedError }] = !lookNear ? [{ data: null }, { data: [], error: null }] : await Promise.all([
     supabase.from("platform_settings").select("value").eq("key", NEAR_SETTING).maybeSingle(),
     supabase.from("service_areas").select("id").like("id", "gn-%"), // villages the admin added
   ]);
+  mustRead("villages the admin added", addedError);
   const nearKm    = lookNear ? nearLimit(setting?.value) : 0;
   const askedIds  = [...new Set([...placeAreas, ...(nearKm > 0 ? idsWithin(place.point!, nearKm, (added ?? []).map((a) => a.id as string)) : [])])];
   const isMissing = unlisted !== null && !(added ?? []).some((a) => a.id === unlisted.id);
-  const { data: chosenHere } = askedIds.length === 0 ? { data: [] } : await fetchAll((from, to) => supabase
+  const { data: chosenHere, error: chosenError } = askedIds.length === 0 ? { data: [], error: null } : await fetchAll((from, to) => supabase
     .from("professional_areas")
     .select("professional_id")
     .in("area_id", askedIds)
     .order("professional_id").order("area_id")
     .range(from, to));
+  mustRead("who chose the areas", chosenError);
   const servingIds = [...new Set(chosenHere.map((row) => row.professional_id as string))];
 
   // Filters shared by every batch of up to 1000 rows, see fetchAll
@@ -823,7 +855,7 @@ export default async function ServicesPage({
       .from("professionals")
       .select(
         "id, slug, first_name, last_name, avatar_url, category_id, tier, city, lat, lng, " +
-        "rating, review_count, price_text, booking_mode, booking_enabled, " +
+        "rating, review_count, price_text, booking_mode, booking_enabled, " + `${FACTS_EMBED}, ` +
         "vacation_start, vacation_end, professional_areas(area_id)",
       )
       .eq("status",           "active")
@@ -893,12 +925,11 @@ export default async function ServicesPage({
 
   const { data: rawData, error } = await fetchAll((from, to) => buildQuery().range(from, to));
 
-  if (error) {
-    console.error("[ServicesPage] Supabase error:", error.message);
-  }
+  // An unread list must not look like "nobody found"
+  mustRead("professionals of the search", error);
 
   // ── 4. TypeScript post-processing ────────────────────────
-  const today = new Date();
+  const today = nowInGreece().date;
 
   // Cast because Supabase can't infer row shape from a complex string select
   let typedData = rawData as unknown as DbProfessional[];
@@ -918,15 +949,7 @@ export default async function ServicesPage({
   const isOpen = (pro: DbProfessional) => pro.booking_mode === "full" && open.has(pro.id);
 
   let results: ProfessionalWithDistance[] = typedData
-    .filter((pro) => {
-      // Skip professionals currently on vacation
-      if (pro.vacation_start && pro.vacation_end) {
-        const vs = new Date(pro.vacation_start);
-        const ve = new Date(pro.vacation_end);
-        if (today >= vs && today <= ve) return false;
-      }
-      return true;
-    })
+    .filter((pro) => !isOnVacation(pro, today))
     .map((pro) => ({
       ...pro,
       distanceKm:
@@ -1021,7 +1044,7 @@ export default async function ServicesPage({
       .from("professionals")
       .select(
         "id, slug, first_name, last_name, avatar_url, category_id, tier, city, lat, lng, " +
-        "rating, review_count, price_text, booking_mode, booking_enabled, " +
+        "rating, review_count, price_text, booking_mode, booking_enabled, " + `${FACTS_EMBED}, ` +
         "vacation_start, vacation_end",
       )
       .eq("status",           "active")
@@ -1038,6 +1061,7 @@ export default async function ServicesPage({
     const { data: nearby } = await nearbyQuery;
 
     nearbyPros = ((nearby ?? []) as unknown as DbProfessional[])
+      .filter((pro) => !isOnVacation(pro, today))
       .map((pro) => ({
         ...pro,
         distanceKm:
@@ -1073,6 +1097,12 @@ export default async function ServicesPage({
         minHeight:       "100vh",
       }}
     >
+      {/* For the statistics of the admin. With a text search the result says nothing about the service */}
+      {!serviceQ && (
+        <SearchCounter category={categoryId} place={location} lat={hasLocation ? userLat : null} lng={hasLocation ? userLng : null}
+          found={results.length} foundReal={results.filter((r) => !isDemoProfessional(r.id)).length} />
+      )}
+
       {/* ── Page header ── */}
       <div
         style={{
@@ -1085,9 +1115,9 @@ export default async function ServicesPage({
          <div style={{ minWidth: 0 }}>
           {/* Breadcrumb — uses t() keys already present in the services namespace */}
           <p style={{ fontSize: "0.8125rem", color: "var(--color-text-muted)", margin: "0 0 0.375rem" }}>
-            <Link href="/" style={{ color: "inherit", textDecoration: "none" }}>{t("breadcrumbHome")}</Link>
+            <Link href="/" style={{ display: "inline-block", padding: "0.25rem 0", color: "inherit", textDecoration: "none" }}>{t("breadcrumbHome")}</Link>
             {" / "}
-            <Link href="/services" style={{ color: "inherit", textDecoration: "none" }}>{t("breadcrumbServices")}</Link>
+            <Link href="/services" style={{ display: "inline-block", padding: "0.25rem 0", color: "inherit", textDecoration: "none" }}>{t("breadcrumbServices")}</Link>
             {cat && (
               <>
                 {" / "}
@@ -1117,6 +1147,9 @@ export default async function ServicesPage({
          {headerObject && <CategoryObject key={headerObject} name={headerObject} />}
         </div>
       </div>
+
+      {/* No place yet: ask for it before the list of all Greece. The list stays below for whoever wants it */}
+      {!location && !hasLocation && results.length > 0 && <AskPlace />}
 
       {/* ── Two-column layout ── */}
       {/* Stacked on phones: side by side, the filter button squeezed the cards off-screen */}
@@ -1201,6 +1234,8 @@ export default async function ServicesPage({
               categoryId={categoryId}
               location={location}
               place={place.id}
+              lat={hasLocation ? userLat : null}
+              lng={hasLocation ? userLng : null}
               nearbyPros={nearbyPros}
             />
           )}

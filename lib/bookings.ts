@@ -15,6 +15,9 @@ import type { Say } from "@/lib/say";
 export type BookingSide   = "customer" | "professional";
 export type BookingAction = "accept" | "decline" | "cancel" | "happened" | "not_happened";
 
+/** Another time that one side proposed and that still waits for an answer */
+export interface Proposal { proposed_by: BookingSide | null; proposed_date: string | null; proposed_start: string | null }
+
 /** Badge colours: always dark text on a light tint of the same colour */
 export const STATUS_STYLE: Record<string, { bg: string; color: string }> = {
   pending:   { bg: "var(--color-warning-bg)", color: "var(--color-warning-text)" },
@@ -94,6 +97,11 @@ export function dayLabel(date: string, en: boolean): string {
     weekday: "long", day: "numeric", month: "long", timeZone: "UTC",
     ...(date.slice(0, 4) === nowInGreece().date.slice(0, 4) ? {} : { year: "numeric" }),
   });
+}
+
+/** "Τρίτη 12 Ιανουαρίου, 10:00", or only the day */
+export function timeLabel(date: string, start: string | null, en: boolean): string {
+  return dayLabel(date, en) + (start ? `, ${start.slice(0, 5)}` : "");
 }
 
 /** "Τρίτη 12/1, 10:00", for a moment such as the deadline */

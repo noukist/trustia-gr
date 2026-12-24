@@ -29,6 +29,7 @@ import { jsonLdText } from "@/lib/json-ld";
 import { pageMetadata, pageUrl } from "@/lib/seo";
 import ObjectPicture from "@/components/three/ObjectPicture";
 import CategoryLabel from "@/components/ui/CategoryLabel";
+import DemoLabel from "@/components/ui/DemoLabel";
 import { ModeLabel } from "@/components/ui/ServiceIcons";
 import React, { cache, use }                            from "react";
 import { notFound }                     from "next/navigation";
@@ -39,6 +40,7 @@ import { useTranslations, useLocale }   from "next-intl";
 import { Link }                         from "@/i18n/navigation";
 
 import { createClient }                 from "@/lib/supabase/server";
+import { mustRead } from "@/lib/supabase/must-read";
 import { findCategory } from "@/lib/categories";
 import { getCategories } from "@/lib/categories-server";
 import type { Category }                from "@/lib/constants";
@@ -85,7 +87,8 @@ const realPros = cache(async (categoryId: string): Promise<AreaPro[]> => {
     .or(NOT_DEMO_FILTER)
     .order("id")
     .range(from, to));
-  if (error) console.error("[SeoLandingPage] real professionals:", error.message);
+  // Without an answer the page would tell Google not to list it
+  mustRead("real professionals of the category", error);
   return data.map(({ professional_areas, ...pro }) => ({ ...pro, areas: professional_areas.map((a) => a.area_id as string) }));
 });
 
@@ -165,8 +168,9 @@ function ProfessionalCard({ pro }: { pro: DbProfessional }) {
           )}
 
           <div style={{ flex: 1, minWidth: 0 }}>
-            <p style={{ margin: 0, fontWeight: 700, fontSize: "1rem", color: "var(--color-text)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-              {pro.first_name} {pro.last_name}
+            <p style={{ margin: 0, fontWeight: 700, fontSize: "1rem", color: "var(--color-text)", display: "flex", flexWrap: "wrap", alignItems: "center", gap: "0.1rem 0.4rem" }}>
+              <span style={{ maxWidth: "100%", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{pro.first_name} {pro.last_name}</span>
+              <DemoLabel id={pro.id} />
             </p>
             {catName && (
               <p style={{ margin: "0.2rem 0 0", fontSize: "0.8125rem", color: "var(--color-text-muted)" }}>
@@ -292,7 +296,7 @@ export default async function SeoLandingPage({ params }: { params: PageParams })
     .order("review_count", { ascending: false })
     .order("id")
     .range(from, to));
-  if (error) console.error("[SeoLandingPage] Supabase error:", error.message);
+  mustRead("professionals of the category", error);
 
   const professionals = (everyone as (DbProfessional & { professional_areas: { area_id: string }[] })[])
     .filter((p) => servesAreaPage({ ...p, areas: p.professional_areas.map((a) => a.area_id) }, place))
@@ -388,17 +392,17 @@ export default async function SeoLandingPage({ params }: { params: PageParams })
             flexWrap:     "wrap",
           }}
         >
-          <Link href="/" style={{ color: "var(--color-primary-text)", textDecoration: "none" }}>
+          <Link href="/" style={{ padding: "0.25rem 0", color: "var(--color-primary-text)", textDecoration: "none" }}>
             {isEn ? "Home" : "Αρχική"}
           </Link>
           <span>›</span>
-          <Link href="/services" style={{ color: "var(--color-primary-text)", textDecoration: "none" }}>
+          <Link href="/services" style={{ padding: "0.25rem 0", color: "var(--color-primary-text)", textDecoration: "none" }}>
             {isEn ? "Services" : "Υπηρεσίες"}
           </Link>
           <span>›</span>
           <Link
             href={`/services?category=${categoryId}`}
-            style={{ color: "var(--color-primary-text)", textDecoration: "none" }}
+            style={{ padding: "0.25rem 0", color: "var(--color-primary-text)", textDecoration: "none" }}
           >
             {catName}
           </Link>

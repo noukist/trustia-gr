@@ -25,8 +25,10 @@ import { redirect }                          from "next/navigation";
 import { Link }                              from "@/i18n/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { createClient }                      from "@/lib/supabase/server";
+import EmailSettings from "@/components/profile/EmailSettings";
 import CustomerProfileForm                   from "@/components/profile/CustomerProfileForm";
 import { CalendarDays }                      from "lucide-react";
+import DeleteAccount                         from "@/components/profile/DeleteAccount";
 
 // Dynamic metadata — layout template appends "| Trustia.gr"
 export async function generateMetadata({ params }: { params: PageParams }): Promise<Metadata> {
@@ -72,7 +74,7 @@ export default async function ProfilePage({
   // ── 3. Fetch customer row (may be null for new OAuth users) ──
   const { data: customer } = await supabase
     .from("customers")
-    .select("id, display_name, phone, email, avatar_url, marketing_consent, created_at")
+    .select("id, display_name, phone, email, avatar_url, created_at")
     .eq("user_id", user.id)
     .maybeSingle();
 
@@ -89,7 +91,6 @@ export default async function ProfilePage({
   const phone            = customer?.phone ?? "";
   const email            = customer?.email ?? user.email ?? "";
   const avatarUrl        = customer?.avatar_url ?? (user.user_metadata?.avatar_url as string) ?? null;
-  const marketingConsent = customer?.marketing_consent ?? false;
 
   // OAuth detection — email is locked on Google / Facebook accounts
   const provider = user.app_metadata?.provider as string | undefined;
@@ -185,7 +186,7 @@ export default async function ProfilePage({
           </div>
 
           {/* Name + email summary */}
-          <div>
+          <div style={{ minWidth: 0, overflowWrap: "anywhere" }}>
             <p
               style={{
                 fontWeight:   700,
@@ -207,7 +208,7 @@ export default async function ProfilePage({
         <div
           style={{
             display:         "grid",
-            gridTemplateColumns: "1fr 1fr",
+            gridTemplateColumns: "repeat(auto-fit, minmax(min(9rem, 100%), 1fr))",
             gap:             "0.75rem",
             marginBottom:    "1rem",
           }}
@@ -328,10 +329,13 @@ export default async function ProfilePage({
           initialDisplayName={displayName}
           initialPhone={phone}
           initialEmail={email}
-          initialMarketingConsent={marketingConsent}
           isOAuth={isOAuth}
         />
 
+        {/* ── Which emails this person gets ── */}
+        <EmailSettings userId={user.id} />
+
+        <DeleteAccount />
       </div>
     </div>
   );

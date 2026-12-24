@@ -34,7 +34,7 @@ export function pageLanguages(path: string): Record<string, string> {
  * A page that sets `openGraph` by itself loses the picture and the site
  * name of the layout (Next.js replaces the whole object), so use this.
  */
-export function pageMetadata({ locale, path, title, description, index = true, follow = true, greekOnly = false, ogType = "website" }: {
+export function pageMetadata({ locale, path, title, description, index = true, follow = true, ogType = "website" }: {
   locale:       string;
   path:         string;
   /** Without "| Trustia.gr": the layout adds it. Leave out for the title of the home page */
@@ -44,17 +44,13 @@ export function pageMetadata({ locale, path, title, description, index = true, f
   index?:       boolean;
   /** false also tells them not to follow its links */
   follow?:      boolean;
-  /** The text exists only in Greek: /en shows the same page, so Google gets only the Greek address */
-  greekOnly?:   boolean;
   ogType?:      "website" | "profile";
 }): Metadata {
   const image = `/api/og?locale=${locale}`;
   return {
     ...(title && { title }),
     ...(description && { description }),
-    alternates: greekOnly
-      ? { canonical: pageUrl("el", path) }
-      : { canonical: pageUrl(locale, path), languages: pageLanguages(path) },
+    alternates: { canonical: pageUrl(locale, path), languages: pageLanguages(path) },
     openGraph: {
       ...(title && { title }),
       ...(description && { description }),

@@ -37,9 +37,8 @@ async function peopleNames(): Promise<string[]> {
   return rows.flatMap((r: { first_name: string; last_name: string }) => [`${r.first_name} ${r.last_name}`, r.first_name, r.last_name]);
 }
 
-// /cookies joins the list when its English text is in
 const PAGES = ["", "/services", "/services?q=zzzz", "/services?category=plumber&location=Αθήνα", "/plumber/thessaloniki", "/plumber/toumpa", "/professionals", "/professionals/pricing",
-  "/how-it-works", "/contact", "/register", "/register/professional", "/login", "/terms", "/privacy", "/reviews-policy", "/den-yparxei"];
+  "/how-it-works", "/contact", "/register", "/register/professional", "/login", "/terms", "/privacy", "/cookies", "/reviews-policy", "/den-yparxei"];
 
 test("Ξ1 no Greek on the English pages", async ({ page }) => {
   const names = await peopleNames();

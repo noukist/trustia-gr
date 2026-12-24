@@ -32,6 +32,9 @@ const ENGLISH = new Map([
   ...REGIONS.flatMap((r) => [...r.sides, ...r.municipalities]).map((p) => [p.name, p.nameEn]),
 ].map(([el, en]) => [normalize(el), en]));
 
+/** "Αθήνα" → "Athens", for the few whose English name is a word of its own */
+export const englishName = (name: string): string | undefined => NAMES[name];
+
 /** Other ways to type the same place, in Latin letters */
 const ALSO: Record<string, string> = {
   athina: "athens", attiki: "attica", pireas: "piraeus", peiraias: "piraeus", patra: "patras", iraklio: "heraklion",

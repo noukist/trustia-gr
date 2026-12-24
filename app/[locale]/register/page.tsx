@@ -32,6 +32,9 @@
 import { FACEBOOK_SIGN_IN } from "@/lib/auth/providers";
 import { useState } from "react";
 import { Link, useRouter } from "@/i18n/navigation";
+import { safeNextPath } from "@/lib/auth/next-path";
+import KeepEarlyTyping from "@/components/ui/KeepEarlyTyping";
+import { useNextQuery } from "@/lib/auth/use-next-query";
 import Logo from "@/components/ui/Logo";
 import ObjectPicture from "@/components/three/ObjectPicture";
 import { useLocale, useTranslations } from "next-intl";
@@ -43,6 +46,8 @@ import {
   getUserRole,
 } from "@/lib/auth/helpers";
 import { createClient } from "@/lib/supabase/client";
+import { OFFERS_TEXT } from "@/lib/consent";
+import OAuthTermsNote from "@/components/auth/OAuthTermsNote";
 
 // ---------------------------------------------------------------
 // Brand icon helpers (inline SVG)
@@ -89,6 +94,7 @@ export default function RegisterPage() {
   const [marketingAccepted, setMarketingAccepted] = useState(false);
 
   // Loading flags per button
+  const nextQuery = useNextQuery();
   const [loadingGoogle,   setLoadingGoogle]   = useState(false);
   const [loadingFacebook, setLoadingFacebook] = useState(false);
   const [loadingEmail,    setLoadingEmail]    = useState(false);
@@ -144,7 +150,7 @@ export default function RegisterPage() {
 
     setLoadingEmail(true);
 
-    const { data, error: signUpError } = await signUpWithEmail(email.trim(), password, marketingAccepted, locale === "en");
+    const { data, error: signUpError } = await signUpWithEmail(email.trim(), password, marketingAccepted, locale);
 
     if (signUpError) {
       if (signUpError.message.toLowerCase().includes("already registered")) {
@@ -184,11 +190,14 @@ export default function RegisterPage() {
         await supabase.from("customers").insert({
           user_id: data.user.id,
           email:   data.user.email,
-          marketing_consent: marketingAccepted,
         });
       } catch {
         // Non-fatal — record creation will be retried by /auth/callback
       }
+
+      // The page that asked for the account comes first, as in the sign-in page
+      const next = safeNextPath(new URLSearchParams(window.location.search).get("next"));
+      if (next) { window.location.assign(next); return; }
 
       const role = await getUserRole();
       router.push(role === "professional" ? "/dashboard" : "/");
@@ -289,7 +298,7 @@ export default function RegisterPage() {
           </p>
 
           <Link
-            href="/login"
+            href={`/login${nextQuery}`}
             style={{
               display: "inline-flex",
               alignItems: "center",
@@ -437,6 +446,7 @@ export default function RegisterPage() {
             {t("continueFacebook")}
           </button>
           )}
+          <OAuthTermsNote />
 
           {/* ── Divider ── */}
           <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", marginBottom: "1.5rem" }}>
@@ -447,6 +457,7 @@ export default function RegisterPage() {
 
           {/* ── Registration form ── */}
           <form onSubmit={handleRegister}>
+              <KeepEarlyTyping />
             {/* Email */}
             <div style={{ marginBottom: "1rem" }}>
               <label htmlFor="email" style={{ display: "block", fontSize: "0.875rem", fontWeight: 600, color: "var(--color-text)", marginBottom: "0.375rem" }}>
@@ -492,7 +503,7 @@ export default function RegisterPage() {
                   type="button"
                   aria-label={showPassword ? t("hidePassword") : t("showPassword")}
                   onClick={() => setShowPassword((v) => !v)}
-                  style={{ position: "absolute", right: "0.5rem", top: "50%", transform: "translateY(-50%)", background: "none", border: "none", cursor: "pointer", color: "var(--color-text-muted)", padding: "0.25rem" }}
+                  style={{ position: "absolute", right: "0.25rem", top: "50%", transform: "translateY(-50%)", display: "flex", background: "none", border: "none", cursor: "pointer", color: "var(--color-text-muted)", padding: "0.625rem" }}
                 >
                   {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                 </button>
@@ -521,7 +532,7 @@ export default function RegisterPage() {
                   type="button"
                   aria-label={showConfirm ? t("hideConfirm") : t("showConfirm")}
                   onClick={() => setShowConfirm((v) => !v)}
-                  style={{ position: "absolute", right: "0.5rem", top: "50%", transform: "translateY(-50%)", background: "none", border: "none", cursor: "pointer", color: "var(--color-text-muted)", padding: "0.25rem" }}
+                  style={{ position: "absolute", right: "0.25rem", top: "50%", transform: "translateY(-50%)", display: "flex", background: "none", border: "none", cursor: "pointer", color: "var(--color-text-muted)", padding: "0.625rem" }}
                 >
                   {showConfirm ? <EyeOff size={16} /> : <Eye size={16} />}
                 </button>
@@ -538,6 +549,7 @@ export default function RegisterPage() {
                   alignItems: "flex-start",
                   gap: "0.625rem",
                   cursor: "pointer",
+                  padding: "0.25rem 0", // easier to press with a thumb
                   fontSize: "0.8375rem",
                   color: "var(--color-text-muted)",
                   lineHeight: 1.5,
@@ -570,6 +582,7 @@ export default function RegisterPage() {
                   alignItems: "flex-start",
                   gap: "0.625rem",
                   cursor: "pointer",
+                  padding: "0.25rem 0", // easier to press with a thumb
                   fontSize: "0.8375rem",
                   color: "var(--color-text-muted)",
                   lineHeight: 1.5,
@@ -581,7 +594,7 @@ export default function RegisterPage() {
                   onChange={(e) => setMarketingAccepted(e.target.checked)}
                   style={{ width: "16px", height: "16px", marginTop: "1px", flexShrink: 0, accentColor: "var(--color-primary)", cursor: "pointer" }}
                 />
-                <span>{t("gdprMarketing")}</span>
+                <span>{locale === "en" ? OFFERS_TEXT.en : OFFERS_TEXT.el}</span>
               </label>
             </div>
 
@@ -628,7 +641,7 @@ export default function RegisterPage() {
             {/* Login link */}
             <p style={{ fontSize: "0.875rem", color: "var(--color-text-muted)", margin: 0 }}>
               {t("hasAccount")}{" "}
-              <Link href="/login" style={{ color: "var(--color-primary-text)", fontWeight: 600, textDecoration: "none" }}>
+              <Link href={`/login${nextQuery}`} style={{ color: "var(--color-primary-text)", fontWeight: 600, textDecoration: "none" }}>
                 {t("loginLink")}
               </Link>
             </p>

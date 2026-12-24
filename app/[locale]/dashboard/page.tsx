@@ -9,7 +9,7 @@
 //   3. Session + pro row        → render dashboard
 //
 // TABS (via ?tab= URL param)
-//   overview     (default) — stats, completion, quick actions
+//   overview     (default) — stats, what the profile still needs, quick actions
 //   profile      — placeholder
 //   bookings     — placeholder
 //   reviews      — placeholder
@@ -36,7 +36,8 @@ import {
 } from "lucide-react";
 
 import { createClient }  from "@/lib/supabase/server";
-import { PLAN_OPTIONS } from "@/lib/constants";
+import { toPlans, type PlanOption } from "@/lib/pricing";
+import { getPlans } from "@/lib/prices-server";
 import { findCategory } from "@/lib/categories";
 import { getCategories } from "@/lib/categories-server";
 import { setRequestLocale, getTranslations } from "next-intl/server";
@@ -45,9 +46,11 @@ import DashboardNav    from "@/components/dashboard/DashboardNav";
 import Button          from "@/components/ui/Button";
 import ProfileEditor   from "@/components/dashboard/ProfileEditor";
 import ServicesEditor  from "@/components/dashboard/ServicesEditor";
+import { mustRead } from "@/lib/supabase/must-read";
 import PortfolioEditor from "@/components/dashboard/PortfolioEditor";
 import BookingsTab          from "@/components/dashboard/BookingsTab";
 import ProfileQr from "@/components/dashboard/ProfileQr";
+import ProfileSteps from "@/components/dashboard/ProfileSteps";
 import { PushInvite } from "@/components/push/PushSwitch";
 import ReviewsTab           from "@/components/dashboard/ReviewsTab";
 import AvailabilityEditor   from "@/components/dashboard/AvailabilityEditor";
@@ -58,7 +61,9 @@ import PayNowButton         from "@/components/dashboard/PayNowButton";
 import PlanChooser          from "@/components/dashboard/PlanChooser";
 import PaymentDemo          from "@/components/payments/PaymentDemo";
 import { PAYMENTS_DEMO }    from "@/lib/payments";
+import EmailSettings        from "@/components/profile/EmailSettings";
 import AreasEditor          from "@/components/dashboard/AreasEditor";
+import DeleteAccount        from "@/components/profile/DeleteAccount";
 
 // ── Next.js 16: params/searchParams are Promises ─────────────
 type PageSearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -125,27 +130,6 @@ const RENEWAL_WINDOW_DAYS = 30;
 // ── Display label helpers (return maps from t() inside components) ─
 
 // ── Helpers ───────────────────────────────────────────────────
-
-/** Profile completion: returns 0-100 and list of missing field keys (translated at render) */
-function calcCompletion(pro: DbProfessional): {
-  percent: number;
-  missing: { field: string; labelKey: string; weight: number }[];
-} {
-  // Required fields are always filled at registration → 50% base
-  const base = 50;
-
-  // Optional fields — labelKey maps to dashboard.overview.addX translation
-  const optionals = [
-    { field: "avatar_url", labelKey: "addPhoto", weight: 20, done: !!pro.avatar_url },
-    { field: "bio",        labelKey: "addBio",   weight: 20, done: !!pro.bio && pro.bio.length > 5 },
-    { field: "price_text", labelKey: "addPrice", weight: 10, done: !!pro.price_text },
-  ];
-
-  const earnedBonus = optionals.filter((o) => o.done).reduce((s, o) => s + o.weight, 0);
-  const missing     = optionals.filter((o) => !o.done);
-
-  return { percent: base + earnedBonus, missing };
-}
 
 /** Days remaining until a date */
 function daysUntil(iso: string): number {
@@ -298,7 +282,6 @@ function OverviewTab({
   const say        = useSay();
   const en         = useLocale() === "en";
   const cat        = findCategory(use(getCategories()), pro.category_id);
-  const completion = calcCompletion(pro);
   const daysLeft   = sub ? daysUntil(sub.ends_at) : null;
 
   return (
@@ -411,94 +394,8 @@ function OverviewTab({
       {/* ── The code for cards and for sending: only once the profile can be seen ── */}
       {pro.profile_complete && pro.slug && <ProfileQr slug={pro.slug} />}
 
-      {/* ── Profile completion ── */}
-      <Card>
-        <CardTitle>{t("overview.completionTitle")}</CardTitle>
-
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.625rem" }}>
-          <span style={{ fontWeight: 700, fontSize: "1.5rem", color: "var(--color-text)" }}>
-            {completion.percent}%
-          </span>
-          {completion.percent === 100 ? (
-            <span
-              style={{
-                display:         "flex",
-                alignItems:      "center",
-                gap:             "0.25rem",
-                backgroundColor: "var(--color-success-bg)",
-                color:           "var(--color-success-text)",
-                borderRadius:    "6px",
-                padding:         "0.2rem 0.6rem",
-                fontSize:        "0.8rem",
-                fontWeight:      600,
-              }}
-            >
-              <CheckCircle2 size={14} />
-              {t("overview.completionFull")}
-            </span>
-          ) : (
-            <span
-              style={{
-                backgroundColor: pro.profile_complete ? "var(--color-success-bg)" : "var(--color-warning-bg)",
-                color:           pro.profile_complete ? "var(--color-success-text)" : "var(--color-warning-text)",
-                borderRadius:    "6px",
-                padding:         "0.2rem 0.6rem",
-                fontSize:        "0.8rem",
-                fontWeight:      600,
-              }}
-            >
-              {pro.profile_complete ? t("overview.completionVisible") : t("overview.completionHidden")}
-            </span>
-          )}
-        </div>
-
-        <ProgressBar
-          value={completion.percent}
-          color={completion.percent === 100 ? "var(--color-success-text)" : "var(--color-primary-text)"}
-          height={10}
-        />
-
-        {/* Missing fields */}
-        {completion.missing.length > 0 && (
-          <div style={{ marginTop: "1rem" }}>
-            <p style={{ fontSize: "0.8125rem", color: "var(--color-text-muted)", marginBottom: "0.625rem" }}>
-              {t("overview.completionHint")}
-            </p>
-            <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "flex", flexDirection: "column", gap: "0.375rem" }}>
-              {completion.missing.map((m) => (
-                <li
-                  key={m.field}
-                  style={{
-                    display:    "flex",
-                    alignItems: "center",
-                    gap:        "0.5rem",
-                    fontSize:   "0.875rem",
-                    color:      "var(--color-text)",
-                  }}
-                >
-                  <span
-                    style={{
-                      width:           "20px",
-                      height:          "20px",
-                      borderRadius:    "50%",
-                      border:          "2px dashed var(--color-border)",
-                      display:         "inline-flex",
-                      alignItems:      "center",
-                      justifyContent:  "center",
-                      flexShrink:      0,
-                      fontSize:        "0.6rem",
-                      color:           "var(--color-text-muted)",
-                    }}
-                  >
-                    +{m.weight}%
-                  </span>
-                  {t(`overview.${m.labelKey}` as Parameters<typeof t>[0])}
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-      </Card>
+      {/* ── What the profile still needs, then the first reviews ── */}
+      <ProfileSteps pro={pro} en={en} />
 
       {/* ── Quick actions ── */}
       <Card>
@@ -557,10 +454,13 @@ function OverviewTab({
 function SubscriptionTab({
   pro,
   sub,
+  plans,
   payment,
 }: {
   pro: DbProfessional;
   sub: DbSubscription | null;
+  /** With the prices this professional pays */
+  plans: PlanOption[];
   /** ?payment= after coming back from Stripe: "success", "cancelled" or "" */
   payment: string;
 }) {
@@ -593,7 +493,7 @@ function SubscriptionTab({
         <p style={{ color: "var(--color-text-muted)", margin: "0 0 1rem", fontSize: "0.875rem" }}>
           {say("Οι πρώτοι 6 μήνες είναι δωρεάν (12 για τους πρώτους 150). Δεν χρεώνεσαι τώρα.", "The first 6 months are free (12 for the first 150). Nothing is charged now.")}
         </p>
-        <PlanChooser tier={pro.tier} current={null} />
+        <PlanChooser plans={plans} tier={pro.tier} current={null} />
       </Card>
     );
   }
@@ -612,7 +512,7 @@ function SubscriptionTab({
   // Payment demo: when the subscription would end if it were paid now. As in
   // migration 023, the months go after the current end, or start today if over.
   const demoEnd = new Date(isExpired ? new Date() : sub.ends_at);
-  demoEnd.setMonth(demoEnd.getMonth() + (PLAN_OPTIONS.find((plan) => plan.id === sub.billing_plan)?.months ?? 0));
+  demoEnd.setMonth(demoEnd.getMonth() + (plans.find((plan) => plan.id === sub.billing_plan)?.months ?? 0));
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "1.25rem" }}>
@@ -806,7 +706,7 @@ function SubscriptionTab({
               ? say("Οι μήνες που πληρώνεις ξεκινούν σήμερα.", "The months you pay for start today.")
               : say(`Οι μήνες που πληρώνεις προστίθενται μετά τις ${endDate}. Δεν χάνεις καμία ημέρα.`, `The months you pay for are added after ${endDate}. You lose no days.`)}
           </p>
-          <PlanChooser key={sub.id + sub.billing_plan} tier={sub.tier} current={isPaid ? null : sub.billing_plan} />
+          <PlanChooser key={sub.id + sub.billing_plan} plans={plans} tier={sub.tier} current={isPaid ? null : sub.billing_plan} />
         </Card>
       )}
 
@@ -1146,7 +1046,7 @@ export default async function DashboardPage({
   if (!user) redirect(`/${locale}/login`);
 
   // ── Professional check ────────────────────────────────────
-  const { data: proRaw } = await supabase
+  const { data: proRaw, error: proError } = await supabase
     .from("professionals")
     .select(
       "id, slug, first_name, last_name, avatar_url, " +
@@ -1156,6 +1056,8 @@ export default async function DashboardPage({
     )
     .eq("user_id", user.id)
     .maybeSingle();
+
+  mustRead("own professional profile", proError);
 
   // If the user has no professional profile, redirect to home
   if (!proRaw) redirect(locale === "en" ? "/en" : "/");
@@ -1193,6 +1095,11 @@ export default async function DashboardPage({
     .maybeSingle();
 
   const sub = subRaw as unknown as DbSubscription | null;
+
+  // ── What this professional pays (founding members: their own price) ──
+  const { data: ownPrices, error: priceError } = await supabase.rpc("my_subscription_prices");
+  if (priceError) console.error("[dashboard] own prices not read:", priceError.message);
+  const plans = priceError ? await getPlans() : toPlans(ownPrices);
 
   // ── Derived values ────────────────────────────────────────
   const proInitials = initials(pro.first_name, pro.last_name);
@@ -1264,7 +1171,7 @@ export default async function DashboardPage({
 
         {/* Tab content */}
         {tab === "subscription" ? (
-          <SubscriptionTab pro={pro} sub={sub} payment={str("payment")} />
+          <SubscriptionTab pro={pro} sub={sub} plans={plans} payment={str("payment")} />
         ) : tab === "profile" ? (
           <>
             <ProfileEditor
@@ -1296,6 +1203,8 @@ export default async function DashboardPage({
             <ServicesEditor professionalId={pro.id} />
             {/* ── Portfolio photo upload — shown below services ── */}
             <PortfolioEditor professionalId={pro.id} userId={user.id} />
+            {/* ── Which emails this person gets ── */}
+            <EmailSettings userId={user.id} forProfessional />
           </>
         ) : tab === "bookings" ? (
           <BookingsTab professionalId={pro.id} />
@@ -1312,6 +1221,8 @@ export default async function DashboardPage({
         ) : (
           <OverviewTab pro={pro} sub={sub} showWelcome={showWelcome} bookingsCount={bookingsCount ?? 0} />
         )}
+        {/* The very end of the profile tab */}
+        {tab === "profile" && <DeleteAccount forProfessional />}
       </div>
     </div>
   );

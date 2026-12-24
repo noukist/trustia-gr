@@ -95,7 +95,7 @@ export default function PaymentDemo({ amount, planLabel, until }: PaymentDemoPro
         .pay-body p { margin: 0; font-size: 0.9375rem; line-height: 1.6; color: var(--color-text-muted); max-width: 60ch; }
         .pay-sum { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; flex-wrap: wrap; font-size: 0.9375rem; color: var(--color-text-muted); }
         .pay-sum b { font-size: 1.25rem; color: var(--color-text); font-variant-numeric: tabular-nums; }
-        .pay-methods { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.625rem; border: 0; margin: 0; padding: 0; }
+        .pay-methods { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.625rem; min-width: 0; border: 0; margin: 0; padding: 0; }
         .pay-method { position: relative; display: grid; grid-template-columns: 24px minmax(0, 1fr); column-gap: 0.75rem; align-items: center; padding: 0.875rem 1rem; border: 2px solid var(--color-border); border-radius: 12px; cursor: pointer; color: var(--color-text); }
         .pay-method svg { color: var(--color-primary-text); }
         .pay-method:has(:checked) { border-color: var(--color-primary); background: var(--color-primary-bg); }
@@ -122,7 +122,8 @@ export default function PaymentDemo({ amount, planLabel, until }: PaymentDemoPro
         .pay-done { display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 1rem; align-items: center; }
         @keyframes pay-spin { to { transform: rotate(360deg); } }
         @media (prefers-reduced-motion: reduce) { .pay-spin { animation-duration: 4s; } }
-        @media (max-width: 520px) { .pay-methods { grid-template-columns: minmax(0, 1fr); } .pay-actions > * { width: 100%; } }
+        .pay-method span { min-width: 0; overflow-wrap: anywhere; }
+        @media (max-width: 520px) { .pay-body { padding: 1rem 0.75rem; } .pay-method { padding: 0.875rem 0.75rem; column-gap: 0.5rem; } .pay-methods { grid-template-columns: minmax(0, 1fr); } .pay-actions > * { width: 100%; } }
       `}</style>
 
       {/* Stays in every step, so no screenshot of it can pass for a real payment */}

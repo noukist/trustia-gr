@@ -4,61 +4,66 @@
 // Server Action: persists an "alert me when pros arrive" request
 // from the zero-results state on the services search page.
 //
-// TABLE: notification_requests
-//   INSERT is open to anon + authenticated via RLS policy
-//   (migration 018_notification_requests.sql).
-//
-// DUPLICATES: a plain INSERT. The unique index is on lower(email) and
-//   lower(location), which PostgREST cannot name in an upsert's
-//   onConflict (PostgreSQL answers 42P10 and saves nothing). So the
-//   index rejects a repeated request with 23505, and we count that
-//   as success: the person is already on the list.
+// TABLE: notification_requests, written only by the database function
+//   request_alert() (migration 071). It holds the limits, and gives the
+//   same answer for a new, a repeated and a refused request: otherwise
+//   anybody could find out what the owner of an address is looking for.
 // =============================================================
 
 "use server";
 
+import { areasOfPlace } from "@/lib/areas";
 import { createClient } from "@/lib/supabase/server";
 
 interface SaveNotificationRequestInput {
   email:       string;
   categoryId:  string;
   location:    string;
+  /** The point of the location, when the search knows it */
+  lat:         number | null;
+  lng:         number | null;
+  /** Language of the email that will follow */
+  locale:      string;
 }
 
 /**
  * Saves a notification request to the DB.
- * Returns `{ ok: true }` on success, `{ ok: false, message }` on error.
+ * The email itself leaves later, from the database (migration 071).
+ * The form has its own text for an error, in the visitor's language.
  */
 export async function saveNotificationRequest(
   input: SaveNotificationRequestInput,
-): Promise<{ ok: boolean; message?: string }> {
-  const { email, categoryId, location } = input;
+): Promise<{ ok: boolean }> {
+  const { email, categoryId } = input;
+  const location = (input.location ?? "").trim();
+  const known    = Number.isFinite(input.lat) && Number.isFinite(input.lng) && input.lat !== null && input.lng !== null;
+  const lat      = known ? input.lat : null;
+  const lng      = known ? input.lng : null;
 
   // ── Server-side validation ────────────────────────────────
   if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    return { ok: false, message: "Παρακαλώ εισάγετε έγκυρο email." };
+    return { ok: false };
   }
   if (!categoryId) {
-    return { ok: false, message: "Λείπει η κατηγορία." };
+    return { ok: false };
   }
 
   try {
     const supabase = await createClient();
 
-    const { error } = await supabase
-      .from("notification_requests")
-      .insert({
-        email:       email.trim().toLowerCase(),
-        category_id: categoryId,
-        location:    (location ?? "").trim(),
-      });
-
-    // 23505 = unique_violation: same email + category + location already saved
-    if (error && error.code !== "23505") throw error;
+    const { error } = await supabase.rpc("request_alert", {
+      p_email:    email.trim(),
+      p_category: categoryId,
+      p_location: location, p_lat: lat, p_lng: lng,
+      // Which of our areas the place stands for: the same rule as the search
+      p_area_ids: location ? areasOfPlace({ name: location, lat, lng }) : [],
+      p_locale:   input.locale === "en" ? "en" : "el",
+    });
+    if (error) throw error;
 
     return { ok: true };
   } catch (err) {
-    console.error("[saveNotificationRequest] DB error:", err);
-    return { ok: false, message: "Κάτι πήγε στραβά. Δοκιμάστε ξανά." };
+    console.error("[saveNotificationRequest] DB error:", err instanceof Error ? err.message : (err as { message?: string })?.message);
+    return { ok: false };
   }
 }

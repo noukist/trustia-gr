@@ -28,7 +28,10 @@ import LocationAutocomplete, {
   type LocationResult,
 } from "@/components/ui/LocationAutocomplete";
 
-export default function HeroSection() {
+export default function HeroSection({ ownWords }: {
+  /** The visitor may describe the problem in their own words (switch in the admin settings) */
+  ownWords: boolean;
+}) {
   const t      = useTranslations("home");
   const locale = useLocale();
   const router = useRouter();
@@ -119,7 +122,7 @@ export default function HeroSection() {
           <form action={en ? "/en/services" : "/services"} onSubmit={handleSearch} onFocus={() => setTouched(true)} className="hero-card">
             <div>
               <p aria-hidden="true" style={{ margin: "0 0 0.375rem", fontWeight: 600, fontSize: "0.9375rem" }}>{en ? "What do you need?" : "Τι χρειάζεσαι;"}</p>
-              <CategoryCombobox value={category} onChange={setCategory} locale={locale} />
+              <CategoryCombobox value={category} onChange={setCategory} locale={locale} ownWords={ownWords} />
             </div>
             <div>
               <p aria-hidden="true" style={{ margin: "0 0 0.375rem", fontWeight: 600, fontSize: "0.9375rem" }}>{en ? "Where?" : "Πού;"}</p>

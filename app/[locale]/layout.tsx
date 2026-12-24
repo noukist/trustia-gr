@@ -21,8 +21,11 @@ import { getMessages, setRequestLocale }     from "next-intl/server";
 import { routing }         from "@/i18n/routing";
 import CategoriesProvider  from "@/components/CategoriesProvider";
 import { getCategories }   from "@/lib/categories-server";
+import PlansProvider       from "@/components/PlansProvider";
+import { getPlans }        from "@/lib/prices-server";
 import Navbar              from "@/components/layout/Navbar";
 import Footer              from "@/components/layout/Footer";
+import OffersPrompt        from "@/components/profile/OffersPrompt";
 import AnnouncementBar     from "@/components/layout/AnnouncementBar";
 import { SITE_URL }        from "@/lib/seo";
 import PushKeeper          from "@/components/push/PushKeeper";
@@ -38,8 +41,8 @@ export async function generateMetadata({
   return {
     title: {
       default: isEl
-        ? "Trustia.gr — Βρες τον ειδικό για κάθε ανάγκη"
-        : "Trustia.gr — Find the expert for every need",
+        ? "Trustia.gr — Βρες τον σωστό ειδικό. Κρίνε τον εσύ."
+        : "Trustia.gr — Find the right expert. You be the judge.",
       template: "%s | Trustia.gr",
     },
     description: isEl
@@ -62,8 +65,8 @@ export async function generateMetadata({
           width:  1200,
           height: 630,
           alt:    isEl
-            ? "Trustia.gr — Βρες τον ειδικό για κάθε ανάγκη"
-            : "Trustia.gr — Find the expert for every need",
+            ? "Trustia.gr — Βρες τον σωστό ειδικό. Κρίνε τον εσύ."
+            : "Trustia.gr — Find the right expert. You be the judge.",
         },
       ],
     },
@@ -111,11 +114,14 @@ export default async function LocaleLayout({ children, params }: Props) {
       <CategoriesProvider categories={await getCategories()}>
         {/* First stop of the Tab key: past the menu, straight to the page */}
         <a href="#content" className="skip-link">{locale === "en" ? "Skip to content" : "Μετάβαση στο περιεχόμενο"}</a>
-        <AnnouncementBar locale={locale} />
-        <Navbar />
-        <PushKeeper />
-        <main id="content" tabIndex={-1} style={{ outline: "none", minHeight: "calc(100vh - 64px)" }}>{children}</main>
-        <Footer />
+        <PlansProvider plans={await getPlans()}>
+          <AnnouncementBar locale={locale} />
+          <Navbar />
+          <PushKeeper />
+          <main id="content" tabIndex={-1} style={{ outline: "none", minHeight: "calc(100vh - 64px)" }}>{children}</main>
+          <Footer />
+          <OffersPrompt />
+        </PlansProvider>
       </CategoriesProvider>
     </NextIntlClientProvider>
   );

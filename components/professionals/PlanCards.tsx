@@ -5,7 +5,7 @@
 // One choice holds for all three cards, so they can be compared, and
 // it travels to the registration (?plan=...).
 //
-// Prices come only from PLAN_OPTIONS in lib/constants.ts.
+// Prices come from the database, see lib/pricing.ts.
 // Used on /professionals and /professionals/pricing.
 // =============================================================
 
@@ -17,8 +17,8 @@ import { Link } from "@/i18n/navigation";
 import { useSay } from "@/lib/say";
 import { useCategories } from "@/components/CategoriesProvider";
 import ObjectPicture from "@/components/three/ObjectPicture";
-import { PLAN_OPTIONS, type PlanOption } from "@/lib/constants";
-import { TIERS, euros, savedPercent } from "@/lib/pricing";
+import { usePlans } from "@/components/PlansProvider";
+import { TIERS, euros, savedPercent, type PlanOption } from "@/lib/pricing";
 
 export default function PlanCards() {
   const t   = useTranslations("professionals");
@@ -26,7 +26,8 @@ export default function PlanCards() {
   const categories = useCategories();
   const count = (tier: string) => categories.filter((c) => c.tier === tier).length;
   const [chosen, setChosen] = useState<PlanOption["id"]>("annual"); // same default as the registration
-  const plan = PLAN_OPTIONS.find((p) => p.id === chosen)!;
+  const plans = usePlans();
+  const plan = plans.find((p) => p.id === chosen)!;
 
   return (
     <div className="plans">
@@ -41,8 +42,8 @@ export default function PlanCards() {
         @media (min-width: 900px) { .plan-examples { min-height: 3em; } }
         .plan-price { margin: 0; font-size: 2.25rem; font-weight: 800; line-height: 1.1; color: var(--color-text); font-variant-numeric: tabular-nums; }
         .plan-price span { font-size: 0.9375rem; font-weight: 500; color: var(--color-text-muted); }
-        .plan-options { min-width: 0; display: grid; gap: 0.5rem; margin: 0; padding: 0; border: 0; }
-        .plan-option { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 0.625rem; min-height: 48px; padding: 0.5rem 0.875rem; border-radius: 10px; border: 1.5px solid var(--color-border); background: var(--color-bg-elevated); cursor: pointer; font-size: 0.9375rem; color: var(--color-text); }
+        .plan-options { display: grid; gap: 0.5rem; min-width: 0; /* a fieldset is as wide as its longest line */ margin: 0; padding: 0; border: 0; }
+        .plan-option { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.625rem; min-height: 48px; padding: 0.5rem 0.875rem; border-radius: 10px; border: 1.5px solid var(--color-border); background: var(--color-bg-elevated); cursor: pointer; font-size: 0.9375rem; color: var(--color-text); }
         .plan-option:hover { border-color: var(--color-primary); }
         .plan-option:has(input:checked) { border-color: var(--color-primary); background: var(--color-primary-bg); font-weight: 700; }
         .plan-option:has(input:focus-visible) { outline: 3px solid var(--color-accent); outline-offset: 2px; }
@@ -77,8 +78,8 @@ export default function PlanCards() {
 
           <fieldset className="plan-options">
             <legend className="sr-only">{say("Διάρκεια", "Duration")}: {t(tier.label)}</legend>
-            {PLAN_OPTIONS.map((option) => {
-              const saved = savedPercent(option, tier.id);
+            {plans.map((option) => {
+              const saved = savedPercent(plans, option, tier.id);
               return (
                 <label key={option.id} className="plan-option">
                   <input type="radio" name={`plan-${tier.id}`} value={option.id} checked={option.id === chosen} onChange={() => setChosen(option.id)} />

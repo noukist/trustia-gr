@@ -15,7 +15,7 @@
 //
 // Used by /services, the map of the home page and the landing pages
 // category × area, so that all three count the same people. The database
-// has the same rule for "others nearby" (similar_professionals, migration 120).
+// has the same rule for "others nearby" (similar_professionals, migration 132).
 // =============================================================
 
 import { areasIn, REGIONS, type Area, type Region, type Side } from "@/lib/regions";

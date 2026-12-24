@@ -14,6 +14,7 @@ import { pageMetadata, pageUrl, SITE_URL } from "@/lib/seo";
 import { setRequestLocale } from "next-intl/server";
 import { activeSeason, isSeason } from "@/lib/graphics";
 import { getGraphics } from "@/lib/graphics-server";
+import { isTriageShown } from "@/lib/ai/settings";
 import { SITE_IS_DEMO } from "@/lib/demo";
 import EntryDoor       from "@/components/home/EntryDoor";
 import HeroSection     from "@/components/home/HeroSection";
@@ -59,7 +60,7 @@ export default async function HomePage({
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdText(siteJsonLd) }} />
       <EntryDoor />
-      <HeroSection />
+      <HeroSection ownWords={await isTriageShown()} />
       <BrandStatement />
       <CategoryGrid />
       <OpeningHouse season={season} />

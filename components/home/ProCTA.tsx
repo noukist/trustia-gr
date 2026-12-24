@@ -19,14 +19,19 @@
 import { getTranslations } from "next-intl/server";
 import { ArrowRight, Check } from "lucide-react";
 import Button from "@/components/ui/Button";
+import { annualOf, euros } from "@/lib/pricing";
+import { getPlans } from "@/lib/prices-server";
 
 export default async function ProCTA() {
   const t = await getTranslations("home");
+  // Per month on the annual plan, cheapest and dearest price group
+  const monthly = Object.values(annualOf(await getPlans()).perMonth);
+  const from = euros(Math.min(...monthly)), to = euros(Math.max(...monthly));
 
   const FEATURES = [
     t("proFeat1"),
     t("proFeat2"),
-    t("proFeat3"),
+    t("proFeat3", { price: from }),
     t("proFeat4"),
   ];
   return (
@@ -324,7 +329,7 @@ export default async function ProCTA() {
               letterSpacing: "-0.02em",
             }}
           >
-            {t("proTrustiaAmount")}
+            {t("proTrustiaAmount", { from, to })}
           </p>
           <p
             style={{

@@ -9,6 +9,9 @@
 //   • completedBookingId → type='verified' (weight 2.0), green note
 //   • no completedBookingId → type='user' (weight 0.5)
 //
+// ONE-TAP QUESTIONS (migration 085): only when we know of a job, that is
+// for a verified or invited review. The database drops the rest anyway.
+//
 // DB TRIGGER: recalculate_professional_rating() fires after INSERT
 // or UPDATE on reviews, so professionals.rating is always fresh.
 //
@@ -26,6 +29,8 @@ import { useDialogFocus } from "@/hooks/useDialogFocus";
 import { useTranslations }    from "next-intl";
 import { sendWaitingEmails } from "@/app/actions/send-notification-emails";
 import { createClient }       from "@/lib/supabase/client";
+import OneTapQuestions        from "@/components/reviews/OneTapQuestions";
+import { NO_ANSWERS, type Answers } from "@/lib/review-facts";
 
 // ── Types ─────────────────────────────────────────────────────
 
@@ -87,7 +92,7 @@ function StarPicker({
             border:      "none",
             padding:     "0.125rem",
             cursor:      disabled ? "default" : "pointer",
-            fontSize:    "2rem",
+            fontSize:    "min(2rem, 10vw)",
             lineHeight:  1,
             color:       star <= active ? "#F59E0B" : "var(--color-border)",
             transition:  "color 0.1s, transform 0.1s",
@@ -114,6 +119,7 @@ export default function WriteReviewModal({
   onSuccess,
 }: WriteReviewModalProps) {
   const t = useTranslations("profile");
+  const say = useSay();
 
   const [rating, setRating] = useState(existingReview?.rating ?? 0);
   const [text,   setText]   = useState(existingReview?.text ?? "");
@@ -121,6 +127,26 @@ export default function WriteReviewModal({
     "idle" | "saving" | "success" | "error"
   >("idle");
   const [validationMsg, setValidationMsg] = useState("");
+  const knownJob = existingReview ? ["verified", "invitation"].includes(existingReview.type) : !!completedBookingId || !!inviteCode;
+  // null = the earlier answers are not here (yet): then they are not sent, so nothing is lost
+  const [answers, setAnswers] = useState<Answers | null>(existingReview ? null : NO_ANSWERS);
+  const existingId = existingReview?.id;
+  useEffect(() => {
+    if (!existingId || !knownJob) return;
+    let open = true;
+    createClient().rpc("my_review_answers", { p_review_id: existingId }).maybeSingle<Answers>()
+      .then(({ data }) => { if (open && data) setAnswers(data); });
+    return () => { open = false; };
+  }, [existingId, knownJob]);
+
+  // "Μαρία Π.", null when the account has no name, undefined until we know
+  const [myName, setMyName] = useState<string | null | undefined>(undefined);
+  useEffect(() => {
+    if (existingId) return;
+    let open = true;
+    createClient().rpc("my_review_name").then(({ data, error }) => { if (open && !error) setMyName((data as string | null) ?? null); });
+    return () => { open = false; };
+  }, [existingId]);
 
   const dialogRef = useRef<HTMLDivElement>(null);
   useDialogFocus(dialogRef);
@@ -177,6 +203,7 @@ export default function WriteReviewModal({
         .from("reviews")
         .update({
           rating,
+          ...(knownJob && answers),
           text:       text.trim() || null,
           edited_at:  new Date().toISOString(),
           updated_at: new Date().toISOString(),
@@ -192,6 +219,7 @@ export default function WriteReviewModal({
           booking_id:      completedBookingId ?? null,
           invitation_id:   invitationId,
           rating,
+          ...(knownJob && answers),
           text:            text.trim() || null,
           type,
           weight,
@@ -202,7 +230,11 @@ export default function WriteReviewModal({
       // (trg_count_invitation_use, migration 022).
     }
 
-    if (error) {
+    if (error?.message === "too_many_today") {
+      // Written and deleted several times today (migration 050)
+      setValidationMsg(say("Έγραψες και έσβησες αυτή την κριτική αρκετές φορές σήμερα. Δοκίμασε ξανά αύριο.", "You wrote and deleted this review several times today. Try again tomorrow."));
+      setStatus("idle");
+    } else if (error) {
       console.error("[WriteReviewModal] error:", error.message);
       setStatus("error");
     } else {
@@ -214,7 +246,7 @@ export default function WriteReviewModal({
         onClose();
       }, 1900);
     }
-  }, [rating, text, existingReview, completedBookingId, inviteCode, professionalId, customerId, t, onSuccess, onClose]);
+  }, [rating, text, answers, knownJob, existingReview, completedBookingId, inviteCode, professionalId, customerId, t, say, onSuccess, onClose]);
 
   // ── Derived UI strings ─────────────────────────────────────
   const title     = existingReview ? t("editReview") : t("writeReview");
@@ -256,7 +288,9 @@ export default function WriteReviewModal({
           backgroundColor: "var(--color-bg-elevated)",
           borderRadius:    "20px",
           boxShadow:       "0 24px 64px rgba(0,0,0,0.2)",
-          overflow:        "hidden",
+          maxHeight:       "94dvh", // on a small phone the window scrolls
+          overflowY:       "auto",
+          textAlign:       "left", // the button that opens it sits in centred text
         }}
       >
         {/* Header */}
@@ -349,6 +383,10 @@ export default function WriteReviewModal({
             )}
           </div>
 
+          {knownJob && answers && (
+            <OneTapQuestions value={answers} onChange={setAnswers} disabled={status === "saving" || status === "success"} />
+          )}
+
           {/* Review text */}
           <div style={{ marginBottom: "1.5rem" }}>
             <label
@@ -396,6 +434,15 @@ export default function WriteReviewModal({
               {text.length} / 1500
             </p>
           </div>
+
+          {/* Said before sending, not after (migration 106). Older reviews keep the name they have */}
+          {!existingReview && myName !== undefined && (
+            <p style={{ margin: "0 0 1rem", fontSize: "0.8125rem", lineHeight: 1.5, color: "var(--color-text-muted)" }}>
+              {myName
+                ? <>{say("Δίπλα στην κριτική θα φαίνεται:", "Next to your review people will see:")} <b style={{ color: "var(--color-text)" }}>{myName}</b></>
+                : say("Η κριτική θα φαίνεται ως «Ανώνυμος».", "Your review will show as “Anonymous”.")}
+            </p>
+          )}
 
           {/* Submit row */}
           <div style={{ display: "flex", alignItems: "center", gap: "1rem" }}>

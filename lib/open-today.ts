@@ -22,6 +22,11 @@ export function nowInGreece(now = new Date()): { date: string; day: number; time
   };
 }
 
+/** On holiday today? Both days count, by the date in Greece: "until the 5th" ends when the 5th ends */
+export function isOnVacation(p: { vacation_start: string | null; vacation_end: string | null }, today = nowInGreece().date): boolean {
+  return !!p.vacation_start && !!p.vacation_end && p.vacation_start <= today && today <= p.vacation_end;
+}
+
 /** Ids of the professionals who still have working hours left today; `only` limits it to one of them */
 export async function openToday(supabase: SupabaseClient, only?: string): Promise<Set<string>> {
   const { date, day, time } = nowInGreece();

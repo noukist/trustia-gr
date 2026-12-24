@@ -60,8 +60,7 @@ import React, {
 } from "react";
 import { useLocale } from "next-intl";
 import { LocateFixed, MapPin, Loader2, X } from "lucide-react";
-import { normalize } from "@/lib/location";
-import { placeName } from "@/lib/places";
+import { isSamePlace, placeName } from "@/lib/places";
 import type { FoundPlace } from "@/lib/area-choice";
 
 // ── Types ──────────────────────────────────────────────────────
@@ -206,12 +205,12 @@ function extractMunicipality(
 }
 
 /** "Λακκιά, Δήμος Θέρμης". A city stands alone: "Λάρισα", not "Λάρισα, Ελλάδα" */
-const whole = (own: FoundPlace) => (own.where && own.where !== "Ελλάδα" ? `${own.name}, ${own.where}` : own.name);
+export const wholeName = (own: FoundPlace) => (own.where && own.where !== "Ελλάδα" ? `${own.name}, ${own.where}` : own.name);
 
 /** A place of our own list as a row of suggestions */
 function asPrediction(own: FoundPlace, locale: string): Prediction {
   return {
-    place_id: own.id, description: placeName(whole(own), locale), own,
+    place_id: own.id, description: placeName(wholeName(own), locale), own,
     structured_formatting: { main_text: placeName(own.name, locale), secondary_text: placeName(own.where, locale) },
   };
 }
@@ -335,7 +334,7 @@ export default function LocationAutocomplete({
       if (prediction.own) {
         // The Greek name goes on, because profiles are saved and compared in Greek
         const { id, where, lat, lng } = prediction.own;
-        onSelect({ placeId: id, displayName: whole(prediction.own), lat, lng, municipality: where.startsWith("Δήμος ") ? where.slice(6) : "" });
+        onSelect({ placeId: id, displayName: wholeName(prediction.own), lat, lng, municipality: where.startsWith("Δήμος ") ? where.slice(6) : "" });
         return;
       }
       setIsLoading(true);
@@ -518,7 +517,7 @@ export default function LocationAutocomplete({
           // name it is chosen, so that it is saved with its position
           onBlur={() => {
             if (hasSelection) return;
-            const same = suggestions.filter((p) => p.own && normalize(p.structured_formatting.main_text) === normalize(query));
+            const same = suggestions.filter((p) => p.own && isSamePlace(p.own.name, query));
             if (same.length === 1) void selectPrediction(same[0]);
           }}
           autoComplete="off"
@@ -542,14 +541,14 @@ export default function LocationAutocomplete({
             onClick={handleClear}
             style={{
               position:        "absolute",
-              right:           "0.625rem",
+              right:           "0.25rem",
               background:      "none",
               border:          "none",
               cursor:          "pointer",
               color:           "var(--color-text-muted)",
               display:         "flex",
               alignItems:      "center",
-              padding:         "0.25rem",
+              padding:         "0.625rem",
               borderRadius:    "4px",
             }}
           >

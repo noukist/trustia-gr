@@ -181,7 +181,7 @@ export default function AreasEditor({
           alignItems:      "center",
           justifyContent:  "center",
           gap:             "0.5rem",
-          flex:            "1 0 auto",
+          flex:            "1 1 auto", // may wrap to two lines with large letters on a small phone
           minHeight:       "48px",
           padding:         "0.75rem 1.5rem",
           backgroundColor: "var(--color-primary-fill)",

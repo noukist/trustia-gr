@@ -26,6 +26,8 @@ const copy = (command) => run(command === "start" ? "The copy" : "Cleaning up", 
 
 let site, ok = false;
 try {
+  // The quickest first: no copy, no browser, a few seconds
+  if (!run("The AI features", ["node_modules/@playwright/test/cli.js", "test", "-c", "playwright.ai.config.ts"])) throw new Error("The checks of the AI features failed.");
   if (!copy("start")) throw new Error("The copy did not start.");
 
   const env = { ...process.env, CI: process.env.CI ?? "" };
@@ -33,9 +35,10 @@ try {
     if (/^\w+=/.test(line)) env[line.slice(0, line.indexOf("="))] = line.slice(line.indexOf("=") + 1);
   // An .env.local may hold real keys. Empty values here win over it, so nothing of the copy can reach a paid or real service.
   for (const key of ["RESEND_API_KEY", "STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET", "SUPABASE_SERVICE_ROLE_KEY", "GOOGLE_MAPS_API_KEY",
-    "GOOGLE_TRANSLATE_API_KEY", "NEXT_PUBLIC_GOOGLE_MAPS_API_KEY", "NEXT_PUBLIC_GOOGLE_PLACES_KEY", "NEXT_PUBLIC_GA_ID"]) env[key] = "";
+    "GOOGLE_TRANSLATE_API_KEY", "NEXT_PUBLIC_GOOGLE_MAPS_API_KEY", "NEXT_PUBLIC_GOOGLE_PLACES_KEY", "NEXT_PUBLIC_GA_ID", "ANTHROPIC_API_KEY"]) env[key] = "";
 
   const next = "node_modules/next/dist/bin/next";
+  rmSync(join(root, ".next", "cache", "fetch-cache"), { recursive: true, force: true }); // people of an earlier copy
   if (!run("The site", [next, "build"], env)) throw new Error("The site did not build.");
   site = spawn(process.execPath, [next, "start", "-p", PORT], { cwd: root, env, stdio: "ignore" });
   for (let i = 0; ; i++) {

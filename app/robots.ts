@@ -36,6 +36,9 @@ export default function robots(): MetadataRoute.Robots {
           "/en/my-bookings",
           "/bookings/",
           "/en/bookings/",
+          // The link that stops the "notify me" emails
+          "/stop/",
+          "/en/stop/",
           // Internal API routes
           "/api/",
         ],

@@ -5,7 +5,7 @@
 // one, and how the charge works. Public, linked from /professionals
 // ("See all N categories") and from the footer.
 //
-// Prices: PLAN_OPTIONS in lib/constants.ts.
+// Prices: from the database, see lib/pricing.ts.
 // =============================================================
 
 import type { Metadata } from "next";
@@ -16,9 +16,9 @@ import PlanCards from "@/components/professionals/PlanCards";
 import PaymentDemo from "@/components/payments/PaymentDemo";
 import ObjectPicture from "@/components/three/ObjectPicture";
 import PictureGroup from "@/components/three/PictureGroup";
-import { PLAN_OPTIONS } from "@/lib/constants";
 import { getCategories } from "@/lib/categories-server";
-import { TIERS, euros } from "@/lib/pricing";
+import { TIERS, annualOf, euros } from "@/lib/pricing";
+import { getPlans } from "@/lib/prices-server";
 import { PAYMENTS_DEMO } from "@/lib/payments";
 
 type Props = { params: Promise<{ locale: string }> };
@@ -41,6 +41,7 @@ export default async function PricingPage({ params }: Props) {
   setRequestLocale(locale);
   const t = await getTranslations("professionals");
   const categories = await getCategories();
+  const plans = await getPlans();
   const say = (greek: string, english: string) => (locale === "en" ? english : greek);
 
   // Answers only what the site already promises or the registration already does
@@ -90,7 +91,7 @@ export default async function PricingPage({ params }: Props) {
   ];
 
   // The payment demo needs one example: the yearly plan of the middle group
-  const example = PLAN_OPTIONS.find((plan) => plan.id === "annual")!;
+  const example = annualOf(plans);
 
   return (
     <div>
@@ -107,6 +108,7 @@ export default async function PricingPage({ params }: Props) {
         .pr-prices b { color: var(--color-text); font-variant-numeric: tabular-nums; }
         .pr-cats { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 0.75rem; margin: 0; padding: 0; list-style: none; }
         .pr-cat { display: flex; flex-direction: column; align-items: center; gap: 0.5rem; height: 100%; padding: 1rem 0.625rem; border-radius: 14px; border: 1.5px solid var(--color-border); background: var(--color-bg-elevated); text-align: center; font-size: 0.875rem; font-weight: 600; line-height: 1.3; color: var(--color-text); text-decoration: none; }
+        .pr-cat > * { max-width: 100%; overflow-wrap: anywhere; }
         .pr-cat:hover, .pr-cat:focus-visible { border-color: var(--color-primary); }
         .pr-policy { padding: 3.5rem 0 4rem; }
         .pr-policy .list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr)); gap: 1.75rem 2.5rem; margin: 1.5rem 0 2rem; }
@@ -141,7 +143,7 @@ export default async function PricingPage({ params }: Props) {
           <div className="pr-wrap">
             <h2>{t(tier.label)}</h2>
             <ul className="pr-prices">
-              {PLAN_OPTIONS.map((plan) => (
+              {plans.map((plan) => (
                 <li key={plan.id}>{say(`${plan.months} μήνες`, `${plan.months} months`)}: <b>{euros(plan.total[tier.id])}</b></li>
               ))}
             </ul>
@@ -150,7 +152,7 @@ export default async function PricingPage({ params }: Props) {
                 <li key={cat.id}>
                   <Link href={`/register/professional?category=${cat.id}`} className="pr-cat">
                     <ObjectPicture name={cat.picture} size={64} />
-                    {say(cat.nameEl, cat.nameEn)}
+                    <span>{say(cat.nameEl, cat.nameEn)}</span>
                   </Link>
                 </li>
               ))}

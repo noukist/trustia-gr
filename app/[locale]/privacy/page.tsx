@@ -38,7 +38,7 @@ export default async function PrivacyPage({
         {say("Πολιτική Απορρήτου", "Privacy Policy")}
       </h1>
       <p style={{ fontSize: "0.875rem", color: "var(--color-text-muted)", marginBottom: "2.5rem" }}>
-        {say("Τελευταία ενημέρωση: Μάιος 2026", "Last updated: May 2026")}
+        {say("Τελευταία ενημέρωση: Δεκέμβριος 2026", "Last updated: December 2026")}
       </p>
 
       <div
@@ -85,15 +85,25 @@ export default async function PrivacyPage({
         <h2 style={{ fontWeight: 700, fontSize: "1.125rem", margin: "0 0 0.75rem" }}>{say("2. Δεδομένα που Συλλέγουμε", "2. Data we collect")}</h2>
         <ul style={{ marginBottom: "1.5rem", paddingLeft: "1.25rem" }}>
           <li>{say("Ονοματεπώνυμο, email, τηλέφωνο κατά την εγγραφή", "Full name, email and phone number when you register")}</li>
-          <li>{say("Τοποθεσία (πόλη / περιοχή) για αποτελέσματα αναζήτησης", "Location (city / area) for search results")}</li>
+          <li>{say("Τοποθεσία (πόλη / περιοχή) για αποτελέσματα αναζήτησης. Αν πατήσετε «Κοντά μου», η θέση της συσκευής σας, κατά προσέγγιση 1 χιλιομέτρου, στέλνεται μία φορά για να βρούμε το κοντινότερο μέρος και δεν κρατιέται. Η αναζήτηση γίνεται με το όνομα του μέρους", "Location (city / area) for search results. If you press \"Near me\", the position of your device, to about 1 kilometre, is sent once to find the closest place and is not kept. The search then uses the name of that place")}</li>
           <li>{say("Για επαγγελματίες που χρειάζονται άδεια: ο αριθμός της και ποιος την έδωσε. Δημόσια φαίνεται μόνο αν δηλώθηκε και αν την ελέγξαμε", "For professionals who need a licence: its number and who issued it. The public only sees whether it was declared and whether we checked it")}</li>
           <li>{say("Αν ανοίξετε τις ειδοποιήσεις στο κινητό: η διεύθυνση της συσκευής στην υπηρεσία ειδοποιήσεων (Google, Apple, Mozilla ή Microsoft). Το μήνυμα περνάει από εκεί κρυπτογραφημένο. Σβήνεται όταν τις κλείσετε ή αποσυνδεθείτε", "If you turn on notifications on your phone: the address of your device at the notification service (Google, Apple, Mozilla or Microsoft). Messages pass through it encrypted. The address is deleted when you turn notifications off or sign out")}</li>
+          <li>{say("Αν ζητήσετε ετήσια υπενθύμιση για service: για ποια υπηρεσία και από πότε. Σβήνεται μόλις την κλείσετε", "If you ask for a yearly service reminder: for which service and from when. Deleted as soon as you turn it off")}</li>
+          <li>{say("Αν γράψετε κριτική: δίπλα της φαίνονται δημόσια το μικρό σας όνομα και το αρχικό του επιθέτου. Αν διαγράψετε τον λογαριασμό σας, το όνομα φεύγει", "If you write a review: your first name and the initial of your last name appear beside it in public. If you delete your account, the name goes away")}</li>
+          <li>{say("Αν προσθέσετε φωτογραφία σε αίτημα κράτησης: τη βλέπουν μόνο ο επαγγελματίας του αιτήματος και, αν χρειαστεί, ο διαχειριστής. Αφαιρούμε την τοποθεσία λήψης πριν σταλεί. Σβήνεται 30 μέρες μετά το ραντεβού, 3 μέρες αφού κλείσει ένα αίτημα που δεν προχώρησε, ή νωρίτερα αν τη σβήσετε εσείς. Όπως κάθε φωτογραφία που στέλνετε σε κάποιον, ο επαγγελματίας μπορεί να την έχει ήδη αποθηκεύσει", "If you add a photo to a booking request: only the professional you asked and, if needed, an administrator can see it. We remove the place where it was taken before it is sent. It is deleted 30 days after the appointment, 3 days after a request that did not go ahead closes, or earlier if you delete it yourself. As with any photo you send to someone, the professional may already have saved it")}</li>
           <li>{say("Δεδομένα χρήσης (σελίδες που επισκεφθήκατε, αναζητήσεις)", "Usage data (pages you visited, searches)")}</li>
+          <li>{say("Ιστορικό του λογαριασμού: πότε έγινε η εγγραφή, κάθε κράτηση και η απάντησή της, κάθε κριτική, και ποιου επαγγελματία το τηλέφωνο ζητήσατε να δείτε και πότε. Το τελευταίο διαγράφεται μετά από 12 μήνες", "History of your account: when you registered, every booking and the answer to it, every review, and which professional's phone number you asked to see and when. The last one is deleted after 12 months")}</li>
+          <li>{say("Κάθε «ναι» ή «όχι» στα νέα και τις προσφορές, με την ημερομηνία και το κείμενο που είδατε", "Every \"yes\" or \"no\" to news and offers, with the date and the text you saw")}</li>
+          <li>{say("Αν διαγράψετε επαγγελματικό λογαριασμό: για 2 χρόνια ένας κωδικός που βγαίνει από το email, όχι το ίδιο το email, ώστε η δωρεάν περίοδος να δίνεται μία φορά", "If you delete a professional account: for 2 years, a code made from your email, not the email itself, so that the free period is given only once")}</li>
+          <li>{say("Μηνύματα που μας στείλατε από τη σελίδα επικοινωνίας και αναφορές που κάνατε: μένουν και αφού διαγράψετε τον λογαριασμό σας. Ζητήστε μας να τα σβήσουμε", "Messages you sent us from the contact page and reports you made: they stay after you delete your account. Ask us and we delete them")}</li>
         </ul>
 
         <h2 style={{ fontWeight: 700, fontSize: "1.125rem", margin: "0 0 0.75rem" }}>{say("3. Χρήση Δεδομένων", "3. How we use it")}</h2>
         <p style={{ marginBottom: "1.5rem" }}>
-          {say("Τα δεδομένα χρησιμοποιούνται αποκλειστικά για τη λειτουργία της πλατφόρμας, τη σύνδεση επαγγελματιών–πελατών και (με συγκατάθεση) για ενημερωτικά email.", "We use the data only to run the platform, to connect professionals and customers and, with your consent, to send you news by email.")}
+          {say("Τα δεδομένα χρησιμοποιούνται αποκλειστικά για τη λειτουργία της πλατφόρμας, τη σύνδεση επαγγελματιών–πελατών και (με συγκατάθεση) για ενημερωτικά email. Το ιστορικό το βλέπει μόνο η διαχείριση του Trustia.gr, για υποστήριξη και για να ζητά κριτική μετά από μια συνεργασία.", "We use the data only to run the platform, to connect professionals and customers and, with your consent, to send you news by email. Only the administrators of Trustia.gr see the history, for support and to ask for a review after a job.")}
+        </p>
+        <p style={{ marginBottom: "1.5rem" }}>
+          {say("Νέα και προσφορές στέλνουμε μόνο αν έχετε πει «ναι», και μόνο για το Trustia.gr: δεν δίνουμε το email σας σε άλλες επιχειρήσεις για διαφήμιση. Αλλάζετε γνώμη όποτε θέλετε, στα «Email που λαμβάνω» του προφίλ σας.", "We send news and offers only if you have said \"yes\", and only about Trustia.gr: we do not give your email to other businesses for advertising. You can change your mind at any time, under \"Emails I receive\" in your profile.")}
         </p>
 
         <h2 style={{ fontWeight: 700, fontSize: "1.125rem", margin: "0 0 0.75rem" }}>{say("4. Δικαιώματά σας (GDPR)", "4. Your rights (GDPR)")}</h2>

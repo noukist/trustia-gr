@@ -182,16 +182,20 @@ export default function PortfolioEditor({ professionalId, userId }: PortfolioEdi
       .update({ caption: editCaptionValue.trim() || null })
       .eq("id", editCaptionId);
 
-    if (!error) {
-      // Optimistic local update to avoid full refetch
-      setPhotos((prev) =>
-        prev.map((p) =>
-          p.id === editCaptionId
-            ? { ...p, caption: editCaptionValue.trim() || null }
-            : p
-        )
-      );
+    // Keep the box open with what was typed, so that Enter tries again
+    if (error) {
+      setGlobalError(say("Η λεζάντα δεν αποθηκεύτηκε. Δοκίμασε ξανά.", "The caption was not saved. Please try again."));
+      setCaptionSaving(false);
+      return;
     }
+    // Optimistic local update to avoid full refetch
+    setPhotos((prev) =>
+      prev.map((p) =>
+        p.id === editCaptionId
+          ? { ...p, caption: editCaptionValue.trim() || null }
+          : p
+      )
+    );
 
     setEditCaptionId(null);
     setEditCaptionValue("");

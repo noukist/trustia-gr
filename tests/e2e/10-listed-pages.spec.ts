@@ -16,7 +16,8 @@ test("neighbourhood pages open but are not listed", async ({ page, request }) =>
   // Every neighbourhood of every category used to be here: over 4,000 addresses
   const sitemap = await (await request.get("/sitemap.xml")).text();
   expect(sitemap).not.toContain("/plumber/kentro<");
-  expect(sitemap).toContain("/services?category=plumber<");
+  // A category page is listed once it has enough real professionals; the general pages always are
+  expect(sitemap).toContain("/professionals<");
 });
 
 test("a city has its own page, in both languages", async ({ page }) => {

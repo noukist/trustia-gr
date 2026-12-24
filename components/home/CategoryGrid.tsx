@@ -48,6 +48,7 @@ export default async function CategoryGrid() {
           border-radius: 14px;
           text-decoration: none;
           color: var(--color-text);
+          min-width: 0; /* or one long word pushes the whole grid */
           transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
         }
         .trustia-cat-card:hover {
@@ -121,10 +122,11 @@ export default async function CategoryGrid() {
                   fontSize: "0.875rem",
                   fontWeight: 600,
                   textAlign: "center",
-                  maxWidth: "100%",
-                  overflowWrap: "anywhere", // long names with very large letters
                   color: "var(--color-text)",
                   lineHeight: 1.35,
+                  // «Ελαιοχρωματιστής» with large letters on a small phone
+                  maxWidth: "100%",
+                  overflowWrap: "anywhere",
                 }}
               >
                 {locale === "en" ? cat.nameEn : cat.nameEl}

@@ -25,6 +25,8 @@ import { use } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Check, X, ArrowRight } from "lucide-react";
 import { setRequestLocale, getTranslations } from "next-intl/server";
+import { annualOf, euros, type PlanOption } from "@/lib/pricing";
+import { getPlans } from "@/lib/prices-server";
 import { Link } from "@/i18n/navigation";
 
 import PlanCards from "@/components/professionals/PlanCards";
@@ -193,7 +195,7 @@ function Hero() {
         {/* Headline */}
         <h1
           style={{
-            fontSize:      "clamp(2rem, 6vw, 3.25rem)",
+            fontSize:      "clamp(min(2rem, 10vw), 6vw, 3.25rem)",
             fontWeight:    900,
             lineHeight:    1.1,
             margin:        "0 0 1.25rem",
@@ -298,16 +300,18 @@ function Hero() {
 // =============================================================
 // 2. COMPARISON TABLE
 // =============================================================
-function ComparisonSection() {
+function ComparisonSection({ plans }: { plans: PlanOption[] }) {
   const locale = useLocale();
   const t = useTranslations("professionals");
+
+  const { light, trades } = annualOf(plans).perMonth;
 
   // Build rows inside the component so t() is available
   const rows = [
     { label: t("compRow1Label"), them: t("compRow1Them"), us: t("compRow1Us") },
     { label: t("compRow2Label"), them: t("compRow2Them"), us: t("compRow2Us") },
-    { label: t("compRow3Label"), them: t("compRow3Them"), us: t("compRow3Us") },
-    { label: t("compRow4Label"), them: t("compRow4Them"), us: t("compRow4Us") },
+    { label: t("compRow3Label"), them: t("compRow3Them"), us: t("compRow3Us", { price: euros(light) }) },
+    { label: t("compRow4Label"), them: t("compRow4Them"), us: t("compRow4Us", { price: euros(trades) }) },
   ];
 
   const headerCell: React.CSSProperties = {
@@ -787,7 +791,7 @@ export default async function ProfessionalsPage({
   return (
     <div>
       <Hero />
-      <ComparisonSection />
+      <ComparisonSection plans={await getPlans()} />
       <PricingSection />
       <HowItWorksSection />
       <FeaturesSection />

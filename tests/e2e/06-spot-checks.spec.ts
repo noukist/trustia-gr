@@ -18,7 +18,7 @@ test("duplicate email shows 'already registered' error — not a success screen"
 
   // ── Step 1: First registration — should show verify screen ───
   await page.goto("/register");
-  await page.getByLabel("Email").fill(dupEmail);
+  await page.getByLabel("Email", { exact: true }).fill(dupEmail);
   await page.getByLabel("Κωδικός").fill("TestPass123!");
   await page.getByLabel("Επιβεβαίωση κωδικού").fill("TestPass123!");
   await page.getByRole("checkbox").first().check();
@@ -28,7 +28,7 @@ test("duplicate email shows 'already registered' error — not a success screen"
 
   // ── Step 2: Second registration with the SAME email ───────────
   await page.goto("/register");
-  await page.getByLabel("Email").fill(dupEmail);
+  await page.getByLabel("Email", { exact: true }).fill(dupEmail);
   await page.getByLabel("Κωδικός").fill("TestPass123!");
   await page.getByLabel("Επιβεβαίωση κωδικού").fill("TestPass123!");
   await page.getByRole("checkbox").first().check();
