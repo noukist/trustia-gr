@@ -15,7 +15,6 @@ test("Ζ1 register as a professional, with a typed town and no list to pick from
   await page.getByRole("button", { name: "Ελαιοχρωματιστής" }).click();
   await next.click();
   await next.click();
-  await next.click();
   await page.getByLabel("Όνομα *").fill("Σάκης");
   await page.getByLabel("Επώνυμο *").fill("Μπογιατζής");
   await page.getByLabel("Τηλέφωνο *").fill("2100000009");
@@ -23,7 +22,6 @@ test("Ζ1 register as a professional, with a typed town and no list to pick from
   await page.getByPlaceholder("π.χ. Θεσσαλονίκη").fill("Λάρισα");
   expect((await (await suggestions).json()).predictions).toEqual([]);
   await next.click();
-  for (const box of await page.getByRole("checkbox").all()) if (await box.isVisible()) await box.check();
   await page.getByRole("button", { name: "Ολοκλήρωση Εγγραφής" }).click();
   await expect(page).toHaveURL(/dashboard/);
   const [row] = await must(root.from("professionals").select("city, category_id").eq("user_id", made.data.user!.id));
