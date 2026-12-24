@@ -74,11 +74,12 @@ export default function LoginPromptModal({
     return () => { document.body.style.overflow = ""; };
   }, []);
 
-  // ── OAuth handlers ─────────────────────────────────────────
+  // ── OAuth handlers: back to this same page, with its ?trade= ──
+  const here = () => window.location.pathname + window.location.search;
   async function handleGoogle() {
     setLoadingGoogle(true);
     try {
-      await signInWithGoogle();
+      await signInWithGoogle(here());
       // signInWithGoogle() redirects the browser away; no cleanup needed
     } catch {
       setLoadingGoogle(false);
@@ -88,7 +89,7 @@ export default function LoginPromptModal({
   async function handleFacebook() {
     setLoadingFacebook(true);
     try {
-      await signInWithFacebook();
+      await signInWithFacebook(here());
     } catch {
       setLoadingFacebook(false);
     }

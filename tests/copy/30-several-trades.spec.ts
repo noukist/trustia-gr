@@ -1,6 +1,6 @@
 // One profile, several trades (migrations 160 to 162): found in all of them,
 // a licence for each, and the review knows by itself what it is about
-import { test, expect, pro, root, must, cleanSlate, dbAs, hasMigration, customerId, makeBooking, visitor, PEOPLE } from "./lib";
+import { test, expect, pro, root, must, cleanSlate, dbAs, hasMigration, customerId, makeBooking, visitor, PASSWORD, PEOPLE } from "./lib";
 
 test.skip(!hasMigration("162"), "several trades come with migrations 160 to 162");
 
@@ -188,4 +188,80 @@ test("Ψ7 a licence for each trade: staff of one trade answers for that trade on
   // Without the trade its licence does not show; it is still there if the trade comes back
   await more(["plumber"]);
   expect((await must(visitor().rpc("public_licences", { p_professional_id: id })) as { category_id: string }[]).map((l) => l.category_id)).toEqual(["plumber"]);
+});
+
+test("Ψ8 whoever signs in to see the number comes back with what they were searching for", async ({ page }) => {
+  await more(["painter"]);
+  const { slug } = await pro("pro3");
+  await page.goto(`/professional/${slug}?trade=painter`);
+  await page.getByRole("button", { name: "Εμφάνιση τηλεφώνου" }).first().click();
+  const link = page.getByRole("dialog").locator('a[href*="/login?next="]');
+  expect(decodeURIComponent((await link.getAttribute("href"))!)).toContain(`/professional/${slug}?trade=painter`);
+  // The same with Google, which leaves the site: the way back waits in a cookie
+  await page.route(/auth\/v1\/authorize/, (route) => route.fulfill({ body: "Google" }));
+  await page.getByRole("dialog").getByRole("button", { name: /Google/ }).click();
+  await page.waitForURL(/authorize/);
+  const cookie = (await page.context().cookies("http://localhost:3100")).find((x) => x.name === "trustia_next");
+  expect(decodeURIComponent(cookie!.value)).toBe(`/professional/${slug}?trade=painter`);
+  await page.goto(`/login?next=${encodeURIComponent(`/professional/${slug}?trade=painter`)}`);
+  await page.locator("input[type=email]").fill(PEOPLE.customer.email);
+  await page.locator("input[type=password]").fill(PASSWORD);
+  await page.locator("form button[type=submit]").click();
+  await page.waitForURL(new RegExp(`/professional/${slug}\\?trade=painter`));
+});
+
+test("Ψ9 other trades are chosen in the registration, and are kept with the other answers", async ({ page }) => {
+  const email = `polytexnitis.${Date.now()}@trustia.test`, phone = `21${String(Date.now()).slice(-8)}`;
+  expect((await root.auth.admin.createUser({ email, password: PASSWORD, email_confirm: true })).error).toBeNull();
+  await page.goto("/register/professional");
+  await expect(page.locator("#more-trades"), "only after the main one").toHaveCount(0);
+  await page.getByRole("button", { name: "Ελαιοχρωματιστής" }).click();
+  await page.locator("#more-trades").selectOption("electrician");
+  await page.locator("#more-trades").selectOption("house-cleaning");
+  await page.getByRole("button", { name: /^Αφαίρεση: Καθαρ/ }).click();
+  const next = page.getByRole("button", { name: "Επόμενο" });
+  for (let i = 0; i < 3; i++) await next.click();
+  await page.getByLabel("Όνομα *").fill("Πάνος");
+  await page.getByLabel("Επώνυμο *").fill("Πολυτεχνίτης");
+  await page.getByLabel("Τηλέφωνο *").fill(phone);
+  await page.getByPlaceholder("π.χ. Θεσσαλονίκη").fill("Λάρισα");
+  await next.click();
+  await expect(page.getByText("Κάνεις και", { exact: true })).toBeVisible();
+  for (const box of await page.getByRole("checkbox").all()) if (await box.isVisible()) await box.check();
+  await page.getByRole("button", { name: "Συνέχεια με λογαριασμό" }).click();
+  await page.waitForURL(/\/login\?next=/);
+  await page.locator("input[type=email]").fill(email);
+  await page.locator("input[type=password]").fill(PASSWORD);
+  await page.locator("form button[type=submit]").click();
+  await page.waitForURL(/register\/professional/);
+  await page.getByRole("button", { name: "Ολοκλήρωση Εγγραφής" }).click();
+  await expect(page).toHaveURL(/dashboard/);
+  const row = await must(root.from("professionals").select("id, category_ids").eq("phone", phone).single());
+  await must(root.from("professionals").update({ deleted_at: new Date().toISOString() }).eq("id", row.id).select("id")); // not in the searches of other tests
+  expect(row.category_ids).toEqual(["painter", "electrician"]);
+});
+
+test("Ψ10 a second trade counts wherever people are matched: others for the same job, empty categories, closing one", async () => {
+  // Nikos the plumber says no; Eleni the electrician also does plumbing, in the same town
+  const nikos = await pro("pro"), eleni = await pro("pro2");
+  const place = await must(root.from("professionals").select("city, lat, lng").eq("id", eleni.id).single());
+  const there = await must(root.from("professionals").select("city, lat, lng").eq("id", nikos.id).single());
+  await must(root.from("professionals").update(there).eq("id", eleni.id).select("id"));
+  try {
+    const c = await dbAs("customer"), b = await makeBooking("customer", "pro", { status: "declined" });
+    const others = async () => (await must(c.rpc("similar_professionals", { p_booking_id: b.id })) as { id: string }[]).map((o) => o.id);
+    expect(await others()).not.toContain(eleni.id);
+    expect((await (await dbAs("pro2")).rpc("set_my_trades", { p_extra: ["plumber"] })).error).toBeNull();
+    expect(await others()).toContain(eleni.id);
+    // Sent to her as a plumber, not as an electrician
+    const sent = await must(c.rpc("send_to_another", { p_booking_id: b.id, p_professional_id: eleni.id })) as unknown as string;
+    expect((await must(root.from("bookings").select("category_id").eq("id", sent).single())).category_id).toBe("plumber");
+
+    const admin = await dbAs("admin");
+    const counts = await must(admin.rpc("staff_category_counts")) as { category_id: string; professionals: number }[];
+    expect(counts.find((x) => x.category_id === "plumber")!.professionals).toBe(2);
+    expect((await admin.rpc("coverage_gaps")).error).toBeNull();
+  } finally {
+    await must(root.from("professionals").update(place).eq("id", eleni.id).select("id"));
+  }
 });
