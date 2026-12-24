@@ -34,6 +34,7 @@ import { Check, AlertCircle, Camera, Loader2, Info, TreePalm } from "lucide-reac
 import { useTranslations }      from "next-intl";
 import { useSay }               from "@/lib/say";
 import { shrinkPhoto } from "@/lib/shrink-photo";
+import { isOnVacation } from "@/lib/open-today";
 import { createClient }         from "@/lib/supabase/client";
 import Input                    from "@/components/ui/Input";
 import Button                   from "@/components/ui/Button";
@@ -889,12 +890,7 @@ export default function ProfileEditor({
 
             {/* Status banner when currently on vacation */}
             {(() => {
-              const today = new Date().toISOString().slice(0, 10);
-              const onVacation =
-                form.vacation_start &&
-                form.vacation_end   &&
-                form.vacation_start <= today &&
-                today               <= form.vacation_end;
+              const onVacation = isOnVacation(form);
               return onVacation ? (
                 <div
                   style={{
