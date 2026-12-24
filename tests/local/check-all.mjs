@@ -38,6 +38,7 @@ try {
     "GOOGLE_TRANSLATE_API_KEY", "NEXT_PUBLIC_GOOGLE_MAPS_API_KEY", "NEXT_PUBLIC_GOOGLE_PLACES_KEY", "NEXT_PUBLIC_GA_ID", "ANTHROPIC_API_KEY"]) env[key] = "";
 
   const next = "node_modules/next/dist/bin/next";
+  rmSync(join(root, ".next", "cache", "fetch-cache"), { recursive: true, force: true }); // people of an earlier copy
   if (!run("The site", [next, "build"], env)) throw new Error("The site did not build.");
   site = spawn(process.execPath, [next, "start", "-p", PORT], { cwd: root, env, stdio: "ignore" });
   for (let i = 0; ; i++) {

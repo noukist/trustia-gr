@@ -7,6 +7,7 @@
 
 "use client";
 
+import KeepEarlyTyping from "@/components/ui/KeepEarlyTyping";
 import React, { useState }          from "react";
 import { Send, CheckCircle2, Loader2 } from "lucide-react";
 import { sendContactMessage }        from "@/app/actions/send-contact-message";
@@ -102,6 +103,7 @@ export default function ContactForm({ locale }: ContactFormProps) {
         gap:             "1.125rem",
       }}
     >
+      <KeepEarlyTyping />
       <h2 style={{ fontWeight: 800, fontSize: "1.125rem", color: "var(--color-text)", margin: 0 }}>
         {label("Στείλτε μήνυμα", "Send a message")}
       </h2>

@@ -14,7 +14,8 @@
 --   Push        0.05 for each of four signs, at most three of them count:
 --                 answers    in 90 days at least 3 different customers asked, and
 --                            8 of 10 requests were answered within 24 hours
---                 reviews    in 90 days a review after a booking or an invitation
+--                 reviews    in 90 days a review after a booking, an opened phone number
+--                            or an older invitation
 --                 profile    photo, description, price and a picture of a job
 --                 customers  in 30 days at least 3 different people with an
 --                            account came through the professional's own link or QR
@@ -105,7 +106,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
   SELECT p.id,
     EXISTS (SELECT 1 FROM answers a WHERE a.pro = p.id),
     EXISTS (SELECT 1 FROM public.reviews r WHERE r.professional_id = p.id AND r.status = 'active' AND r.deleted_at IS NULL
-            AND r.type IN ('verified', 'invitation') AND r.created_at > now() - interval '90 days'),
+            AND r.type IN ('verified', 'phone', 'invitation') AND r.created_at > now() - interval '90 days'),
     p.profile_complete AND p.avatar_url IS NOT NULL AND length(btrim(coalesce(p.bio, ''))) > 5
       AND (coalesce(p.price_text, '') <> '' OR EXISTS (SELECT 1 FROM public.professional_services s WHERE s.professional_id = p.id AND s.active AND s.price > 0))
       AND EXISTS (SELECT 1 FROM public.portfolio_photos f WHERE f.professional_id = p.id AND f.deleted_at IS NULL),

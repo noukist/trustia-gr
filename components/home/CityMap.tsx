@@ -14,6 +14,7 @@ import { createPublicClient } from "@/lib/supabase/public";
 import { fetchAll } from "@/lib/supabase/fetch-all";
 import { DEFAULT_RADIUS_KM, kmBetween } from "@/lib/location";
 import { isSamePlace } from "@/lib/places";
+import { isOnVacation, nowInGreece } from "@/lib/open-today";
 import { areasOfPlace, servesPlace } from "@/lib/areas";
 import { CITIES } from "@/lib/known-places";
 import { findCategory } from "@/lib/categories";
@@ -26,7 +27,7 @@ const SHOWN = 3;
 
 export default async function CityMap({ locale }: { locale: string }) {
   const supabase = createPublicClient();
-  const now = new Date();
+  const today = nowInGreece().date;
   const [{ data, error }, { data: expired }] = await Promise.all([
     fetchAll((from, to) => supabase
       .from("professionals")
@@ -44,8 +45,7 @@ export default async function CityMap({ locale }: { locale: string }) {
 
   const gone = new Set((expired ?? []) as string[]);
   const people = (data ?? []).filter((p) =>
-    !gone.has(p.id) &&
-    !(p.vacation_start && p.vacation_end && now >= new Date(p.vacation_start) && now <= new Date(p.vacation_end)));
+    !gone.has(p.id) && !isOnVacation(p, today));
 
   const isEl = locale === "el";
   const categories = await getCategories();

@@ -33,6 +33,7 @@ import { FACEBOOK_SIGN_IN } from "@/lib/auth/providers";
 import { useState } from "react";
 import { Link, useRouter } from "@/i18n/navigation";
 import { safeNextPath } from "@/lib/auth/next-path";
+import KeepEarlyTyping from "@/components/ui/KeepEarlyTyping";
 import { useNextQuery } from "@/lib/auth/use-next-query";
 import Logo from "@/components/ui/Logo";
 import ObjectPicture from "@/components/three/ObjectPicture";
@@ -456,6 +457,7 @@ export default function RegisterPage() {
 
           {/* ── Registration form ── */}
           <form onSubmit={handleRegister}>
+              <KeepEarlyTyping />
             {/* Email */}
             <div style={{ marginBottom: "1rem" }}>
               <label htmlFor="email" style={{ display: "block", fontSize: "0.875rem", fontWeight: 600, color: "var(--color-text)", marginBottom: "0.375rem" }}>

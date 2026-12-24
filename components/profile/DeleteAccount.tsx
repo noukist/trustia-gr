@@ -45,6 +45,7 @@ export default function DeleteAccount({ forProfessional = false }: { forProfessi
   const stays = [
     say("Οι κριτικές που έγραψες, χωρίς το όνομά σου.", "The reviews you wrote, without your name."),
     say("Τα παλιά ραντεβού, χωρίς όνομα, διεύθυνση και σημειώσεις.", "Past appointments, without name, address or notes."),
+    ...(forProfessional ? [say("Η πόλη όπου δούλευες, χωρίς το όνομά σου.", "The town you worked in, without your name.")] : []),
     ...(forProfessional ? [say("Οι πληρωμές της συνδρομής.", "The payments of the subscription."),
       say("Ένας κωδικός που βγαίνει από το email σου, για 2 χρόνια, ώστε η δωρεάν περίοδος να δίνεται μία φορά.", "A code made from your email, for 2 years, so that the free period is given once.")] : []),
     say("Ό,τι μας έγραψες από τη φόρμα επικοινωνίας ή σε αναφορά.", "What you wrote to us through the contact form or in a report."),

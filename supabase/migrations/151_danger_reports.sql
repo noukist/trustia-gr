@@ -76,7 +76,7 @@ BEGIN
     IF (SELECT count(*) FROM public.reports r WHERE r.reporter_id = v_me AND r.created_at > now() - interval '24 hours') >= 10 THEN
       RAISE EXCEPTION 'too_many';
     END IF;
-  ELSIF (SELECT count(*) FROM public.reports r WHERE r.reporter_id IS NULL AND r.reason <> 'danger'
+  ELSIF (SELECT count(*) FROM public.reports r WHERE r.reporter_id IS NULL AND r.reason NOT IN ('danger', 'many_reviews') -- the second is written by the system (140)
          AND r.created_at > now() - interval '1 hour') >= 60 THEN
     RAISE EXCEPTION 'too_many_now';
   END IF;
@@ -194,7 +194,7 @@ AS $$
   SELECT r.id, r.reason, r.details, r.status, r.created_at,
          nullif(concat_ws(' ', p.first_name, p.last_name), ''), p.slug::text, b.booking_date, b.customer_name,
          v.id, v.rating::integer, v.text, CASE WHEN v.status = 'removed' THEN v.removed_reason END, -- see 105
-         r.reporter_email, r.reporter_id IS NULL
+         r.reporter_email, r.reporter_id IS NULL AND r.reason <> 'many_reviews'
   FROM public.reports r
   LEFT JOIN public.professionals p ON p.id = private.report_professional(r.target_type, r.target_id)
   LEFT JOIN public.bookings b ON r.target_type = 'booking' AND b.id = r.target_id

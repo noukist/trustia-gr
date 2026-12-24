@@ -42,7 +42,7 @@ import { pageMetadata }  from "@/lib/seo";
 import { isCategoryListed } from "@/lib/areaPages";
 import { isDemoProfessional, NOT_DEMO_FILTER } from "@/lib/demo";
 import { mustRead } from "@/lib/supabase/must-read";
-import { openToday }     from "@/lib/open-today";
+import { isOnVacation, nowInGreece, openToday } from "@/lib/open-today";
 import { fetchAll }      from "@/lib/supabase/fetch-all";
 import { findCategory } from "@/lib/categories";
 import { getCategories } from "@/lib/categories-server";
@@ -878,7 +878,7 @@ export default async function ServicesPage({
   mustRead("professionals of the search", error);
 
   // ── 4. TypeScript post-processing ────────────────────────
-  const today = new Date();
+  const today = nowInGreece().date;
 
   // Cast because Supabase can't infer row shape from a complex string select
   let typedData = rawData as unknown as DbProfessional[];
@@ -898,15 +898,7 @@ export default async function ServicesPage({
   const isOpen = (pro: DbProfessional) => pro.booking_mode === "full" && open.has(pro.id);
 
   let results: ProfessionalWithDistance[] = typedData
-    .filter((pro) => {
-      // Skip professionals currently on vacation
-      if (pro.vacation_start && pro.vacation_end) {
-        const vs = new Date(pro.vacation_start);
-        const ve = new Date(pro.vacation_end);
-        if (today >= vs && today <= ve) return false;
-      }
-      return true;
-    })
+    .filter((pro) => !isOnVacation(pro, today))
     .map((pro) => ({
       ...pro,
       distanceKm:
@@ -993,6 +985,7 @@ export default async function ServicesPage({
       .range(from, to));
 
     nearbyPros = ((nearby ?? []) as unknown as DbProfessional[])
+      .filter((pro) => !isOnVacation(pro, today))
       .map((pro) => ({
         ...pro,
         distanceKm:

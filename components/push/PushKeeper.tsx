@@ -15,7 +15,9 @@ import { withSession } from "@/lib/supabase/on-demand";
 
 // Loaded only for people signed in: nobody else has a use for it. When the
 // file does not arrive, the question is left out and the page stays as it is
-const PushInvite = dynamic(() => import("@/components/push/PushSwitch").then((m) => m.PushInvite).catch(() => () => null));
+// "loading" is not decoration: without it next/dynamic adds no Suspense boundary, and
+// React then holds back every change on the page, typed text too, until this arrives
+const PushInvite = dynamic(() => import("@/components/push/PushSwitch").then((m) => m.PushInvite).catch(() => () => null), { loading: () => null });
 
 export default function PushKeeper() {
   const [ask, setAsk] = useState(false);

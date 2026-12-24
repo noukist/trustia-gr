@@ -24,6 +24,7 @@
 
 import { useSay } from "@/lib/say";
 import React, { useState, useEffect, useCallback } from "react";
+import { nowInGreece } from "@/lib/open-today";
 import { createClient } from "@/lib/supabase/client";
 import { useFormat } from "@/lib/format";
 import { Plus, Check, AlertCircle, Loader2, X } from "lucide-react";
@@ -71,10 +72,6 @@ function uid(): string {
 
 function emptyDay(): DaySchedule {
   return { enabled: false, windows: [{ tempId: uid(), start: "09:00", end: "17:00" }] };
-}
-
-function todayISO(): string {
-  return new Date().toISOString().slice(0, 10);
 }
 
 // ── Component ──────────────────────────────────────────────────
@@ -610,7 +607,7 @@ export default function AvailabilityEditor({
               type="date"
               aria-label={say("Ημέρα που δεν δουλεύεις", "Day you are not working")}
               value={newDate}
-              min={todayISO()}
+              min={nowInGreece().date}
               onChange={e => setNewDate(e.target.value)}
               style={timeInputStyle}
             />
