@@ -28,15 +28,26 @@
 -- WHAT EACH KIND OF REVIEW WEIGHS stands in one place, private.review_weight().
 -- After a change there: SELECT private.refresh_list_scores();
 --
--- NEEDS 030, 042, 105. Before the merge. Safe to run again.
+-- NEEDS 030, 042, 105. When 140 (first reviews) is released too, 140 runs
+-- first; if it ran later, run this file again. Before the merge. Safe to run again.
 -- =============================================================
 
 -- ── 1. What a review weighs ──────────────────────────────────
 CREATE OR REPLACE FUNCTION private.review_weight(p_type text)
 RETURNS numeric LANGUAGE sql IMMUTABLE SET search_path = '' AS $$
-  SELECT CASE p_type WHEN 'verified' THEN 2.0 WHEN 'invitation' THEN 1.0 ELSE 0.5 END; -- the last: we do not know of a job
+  SELECT CASE p_type WHEN 'verified' THEN 2.0 WHEN 'invitation' THEN 1.0 WHEN 'founding' THEN 1.0 ELSE 0.5 END; -- the last: we do not know of a job
 $$;
 REVOKE EXECUTE ON FUNCTION private.review_weight(text) FROM PUBLIC, anon, authenticated;
+
+-- 140 decides when the first reviews ('founding') stop counting. Without 140 there are none
+DO $$
+BEGIN
+  IF to_regprocedure('public.first_reviews_count(uuid)') IS NULL THEN
+    CREATE FUNCTION public.first_reviews_count(p_professional_id uuid)
+    RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS 'SELECT true';
+    REVOKE EXECUTE ON FUNCTION public.first_reviews_count(uuid) FROM PUBLIC, anon, authenticated;
+  END IF;
+END $$;
 
 -- ── 2. Who came through the professional's own link ──────────
 CREATE TABLE IF NOT EXISTS public.link_customers (
@@ -130,6 +141,7 @@ BEGIN
   WITH stars AS (
     SELECT r.professional_id AS pro, sum(r.rating * private.review_weight(r.type::text)) AS total, sum(private.review_weight(r.type::text)) AS weight
     FROM public.reviews r WHERE r.status = 'active' AND r.deleted_at IS NULL AND (p_id IS NULL OR r.professional_id = p_id)
+      AND (r.type <> 'founding' OR public.first_reviews_count(r.professional_id))
     GROUP BY 1
   ), fresh AS (
     SELECT g.professional_id AS pro, round(
@@ -156,17 +168,29 @@ DROP TRIGGER IF EXISTS trg_guard_list_score ON public.professionals;
 CREATE TRIGGER trg_guard_list_score BEFORE INSERT OR UPDATE ON public.professionals
   FOR EACH ROW WHEN (current_user IN ('anon', 'authenticated')) EXECUTE FUNCTION private.guard_list_score();
 
--- The stars and the place change together, the moment a review does. As before, plus the last line
+-- The stars and the place change together, and count the same reviews.
+-- As in 140, plus the weights in one place and the last line
+CREATE OR REPLACE FUNCTION private.recount_rating(p_professional_id uuid)
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+BEGIN
+  UPDATE public.professionals p SET rating = n.rating, review_count = n.reviews
+  FROM (SELECT coalesce(round(sum(r.rating * private.review_weight(r.type::text)) / nullif(sum(private.review_weight(r.type::text)), 0), 2), 0) AS rating,
+               count(*) AS reviews
+        FROM public.reviews r
+        WHERE r.professional_id = p_professional_id AND r.deleted_at IS NULL AND r.status = 'active'
+          AND (r.type <> 'founding' OR public.first_reviews_count(p_professional_id))) n
+  WHERE p.id = p_professional_id;
+  PERFORM private.refresh_list_scores(p_professional_id);
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION private.recount_rating(uuid) FROM PUBLIC, anon, authenticated;
+
+-- Word for word as in 140, so that it also works before 140
 CREATE OR REPLACE FUNCTION public.recalculate_professional_rating()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
-DECLARE prof_id UUID; new_rating NUMERIC(3,2); new_count INTEGER;
 BEGIN
-  prof_id := COALESCE(NEW.professional_id, OLD.professional_id);
-  SELECT COALESCE(ROUND(SUM(rating * private.review_weight(type::text)) / NULLIF(SUM(private.review_weight(type::text)), 0), 2), 0), COUNT(*) INTO new_rating, new_count
-  FROM reviews WHERE professional_id = prof_id AND deleted_at IS NULL AND status = 'active';
-  UPDATE professionals SET rating = new_rating, review_count = new_count WHERE id = prof_id;
-  PERFORM private.refresh_list_scores(prof_id);
-  RETURN COALESCE(NEW, OLD);
+  PERFORM private.recount_rating(coalesce(NEW.professional_id, OLD.professional_id));
+  RETURN coalesce(NEW, OLD);
 END;
 $$;
 
