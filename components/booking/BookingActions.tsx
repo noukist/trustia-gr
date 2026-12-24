@@ -33,6 +33,7 @@ export function bookingErrorText(error: BookingError, say: Say): string {
     case "too_far":           return say("Διάλεξε μέρα μέσα στον επόμενο χρόνο.", "Choose a day within the next year.");
     case "outside_hours":     return say("Δεν γίνεται εκείνη την ώρα. Διάλεξε άλλη.", "Not possible at that time. Choose another one.");
     case "too_many":          return say("Η ώρα άλλαξε πολλές φορές. Καλύτερα μιλήστε στο τηλέφωνο.", "The time has changed many times. Better talk on the phone.");
+    case "bad_phone":         return say("Το τηλέφωνο δεν είναι σωστό.", "The phone number is not valid.");
     default:                  return say("Δεν αποθηκεύτηκε. Έλεγξε τη σύνδεσή σου και δοκίμασε ξανά.", "It was not saved. Check your connection and try again.");
   }
 }

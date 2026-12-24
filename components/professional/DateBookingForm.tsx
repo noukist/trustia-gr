@@ -32,7 +32,7 @@ import { useSay }            from "@/lib/say";
 import { nowInGreece }       from "@/lib/open-today";
 import { PhotoPicker, useNewPhotos } from "@/components/booking/PhotoPicker";
 import { addBookingPhotos } from "@/lib/booking-photos";
-import { DemoBookingNote, BookingSent, refusalText, type AgainBooking, type SentBooking, PhoneField, isPhoneOk, useCustomerPhone } from "@/components/professional/BookingExtras";
+import { DemoBookingNote, BookingSent, refusalText, type AgainBooking, type SentBooking, PhoneField, isPhoneOk, phoneError, useCustomerPhone } from "@/components/professional/BookingExtras";
 
 // ── Props ──────────────────────────────────────────────────────
 interface DateBookingFormProps {
@@ -89,7 +89,7 @@ export default function DateBookingForm({
     }
 
     if (!isPhoneOk(phone)) {
-      setError(say("Το τηλέφωνο δεν είναι σωστό. Διόρθωσέ το ή άφησέ το κενό.", "The phone number is not valid. Correct it or leave it empty."));
+      setError(phoneError(say));
       return;
     }
 

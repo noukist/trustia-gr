@@ -23,6 +23,7 @@ import DemoLabel from "@/components/ui/DemoLabel";
 import { IconText, ModeLabel } from "@/components/ui/ServiceIcons";
 import ShareBox from "@/components/qr/ShareBox";
 import BookingActions from "@/components/booking/BookingActions";
+import BookingPhone from "@/components/booking/BookingPhone";
 import BookingPhotos from "@/components/booking/BookingPhotos";
 import { PushInvite } from "@/components/push/PushSwitch";
 import RefreshWhileWaiting from "@/components/booking/RefreshWhileWaiting";
@@ -143,6 +144,8 @@ export default async function BookingPage({ params }: { params: PageParams }) {
   const other      = isCustomer ? proName : b.customer_name?.trim() || say("Πελάτης", "Customer");
   const category   = pro ? findCategory(categories, pro.category_id) : null;
   const started    = hasStarted(b.booking_date, b.start_time);
+  /** Still ahead of them: photos and phone number can change */
+  const ahead      = !started && ["pending", "confirmed"].includes(b.status);
   const canSayDone = canSayHappened(b.booking_date, b.start_time);
   const answered   = isCustomer ? b.customer_happened : b.professional_happened;
   const time       = b.start_time?.slice(0, 5) ?? null;
@@ -320,6 +323,11 @@ export default async function BookingPage({ params }: { params: PageParams }) {
         <ModeLabel mode="date" size={16}>{dayLabel(b.booking_date, en)}</ModeLabel>
         {time && <IconText icon={Clock}>{time}{b.end_time ? ` – ${b.end_time.slice(0, 5)}` : ""}</IconText>}
         {isCustomer && phone && <a href={`tel:${phone}`} style={link}><IconText icon={Phone}>{phone}</IconText></a>}
+        {/* The customer's own number, while the professional may need it */}
+        {isCustomer && ahead && <BookingPhone bookingId={b.id} phone={b.customer_phone} />}
+        {!isCustomer && ahead && !b.customer_phone && (
+          <span style={{ color: "var(--color-text-muted)" }}><IconText icon={Phone}>{say("Δεν άφησε τηλέφωνο", "No phone number was left")}</IconText></span>
+        )}
         {!isCustomer && b.customer_phone && <a href={`tel:${b.customer_phone}`} style={link}><IconText icon={Phone}>{b.customer_phone}</IconText></a>}
         {!isCustomer && b.customer_email && <a href={`mailto:${b.customer_email}`} style={{ ...link, overflowWrap: "anywhere" }}><IconText icon={Mail}>{b.customer_email}</IconText></a>}
         {b.address && <IconText icon={MapPin}>{b.address}</IconText>}
@@ -342,7 +350,7 @@ export default async function BookingPage({ params }: { params: PageParams }) {
         {b.description && (
           <p style={{ margin: 0, padding: "0.625rem 0.875rem", borderRadius: "8px", borderLeft: "3px solid var(--color-border)", backgroundColor: "var(--color-bg-light)", lineHeight: 1.6, whiteSpace: "pre-line", overflowWrap: "anywhere" }}>{b.description}</p>
         )}
-        <BookingPhotos bookingId={b.id} mine={isCustomer} canAdd={isCustomer && !started && ["pending", "confirmed"].includes(b.status)} />
+        <BookingPhotos bookingId={b.id} mine={isCustomer} canAdd={isCustomer && ahead} />
         <p style={{ margin: 0, fontSize: "0.8125rem", color: "var(--color-text-muted)" }}>
           {say("Το αίτημα στάλθηκε:", "Request sent:")} {momentLabel(b.created_at, en)}
           {b.repeat_of && isCustomer && <>. <Link href={`/bookings/${b.repeat_of}`} style={link}>{say("Δες το πρώτο αίτημα", "See the first request")}</Link></>}
