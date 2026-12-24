@@ -61,12 +61,12 @@ test.describe("Customer booking flow", () => {
     // Three acceptable "gating" outcomes for a guest:
     //   A) Hard redirect to /login or /register
     //   B) Email input visible (embedded login form)
-    //   C) Login modal dialog ("Απαιτείται Σύνδεση")
+    //   C) Login modal dialog ("Σύνδεση ή δωρεάν εγγραφή")
     const redirected = page.url().includes("/login") || page.url().includes("/register");
     const hasLoginForm = await page.getByLabel("Email", { exact: true }).isVisible().catch(() => false);
     // Use the exact modal heading to avoid matching the navbar "Σύνδεση" button
     const hasLoginModal = await page
-      .getByText("Απαιτείται Σύνδεση")
+      .getByText("Σύνδεση ή δωρεάν εγγραφή")
       .isVisible({ timeout: 3_000 })
       .catch(() => false);
     const hasDialog = await page.getByRole("dialog").isVisible().catch(() => false);

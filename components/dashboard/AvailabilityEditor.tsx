@@ -326,8 +326,7 @@ export default function AvailabilityEditor({
       <div
         style={{
           backgroundColor: "var(--color-bg-elevated)",
-          border:          "1.5px solid var(--color-border)",
-          borderRadius:    "14px",
+          borderRadius:    "var(--corner)",
           overflow:        "hidden",
         }}
       >
@@ -355,7 +354,7 @@ export default function AvailabilityEditor({
               color:     "var(--color-text-muted)",
             }}
           >
-            {say("Ορίστε τις ώρες εργασίας σας για κάθε μέρα της εβδομάδας.", "Set your working hours for each day of the week.")}
+            {say("Βάλε τις ώρες που δουλεύεις κάθε μέρα.", "Set your working hours for each day of the week.")}
           </p>
         </div>
 
@@ -551,8 +550,7 @@ export default function AvailabilityEditor({
       <div
         style={{
           backgroundColor: "var(--color-bg-elevated)",
-          border:          "1.5px solid var(--color-border)",
-          borderRadius:    "14px",
+          borderRadius:    "var(--corner)",
           overflow:        "hidden",
         }}
       >
@@ -580,7 +578,7 @@ export default function AvailabilityEditor({
               color:    "var(--color-text-muted)",
             }}
           >
-            {say("Αργίες, διακοπές ή συγκεκριμένες ημέρες που δεν εργάζεστε.", "Holidays, vacation or single days when you don't work.")}
+            {say("Αργίες, διακοπές ή μέρες που δεν δουλεύεις.", "Holidays, vacation or single days when you don't work.")}
           </p>
         </div>
 
@@ -711,7 +709,7 @@ export default function AvailabilityEditor({
           }}
         >
           <Check size={16} />
-          {say("Αποθηκεύτηκε επιτυχώς!", "Saved!")}
+          {say("Αποθηκεύτηκε!", "Saved!")}
         </div>
       )}
       {status === "error" && (

@@ -16,19 +16,17 @@
 //   revalidatePath refreshes the list without a full navigation.
 // =============================================================
 
-import { placeName } from "@/lib/places";
-import ObjectPicture from "@/components/three/ObjectPicture";
-import CategoryLabel from "@/components/ui/CategoryLabel";
-import DemoLabel from "@/components/ui/DemoLabel";
+import type { ReactNode } from "react";
 import type { Metadata }                     from "next";
 import { redirect }                          from "next/navigation";
-import { Link }                              from "@/i18n/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { revalidatePath }                    from "next/cache";
 import { createClient }                      from "@/lib/supabase/server";
 import { findCategory } from "@/lib/categories";
 import { getCategories } from "@/lib/categories-server";
-import { Heart, Star, MapPin, X, Clock }     from "lucide-react";
+import Button from "@/components/ui/Button";
+import PageHead from "@/components/ui/PageHead";
+import NamePlate, { type Plate } from "@/components/services/NamePlate";
 
 // ── Metadata ─────────────────────────────────────────────────
 export async function generateMetadata({ params }: { params: PageParams }): Promise<Metadata> {
@@ -53,38 +51,13 @@ async function removeFavorite(formData: FormData) {
 }
 
 // ── DB row type ───────────────────────────────────────────────
-interface FavoriteRow {
-  id:         string;
-  created_at: string;
-  professionals: {
-    id:           string;
-    slug:         string | null;
-    first_name:   string;
-    last_name:    string;
-    avatar_url:   string | null;
-    category_id:  string;
-    city:         string | null;
-    rating:       number;
-    review_count: number;
-  };
-}
+/** What a row of the list needs to know about somebody */
+type SavedPro = Pick<Plate, "id" | "slug" | "first_name" | "last_name" | "avatar_url" | "city" | "rating" | "review_count" | "price_text"> & { category_id: string };
+
+interface FavoriteRow { id: string; created_at: string; professionals: SavedPro }
 
 // Recently-viewed row shape returned by Supabase join
-interface RecentlyViewedRow {
-  id:          string;
-  viewed_at:   string;
-  professionals: {
-    id:           string;
-    slug:         string | null;
-    first_name:   string;
-    last_name:    string;
-    avatar_url:   string | null;
-    category_id:  string;
-    city:         string | null;
-    rating:       number;
-    review_count: number;
-  };
-}
+interface RecentlyViewedRow { id: string; viewed_at: string; professionals: SavedPro }
 
 // ── Page ─────────────────────────────────────────────────────
 export default async function FavoritesPage({
@@ -131,7 +104,7 @@ export default async function FavoritesPage({
           "id, created_at, " +
           "professionals!favorites_professional_id_fkey(" +
             "id, slug, first_name, last_name, avatar_url, " +
-            "category_id, city, rating, review_count" +
+            "category_id, city, rating, review_count, price_text" +
           ")",
         )
         .eq("customer_id", customer.id)
@@ -144,7 +117,7 @@ export default async function FavoritesPage({
           "id, viewed_at, " +
           "professionals!recently_viewed_professional_id_fkey(" +
             "id, slug, first_name, last_name, avatar_url, " +
-            "category_id, city, rating, review_count" +
+            "category_id, city, rating, review_count, price_text" +
           ")",
         )
         .eq("customer_id", customer.id)
@@ -160,436 +133,36 @@ export default async function FavoritesPage({
   // PRD §34: only show "Recently Viewed" section after threshold of 3 profiles
   const showRecent = recentlyViewed.length >= 3;
 
+  const row = (pro: SavedPro, foot?: ReactNode) => {
+    const cat = findCategory(categories, pro.category_id);
+    return <NamePlate key={pro.id} pro={{ ...pro, distanceKm: null, openToday: false }} trade={locale === "en" ? cat?.nameEn : cat?.nameEl} foot={foot} />;
+  };
+
   // ── Render ────────────────────────────────────────────────
   return (
-    <div
-      style={{
-        minHeight:       "calc(100vh - 72px)",
-        backgroundColor: "var(--color-bg-light)",
-        padding:         "2.5rem 1.5rem",
-      }}
-    >
-      <div style={{ maxWidth: "900px", margin: "0 auto" }}>
+    <div className="page page-wide">
+      <PageHead title={t("title")} picture="heart">{favorites.length === 0 && t("emptyHint")}</PageHead>
 
-        {/* ── Page header ── */}
-        <div
-          style={{
-            display:      "flex",
-            alignItems:   "center",
-            gap:          "0.75rem",
-            marginBottom: "2rem",
-          }}
-        >
-          <Heart
-            size={24}
-            fill="#E74C3C"
-            style={{ color: "var(--color-danger-text)", flexShrink: 0 }}
-          />
-          <div>
-            <h1
-              style={{
-                fontSize:      "clamp(1.5rem, 4vw, 2rem)",
-                fontWeight:    800,
-                color:         "var(--color-text)",
-                margin:        0,
-                letterSpacing: "-0.025em",
-              }}
-            >
-              {t("title")}
-            </h1>
-            <p style={{ color: "var(--color-text-muted)", margin: "0.25rem 0 0", fontSize: "0.9rem" }}>
-              {favorites.length === 0 ? t("emptySubtitle") : t("subtitle", { count: favorites.length })}
-            </p>
-          </div>
+      {favorites.length === 0 ? (
+        <Button size="lg" href="/services">{t("browseBtn")}</Button>
+      ) : (
+        <div className="sheet plates">
+          {favorites.map((fav) => row(fav.professionals, (
+            <form action={removeFavorite}>
+              <input type="hidden" name="favoriteId" value={fav.id} />
+              <button type="submit" className="quiet-link" aria-label={`${t("remove")}: ${fav.professionals.first_name} ${fav.professionals.last_name}`}>{t("removeShort")}</button>
+            </form>
+          )))}
         </div>
+      )}
 
-        {/* ── Empty state ── */}
-        {favorites.length === 0 && (
-          <div
-            style={{
-              textAlign:       "center",
-              padding:         "4rem 1.5rem",
-              backgroundColor: "var(--color-bg-elevated)",
-              borderRadius:    "16px",
-              border:          "1.5px solid var(--color-border)",
-            }}
-          >
-            <div style={{ display: "flex", justifyContent: "center", marginBottom: "1rem" }}><ObjectPicture name="heart" size={112} /></div>
-            <h2
-              style={{
-                fontWeight:  700,
-                fontSize:    "1.125rem",
-                color:       "var(--color-text)",
-                margin:      "0 0 0.5rem",
-              }}
-            >
-              {t("emptyTitle")}
-            </h2>
-            <p
-              style={{
-                fontSize:  "0.9rem",
-                color:     "var(--color-text-muted)",
-                margin:    "0 0 1.5rem",
-                lineHeight: 1.6,
-              }}
-            >
-              {t("emptyHint")}
-            </p>
-            <Link
-              href="/services"
-              style={{
-                display:         "inline-flex",
-                alignItems:      "center",
-                gap:             "0.375rem",
-                padding:         "0.625rem 1.5rem",
-                backgroundColor: "var(--color-primary-fill)",
-                color:           "#fff",
-                borderRadius:    "10px",
-                fontWeight:      700,
-                fontSize:        "0.9375rem",
-                textDecoration:  "none",
-              }}
-            >
-              {t("browseBtn")}
-            </Link>
-          </div>
-        )}
-
-        {/* ── Favorites grid ── */}
-        {favorites.length > 0 && (
-          <div
-            style={{
-              display:             "grid",
-              gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))",
-              gap:                 "1rem",
-            }}
-          >
-            {favorites.map((fav) => {
-              const pro  = fav.professionals;
-              const name = `${pro.first_name} ${pro.last_name}`;
-              const cat  = findCategory(categories, pro.category_id);
-              const catName = locale === "en" && cat?.nameEn ? cat.nameEn : cat?.nameEl ?? "";
-              const slug = pro.slug ?? pro.id;
-
-              // Build initials fallback
-              const initials = (pro.first_name[0] + (pro.last_name[0] ?? "")).toUpperCase();
-
-              return (
-                <div
-                  key={fav.id}
-                  style={{
-                    backgroundColor: "var(--color-bg-elevated)",
-                    border:          "1.5px solid var(--color-border)",
-                    borderRadius:    "14px",
-                    overflow:        "hidden",
-                    position:        "relative",
-                    transition:      "box-shadow 0.15s",
-                  }}
-                >
-                  {/* Remove button */}
-                  <form action={removeFavorite} style={{ position: "absolute", top: "0.625rem", right: "0.625rem", zIndex: 2 }}>
-                    <input type="hidden" name="favoriteId" value={fav.id} />
-                    <button
-                      type="submit"
-                      aria-label={t("remove")}
-                      title={t("remove")}
-                      style={{
-                        width:           "28px",
-                        height:          "28px",
-                        borderRadius:    "50%",
-                        backgroundColor: "color-mix(in srgb, var(--color-bg-elevated) 90%, transparent)",
-                        border:          "1px solid var(--color-border)",
-                        cursor:          "pointer",
-                        display:         "flex",
-                        alignItems:      "center",
-                        justifyContent:  "center",
-                        color:           "var(--color-text-muted)",
-                        backdropFilter:  "blur(4px)",
-                        transition:      "background-color 0.15s, color 0.15s",
-                      }}
-                    >
-                      <X size={14} />
-                    </button>
-                  </form>
-
-                  {/* Card link (whole card navigates to pro page) */}
-                  <Link
-                    href={`/professional/${slug}`}
-                    style={{ textDecoration: "none", color: "inherit", display: "block" }}
-                  >
-                    {/* Avatar section */}
-                    <div
-                      style={{
-                        height:          "100px",
-                        backgroundColor: "var(--color-primary-bg)",
-                        display:         "flex",
-                        alignItems:      "center",
-                        justifyContent:  "center",
-                        overflow:        "hidden",
-                      }}
-                    >
-                      {pro.avatar_url ? (
-                        /* eslint-disable-next-line @next/next/no-img-element */
-                        <img
-                          src={pro.avatar_url}
-                          alt={name}
-                          style={{ width: "100%", height: "100%", objectFit: "cover" }}
-                        />
-                      ) : (
-                        <div
-                          style={{
-                            width:           "64px",
-                            height:          "64px",
-                            borderRadius:    "50%",
-                            backgroundColor: "var(--color-primary-fill)",
-                            color:           "#fff",
-                            display:         "flex",
-                            alignItems:      "center",
-                            justifyContent:  "center",
-                            fontSize:        "1.375rem",
-                            fontWeight:      800,
-                          }}
-                        >
-                          {initials}
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Info */}
-                    <div style={{ padding: "0.875rem 1rem" }}>
-                      <p
-                        style={{
-                          fontWeight:    700,
-                          fontSize:      "0.9375rem",
-                          color:         "var(--color-text)",
-                          margin:        "0 0 0.2rem",
-                          display: "flex", flexWrap: "wrap", alignItems: "center", gap: "0.1rem 0.4rem",
-                        }}
-                      >
-                        <span style={{ maxWidth: "100%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{name}</span>
-                        <DemoLabel id={pro.id} />
-                      </p>
-
-                      {/* Category */}
-                      <p
-                        style={{
-                          fontSize: "0.8rem",
-                          color:    "var(--color-text-muted)",
-                          margin:   "0 0 0.5rem",
-                          overflow: "hidden",
-                          textOverflow: "ellipsis",
-                          whiteSpace: "nowrap",
-                        }}
-                      >
-                        <CategoryLabel id={cat?.id}>{catName}</CategoryLabel>
-                      </p>
-
-                      {/* Rating + location row */}
-                      <div
-                        style={{
-                          display:    "flex",
-                          alignItems: "center",
-                          justifyContent: "space-between",
-                          gap:        "0.5rem",
-                        }}
-                      >
-                        {/* Star rating */}
-                        <div style={{ display: "flex", alignItems: "center", gap: "0.25rem" }}>
-                          <Star
-                            size={13}
-                            fill={pro.rating > 0 ? "#F59E0B" : "none"}
-                            style={{ color: pro.rating > 0 ? "#F59E0B" : "var(--color-border)" }}
-                          />
-                          <span style={{ fontSize: "0.8rem", fontWeight: 600, color: "var(--color-text)" }}>
-                            {pro.rating > 0 ? pro.rating.toFixed(1) : "—"}
-                          </span>
-                          {pro.review_count > 0 && (
-                            <span style={{ fontSize: "0.75rem", color: "var(--color-text-muted)" }}>
-                              ({pro.review_count})
-                            </span>
-                          )}
-                        </div>
-
-                        {/* City */}
-                        {pro.city && (
-                          <div style={{ display: "flex", alignItems: "center", gap: "0.2rem", overflow: "hidden" }}>
-                            <MapPin size={11} style={{ color: "var(--color-text-muted)", flexShrink: 0 }} />
-                            <span
-                              style={{
-                                fontSize:     "0.775rem",
-                                color:        "var(--color-text-muted)",
-                                overflow:     "hidden",
-                                textOverflow: "ellipsis",
-                                whiteSpace:   "nowrap",
-                              }}
-                            >
-                              {placeName(pro.city, locale)}
-                            </span>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  </Link>
-                </div>
-              );
-            })}
-          </div>
-        )}
-        {/* ── Recently Viewed section (PRD §34 — threshold 3) ── */}
-        {showRecent && (
-          <div style={{ marginTop: "3rem" }}>
-
-            {/* Section header */}
-            <div
-              style={{
-                display:      "flex",
-                alignItems:   "center",
-                gap:          "0.625rem",
-                marginBottom: "1.25rem",
-              }}
-            >
-              <Clock size={20} style={{ color: "var(--color-text-muted)", flexShrink: 0 }} />
-              <div>
-                <h2
-                  style={{
-                    fontSize:      "1.125rem",
-                    fontWeight:    700,
-                    color:         "var(--color-text)",
-                    margin:        0,
-                    letterSpacing: "-0.02em",
-                  }}
-                >
-                  {t("recentTitle")}
-                </h2>
-                <p style={{ color: "var(--color-text-muted)", margin: "0.15rem 0 0", fontSize: "0.85rem" }}>
-                  {t("recentSubtitle")}
-                </p>
-              </div>
-            </div>
-
-            {/* Recently viewed grid */}
-            <div
-              style={{
-                display:             "grid",
-                gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))",
-                gap:                 "0.875rem",
-              }}
-            >
-              {recentlyViewed.map((rv) => {
-                const pro      = rv.professionals;
-                const name     = `${pro.first_name} ${pro.last_name}`;
-                const cat      = findCategory(categories, pro.category_id);
-                const catName  = locale === "en" && cat?.nameEn ? cat.nameEn : cat?.nameEl ?? "";
-                const slug     = pro.slug ?? pro.id;
-                const initials = (pro.first_name[0] + (pro.last_name[0] ?? "")).toUpperCase();
-
-                return (
-                  <Link
-                    key={rv.id}
-                    href={`/professional/${slug}`}
-                    style={{ textDecoration: "none", color: "inherit" }}
-                  >
-                    <div
-                      style={{
-                        backgroundColor: "var(--color-bg-elevated)",
-                        border:          "1.5px solid var(--color-border)",
-                        borderRadius:    "12px",
-                        overflow:        "hidden",
-                        transition:      "box-shadow 0.15s",
-                        display:         "flex",
-                        alignItems:      "center",
-                        gap:             "0.75rem",
-                        padding:         "0.75rem",
-                      }}
-                    >
-                      {/* Avatar */}
-                      <div
-                        style={{
-                          width:           "48px",
-                          height:          "48px",
-                          borderRadius:    "50%",
-                          overflow:        "hidden",
-                          flexShrink:      0,
-                          backgroundColor: "var(--color-primary-bg)",
-                          display:         "flex",
-                          alignItems:      "center",
-                          justifyContent:  "center",
-                        }}
-                      >
-                        {pro.avatar_url ? (
-                          /* eslint-disable-next-line @next/next/no-img-element */
-                          <img
-                            src={pro.avatar_url}
-                            alt={name}
-                            style={{ width: "100%", height: "100%", objectFit: "cover" }}
-                          />
-                        ) : (
-                          <span
-                            style={{
-                              fontSize:   "1rem",
-                              fontWeight: 800,
-                              color:      "var(--color-primary-text)",
-                            }}
-                          >
-                            {initials}
-                          </span>
-                        )}
-                      </div>
-
-                      {/* Info */}
-                      <div style={{ minWidth: 0 }}>
-                        <p
-                          style={{
-                            fontWeight:   700,
-                            fontSize:     "0.875rem",
-                            color:        "var(--color-text)",
-                            margin:       "0 0 0.15rem",
-                            display: "flex", flexWrap: "wrap", alignItems: "center", gap: "0.1rem 0.4rem",
-                          }}
-                        >
-                          <span style={{ maxWidth: "100%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{name}</span>
-                          <DemoLabel id={pro.id} />
-                        </p>
-                        <p
-                          style={{
-                            fontSize:     "0.775rem",
-                            color:        "var(--color-text-muted)",
-                            margin:       "0 0 0.2rem",
-                            overflow:     "hidden",
-                            textOverflow: "ellipsis",
-                            whiteSpace:   "nowrap",
-                          }}
-                        >
-                          <CategoryLabel id={cat?.id}>{catName}</CategoryLabel>
-                        </p>
-                        {/* Rating */}
-                        <div style={{ display: "flex", alignItems: "center", gap: "0.2rem" }}>
-                          <Star
-                            size={11}
-                            fill={pro.rating > 0 ? "#F59E0B" : "none"}
-                            style={{ color: pro.rating > 0 ? "#F59E0B" : "var(--color-border)" }}
-                          />
-                          <span style={{ fontSize: "0.75rem", fontWeight: 600, color: "var(--color-text)" }}>
-                            {pro.rating > 0 ? pro.rating.toFixed(1) : "—"}
-                          </span>
-                          {pro.city && (
-                            <>
-                              <span style={{ color: "var(--color-border)", fontSize: "0.7rem" }}>·</span>
-                              <MapPin size={9} style={{ color: "var(--color-text-muted)" }} />
-                              <span style={{ fontSize: "0.7rem", color: "var(--color-text-muted)" }}>{placeName(pro.city, locale)}</span>
-                            </>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  </Link>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
-      </div>
+      {/* PRD §34: only once somebody has seen three profiles */}
+      {showRecent && (
+        <section style={{ marginTop: "2.5rem" }}>
+          <h2 className="title-section" style={{ marginBottom: "1rem" }}>{t("recentTitle")}</h2>
+          <div className="sheet plates">{recentlyViewed.map((seen) => row(seen.professionals))}</div>
+        </section>
+      )}
     </div>
   );
 }

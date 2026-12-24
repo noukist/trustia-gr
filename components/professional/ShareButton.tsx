@@ -100,7 +100,8 @@ export default function ShareButton({ proName, categoryEl }: ShareButtonProps) {
           display:         "inline-flex",
           alignItems:      "center",
           gap:             "0.375rem",
-          padding:         "0.45rem 0.875rem",
+          minHeight:       "44px",
+          padding:         "0.45rem 0.75rem",
           border:          "1.5px solid var(--color-border)",
           borderRadius:    "8px",
           backgroundColor: "var(--color-bg-elevated)",
@@ -111,8 +112,8 @@ export default function ShareButton({ proName, categoryEl }: ShareButtonProps) {
           transition:      "border-color 0.15s, color 0.15s",
         }}
       >
-        <Share2 size={15} />
-        {t("share")}
+        <Share2 size={18} aria-hidden="true" />
+        <span>{t("share")}</span>
       </button>
 
       {/* ── Dropdown ── */}

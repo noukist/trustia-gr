@@ -206,8 +206,7 @@ export default function ReferralsTab({ proId, proSlug }: ReferralsTabProps) {
             key={label}
             style={{
               backgroundColor: "var(--color-bg-elevated)",
-              border:          "1.5px solid var(--color-border)",
-              borderRadius:    "14px",
+              borderRadius:    "var(--corner)",
               padding:         "1.125rem 1.25rem",
             }}
           >
@@ -232,8 +231,7 @@ export default function ReferralsTab({ proId, proSlug }: ReferralsTabProps) {
           <div
             style={{
               backgroundColor: "var(--color-bg-elevated)",
-              border:          "1.5px solid var(--color-border)",
-              borderRadius:    "14px",
+              borderRadius:    "var(--corner)",
               padding:         "2.5rem",
               textAlign:       "center",
               color:           "var(--color-text-muted)",
@@ -264,8 +262,7 @@ export default function ReferralsTab({ proId, proSlug }: ReferralsTabProps) {
           <div
             style={{
               backgroundColor: "var(--color-bg-elevated)",
-              border:          "1.5px solid var(--color-border)",
-              borderRadius:    "14px",
+              borderRadius:    "var(--corner)",
               overflow:        "hidden",
             }}
           >
@@ -344,8 +341,7 @@ export default function ReferralsTab({ proId, proSlug }: ReferralsTabProps) {
       <div
         style={{
           backgroundColor: "var(--color-bg-elevated)",
-          border:          "1.5px solid var(--color-border)",
-          borderRadius:    "14px",
+          borderRadius:    "var(--corner)",
           padding:         "1.25rem 1.5rem",
         }}
       >
@@ -363,7 +359,7 @@ export default function ReferralsTab({ proId, proSlug }: ReferralsTabProps) {
         >
           <li>{say("Αντίγραψε τον προσωπικό σου σύνδεσμο παραπομπής από πάνω.", "Copy your personal referral link above.")}</li>
           <li>{say("Στείλε τον σε επαγγελματίες που γνωρίζεις.", "Send it to professionals you know.")}</li>
-          <li>{say("Όταν εγγραφούν μέσω του συνδέσμου σου, καταχωρείται η παραπομπή.", "When they sign up through your link, the referral is recorded.")}</li>
+          <li>{say("Μόλις γραφτούν από τον σύνδεσμό σου, θα το δεις εδώ.", "Once they sign up through your link, you will see it here.")}</li>
         </ol>
       </div>
 

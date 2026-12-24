@@ -44,7 +44,7 @@ test("Π45 a review with two taps, changed later; the rest stays unanswered", as
   await page.getByRole("button", { name: /Επεξεργασία|Άλλαξε/ }).first().click();
   await expect(ask("Ήταν στην ώρα;").getByRole("button", { name: "Όχι" })).toHaveAttribute("aria-pressed", "true");
   await ask("Ήταν στην ώρα;").getByRole("button", { name: "Ναι" }).click();
-  await page.getByRole("button", { name: /Ενημέρωση/ }).click();
+  await page.getByRole("button", { name: /Αποθήκευσε την κριτική/ }).click();
   await expect.poll(async () => ((await saved()) as { on_time: boolean }).on_time).toBe(true);
   expect(await saved()).toMatchObject({ kept_price: true, left_clean: null });
 });

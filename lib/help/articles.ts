@@ -242,7 +242,7 @@ export const ARTICLES: Article[] = [
       { steps: [
         ["Κάνε λογαριασμό ή συνδέσου, και άνοιξε την «Εγγραφή» για επαγγελματίες.", "Create an account or sign in, and open “Register” for professionals."],
         ["Διάλεξε κατηγορία, γράψε τα στοιχεία σου και την περιοχή σου.", "Choose a category, and write your details and your area."],
-        ["Διάλεξε πώς θέλεις να σε βρίσκουν: τηλέφωνο, αίτημα για μέρα ή πλήρες ημερολόγιο. Αλλάζει μετά.", "Choose how people reach you: phone, a request for a day, or the full calendar. You can change it later."],
+        ["Διάλεξε πώς θέλεις να σε βρίσκουν: μόνο με τηλέφωνο, ραντεβού με ημέρα ή ραντεβού με ώρα. Αλλάζει μετά.", "Choose how people reach you: by phone only, booking by day, or booking by time. You can change it later."],
         ["Διάλεξε πλάνο. Δεν ζητάμε κάρτα, και η δωρεάν περίοδος ξεκινάει αμέσως.", "Choose a plan. We ask for no card, and the free period starts at once."],
       ] },
       { p: ["Αν σταματήσεις στη μέση, κρατάμε τις απαντήσεις σου για μία μέρα, μόνο στη συσκευή σου.", "If you stop halfway, your answers are kept for one day, only on your own device."] },
@@ -316,7 +316,7 @@ export const ARTICLES: Article[] = [
       { h: ["Μετά τη δουλειά", "After the job"] },
       { p: ["Πάτα «Ναι, έγινε». Τότε ζητάμε εμείς από τον πελάτη κριτική, που μετράει διπλά.", "Press “Yes, it was done”. We then ask the customer for a review, which counts double."] },
       { h: ["Πώς δέχομαι ραντεβού και σε ποιες ώρες;", "How do I take appointments, and at which hours?"] },
-      { p: ["Στο «Προφίλ», «Τρόπος Κρατήσεων», διαλέγεις μόνο τηλέφωνο, κράτηση ημερομηνίας ή πλήρες ημερολόγιο. Με το ημερολόγιο ανοίγει η καρτέλα «Διαθεσιμότητα» για ωράριο και μέρες που δεν δουλεύεις. Χρειάζεται και τουλάχιστον μία υπηρεσία.", "In “Profile”, under “Booking Mode”, you choose phone only, date booking or the full calendar. The calendar opens the tab “Availability” for your hours and days off. It also needs at least one service."] },
+      { p: ["Στο «Προφίλ», «Τρόπος Κρατήσεων», διαλέγεις «Μόνο με τηλέφωνο», «Ραντεβού με ημέρα» ή «Ραντεβού με ώρα». Με το τελευταίο ανοίγει η καρτέλα «Διαθεσιμότητα» για ωράριο και μέρες που δεν δουλεύεις. Χρειάζεται και τουλάχιστον μία υπηρεσία.", "In “Profile”, under “Booking Mode”, you choose “By phone only”, “Booking by day” or “Booking by time”. The last one opens the tab “Availability” for your hours and days off. It also needs at least one service."] },
     ],
     links: [{ href: "/dashboard?tab=bookings", label: ["Οι κρατήσεις μου ως επαγγελματίας", "My bookings as a professional"] }],
     words: ["αίτημα πελάτη αποδοχή αποδεχτώ απόρριψη απορρίψω επιβεβαίωση ωράριο ωράριό βάζω ώρες ημερολόγιο διαθεσιμότητα μέρες ρεπό αργία τρόπος κράτησης online μόνο τηλέφωνα παίρνω κρατήσεις", "accept decline reject confirm customer request schedule working hours opening calendar availability day off holiday booking mode"],

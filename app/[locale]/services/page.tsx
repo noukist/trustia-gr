@@ -27,14 +27,10 @@
 // =============================================================
 
 import CategoryLabel from "@/components/ui/CategoryLabel";
-import DemoLabel from "@/components/ui/DemoLabel";
-import { ModeLabel } from "@/components/ui/ServiceIcons";
 import React, { use } from "react";
 import { Link }  from "@/i18n/navigation";     // locale-aware Link (auto-prepends /en/ etc.)
 import type { Metadata } from "next";
-import { UserCircle2, Star, MapPin, Phone, Calendar, CalendarDays, ThumbsUp } from "lucide-react";
-import { FACTS_EMBED, strongestFact, type ReviewFacts } from "@/lib/review-facts";
-import { setRequestLocale, getTranslations } from "next-intl/server";
+import { setRequestLocale, getLocale, getTranslations } from "next-intl/server";
 import { useTranslations, useLocale } from "next-intl"; // useLocale for cat name locale-switch
 
 import { createClient }  from "@/lib/supabase/server";
@@ -53,11 +49,14 @@ import { findServices } from "@/lib/search-words";
 import FiltersBar        from "@/components/services/FiltersBar";
 import SearchCounter     from "@/components/services/SearchCounter";
 import AskPlace          from "@/components/services/AskPlace";
+import { FACTS_EMBED, strongestFact, type ReviewFacts } from "@/lib/review-facts";
 import SortSelect        from "@/components/services/SortSelect";
-import Button            from "@/components/ui/Button";
 import Pager, { currentPage } from "@/components/ui/Pager";
 import CategoryObject    from "@/components/three/CategoryObject";
 import PictureGroup      from "@/components/three/PictureGroup";
+import Travels           from "@/components/ui/Travels";
+import NamePlate         from "@/components/services/NamePlate";
+import { newestWords }   from "@/lib/newest-reviews";
 import ObjectPicture     from "@/components/three/ObjectPicture";
 import { getGraphics }   from "@/lib/graphics-server";
 import EmailCaptureForm  from "@/components/services/EmailCaptureForm";
@@ -79,7 +78,6 @@ interface DbProfessional {
   lng:          number | null;
   rating:       number;
   review_count: number;
-  review_facts?: ReviewFacts | null;
   price_text:   string | null;
   booking_mode: "contact" | "date" | "full";
   booking_enabled: boolean;
@@ -87,6 +85,8 @@ interface DbProfessional {
   vacation_end:   string | null;
   /** Areas chosen in the dashboard; empty when none */
   professional_areas?: { area_id: string }[];
+  /** What customers answered with one tap, added up */
+  review_facts?: ReviewFacts | null;
 }
 
 interface ProfessionalWithDistance extends DbProfessional {
@@ -101,7 +101,11 @@ interface ProfessionalWithDistance extends DbProfessional {
 }
 
 /** Cards per page of results */
-const PER_PAGE = 24;
+const PER_PAGE = 12;
+/** Up to this many names need no filters and no sorting on a phone */
+const FEW = 8;
+/** The filters in the address; once one is on, its button must stay in reach */
+const FILTERS = ["rating", "mode", "reviews", "distance", "available", "q"];
 /** More ids than this make the address of a database request too long */
 const MAX_IDS_IN_URL = 150;
 
@@ -181,281 +185,19 @@ function parsePrice(text: string | null): number | null {
   return match ? parseFloat(match[0]) : null;
 }
 
-// ── Star display ──────────────────────────────────────────────
-/** Renders a rating as filled / empty Unicode stars */
-function Stars({ locale, rating }: { locale: string; rating: number }) {
-  const full  = Math.floor(rating);
-  const half  = rating - full >= 0.4 ? 1 : 0;
-  const empty = 5 - full - half;
+// ── The panel of names ────────────────────────────────────────
+/** Everybody found, on one sheet. The trade is written only when the list mixes several. */
+async function NamePanel({ people, here }: { people: ProfessionalWithDistance[]; here?: string }) {
+  const [locale, categories, said] = await Promise.all([getLocale(), getCategories(), newestWords(people.map((p) => p.id))]);
+  const mixed = new Set(people.map((p) => p.category_id)).size > 1;
   return (
-    <span
-      style={{ color: "var(--color-accent-text)", fontSize: "0.875rem", letterSpacing: "-1px" }}
-      role="img"
-      aria-label={locale === "en" ? `${rating} out of 5 stars` : `${rating} από 5 αστέρια`}
-    >
-      {"★".repeat(full)}
-      {half ? "½" : ""}
-      {"☆".repeat(empty)}
-    </span>
-  );
-}
-
-// ── Booking mode badge ────────────────────────────────────────
-// Labels are resolved at render time via useTranslations so they
-// switch language automatically.
-const MODE_COLOR: Record<string, string> = {
-  contact: "var(--color-neutral-text)",
-  date:    "var(--color-primary-text)",
-  full:    "var(--color-success-text)",
-};
-
-// ── Professional card ─────────────────────────────────────────
-function ProfessionalCard({ pro }: { pro: ProfessionalWithDistance }) {
-  const t        = useTranslations("services");
-  const locale   = useLocale();
-  const name     = `${pro.first_name} ${pro.last_name}`;
-  const cat      = findCategory(use(getCategories()), pro.category_id);
-  // One line of what customers answered, only if most said yes
-  const fact = strongestFact(pro.review_facts, (greek, english) => (locale === "en" ? english : greek));
-  // Show English category name when available and locale is EN
-  const catName  = locale === "en" && cat?.nameEn ? cat.nameEn : cat?.nameEl;
-
-  // Booking mode translated label
-  const modeLabel: Record<string, string> = {
-    contact: t("modeContact"),
-    date:    t("modeDate"),
-    full:    t("modeFull"),
-  };
-  const modeMeta = { color: MODE_COLOR[pro.booking_mode] ?? MODE_COLOR.contact, label: modeLabel[pro.booking_mode] ?? pro.booking_mode };
-  const href     = pro.slug ? `/professional/${pro.slug}` : "#";
-
-  return (
-    <Link
-      href={href}
-      style={{
-        display:         "flex",
-        flexDirection:   "column",
-        gap:             "0",
-        backgroundColor: "var(--color-bg-elevated)",
-        border:          "1.5px solid var(--color-border)",
-        borderRadius:    "14px",
-        overflow:        "hidden",
-        textDecoration:  "none",
-        color:           "inherit",
-        transition:      "box-shadow 0.15s, border-color 0.15s",
-      }}
-      // CSS hover handled via globals (no onMouseEnter — server component-safe)
-    >
-      {/* ── Top accent strip ── */}
-      <div
-        style={{
-          height:          "4px",
-          backgroundColor: "var(--color-primary-fill)",
-        }}
-      />
-
-      {/* Search engines may not quote made-up people */}
-      <div data-nosnippet={isDemoProfessional(pro.id) || undefined} style={{ padding: "1.125rem" }}>
-        {/* ── Avatar + name row ── */}
-        <div
-          style={{
-            display:    "flex",
-            alignItems: "flex-start",
-            gap:        "0.875rem",
-            marginBottom: "0.875rem",
-          }}
-        >
-          {/* Avatar */}
-          {pro.avatar_url ? (
-            /* eslint-disable-next-line @next/next/no-img-element */
-            <img
-              src={pro.avatar_url}
-              alt={name}
-              style={{
-                width:        "56px",
-                height:       "56px",
-                borderRadius: "50%",
-                objectFit:    "cover",
-                flexShrink:   0,
-                border:       "2px solid var(--color-border)",
-              }}
-            />
-          ) : (
-            <div
-              style={{
-                width:           "56px",
-                height:          "56px",
-                borderRadius:    "50%",
-                backgroundColor: "var(--color-primary-bg)",
-                display:         "flex",
-                alignItems:      "center",
-                justifyContent:  "center",
-                flexShrink:      0,
-                border:          "2px solid var(--color-border)",
-              }}
-            >
-              <UserCircle2 size={32} style={{ color: "var(--color-primary-text)" }} />
-            </div>
-          )}
-
-          {/* Name + category + city */}
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <p
-              style={{
-                margin:       0,
-                fontWeight:   700,
-                fontSize:     "1rem",
-                color:        "var(--color-text)",
-                display:      "flex",
-                alignItems:   "center",
-                gap:          "0.1rem 0.4rem",
-                flexWrap:     "wrap",
-              }}
-            >
-              <span style={{ maxWidth: "100%", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{name}</span>
-              <DemoLabel id={pro.id} />
-            </p>
-            {cat && (
-              <p
-                style={{
-                  margin:   "0.2rem 0 0",
-                  fontSize: "0.8125rem",
-                  color:    "var(--color-text-muted)",
-                }}
-              >
-                <CategoryLabel id={cat.id}>{catName}</CategoryLabel>
-              </p>
-            )}
-            {pro.city && (
-              <p
-                style={{
-                  display:    "flex",
-                  alignItems: "center",
-                  flexWrap:   "wrap",
-                  gap:        "0.2rem",
-                  margin:     "0.2rem 0 0",
-                  fontSize:   "0.775rem",
-                  color:      "var(--color-text-muted)",
-                }}
-              >
-                <MapPin size={11} />
-                {placeName(pro.city, locale)}
-                {pro.distanceKm !== null && (
-                  <span
-                    style={{
-                      marginLeft:      "0.25rem",
-                      backgroundColor: "var(--color-primary-bg)",
-                      color:           "var(--color-primary-text)",
-                      borderRadius:    "999px",
-                      padding:         "0 6px",
-                      whiteSpace:      "nowrap",
-                      fontSize:        "0.7rem",
-                      fontWeight:      600,
-                    }}
-                  >
-                    {pro.comesHere
-                      ? t("comesHere")
-                      : pro.distanceKm < 1
-                        ? "<1 km"
-                        : `${Math.round(pro.distanceKm)} km`}
-                  </span>
-                )}
-              </p>
-            )}
-          </div>
-        </div>
-
-        {/* ── Rating row ── */}
-        <div
-          style={{
-            display:        "flex",
-            alignItems:     "center",
-            gap:            "0.4rem",
-            marginBottom:   "0.875rem",
-          }}
-        >
-          <Stars locale={locale} rating={pro.rating} />
-          <span
-            style={{
-              fontSize:   "0.8125rem",
-              fontWeight: 600,
-              color:      "var(--color-text)",
-            }}
-          >
-            {pro.rating.toFixed(1)}
-          </span>
-          <span style={{ fontSize: "0.775rem", color: "var(--color-text-muted)" }}>
-            ({pro.review_count} {t("reviews")})
-          </span>
-        </div>
-        {fact && (
-          <p style={{ display: "flex", alignItems: "center", gap: "0.375rem", margin: "-0.375rem 0 0.875rem", fontSize: "0.8125rem", color: "var(--color-text)" }}>
-            <ThumbsUp size={14} aria-hidden="true" style={{ flexShrink: 0, color: "var(--color-primary)" }} />
-            {fact.label}: <strong>{locale === "en" ? `${fact.yes} of ${fact.all}` : `${fact.yes} από ${fact.all}`}</strong>
-          </p>
-        )}
-
-        {/* ── Badges row ── */}
-        <div style={{ display: "flex", flexWrap: "wrap", gap: "0.375rem" }}>
-          {/* Booking mode badge */}
-          <span
-            style={{
-              display:         "inline-flex",
-              alignItems:      "center",
-              gap:             "0.25rem",
-              backgroundColor: "var(--color-bg-light)",
-              border:          "1px solid var(--color-border)",
-              borderRadius:    "6px",
-              padding:         "0.2rem 0.5rem",
-              fontSize:        "0.75rem",
-              color:           modeMeta.color,
-              fontWeight:      500,
-            }}
-          >
-            <ModeLabel mode={pro.booking_mode}>{modeMeta.label}</ModeLabel>
-          </span>
-
-          {/* Price badge */}
-          {pro.price_text && (
-            <span
-              style={{
-                display:         "inline-flex",
-                alignItems:      "center",
-                backgroundColor: "var(--color-bg-light)",
-                border:          "1px solid var(--color-border)",
-                borderRadius:    "6px",
-                padding:         "0.2rem 0.5rem",
-                fontSize:        "0.75rem",
-                color:           "var(--color-text)",
-                fontWeight:      500,
-              }}
-            >
-              {pro.price_text}
-            </span>
-          )}
-
-          {/* Works today, by the professional's own calendar */}
-          {pro.openToday && (
-            <span
-              style={{
-                display:         "inline-flex",
-                alignItems:      "center",
-                gap:             "0.25rem",
-                backgroundColor: "var(--color-success-bg)",
-                border:          "1px solid var(--color-success-border)",
-                borderRadius:    "6px",
-                padding:         "0.2rem 0.5rem",
-                fontSize:        "0.75rem",
-                color:           "var(--color-success-text)",
-                fontWeight:      500,
-              }}
-            >
-              {t("availableToday")}
-            </span>
-          )}
-        </div>
-      </div>
-    </Link>
+    <div className="sheet plates">
+      {people.map((pro) => {
+        const cat = mixed ? findCategory(categories, pro.category_id) : undefined;
+        return <NamePlate key={pro.id} pro={pro} here={here} trade={locale === "en" ? cat?.nameEn : cat?.nameEl} said={said.get(pro.id)}
+          fact={strongestFact(pro.review_facts, (greek, english) => (locale === "en" ? english : greek))} />;
+      })}
+    </div>
   );
 }
 
@@ -518,11 +260,7 @@ function ZeroResults({
           >
             {t("nearbySub")}
           </p>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(260px, 100%), 1fr))", gap: "0.875rem" }}>
-            {nearbyPros.slice(0, 6).map((pro) => (
-              <ProfessionalCard key={pro.id} pro={pro} />
-            ))}
-          </div>
+          <NamePanel people={nearbyPros.slice(0, 6)} />
         </div>
       )}
 
@@ -1030,69 +768,29 @@ export default async function ServicesPage({
   const catDispName = locale === "en" && cat?.nameEn ? cat.nameEn : catNameEl;
   // The large 3D object of the category, unless the admin has switched it off
   const headerObject = cat && (await getGraphics()).category3d ? cat.picture : undefined;
-  const pageTitle = location
+  const title = location
     ? t("catInLocation", { catName: catDispName, location: placeName(location, locale) })
     : cat
       ? catDispName
       : t("searchResults");
+  const pageTitle = title.charAt(0).toUpperCase() + title.slice(1);
 
   // ── 7. Render ─────────────────────────────────────────────
   return (
-    <div
-      style={{
-        backgroundColor: "var(--color-bg-light)",
-        minHeight:       "100vh",
-      }}
-    >
+    <div className="wall" style={{ minHeight: "100vh" }}>
       {/* For the statistics of the admin. With a text search the result says nothing about the service */}
       {!serviceQ && (
         <SearchCounter category={categoryId} place={location} lat={hasLocation ? userLat : null} lng={hasLocation ? userLng : null}
           found={results.length} foundReal={results.filter((r) => !isDemoProfessional(r.id)).length} />
       )}
 
-      {/* ── Page header ── */}
-      <div
-        style={{
-          backgroundColor: headerObject ? "var(--color-primary-bg)" : "var(--color-bg-elevated)",
-          borderBottom:    "1px solid var(--color-border)",
-          padding:         headerObject ? "0.75rem 1.5rem" : "1.25rem 1.5rem",
-        }}
-      >
-        <div style={{ maxWidth: "1200px", margin: "0 auto", display: "flex", alignItems: "center", justifyContent: "space-between", gap: "1rem" }}>
-         <div style={{ minWidth: 0 }}>
-          {/* Breadcrumb — uses t() keys already present in the services namespace */}
-          <p style={{ fontSize: "0.8125rem", color: "var(--color-text-muted)", margin: "0 0 0.375rem" }}>
-            <Link href="/" style={{ display: "inline-block", padding: "0.25rem 0", color: "inherit", textDecoration: "none" }}>{t("breadcrumbHome")}</Link>
-            {" / "}
-            <Link href="/services" style={{ display: "inline-block", padding: "0.25rem 0", color: "inherit", textDecoration: "none" }}>{t("breadcrumbServices")}</Link>
-            {cat && (
-              <>
-                {" / "}
-                <span style={{ color: "var(--color-text)" }}>{catDispName}</span>
-              </>
-            )}
-          </p>
-
-          <h1
-            style={{
-              fontSize:   "clamp(1.25rem, 3.5vw, 1.75rem)",
-              fontWeight: 800,
-              color:      "var(--color-text)",
-              margin:     0,
-            }}
-          >
-            {cat && !headerObject ? <CategoryLabel id={cat.id} size={24}>{pageTitle}</CategoryLabel> : pageTitle}
-          </h1>
-
-          {results.length > 0 && (
-            <p style={{ fontSize: "0.875rem", color: "var(--color-text-muted)", margin: "0.25rem 0 0" }}>
-              {t("professionalsCount", { count: results.length })}
-              {location && ` · ${placeName(location, locale)}`}
-            </p>
-          )}
-         </div>
-         {headerObject && <CategoryObject key={headerObject} name={headerObject} />}
+      {/* ── What was asked, and its object ── */}
+      <div className="wall-in" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "1rem", paddingBlock: "0.75rem 1.25rem" }}>
+        <div style={{ minWidth: 0 }}>
+          <h1 className="title-page">{cat && !headerObject ? <CategoryLabel id={cat.id} size={24}>{pageTitle}</CategoryLabel> : pageTitle}</h1>
+          <Link href="/services" className="quiet-link">{t("otherService")}</Link>
         </div>
+        {headerObject && <Travels name={`object-${headerObject}`}><div style={{ flexShrink: 0 }}><CategoryObject key={headerObject} name={headerObject} /></div></Travels>}
       </div>
 
       {/* No place yet: ask for it before the list of all Greece. The list stays below for whoever wants it */}
@@ -1101,15 +799,13 @@ export default async function ServicesPage({
       {/* ── Two-column layout ── */}
       {/* Stacked on phones: side by side, the filter button squeezed the cards off-screen */}
       <div
-        className="flex flex-col md:flex-row md:items-start md:gap-8"
-        style={{
-          maxWidth: "1200px",
-          margin:   "0 auto",
-          padding:  "1.5rem 1.5rem 3rem",
-        }}
+        className="wall-in results flex flex-col md:flex-row md:items-start md:gap-8"
+        style={{ paddingBottom: "3rem" }}
       >
         {/* ── Left: Filter sidebar (client) ── */}
-        <FiltersBar hasLocation={hasLocation} serviceQ={serviceQ} />
+        <div className={results.length > FEW || FILTERS.some((key) => str(key)) ? "md:self-stretch" : "hidden md:block md:self-stretch"}>
+          <FiltersBar hasLocation={hasLocation} serviceQ={serviceQ} />
+        </div>
 
         {/* ── Right: Results ── */}
         <div style={{ flex: 1, minWidth: 0 }}>
@@ -1123,35 +819,12 @@ export default async function ServicesPage({
           )}
           {results.length > 0 ? (
             <>
-              {/* Sort bar */}
-              <div
-                style={{
-                  display:        "flex",
-                  justifyContent: "space-between",
-                  alignItems:     "center",
-                  marginBottom:   "1.25rem",
-                  flexWrap:       "wrap",
-                  gap:            "0.5rem",
-                }}
-              >
-                <p style={{ fontSize: "0.875rem", color: "var(--color-text-muted)", margin: 0 }}>
-                  {t("resultsCount", { count: results.length })}
-                </p>
-                <SortSelect hasLocation={hasLocation} />
-              </div>
-
-              {/* Professional cards grid */}
-              <div
-                style={{
-                  display:             "grid",
-                  gridTemplateColumns: "repeat(auto-fill, minmax(min(280px, 100%), 1fr))",
-                  gap:                 "1rem",
-                }}
-              >
-                {shown.map((pro) => (
-                  <ProfessionalCard key={pro.id} pro={pro} />
-                ))}
-              </div>
+              {/* With a handful of names there is nothing to put in order, so a phone leaves it out */}
+              <div className={results.length > FEW ? "results-sort" : "results-sort wide-only"}><SortSelect hasLocation={hasLocation} /></div>
+              <NamePanel people={shown} here={location} />
+              {results.length <= FEW && location && maxKm !== null && (
+                <Link href={`${pageHref(1)}&distance=${ANY_DISTANCE}`} className="quiet-link">{t("lookFurther")}</Link>
+              )}
               <Pager
                 page={page}
                 pages={pages}

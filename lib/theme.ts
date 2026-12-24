@@ -65,7 +65,7 @@ const DEFAULT_VARS: ThemeVars = {
   "--color-accent-on-dark": "#D4A039",
   "--color-on-accent":      "#1A1A1A",
   "--color-deep":           "#0C5252",
-  "--color-bg-dark":        "#111827",
+  "--color-bg-dark":        "#093838",
   "--color-primary-text":   "#1F7575", // the brand teal, darkened until small text reads well
   "--color-primary-fill":   "#1F7F7F", // the same, for surfaces under white text
   "--color-heading":        "#0C5252",

@@ -79,7 +79,7 @@ export default function InviteLinksManager({ professionalId }: { professionalId:
   const now = Date.now();
 
   return (
-    <section style={{ backgroundColor: "var(--color-bg-elevated)", border: "1.5px solid var(--color-border)", borderRadius: "14px", padding: "1.25rem", display: "flex", flexDirection: "column", gap: "1rem" }}>
+    <section style={{ backgroundColor: "var(--color-bg-elevated)", borderRadius: "var(--corner)", padding: "1.25rem", display: "flex", flexDirection: "column", gap: "1rem" }}>
       <div>
         <h3 style={{ margin: 0, fontWeight: 700, fontSize: "1.0625rem", color: "var(--color-text)", display: "flex", alignItems: "center", gap: "0.5rem" }}>
           <MessageSquareHeart size={18} aria-hidden="true" style={{ color: "var(--color-primary-text)" }} />

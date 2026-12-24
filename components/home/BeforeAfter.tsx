@@ -15,7 +15,7 @@ export default function BeforeAfter() {
   const t = useTranslations("home");
 
   return (
-    <section style={{ backgroundColor: "var(--color-bg-light)", padding: "4.5rem 1.5rem" }}>
+    <section className="wall" style={{ padding: "4.5rem 1.5rem" }}>
       <style>{`
         .ba { max-width: 1200px; margin: 0 auto; display: grid; gap: 1.5rem 3rem; align-items: center; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
         .ba h2 { font-size: clamp(1.5rem, 3vw, 2rem); font-weight: 800; letter-spacing: -0.025em; line-height: 1.2; color: var(--color-text); margin: 0 0 0.5rem; }

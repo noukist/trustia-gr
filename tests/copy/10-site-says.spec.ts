@@ -73,7 +73,7 @@ test("Λ4 the overview says what the numbers mean, on a phone too", async ({ as 
   const boss = await as("pro");
   await boss.goto("/dashboard?tab=profile");
   await expect(boss.locator('main a[href="mailto:support@trustia.gr"]')).toHaveCount(0);
-  await expect(boss.getByText("Χρειάζεται τουλάχιστον 1 υπηρεσία και τις ώρες σας")).toBeVisible();
+  await expect(boss.getByText("Χρειάζεται τουλάχιστον 1 υπηρεσία και τις ώρες σου")).toBeVisible();
   await boss.goto("/dashboard");
   await expect(boss.getByText("Άνοιξαν το τηλέφωνο")).toBeVisible();
   await boss.setViewportSize({ width: 375, height: 800 });
@@ -85,8 +85,8 @@ test("Λ5 texts for visitors, both languages", async ({ page }) => {
   for (const [path, yes, no] of [
     ["/how-it-works", "Ο επαγγελματίας επιβεβαιώνει.", /Αυτόματη επιβεβαίωση|πιχειρηματική Σελίδα/i],
     ["/en/how-it-works", "The professional confirms.", /Automatic confirmation|business page/i],
-    ["/professionals", "QR και Κάρτες για Εκτύπωση", /Online Shop|οι πελάτες\. Σύντομα/],
-    ["/en/professionals", "QR Code and Printed Cards", /Online Shop|find you\. Coming soon/],
+    ["/professionals", "Κάρτες με QR", /Online Shop|οι πελάτες\. Σύντομα/],
+    ["/en/professionals", "Cards with a QR code", /Online Shop|find you\. Coming soon/],
   ] as const) {
     await page.goto("about:blank");
   await page.context().clearCookies(); // the site remembers the language of the page before
@@ -97,7 +97,7 @@ test("Λ5 texts for visitors, both languages", async ({ page }) => {
   await page.goto("about:blank");
   await page.context().clearCookies();
   await page.goto("/professionals");
-  await page.getByText("QR και Κάρτες για Εκτύπωση").scrollIntoViewIfNeeded();
+  await page.getByText("Κάρτες με QR").scrollIntoViewIfNeeded();
 });
 
 test("Λ6 type both names of a service letter by letter", async ({ as }) => {

@@ -25,7 +25,7 @@ import PlansProvider       from "@/components/PlansProvider";
 import { getPlans }        from "@/lib/prices-server";
 import Navbar              from "@/components/layout/Navbar";
 import Footer              from "@/components/layout/Footer";
-import OffersPrompt        from "@/components/profile/OffersPrompt";
+import FooterByPage        from "@/components/layout/FooterByPage";
 import AnnouncementBar     from "@/components/layout/AnnouncementBar";
 import { SITE_URL }        from "@/lib/seo";
 import PushKeeper          from "@/components/push/PushKeeper";
@@ -119,8 +119,11 @@ export default async function LocaleLayout({ children, params }: Props) {
           <Navbar />
           <PushKeeper />
           <main id="content" tabIndex={-1} style={{ outline: "none", minHeight: "calc(100vh - 64px)" }}>{children}</main>
-          <Footer />
-          <OffersPrompt />
+          {/* One line under working pages (sign-in, registration, dashboard, admin), the full footer elsewhere */}
+          <FooterByPage full={<Footer />} />
+          {/* No pop-up about news and offers: the question is a box at sign-up
+              and a switch in the profile (components/profile/EmailSettings.tsx).
+              Somebody who never answered gets no such emails. */}
         </PlansProvider>
       </CategoriesProvider>
     </NextIntlClientProvider>

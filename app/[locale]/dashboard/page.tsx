@@ -162,8 +162,7 @@ function Card({
     <div
       style={{
         backgroundColor: "var(--color-bg-elevated)",
-        border:          "1.5px solid var(--color-border)",
-        borderRadius:    "14px",
+        borderRadius:    "var(--corner)",
         padding:         "1.5rem",
         ...style,
       }}
@@ -206,8 +205,7 @@ function StatCard({
     <div
       style={{
         backgroundColor: "var(--color-bg-elevated)",
-        border:          "1.5px solid var(--color-border)",
-        borderRadius:    "12px",
+        borderRadius:    "var(--corner)",
         padding:         "1.25rem",
         display:         "flex",
         flexDirection:   "column",
@@ -360,14 +358,7 @@ function OverviewTab({
 
       {/* ── Greeting ── */}
       <div>
-        <h1
-          style={{
-            fontSize:   "clamp(1.25rem, 3vw, 1.625rem)",
-            fontWeight: 800,
-            color:      "var(--color-text)",
-            margin:     0,
-          }}
-        >
+        <h1 className="title-page">
           {t("overview.greeting", { name: pro.first_name })}
         </h1>
         <p style={{ color: "var(--color-text-muted)", margin: "0.25rem 0 0", fontSize: "0.875rem" }}>
@@ -1131,7 +1122,7 @@ export default async function DashboardPage({
       style={{
         display:         "flex",
         minHeight:       "calc(100vh - 64px)",  // 64px = Navbar height
-        backgroundColor: "var(--color-bg-light)",
+        backgroundColor: "var(--wall)",
       }}
     >
       {/* ── Left sidebar / mobile bottom tabs ── */}
