@@ -116,6 +116,9 @@ export function refusalText(err: unknown, say: Say): string | null {
   }
 }
 
+/** "Book again": what the forms copy from the last booking with this professional */
+export interface AgainBooking { description: string; serviceIds: string[] }
+
 /** What the booking forms keep of the request they have just saved */
 export interface SentBooking { id: string; response_deadline: string | null }
 

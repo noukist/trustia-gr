@@ -28,7 +28,7 @@ import CategoryLabel from "@/components/ui/CategoryLabel";
 import { IconText, ModeLabel } from "@/components/ui/ServiceIcons";
 import React                  from "react";
 import { Link }               from "@/i18n/navigation";  // locale-aware Link
-import { notFound }           from "next/navigation";
+import { notFound, redirect }           from "next/navigation";
 import type { Metadata }      from "next";
 import { openToday } from "@/lib/open-today";
 import ObjectPicture from "@/components/three/ObjectPicture";
@@ -44,6 +44,7 @@ import { isDemoProfessional }                  from "@/lib/demo";
 import WhatWeChecked from "@/components/profile/WhatWeChecked";
 import { licenceRule, type PublicLicence } from "@/lib/licences";
 import ActionPanel                             from "@/components/professional/ActionPanel";
+import type { AgainBooking }                   from "@/components/professional/BookingExtras";
 import ShareButton                             from "@/components/professional/ShareButton";
 import ProfileViewTracker                      from "@/components/professional/ProfileViewTracker";
 import RecentlyViewedTracker                   from "@/components/professional/RecentlyViewedTracker";
@@ -375,6 +376,9 @@ export default async function ProfessionalProfilePage({
   // and pre-sets the review type to 'invitation' (weight 1.0).
   const inviteCode = (Array.isArray(sp["invite"]) ? sp["invite"][0] : sp["invite"]) || null;
 
+  // ── "Book again": the id of an older booking (?again=) ────
+  const againId = /^[0-9a-f-]{36}$/i.test(String(sp["again"])) ? String(sp["again"]) : null;
+
   setRequestLocale(locale);
   const supabase  = await createClient();
 
@@ -467,6 +471,13 @@ export default async function ProfessionalProfilePage({
   let reviewCompletedBookingId: string | null = null;
   let reviewExisting: { id: string; rating: number; text: string | null; type: string } | null = null;
   let isFavorited = false;
+  let again: AgainBooking | null = null;
+
+  // From a reminder, perhaps weeks after the last visit: sign in and come back
+  if (againId && !user) {
+    const prefix = locale === "en" ? "/en" : "";
+    redirect(`/${locale}/login?next=${encodeURIComponent(`${prefix}/professional/${pro.slug ?? slug}?again=${againId}`)}`);
+  }
 
   if (user) {
     // Step 1: get customer row for this user
@@ -480,7 +491,7 @@ export default async function ProfessionalProfilePage({
       reviewCustomerId = custRow.id;
 
       // Step 2: parallel — completed booking + existing review + favorite
-      const [bookingRes, reviewRes, favoriteRes] = await Promise.all([
+      const [bookingRes, reviewRes, favoriteRes, againRes] = await Promise.all([
         supabase
           .from("bookings")
           .select("id")
@@ -502,7 +513,21 @@ export default async function ProfessionalProfilePage({
           .eq("professional_id", pro.id)
           .eq("customer_id", custRow.id)
           .maybeSingle(),
+        // Only their own booking, with this professional
+        againId
+          ? supabase
+              .from("bookings")
+              .select("description, services")
+              .eq("id", againId)
+              .eq("professional_id", pro.id)
+              .eq("customer_id", custRow.id)
+              .maybeSingle()
+          : { data: null },
       ]);
+      if (againRes.data) {
+        const had = (againRes.data.services ?? []) as { service_id?: string }[];
+        again = { description: againRes.data.description ?? "", serviceIds: had.flatMap((s) => s.service_id ?? []) };
+      }
 
       reviewCompletedBookingId = bookingRes.data?.id ?? null;
       reviewExisting = reviewRes.data ?? null;
@@ -1218,6 +1243,8 @@ export default async function ProfessionalProfilePage({
               bookingEnabled={pro.booking_enabled}
               proName={name}
               services={services}
+              again={again}
+              wide
             />
           </div>
         </div>
@@ -1230,6 +1257,7 @@ export default async function ProfessionalProfilePage({
             bookingEnabled={pro.booking_enabled}
             proName={name}
             services={services}
+            again={again}
           />
         </div>
 

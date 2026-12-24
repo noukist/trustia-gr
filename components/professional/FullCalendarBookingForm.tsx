@@ -32,7 +32,8 @@ import Button from "@/components/ui/Button";
 import { useSay } from "@/lib/say";
 import { createClient }                             from "@/lib/supabase/client";
 import { nowInGreece }                              from "@/lib/open-today";
-import { DemoBookingNote, BookingSent, refusalText, type SentBooking, PhoneField, isPhoneOk, useCustomerPhone } from "@/components/professional/BookingExtras";
+import { freeSlots, minToTime, timeToMin }          from "@/lib/slots";
+import { DemoBookingNote, BookingSent, refusalText, type AgainBooking, type SentBooking, PhoneField, isPhoneOk, useCustomerPhone } from "@/components/professional/BookingExtras";
 
 // ── Types ─────────────────────────────────────────────────────
 
@@ -48,6 +49,8 @@ interface FullCalendarBookingFormProps {
   professionalId: string;
   proName:        string;
   services:       ServiceItem[];
+  /** "Book again": what the last booking had */
+  again?:         AgainBooking | null;
   onClose:        () => void;
 }
 
@@ -59,51 +62,13 @@ function todayISO(): string {
   return nowInGreece().date; // not toISOString(): in UTC it is still yesterday after midnight
 }
 
-/** Parse "HH:MM:SS" or "HH:MM" into total minutes since midnight */
-function timeToMin(t: string): number {
-  const [h, m] = t.split(":").map(Number);
-  return h * 60 + m;
-}
-
-/** Format minutes since midnight as "HH:MM" */
-function minToTime(m: number): string {
-  return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
-}
-
-/**
- * Generate all possible start times (as "HH:MM") for a service block of
- * `durationMin` minutes, stepping every 30 min within the availability
- * window, excluding any slot that overlaps with an existing booking.
- */
-function generateSlots(
-  windowStart:   string,
-  windowEnd:     string,
-  durationMin:   number,
-  booked: Array<{ start_time: string; end_time: string }>,
-): string[] {
-  const winStart = timeToMin(windowStart);
-  const winEnd   = timeToMin(windowEnd);
-  const slots: string[] = [];
-
-  for (let s = winStart; s + durationMin <= winEnd; s += 30) {
-    const e = s + durationMin;
-    const overlaps = booked.some(({ start_time, end_time }) => {
-      const bs = timeToMin(start_time);
-      const be = timeToMin(end_time);
-      return s < be && e > bs; // half-open interval overlap
-    });
-    if (!overlaps) slots.push(minToTime(s));
-  }
-
-  return slots;
-}
-
 // ── Component ─────────────────────────────────────────────────
 
 export default function FullCalendarBookingForm({
   professionalId,
   proName,
   services,
+  again,
   onClose,
 }: FullCalendarBookingFormProps) {
   const t      = useTranslations("profile");
@@ -111,13 +76,13 @@ export default function FullCalendarBookingForm({
   const firstName = proName.split(" ")[0];
 
   // ── State ─────────────────────────────────────────────────
-  const [step,             setStep]             = useState<Step>(1);
-  const [selectedIds,      setSelectedIds]      = useState<Set<string>>(new Set());
+  const [step,             setStep]             = useState<Step>(() => services.some((s) => again?.serviceIds.includes(s.id)) ? 2 : 1); // "book again" starts at the day
+  const [selectedIds,      setSelectedIds]      = useState<Set<string>>(() => new Set(services.filter((s) => again?.serviceIds.includes(s.id)).map((s) => s.id)));
   const [selectedDate,     setSelectedDate]     = useState("");
   const [availableSlots,   setAvailableSlots]   = useState<string[]>([]);
   const [loadingSlots,     setLoadingSlots]     = useState(false);
   const [selectedSlot,     setSelectedSlot]     = useState<string | null>(null);
-  const [description,      setDescription]      = useState("");
+  const [description,      setDescription]      = useState(again?.description ?? "");
   const say = useSay();
   const [phone,            setPhone]            = useCustomerPhone();
   const [submitting,       setSubmitting]       = useState(false);
@@ -154,51 +119,7 @@ export default function FullCalendarBookingForm({
     setSelectedSlot(null);
 
     try {
-      const supabase     = createClient();
-      const dayOfWeek    = new Date(date + "T12:00:00").getDay(); // use noon to avoid TZ issues
-
-      // Parallel: availability windows, date blocks, existing bookings
-      const [availRes, blockedRes, bookedRes] = await Promise.all([
-        // Recurring availability windows for this day of week
-        supabase
-          .from("availability_slots")
-          .select("start_time, end_time")
-          .eq("professional_id", professionalId)
-          .eq("day_of_week", dayOfWeek)
-          .eq("is_blocked", false),
-        // Specific-date blocks (professional marked this day off)
-        supabase
-          .from("availability_slots")
-          .select("id")
-          .eq("professional_id", professionalId)
-          .eq("blocked_date", date)
-          .eq("is_blocked", true),
-        // Taken hours of this date. A customer may not read the bookings of
-        // others, so this function returns the hours only (migration 022).
-        supabase.rpc("busy_times", { p_professional_id: professionalId, p_date: date }),
-      ]);
-
-      // If the date is specifically blocked, no slots available
-      if ((blockedRes.data?.length ?? 0) > 0) {
-        setAvailableSlots([]);
-        setLoadingSlots(false);
-        return;
-      }
-
-      const windows = availRes.data ?? [];
-      const booked  = (bookedRes.data ?? []) as Array<{ start_time: string; end_time: string }>;
-
-      // Generate available slots across all availability windows
-      const slots: string[] = [];
-      for (const w of windows) {
-        slots.push(...generateSlots(w.start_time, w.end_time, totalDuration, booked));
-      }
-
-      // Deduplicate (two overlapping windows could produce the same slot)
-      // and leave out the hours of today that have already passed
-      const now    = nowInGreece();
-      const unique = [...new Set(slots)].sort().filter((slot) => date !== now.date || slot > now.time);
-      setAvailableSlots(unique);
+      setAvailableSlots(await freeSlots(createClient(), professionalId, date, totalDuration));
     } catch (err) {
       console.error("[FullCalendarBookingForm] fetchSlots error:", err);
       setAvailableSlots([]);
