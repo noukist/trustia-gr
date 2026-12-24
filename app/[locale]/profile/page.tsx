@@ -28,6 +28,7 @@ import { createClient }                      from "@/lib/supabase/server";
 import EmailSettings from "@/components/profile/EmailSettings";
 import CustomerProfileForm                   from "@/components/profile/CustomerProfileForm";
 import { CalendarDays }                      from "lucide-react";
+import DeleteAccount                         from "@/components/profile/DeleteAccount";
 
 // Dynamic metadata — layout template appends "| Trustia.gr"
 export async function generateMetadata({ params }: { params: PageParams }): Promise<Metadata> {
@@ -334,6 +335,7 @@ export default async function ProfilePage({
         {/* ── Which emails this person gets ── */}
         <EmailSettings userId={user.id} />
 
+        <DeleteAccount />
       </div>
     </main>
   );
