@@ -35,6 +35,8 @@ interface DbReview {
   rating:     number;
   text:       string | null;
   type:       "verified" | "invitation" | "user";
+  /** This professional said that the job never happened (migration 131) */
+  professional_disagrees: boolean;
   weight:     number;
   created_at: string;
   /** The professional's public answer */
@@ -98,7 +100,7 @@ export default async function ReviewsTab({ professionalId }: { professionalId: s
 
   const { data, error } = await supabase
     .from("reviews")
-    .select("id, rating, text, type, weight, created_at, review_replies(text)")
+    .select("id, rating, text, type, weight, created_at, professional_disagrees, review_replies(text)")
     .eq("professional_id", professionalId)
     .is("deleted_at", null)
     .eq("status", "active")
@@ -272,9 +274,10 @@ export default async function ReviewsTab({ professionalId }: { professionalId: s
 
       {/* ── Review cards ── */}
       {rows.map((review) => {
-        const typeStyle = REVIEW_TYPE_STYLE[review.type] ?? REVIEW_TYPE_STYLE.user;
+        const typeStyle = REVIEW_TYPE_STYLE[review.professional_disagrees ? "user" : review.type] ?? REVIEW_TYPE_STYLE.user;
         // Translated label for the type badge
         const typeLabel =
+          review.professional_disagrees ? (locale === "en" ? "From a booking. You say there was no job." : "Από κράτηση. Λες ότι δεν έγινε δουλειά.") :
           review.type === "verified"   ? t("typeVerified")   :
           review.type === "invitation" ? t("typeInvitation") :
           t("typeUser");
