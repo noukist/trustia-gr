@@ -18,8 +18,7 @@ import { useSearchParams } from "next/navigation";
 import { Search } from "lucide-react";
 import { useRouter, usePathname } from "@/i18n/navigation";
 import { useSay } from "@/lib/say";
-import { isSamePlace } from "@/lib/places";
-import type { FoundPlace } from "@/lib/area-choice";
+import { sureOf, type FoundPlace } from "@/lib/area-choice";
 import Button from "@/components/ui/Button";
 import LocationAutocomplete, { wholeName, type LocationResult } from "@/components/ui/LocationAutocomplete";
 
@@ -62,9 +61,9 @@ export default function AskPlace() {
     // goes on with its Greek name and its position, otherwise the page decides
     const answer = await fetch(`/api/villages?q=${encodeURIComponent(text)}`).then((r) => r.json()).catch(() => null) as { places: FoundPlace[] } | null;
     setAsking(false);
-    const same = (answer?.places ?? []).filter((p) => isSamePlace(p.name, text));
+    const sure = sureOf(answer?.places ?? [], text);
     if (gone.current) return;
-    go(same.length === 1 ? { displayName: wholeName(same[0]), lat: same[0].lat, lng: same[0].lng, placeId: same[0].id } : { displayName: text });
+    go(sure ? { displayName: wholeName(sure), lat: sure.lat, lng: sure.lng, placeId: sure.id } : { displayName: text });
   }
 
   return (

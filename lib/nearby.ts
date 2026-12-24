@@ -25,7 +25,7 @@
 import "server-only";
 import { areaById, areasOfPlace, areasOfVillage, pointOfPlace } from "@/lib/areas";
 import { kmBetween } from "@/lib/location";
-import { fullName, settlementById, settlementsNamed, type Settlement } from "@/lib/settlements";
+import { fullName, settlementById, settlementsNamed, suggestPlaces, type Settlement } from "@/lib/settlements";
 
 export interface SearchedPlace {
   point:   { lat: number; lng: number } | null;
@@ -35,7 +35,7 @@ export interface SearchedPlace {
   id:      string | null;
   /** The village, when it is not one of our areas */
   village: Settlement | null;
-  /** The name stands for several villages: the visitor says which */
+  /** What was typed can be any of these: the visitor says which */
   several: Settlement[];
 }
 
@@ -57,7 +57,9 @@ export function searchedPlace({ name, lat, lng, placeId }: { name: string; lat: 
   if (areas.length > 0 || !name) return { point: pointOfPlace(name), areas, id: areas.length === 1 ? areas[0] : null, village: null, several: [] };
   const same = settlementsNamed(name);
   if (same.length === 1) return ofVillage(same[0]);
-  return { point: null, areas: [], id: null, village: null, several: same.slice(0, 6) };
+  // Half a name ("θερ"), or one with a mistake: the page asks which place it is
+  const meant = same.length > 0 ? same : suggestPlaces(name).map((p) => (p.where === "Ελλάδα" ? { ...p, where: "" } : p));
+  return { point: null, areas: [], id: null, village: null, several: meant.slice(0, 6) };
 }
 
 export interface Near { km: number; name: string }
