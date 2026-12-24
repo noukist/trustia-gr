@@ -113,3 +113,14 @@ test("Σ8 strange addresses do not break the pages", async ({ page }) => {
     expect(status, path).toBeLessThan(500);
   }
 });
+
+test("Σ9 the internet drops before the last pieces of a page arrive: the page stays", async ({ as }) => {
+  const page = await as("customer");
+  let loaded = false;
+  page.on("load", () => { loaded = true; });
+  await page.route(/_next\/static\/chunks/, (r) => (loaded ? r.abort("internetdisconnected") : r.continue()));
+  await page.goto(`/professional/${(await pro("pro3")).slug}`);
+  await page.waitForTimeout(3000);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Εμφάνιση τηλεφώνου" }).first()).toBeVisible();
+});
