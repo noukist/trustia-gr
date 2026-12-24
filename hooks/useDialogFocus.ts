@@ -11,7 +11,7 @@
 
 "use client";
 
-import { useEffect, type RefObject } from "react";
+import { useLayoutEffect, type RefObject } from "react";
 
 const CAN_FOCUS = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
@@ -21,7 +21,9 @@ let lastFocused: HTMLElement | null = null;
 if (typeof document !== "undefined") document.addEventListener("focusin", (e) => { lastFocused = e.target as HTMLElement; });
 
 export function useDialogFocus(dialog: RefObject<HTMLElement | null>, open = true): void {
-  useEffect(() => {
+  // Before the window is painted. A plain effect runs a moment later: a Tab in
+  // between moved the focus on, and that other button got it back at the end
+  useLayoutEffect(() => {
     const box = dialog.current;
     if (!open || !box) return;
     const opener  = document.activeElement === document.body ? lastFocused : document.activeElement as HTMLElement | null;
