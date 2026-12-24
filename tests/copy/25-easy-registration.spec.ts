@@ -197,6 +197,8 @@ test("Ζ36 who answers for the job: one line at the booking button, no tick, and
   await expect(terms.getByRole("heading", { name: "3. Ποιος ευθύνεται για τι" })).toBeVisible();
   await expect(terms.getByText("Δεν τα ελέγχουμε πριν δημοσιευτούν")).toBeVisible();
   await expect(terms.getByText("Εμείς ευθυνόμαστε για όσα λέμε οι ίδιοι.")).toBeVisible();
+  await expect(terms.getByText("Δεν ελέγχουμε ποιος είναι ούτε τι ξέρει να κάνει")).toBeVisible();
+  await expect(terms.getByText("Καμία θέση δεν πωλείται.")).toBeVisible();
   await expect(page.getByRole("button", { name: SEND_HOUR })).toBeVisible();
 
   await terms.goto("/en/terms");

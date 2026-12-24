@@ -94,7 +94,7 @@ export default async function TermsPage({
           <li>{say("Ο επαγγελματίας ευθύνεται για τη δουλειά του, για τις άδειες που χρειάζεται και για όσα γράφει στο προφίλ του.", "The professional is responsible for their work, for the licences it needs and for what they write in their profile.")}</li>
           <li>{say("Τα προφίλ, τις φωτογραφίες και τις κριτικές τα ανεβάζουν οι χρήστες, και ο καθένας ευθύνεται για τα δικά του. Δεν τα ελέγχουμε πριν δημοσιευτούν και δεν εγγυόμαστε ότι είναι αληθινά.", "Profiles, photos and reviews come from the users who posted them, and those users are responsible for them. We do not check them before they are published and we do not guarantee that they are true.")}</li>
           <li>{say("Εμείς ευθυνόμαστε για όσα λέμε οι ίδιοι. Όταν λάβουμε συγκεκριμένη αναφορά, τη διαβάζουμε και αφαιρούμε ό,τι είναι παράνομο.", "We are responsible for what we say ourselves. When we receive a specific report, we read it and remove whatever is unlawful.")}</li>
-          <li>{say("Δεν ελέγχουμε τους επαγγελματίες. Μόνο όπου ένα προφίλ γράφει «Η άδεια ελέγχθηκε», έχουμε ελέγξει την άδεια, και όχι την ποιότητα της δουλειάς.", "We do not check the professionals. Only where a profile says “Licence checked” have we checked the licence, and not the quality of the work.")}</li>
+          <li>{say("Ο καθένας γράφεται με ένα email. Δεν ελέγχουμε ποιος είναι ούτε τι ξέρει να κάνει, εκτός από την άδεια, όπου το γράφουμε στο προφίλ.", "Anybody can sign up with an email. We do not check who they are or what they can do, except for the licence, where the profile says so.")}</li>
           <li>{say("Αν κινδυνεύει κάποιος, καλέστε πρώτα το 112.", "If anyone is in danger, call 112 first.")}</li>
         </ul>
         <p style={{ marginBottom: "1.5rem" }}>
@@ -104,12 +104,21 @@ export default async function TermsPage({
           </Link>
         </p>
 
-        <h2 style={{ fontWeight: 700, fontSize: "1.125rem", margin: "0 0 0.75rem" }}>{say("4. Λογαριασμός Χρήστη", "4. Your account")}</h2>
+        {/* Must match the real order: migration 152 (list_score) and lib/new-members.ts */}
+        <h2 style={{ fontWeight: 700, fontSize: "1.125rem", margin: "0 0 0.75rem" }}>{say("4. Με ποια σειρά εμφανίζονται οι επαγγελματίες", "4. The order in which professionals appear")}</h2>
+        <p style={{ marginBottom: "0.75rem" }}>
+          {say("Στις λίστες προηγούνται όσοι έχουν καλύτερες κριτικές, και μετράει και πόσες είναι. Μικρή ώθηση παίρνει όποιος απαντά γρήγορα, έχει πρόσφατη κριτική από δουλειά, έχει πλήρες προφίλ ή φέρνει πελάτες με το δικό του link. Κάποιες θέσεις τις κρατάμε για νέα μέλη.", "Lists start with those who have better reviews, and how many they have counts too. A small push goes to those who answer quickly, have a recent review from a job, have a complete profile or bring customers through their own link. We keep some places for new members.")}
+        </p>
+        <p style={{ marginBottom: "1.5rem" }}>
+          {say("Σε κάποιες αναζητήσεις προηγείται όποιος είναι πιο κοντά, και μπορείτε να διαλέξετε και άλλη σειρά. Σκοπός είναι να βρίσκετε πιο εύκολα όποιον κάνει καλή δουλειά, και οι καινούριοι να έχουν μια ευκαιρία. Καμία θέση δεν πωλείται.", "In some searches whoever is closer comes first, and you can also choose another order. The aim is that you find good work more easily, and that newcomers get a chance. No place is for sale.")}
+        </p>
+
+        <h2 style={{ fontWeight: 700, fontSize: "1.125rem", margin: "0 0 0.75rem" }}>{say("5. Λογαριασμός Χρήστη", "5. Your account")}</h2>
         <p style={{ marginBottom: "1.5rem" }}>
           {say("Είστε υπεύθυνοι για την ασφάλεια του κωδικού σας και για κάθε δραστηριότητα στον λογαριασμό σας.", "You are responsible for keeping your password safe and for everything that happens in your account.")}
         </p>
 
-        <h2 style={{ fontWeight: 700, fontSize: "1.125rem", margin: "0 0 0.75rem" }}>{say("5. Επικοινωνία", "5. Contact")}</h2>
+        <h2 style={{ fontWeight: 700, fontSize: "1.125rem", margin: "0 0 0.75rem" }}>{say("6. Επικοινωνία", "6. Contact")}</h2>
         <p style={{ marginBottom: "1.5rem" }}>
           {say("Για ερωτήσεις σχετικά με τους Όρους Χρήσης:", "For questions about the Terms of Use:")}{" "}
           <a href="mailto:info@trustia.gr" style={{ color: "var(--color-primary-text)", fontWeight: 600 }}>

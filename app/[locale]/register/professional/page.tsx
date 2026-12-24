@@ -543,7 +543,7 @@ function Step3({
     <div>
       <h2 style={styles.stepTitle}>{say("Στοιχεία προφίλ", "Profile details")}</h2>
       <p style={styles.stepSubtitle}>
-        {say("Αυτά θα εμφανίζονται στο προφίλ σου για τους πελάτες.", "Customers will see these on your profile.")}
+        {say("Αυτά θα εμφανίζονται στο προφίλ σου για τους πελάτες. Δεν ελέγχουμε ποιος είσαι ούτε τι ξέρεις να κάνεις, και το προφίλ το λέει.", "Customers will see these on your profile. We do not check who you are or what you can do, and the profile says so.")}
       </p>
 
       {/* Name row */}
