@@ -56,3 +56,8 @@ test("Β2 the search finds the right article for 110 questions", () => {
     expect(nothing / none, "rightly nothing").toBeGreaterThanOrEqual(WANTED.nothing);
   }
 });
+
+test("Β6 a question in the other language finds its article too", () => {
+  expect(searchHelp("πώς ακυρώνω το ραντεβού", "en", 1)[0]?.slug, "Greek on the English page").toBe("change-or-cancel");
+  expect(searchHelp("forgot my password", "el", 1)[0]?.slug, "English on the Greek page").toBe("sign-in");
+});
