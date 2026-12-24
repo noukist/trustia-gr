@@ -9,6 +9,9 @@ the same files. Each step is 10-15 minutes, changes nothing that a visitor sees,
    from 262 to 136 thousandths of a second, and one page of people travels instead of all. It also finds more: the old way
    stopped reading at 10,000 services without a word. Checked on 204 search pages: all 204 give the same people, in the same
    order, as the old rules with that limit taken away. Goes in after PR 53.
+   **Not ready for live as it is:** PR 67 changes who is listed for a place (also people whose closest chosen area is within
+   `near_areas_km`, see its `lib/nearby.ts`). First 097 must take the area ids within that limit and return the closest
+   chosen area with its distance; then compare the pages again, with PR 67 as the old side.
 2. **"Open today" is read for the whole country** on every search (`lib/open-today.ts`). Solved by the same change as 1.
 3. **Prices are read out of free text** (`parsePrice`). Sorting by price is a guess when someone writes "20-50€ + ΦΠΑ".
    Steps: a number column filled from the text; the form asks for the number; sort in the database.
