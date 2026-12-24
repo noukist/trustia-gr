@@ -1,9 +1,8 @@
 // =============================================================
 // components/home/BeforeAfter.tsx
 // =============================================================
-// One room in six stages, from ruin to home (components/home/RoomStory.tsx).
-// The pictures are computer renders of an invented room, and the text
-// says so. They are not photos of a professional's work.
+// One room in seven stages, from ruin to home (components/home/RoomStory.tsx).
+// The pictures are drawn and painted by a program, and the text says so. They are not photos of a professional's work.
 // =============================================================
 
 import { useTranslations } from "next-intl";

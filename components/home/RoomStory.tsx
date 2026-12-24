@@ -24,14 +24,14 @@ import { useCategories } from "@/components/CategoriesProvider";
 import type { createRoom } from "@/lib/room-stages";
 
 /** The category behind each stage; the first one is the room as it was found */
-const STAGES = [null, "plastering", "painter", "flooring", "interior-designer", "electrician"] as const;
+const STAGES = [null, "architect", "plastering", "painter", "flooring", "interior-designer", "electrician"] as const;
 const LAST = STAGES.length - 1;
 /** How long each stage takes to paint, in seconds. The colour going up on the wall is the best part, so it gets the most */
-const SECONDS = [2.6, 4.6, 2.8, 3.6, 2.4];
+const SECONDS = [4, 2.8, 4.6, 2.8, 3.6, 2.4];
 const LENGTH  = SECONDS.reduce((a, b) => a + b, 0);
 
 const picture = (i: number, small: boolean) => `/img/room/stage-${i}${small ? "-small" : ""}.webp`;
-/** Progress (0…5) after so many seconds of the story; it rests a moment on every finished stage */
+/** Progress (0…6) after so many seconds of the story; it rests a moment on every finished stage */
 const pace = (seconds: number) => {
   let k = 0;
   while (k < LAST - 1 && seconds >= SECONDS[k]) seconds -= SECONDS[k++];
@@ -47,7 +47,7 @@ export default function RoomStory() {
   const canvas = useRef<HTMLCanvasElement>(null);
   const room   = useRef<ReturnType<typeof createRoom>>(null);
   const ready  = useRef(0);      // how far the pictures have loaded
-  const at     = useRef(0);      // the exact progress, 0…5
+  const at     = useRef(0);      // the exact progress, 0…6
   const raf    = useRef(0);
   const [progress, setProgress] = useState(0);
   const [drawn, setDrawn]       = useState(false); // the canvas has taken over from the pictures
@@ -56,7 +56,7 @@ export default function RoomStory() {
   const show = useCallback((p: number) => {
     at.current = p;
     setProgress(p);
-    room.current?.draw(Math.min(p, ready.current), 0.3 + 0.32 * Math.min(1, p / 4));
+    room.current?.draw(Math.min(p, ready.current), 0.3 + 0.32 * Math.min(1, p / 5));
   }, []);
 
   const stop = useCallback(() => {
@@ -94,10 +94,10 @@ export default function RoomStory() {
     let begun = false;
 
     const get = async (src: string) => {
-      const img = new Image();
-      img.src = src;
-      await img.decode();
-      return img;
+      // Unpacked away from the main thread, so the page stays free while it loads
+      const answer = await fetch(src);
+      if (!answer.ok) throw new Error(`${src}: ${answer.status}`);
+      return createImageBitmap(await answer.blob());
     };
 
     const begin = () => {
@@ -184,7 +184,7 @@ export default function RoomStory() {
         <canvas ref={canvas} role="img" aria-label={t("roomAlt")} hidden={!drawn} />
         <input
           type="range" min={0} max={LAST} step={0.01} value={progress}
-          aria-label={t("roomSlider")} aria-valuetext={t(`roomStage${now}`)}
+          aria-label={t("roomSlider")} aria-valuetext={now ? `${t(`roomStage${now}`)}, ${t(`roomWho${now}`)}` : t("roomStage0")}
           onPointerDown={stop}
           onKeyDown={(e) => {
             // One key press, one stage
@@ -195,6 +195,8 @@ export default function RoomStory() {
           }}
           onChange={(e) => { stop(); show(Number(e.target.value)); }}
         />
+        {/* Who is at work: a label like the ones beside a painting. The text under the picture says the same to a screen reader */}
+        {now > 0 && <p key={now} className="room-who" aria-hidden="true">{t(`roomWho${now}`)}</p>}
         {drawn && (
           <button type="button" className="room-play" onClick={() => (playing ? stop() : play())} aria-label={t(playing ? "roomPause" : "roomPlay")}>
             {playing ? <Pause size={20} aria-hidden /> : <Play size={20} aria-hidden />}
