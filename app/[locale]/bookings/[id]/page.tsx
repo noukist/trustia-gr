@@ -222,12 +222,12 @@ export default async function BookingPage({ params }: { params: PageParams }) {
     details: `https://www.trustia.gr${en ? "/en" : ""}/bookings/${b.id}`,
   })}`;
 
-  const card: React.CSSProperties = { backgroundColor: "var(--color-bg-elevated)", border: "1.5px solid var(--color-border)", borderRadius: "16px", padding: "1.25rem" };
+  const card: React.CSSProperties = { backgroundColor: "var(--color-bg-elevated)", borderRadius: "var(--corner)", padding: "1.25rem" };
   const link: React.CSSProperties = { color: "var(--color-primary-text)", fontWeight: 600, textDecoration: "none" };
   const badge = STATUS_STYLE[b.status] ?? STATUS_STYLE.pending;
 
   return (
-    <div style={{ maxWidth: "640px", margin: "0 auto", padding: "1.25rem 1rem 4rem", display: "flex", flexDirection: "column", gap: "1rem" }}>
+    <div className="page stack">
       <RefreshWhileWaiting waiting={b.status === "pending" || (b.status === "confirmed" && !!b.proposed_by)} />
 
       <Link href={isCustomer ? "/my-bookings" : "/dashboard?tab=bookings"} style={{ ...link, display: "inline-flex", alignItems: "center", gap: "0.25rem", fontSize: "0.875rem", alignSelf: "flex-start", padding: "0.375rem 0" }}>
@@ -264,7 +264,7 @@ export default async function BookingPage({ params }: { params: PageParams }) {
               {statusLabel(b.status, say)}
             </span>
           )}
-          <h1 style={{ fontSize: "clamp(1.375rem, 5vw, 1.75rem)", fontWeight: 800, letterSpacing: "-0.02em", lineHeight: 1.25, color: "var(--color-text)", margin: "0 0 0.5rem" }}>{title}</h1>
+          <h1 className="title-section" style={{ marginBottom: "0.5rem" }}>{title}</h1>
           <p style={{ fontSize: "1rem", lineHeight: 1.6, color: "var(--color-text-muted)", margin: 0 }}>{text}</p>
           {b.customer_happened !== null && b.professional_happened !== null && b.customer_happened !== b.professional_happened && (
             <p style={{ fontSize: "0.9375rem", lineHeight: 1.6, color: "var(--color-text)", margin: "0.5rem 0 0" }}>

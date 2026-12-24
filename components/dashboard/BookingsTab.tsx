@@ -134,8 +134,7 @@ export default async function BookingsTab({
       <div
         style={{
           backgroundColor: "var(--color-bg-elevated)",
-          border:          "1.5px solid var(--color-border)",
-          borderRadius:    "14px",
+          borderRadius:    "var(--corner)",
           padding:         "1.5rem",
         }}
       >
@@ -227,7 +226,7 @@ export default async function BookingsTab({
               border:          isPending
                 ? "1.5px solid var(--color-warning-border)"   // amber highlight for pending
                 : "1.5px solid var(--color-border)",
-              borderRadius:    "14px",
+              borderRadius:    "var(--corner)",
               padding:         "1.25rem",
               display:         "flex",
               flexDirection:   "column",

@@ -57,7 +57,7 @@ export default function EmailCaptureForm({
 
     // Client-side format guard before hitting the server
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      setError(say("Παρακαλώ εισάγετε έγκυρο email.", "Please enter a valid email."));
+      setError(say("Αυτό το email δεν μοιάζει σωστό.", "Please enter a valid email."));
       return;
     }
 
@@ -75,13 +75,13 @@ export default function EmailCaptureForm({
       });
 
       if (!result.ok) {
-        setError(say("Κάτι πήγε στραβά. Δοκιμάστε ξανά.", "Something went wrong. Please try again."));
+        setError(say("Κάτι πήγε στραβά. Δοκίμασε ξανά.", "Something went wrong. Please try again."));
         return;
       }
 
       setSubmitted(true);
     } catch {
-      setError(say("Κάτι πήγε στραβά. Δοκιμάστε ξανά.", "Something went wrong. Please try again."));
+      setError(say("Κάτι πήγε στραβά. Δοκίμασε ξανά.", "Something went wrong. Please try again."));
     } finally {
       setLoading(false);
     }

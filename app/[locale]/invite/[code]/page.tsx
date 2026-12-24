@@ -52,7 +52,7 @@ export default async function InvitePage({ params }: { params: PageParams }) {
           alignItems:      "center",
           justifyContent:  "center",
           padding:         "2rem",
-          backgroundColor: "var(--color-bg-light)",
+          backgroundColor: "var(--wall)",
         }}
       >
         <div

@@ -56,7 +56,7 @@ export default function PayNowButton({
         // The server's error is a short code in English, never shown as it is
         throw new Error(data.error === "payments_unavailable"
           ? say("Οι πληρωμές με κάρτα δεν είναι ακόμα διαθέσιμες. Δεν χρεώθηκες.", "Card payments are not available yet. You have not been charged.")
-          : say("Σφάλμα σύνδεσης με το σύστημα πληρωμών. Δεν χρεώθηκες.", "Could not reach the payment system. You have not been charged."));
+          : say("Η πληρωμή δεν άνοιξε. Δεν χρεώθηκες. Δοκίμασε ξανά.", "Could not reach the payment system. You have not been charged."));
       }
 
       // Hard-navigate to Stripe's hosted checkout page

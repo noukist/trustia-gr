@@ -153,7 +153,7 @@ export default function AreasEditor({
       {/* ── Status banners ── */}
       {status === "success" && (
         <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", padding: "0.75rem 1rem", backgroundColor: "var(--color-success-bg)", border: "1.5px solid var(--color-success-border)", borderRadius: "10px", color: "var(--color-success-text)", fontSize: "0.875rem", fontWeight: 600 }}>
-          <Check size={16} /> {say("Αποθηκεύτηκε επιτυχώς!", "Saved!")}
+          <Check size={16} /> {say("Αποθηκεύτηκε!", "Saved!")}
         </div>
       )}
       {status === "error" && (

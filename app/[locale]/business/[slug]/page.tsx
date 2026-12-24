@@ -146,7 +146,7 @@ export default async function BusinessPage({ params }: { params: PageParams }) {
 
   // ── Render ────────────────────────────────────────────────
   return (
-    <div style={{ backgroundColor: "var(--color-bg-light)", minHeight: "100vh" }}>
+    <div style={{ backgroundColor: "var(--wall)", minHeight: "100vh" }}>
 
       {/* ── Cover photo ── */}
       <div
@@ -287,8 +287,7 @@ export default async function BusinessPage({ params }: { params: PageParams }) {
             <div
               style={{
                 backgroundColor: "var(--color-bg-elevated)",
-                border:          "1.5px solid var(--color-border)",
-                borderRadius:    "14px",
+                borderRadius:    "var(--corner)",
                 padding:         "1.25rem 1.5rem",
                 fontSize:        "0.9375rem",
                 lineHeight:      1.8,
@@ -322,8 +321,7 @@ export default async function BusinessPage({ params }: { params: PageParams }) {
                     key={member.id}
                     style={{
                       backgroundColor: "var(--color-bg-elevated)",
-                      border:          "1.5px solid var(--color-border)",
-                      borderRadius:    "14px",
+                      borderRadius:    "var(--corner)",
                       padding:         "1.25rem 1rem",
                       textAlign:       "center",
                     }}

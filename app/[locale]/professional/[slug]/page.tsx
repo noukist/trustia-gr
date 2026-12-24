@@ -25,9 +25,8 @@
 
 import { placeName } from "@/lib/places";
 import { jsonLdText } from "@/lib/json-ld";
-import CategoryLabel from "@/components/ui/CategoryLabel";
 import DemoLabel from "@/components/ui/DemoLabel";
-import { IconText, ModeLabel } from "@/components/ui/ServiceIcons";
+import { IconText } from "@/components/ui/ServiceIcons";
 import React                  from "react";
 import { Link }               from "@/i18n/navigation";  // locale-aware Link
 import { notFound, redirect }           from "next/navigation";
@@ -35,7 +34,7 @@ import type { Metadata }      from "next";
 import { isOnVacation, openToday } from "@/lib/open-today";
 import ObjectPicture from "@/components/three/ObjectPicture";
 import BeforeAfterSlider from "@/components/ui/BeforeAfterSlider";
-import { ArrowLeft, Building2, MapPin, TreePalm, Euro } from "lucide-react";
+import { ArrowLeft, CalendarCheck, Clock, TreePalm, Euro } from "lucide-react";
 import ReviewBadge from "@/components/reviews/ReviewBadge";
 import type { ReviewKind } from "@/lib/review-kinds";
 
@@ -65,6 +64,7 @@ import { AVATAR_COLORS } from "@/lib/theme";
 import { formatter } from "@/lib/format";
 import { priceText } from "@/lib/bookings";
 import Rating, { Stars } from "@/components/ui/Rating";
+import Travels from "@/components/ui/Travels";
 
 // ── Next.js 16: params and searchParams are Promises ─────────
 type PageParams       = Promise<{ locale: string; slug: string }>;
@@ -140,87 +140,9 @@ interface DbReview {
   review_replies: { text: string } | null;
 }
 
-// ── Initials avatar ───────────────────────────────────────────
-/**
- * Fallback avatar that shows the professional's initials when no
- * photo has been uploaded. The background colour is deterministically
- * derived from the name so the same professional always gets the
- * same colour (no flash of a different colour on re-render).
- */
-function InitialsAvatar({
-  firstName,
-  lastName,
-  size = 96,
-}: {
-  firstName: string;
-  lastName:  string;
-  size?:     number;
-}) {
-  const initials = `${firstName.charAt(0)}${lastName.charAt(0)}`.toUpperCase();
-
-  // Pick one of five brand-harmonious colours deterministically
-  const palette = AVATAR_COLORS;
-  const idx = (firstName.charCodeAt(0) + lastName.charCodeAt(0)) % palette.length;
-
-  return (
-    <div
-      role="img"
-      aria-label={`${firstName} ${lastName}`}
-      style={{
-        width:           `${size}px`,
-        height:          `${size}px`,
-        borderRadius:    "50%",
-        backgroundColor: palette[idx],
-        display:         "flex",
-        alignItems:      "center",
-        justifyContent:  "center",
-        color:           "#fff",
-        fontSize:        `${Math.round(size * 0.35)}px`,
-        fontWeight:      800,
-        flexShrink:      0,
-        border:          "3px solid var(--color-border)",
-        userSelect:      "none",
-        letterSpacing:   "0.02em",
-      }}
-    >
-      {initials}
-    </div>
-  );
-}
-
-// ── Section wrapper ───────────────────────────────────────────
-function Section({
-  title,
-  children,
-}: {
-  title:    string;
-  children: React.ReactNode;
-}) {
-  return (
-    <section
-      style={{
-        backgroundColor: "var(--color-bg-elevated)",
-        border:          "1.5px solid var(--color-border)",
-        borderRadius:    "14px",
-        padding:         "1.5rem",
-        marginBottom:    "1.25rem",
-      }}
-    >
-      <h2
-        style={{
-          fontSize:      "1rem",
-          fontWeight:    700,
-          color:         "var(--color-text)",
-          margin:        "0 0 1.125rem",
-          paddingBottom: "0.75rem",
-          borderBottom:  "1px solid var(--color-border)",
-        }}
-      >
-        {title}
-      </h2>
-      {children}
-    </section>
-  );
+// ── One part of the white sheet ───────────────────────────────
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return <section className="part"><h2>{title}</h2>{children}</section>;
 }
 
 // ── generateMetadata ──────────────────────────────────────────
@@ -492,13 +414,6 @@ export default async function ProfessionalProfilePage({
   // Locale-aware category name
   const catDispName = locale === "en" && cat?.nameEn ? cat.nameEn : cat?.nameEl ?? "";
   const name        = `${pro.first_name} ${pro.last_name}`;
-  // Build modeMeta from translations — not from module-level hardcoded constant
-  const bookingLabels: Record<string, string> = {
-    contact: t("bookingMode.contact"),
-    date:    t("bookingMode.date"),
-    full:    t("bookingMode.full"),
-  };
-  const modeLabel = bookingLabels[pro.booking_mode] ?? pro.booking_mode;
 
   const worksToday = pro.booking_mode === "full" && (await openToday(supabase, pro.id)).has(pro.id);
   const { data: arrival } = pro.booking_mode === "full" ? await supabase.rpc("arrival_minutes", { p_professional_id: pro.id, p_category_id: trade ?? undefined }) : { data: null };
@@ -541,11 +456,11 @@ export default async function ProfessionalProfilePage({
   // ── 5. Render ────────────────────────────────────────────
   return (
     <div
+      className="wall"
       style={{
-        backgroundColor: "var(--color-bg-light)",
         minHeight:       "100vh",
         // Extra bottom padding on mobile for the fixed action bar (ActionPanel)
-        paddingBottom:   "80px",
+        paddingBottom:   "112px",
       }}
     >
       {/* ── JSON-LD structured data (never for made-up test profiles) ── */}
@@ -563,9 +478,7 @@ export default async function ProfessionalProfilePage({
       {/* ── Topbar: Back + Share ── */}
       <div
         style={{
-          backgroundColor: "var(--color-bg-elevated)",
-          borderBottom:    "1px solid var(--color-border)",
-          padding:         "0.75rem 1.5rem",
+          padding:         "0.5rem 1.25rem",
         }}
       >
         <div
@@ -581,7 +494,8 @@ export default async function ProfessionalProfilePage({
         >
           {/* Back to results */}
           <Link
-            href="/services"
+            // The search it most likely came from: this trade, in this town
+            href={`/services?category=${pro.category_id}${pro.city ? `&location=${encodeURIComponent(pro.city)}` : ""}`}
             style={{
               display:        "inline-flex",
               alignItems:     "center",
@@ -598,7 +512,7 @@ export default async function ProfessionalProfilePage({
           </Link>
 
           {/* Right group: Favorite + Share + Report */}
-          <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "flex-end", alignItems: "center", gap: "0.5rem", minWidth: 0 }}>
+          <div className="profile-tools" style={{ display: "flex", flexWrap: "wrap", justifyContent: "flex-end", alignItems: "center", gap: "0.5rem", minWidth: 0 }}>
             <FavoriteButton
               professionalId={pro.id}
               customerId={reviewCustomerId}
@@ -619,7 +533,7 @@ export default async function ProfessionalProfilePage({
       </div>
 
       {/* ── Page content ── */}
-      <div style={{ maxWidth: "1100px", margin: "0 auto", padding: "1.5rem 1.5rem 0" }}>
+      <div style={{ maxWidth: "1140px", margin: "0 auto", padding: "0.5rem 1.25rem 0" }}>
 
         {/* ── Came from the professional's QR or link, but is signed out: say why they are here ── */}
         {inviteCode && !user && (
@@ -637,7 +551,7 @@ export default async function ProfessionalProfilePage({
 
         {/* ── A first-review link, opened with another account ── */}
         {user && inviteState === "other_email" && (
-          <section role="status" style={{ backgroundColor: "var(--color-warning-bg)", border: "1.5px solid var(--color-border)", borderRadius: "16px", padding: "1.25rem", marginBottom: "1.25rem", color: "var(--color-text)" }}>
+          <section role="status" style={{ backgroundColor: "var(--color-warning-bg)", borderRadius: "var(--corner)", padding: "1.25rem", marginBottom: "1.25rem", color: "var(--color-text)" }}>
             <h2 style={{ margin: "0 0 0.375rem", fontSize: "1.0625rem", fontWeight: 700 }}>{say("Ο σύνδεσμος είναι για άλλο email", "This link is for another email")}</h2>
             <p style={{ margin: 0, fontSize: "0.9375rem", lineHeight: 1.6 }}>
               {say(`Μπήκες ως ${user.email}. Σύνδεσου με το email που έχει για σένα ο επαγγελματίας, ή ζήτα του νέο σύνδεσμο για αυτό εδώ.`, `You are signed in as ${user.email}. Sign in with the email the professional has for you, or ask them for a new link for this one.`)}
@@ -645,191 +559,47 @@ export default async function ProfessionalProfilePage({
           </section>
         )}
 
-        {/* ── Profile header card ── */}
-        <div
-          style={{
-            backgroundColor: "var(--color-bg-elevated)",
-            border:          "1.5px solid var(--color-border)",
-            borderRadius:    "16px",
-            padding:         "1.75rem",
-            marginBottom:    "1.25rem",
-            display:         "flex",
-            gap:             "1.5rem",
-            alignItems:      "flex-start",
-            flexWrap:        "wrap",
-          }}
-        >
-          {/* Avatar */}
-          {pro.avatar_url ? (
-            /* eslint-disable-next-line @next/next/no-img-element */
-            <img
-              src={pro.avatar_url}
-              alt={name}
-              style={{
-                width:        "96px",
-                height:       "96px",
-                borderRadius: "50%",
-                objectFit:    "cover",
-                flexShrink:   0,
-                border:       "3px solid var(--color-border)",
-              }}
-            />
-          ) : (
-            <InitialsAvatar
-              firstName={pro.first_name}
-              lastName={pro.last_name}
-              size={96}
-            />
-          )}
-
-          {/* Info block */}
-          <div style={{ flex: 1, minWidth: "200px" }}>
-            {/* Name */}
-            <h1
-              style={{
-                fontSize:     "clamp(1.25rem, 4vw, 1.75rem)",
-                fontWeight:   800,
-                color:        "var(--color-text)",
-                margin:       "0 0 0.3rem",
-              }}
-            >
-              {name}{" "}
-              <DemoLabel id={pro.id} />
-            </h1>
-
-            {/* Category + city */}
-            <p
-              style={{
-                fontSize:     "1rem",
-                color:        "var(--color-text-muted)",
-                margin:       "0 0 0.25rem",
-                display:      "flex",
-                flexWrap:     "wrap",
-                gap:          "0.125rem 0.875rem",
-              }}
-            >
-              {pro.category_ids.map((id) => <CategoryLabel key={id} id={id} size={18}>{tradeName(id)}</CategoryLabel>)}
+        {/* ── Who it is: on the wall, with the object of their trade ── */}
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "1rem", marginBottom: "1.25rem" }}>
+          <div style={{ minWidth: 0 }}>
+            <h1 className="title-page">{name} <DemoLabel id={pro.id} /></h1>
+            <p style={{ margin: "0.5rem 0 0", fontSize: "var(--type-3)", lineHeight: 1.35, color: "var(--color-text)" }}>
+              {pro.category_ids.map(tradeName).join(", ")}{pro.city && <>, <span>{placeName(pro.city, locale)}</span></>}
             </p>
-
-            {pro.city && (
-              <p
-                style={{
-                  display:    "flex",
-                  alignItems: "center",
-                  gap:        "0.25rem",
-                  fontSize:   "0.875rem",
-                  color:      "var(--color-text-muted)",
-                  margin:     "0 0 0.75rem",
-                }}
-              >
-                <MapPin size={13} />
-                {placeName(pro.city, locale)}
-              </p>
-            )}
-
-            {/* Their business page */}
+            {/* Without reviews there is no rating: "0.0" would read as a bad one */}
+            <p style={{ margin: "0.5rem 0 0", fontSize: "var(--type-2)", color: "var(--color-text-muted)" }}>
+              {pro.review_count > 0 ? (
+                <a href="#reviews" style={{ color: "inherit" }}>
+                  <strong style={{ color: "var(--color-text)" }}><span aria-hidden="true">★</span> {fmt.rating(pro.rating)}</strong>{" "}
+                  ({fmt.count(pro.review_count, ["κριτική", "κριτικές"], ["review", "reviews"])})
+                </a>
+              ) : <Rating rating={null} count={0} joined={pro.created_at} look="large" />}
+              {/* Decided by a person when somebody returns after a badly reviewed profile (156) */}
+              {pro.returned_member && <> · {say("Ήταν μέλος και παλιότερα", "Was a member before")}</>}
+            </p>
             {businessResult.data && (
-              <p style={{ margin: "0 0 0.75rem", fontSize: "0.875rem", overflowWrap: "anywhere" }}>
-                <Link href={`/business/${businessResult.data.slug}`} style={{ display: "inline-block", padding: "0.25rem 0", color: "var(--color-primary-text)", fontWeight: 600 }}>
-                  <IconText icon={Building2}>{say("Η επιχείρηση", "The business")}: {businessResult.data.business_name}</IconText>
-                </Link>
-              </p>
+              <Link href={`/business/${businessResult.data.slug}`} className="quiet-link" style={{ overflowWrap: "anywhere" }}>
+                {say("Η επιχείρηση", "The business")}: {businessResult.data.business_name}
+              </Link>
             )}
-
-            {/* Rating row */}
-            <div
-              style={{
-                display:    "flex",
-                alignItems: "center",
-                gap:        "0.5rem",
-                flexWrap:   "wrap",
-                marginBottom: "0.875rem",
-              }}
-            >
-              <Rating rating={pro.rating} count={pro.review_count} joined={pro.created_at} look="large" />
-            </div>
-
-            {/* Badges */}
-            <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
-              {/* Booking mode */}
-              <span
-                style={{
-                  display:         "inline-flex",
-                  alignItems:      "center",
-                  gap:             "0.3rem",
-                  backgroundColor: "var(--color-bg-light)",
-                  border:          "1px solid var(--color-border)",
-                  borderRadius:    "8px",
-                  padding:         "0.25rem 0.625rem",
-                  fontSize:        "0.8125rem",
-                  fontWeight:      500,
-                  color:           "var(--color-text)",
-                }}
-              >
-                <ModeLabel mode={pro.booking_mode}>{modeLabel}</ModeLabel>
-              </span>
-
-              {/* Works today, by the professional's own calendar */}
-              {worksToday && !onVacation && (
-                <span
-                  style={{
-                    display:         "inline-flex",
-                    alignItems:      "center",
-                    gap:             "0.3rem",
-                    backgroundColor: "var(--color-success-bg)",
-                    border:          "1px solid var(--color-success-border)",
-                    borderRadius:    "8px",
-                    padding:         "0.25rem 0.625rem",
-                    fontSize:        "0.8125rem",
-                    fontWeight:      500,
-                    color:           "var(--color-success-text)",
-                  }}
-                >
-                  {t("availableToday")}
-                </span>
-              )}
-
-              {/* Vacation notice — shows badge + "Returns DD/MM" when vacation_end is set */}
-              {onVacation && (
-                <span
-                  style={{
-                    display:         "inline-flex",
-                    alignItems:      "center",
-                    gap:             "0.3rem",
-                    backgroundColor: "color-mix(in srgb, var(--color-accent) 10%, transparent)",
-                    border:          "1px solid color-mix(in srgb, var(--color-accent) 30%, transparent)",
-                    borderRadius:    "8px",
-                    padding:         "0.25rem 0.625rem",
-                    fontSize:        "0.8125rem",
-                    fontWeight:      500,
-                    color:           "var(--color-accent-text)",
-                  }}
-                >
-                  <IconText icon={TreePalm} size={14}>{t("onVacationBadge")}</IconText>
-                  {pro.vacation_end && (
-                    <>
-                      {" · "}
-                      {t("onVacationUntil")} {fmt.weekday(pro.vacation_end)}
-                    </>
-                  )}
-                </span>
-              )}
-
-              {/* Member since */}
-              <span
-                style={{
-                  fontSize:  "0.775rem",
-                  color:     "var(--color-text-muted)",
-                  alignSelf: "center",
-                }}
-              >
-                {t("memberSince")} {fmt.since(pro.created_at)}
-                {/* Decided by a person when somebody returns after a badly reviewed profile (156) */}
-                {pro.returned_member && <> · {locale === "en" ? "Was a member before" : "Ήταν μέλος και παλιότερα"}</>}
-              </span>
-            </div>
           </div>
+          {pro.avatar_url
+            // eslint-disable-next-line @next/next/no-img-element -- uploaded by the professional, already small
+            ? <img src={pro.avatar_url} alt={name} className="profile-face" />
+            : cat && <Travels name={`object-${cat.picture}`}><div className="profile-object"><ObjectPicture name={cat.picture} size={128} /></div></Travels>}
         </div>
+
+        {/* ── What decides the call, in words ── */}
+        <ul className="profile-facts">
+          {onVacation ? (
+            <li>
+              <IconText icon={TreePalm} size={18}>{t("onVacationBadge")}</IconText>
+              {pro.vacation_end && <> {t("onVacationUntil")} {fmt.weekday(pro.vacation_end)}</>}
+            </li>
+          ) : worksToday && <li><IconText icon={Clock} size={18}>{t("worksToday")}</IconText></li>}
+          {pro.price_text && <li><IconText icon={Euro} size={18}>{pro.price_text}</IconText></li>}
+          {pro.booking_mode !== "contact" && <li><IconText icon={CalendarCheck} size={18}>{t("takesBookings")}</IconText></li>}
+        </ul>
 
         {/* ── Two-column body ── */}
         <div
@@ -839,58 +609,17 @@ export default async function ProfessionalProfilePage({
             alignItems: "flex-start",
           }}
         >
-          {/* ── Left column (main content) ── */}
-          <div style={{ flex: 1, minWidth: 0 }}>
+          {/* ── Left column (main content): one sheet ── */}
+          <div className="sheet" style={{ flex: 1, minWidth: 0 }}>
 
             {/* Bio & Price */}
-            {(pro.bio || pro.price_text) && (
+            {pro.bio && (
               <Section title={t("about")}>
-                {pro.bio && (
-                  <p
-                    style={{
-                      fontSize:   "0.9375rem",
-                      lineHeight: 1.7,
-                      color:      "var(--color-text)",
-                      margin:     pro.price_text ? "0 0 1rem" : 0,
-                      whiteSpace: "pre-line",
-                    }}
-                  >
-                    {pro.bio}
-                  </p>
-                )}
-                {pro.price_text && (
-                  <div
-                    style={{
-                      display:         "inline-flex",
-                      alignItems:      "center",
-                      gap:             "0.375rem",
-                      backgroundColor: "var(--color-primary-bg)",
-                      border:          "1px solid var(--color-primary)",
-                      borderRadius:    "8px",
-                      padding:         "0.375rem 0.875rem",
-                      fontSize:        "0.9375rem",
-                      fontWeight:      700,
-                      color:           "var(--color-primary-text)",
-                    }}
-                  >
-                    <IconText icon={Euro}>{pro.price_text}</IconText>
-                  </div>
-                )}
+                <p style={{ margin: 0, fontSize: "var(--type-2)", lineHeight: 1.6, color: "var(--color-text)", whiteSpace: "pre-line" }}>{pro.bio}</p>
               </Section>
             )}
 
-            {/* What we checked and what we did not. Left out when it could not be read.
-                A trade with a licence rule has something to tell (declared, checked,
-                or missing), so it keeps its card here. A trade without one would get
-                a headed card that only says "nothing": that sentence is one quiet
-                line under the reviews instead (below). */}
-            {!licenceResult?.error && pro.category_ids.some((id) => licenceRule(id)) && (
-              <Section title={say("Τι έχουμε ελέγξει", "What we have checked")}>
-                <WhatWeChecked trades={pro.category_ids.map((id) => ({ id, name: tradeName(id), licence: ((licenceResult?.data ?? []) as PublicLicence[]).find((l) => l.category_id === id) ?? null }))} />
-              </Section>
-            )}
-
-            {/* Services catalog (PRD §17). Left out while empty */}
+            {/* Services catalog (PRD §17) */}
             {services.length > 0 && (
             <Section title={t("servicesSection", { count: services.length })}>
                 <div style={{ display: "flex", flexDirection: "column", gap: "0" }}>
@@ -1047,9 +776,10 @@ export default async function ProfessionalProfilePage({
             )}
 
             {/* Reviews section (PRD §38) */}
+            <div id="reviews" />
             <Section title={pro.review_count > 0 ? t("reviewsSection", { count: pro.review_count }) : say("Κριτικές", "Reviews")}>
-              <p style={{ margin: "0 0 1rem", fontSize: "0.8125rem" }}>
-                <Link href="/reviews-policy" style={{ color: "var(--color-primary-text)", fontWeight: 600 }}>{say("Πώς λειτουργούν οι κριτικές;", "How do reviews work?")}</Link>
+              <p style={{ margin: "0 0 0.5rem" }}>
+                <Link href="/reviews-policy" className="quiet-link">{say("Πώς λειτουργούν οι κριτικές;", "How do reviews work?")}</Link>
               </p>
               <p style={{ margin: "-0.5rem 0 1rem", fontSize: "0.8125rem", lineHeight: 1.55, color: "var(--color-text-muted)" }}>
                 {(await getTranslations("common"))("whoIsResponsible")}
@@ -1082,10 +812,8 @@ export default async function ProfessionalProfilePage({
                       id={`review-${review.id}`} // the notification of an answer lands here
                       style={{
                         scrollMarginTop: "96px",
-                        padding:      "1.125rem",
-                        borderRadius: "10px",
-                        border:       "1px solid var(--color-border)",
-                        backgroundColor: "var(--color-bg-light)",
+                        paddingTop:   "1.25rem",
+                        borderTop:    "1px solid var(--color-border)",
                       }}
                     >
                       {/* Review header: author + date + badge */}
@@ -1136,8 +864,8 @@ export default async function ProfessionalProfilePage({
                       {review.text && (
                         <p
                           style={{
-                            fontSize:   "0.9rem",
-                            lineHeight: 1.65,
+                            fontSize:   "var(--type-2)",
+                            lineHeight: 1.55,
                             color:      "var(--color-text)",
                             margin:     0,
                           }}
@@ -1182,12 +910,17 @@ export default async function ProfessionalProfilePage({
               )}
             </Section>
 
-            {/* The same honesty for a trade without a licence rule, as one line */}
-            {!licenceResult?.error && !pro.category_ids.some((id) => licenceRule(id)) && (
-              <div style={{ margin: "-0.5rem 0.25rem 1.25rem" }}>
+            {/* What we checked and what we did not. A trade with a licence rule has something to
+                tell; for the others it is one quiet line. Left out when it could not be read. */}
+            {!licenceResult?.error && (pro.category_ids.some((id) => licenceRule(id)) ? (
+              <Section title={say("Τι έχουμε ελέγξει", "What we have checked")}>
+                <WhatWeChecked trades={pro.category_ids.map((id) => ({ id, name: tradeName(id), licence: ((licenceResult?.data ?? []) as PublicLicence[]).find((l) => l.category_id === id) ?? null }))} />
+              </Section>
+            ) : (
+              <div className="part">
                 <WhatWeChecked trades={[]} />
               </div>
-            )}
+            ))}
 
           </div>
 

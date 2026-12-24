@@ -66,7 +66,7 @@ export default function ReviewButton({
         }}
       >
         <Star size={13} fill="currentColor" />
-        {say("Η κριτική σου καταχωρήθηκε", "Your review was saved")}
+        {say("Η κριτική σου αποθηκεύτηκε", "Your review was saved")}
       </span>
     );
   }

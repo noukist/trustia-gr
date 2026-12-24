@@ -344,8 +344,7 @@ export default function ProfileEditor({
           <div
             style={{
               backgroundColor: "var(--color-bg-elevated)",
-              border:          "1.5px solid var(--color-border)",
-              borderRadius:    "14px",
+              borderRadius:    "var(--corner)",
               padding:         "1.5rem",
             }}
           >
@@ -524,8 +523,7 @@ export default function ProfileEditor({
           <div
             style={{
               backgroundColor: "var(--color-bg-elevated)",
-              border:          "1.5px solid var(--color-border)",
-              borderRadius:    "14px",
+              borderRadius:    "var(--corner)",
               padding:         "1.5rem",
               display:         "flex",
               flexDirection:   "column",
@@ -626,8 +624,7 @@ export default function ProfileEditor({
           <div
             style={{
               backgroundColor: "var(--color-bg-elevated)",
-              border:          "1.5px solid var(--color-border)",
-              borderRadius:    "14px",
+              borderRadius:    "var(--corner)",
               padding:         "1.5rem",
               display:         "flex",
               flexDirection:   "column",
@@ -703,8 +700,7 @@ export default function ProfileEditor({
           <div
             style={{
               backgroundColor: "var(--color-bg-elevated)",
-              border:          "1.5px solid var(--color-border)",
-              borderRadius:    "14px",
+              borderRadius:    "var(--corner)",
               padding:         "1.5rem",
             }}
           >
@@ -803,8 +799,7 @@ export default function ProfileEditor({
           <div
             style={{
               backgroundColor: "var(--color-bg-elevated)",
-              border:          "1.5px solid var(--color-border)",
-              borderRadius:    "14px",
+              borderRadius:    "var(--corner)",
               padding:         "1.5rem",
             }}
           >
@@ -925,8 +920,7 @@ export default function ProfileEditor({
           <div
             style={{
               backgroundColor: "var(--color-bg-elevated)",
-              border:          "1.5px solid var(--color-border)",
-              borderRadius:    "14px",
+              borderRadius:    "var(--corner)",
               padding:         "1.5rem",
             }}
           >

@@ -27,8 +27,8 @@ export default function EmailSwitch({ id, icon: Icon, title, on, saving, failed,
     <section
       id={id}
       style={{
-        scrollMarginTop: "6rem", padding: "1rem 1.25rem", borderRadius: "14px",
-        border: "1.5px solid var(--color-border)", backgroundColor: "var(--color-bg)",
+        scrollMarginTop: "6rem", padding: "1rem 1.25rem", borderRadius: "var(--corner)",
+        backgroundColor: "var(--color-bg)",
       }}
     >
       <label style={{ display: "flex", alignItems: "center", gap: "0.75rem", cursor: "pointer" }}>

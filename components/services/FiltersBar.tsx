@@ -172,11 +172,9 @@ export default function FiltersBar({ hasLocation, serviceQ = "" }: FiltersBarPro
       <div>
         <p
           style={{
-            fontSize:      "0.75rem",
+            fontSize:      "var(--type-1)",
             fontWeight:    700,
-            textTransform: "uppercase",
-            letterSpacing: "0.06em",
-            color:         "var(--color-text-muted)",
+            color:         "var(--color-text)",
             margin:        "0 0 0.625rem",
           }}
         >
@@ -242,11 +240,9 @@ export default function FiltersBar({ hasLocation, serviceQ = "" }: FiltersBarPro
       <form onSubmit={submitSearch} style={{ display: "flex", flexDirection: "column", gap: "0.375rem" }}>
         <p
           style={{
-            fontSize:      "0.75rem",
+            fontSize:      "var(--type-1)",
             fontWeight:    700,
-            textTransform: "uppercase",
-            letterSpacing: "0.06em",
-            color:         "var(--color-text-muted)",
+            color:         "var(--color-text)",
             margin:        0,
           }}
         >
@@ -449,7 +445,8 @@ export default function FiltersBar({ hasLocation, serviceQ = "" }: FiltersBarPro
             display:         "inline-flex",
             alignItems:      "center",
             gap:             "0.5rem",
-            padding:         "0.5rem 1rem",
+            height:          "44px",
+            padding:         "0 1rem",
             border:          "1.5px solid var(--color-border)",
             borderRadius:    "8px",
             backgroundColor: "var(--color-bg-elevated)",
@@ -481,7 +478,7 @@ export default function FiltersBar({ hasLocation, serviceQ = "" }: FiltersBarPro
       {/* ── Mobile: filter panel (slide-down) ────────────── */}
       {mobileOpen && (
         <div
-          className="md:hidden"
+          className="filter-panel md:hidden"
           style={{
             backgroundColor: "var(--color-bg-elevated)",
             border:          "1.5px solid var(--color-border)",
@@ -607,11 +604,9 @@ function FilterGroup({
     <div>
       <p
         style={{
-          fontSize:      "0.75rem",
+          fontSize:      "var(--type-1)",
           fontWeight:    700,
-          textTransform: "uppercase",
-          letterSpacing: "0.06em",
-          color:         "var(--color-text-muted)",
+          color:         "var(--color-text)",
           margin:        "0 0 0.625rem",
         }}
       >

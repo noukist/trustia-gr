@@ -5,7 +5,7 @@
 // and useRouter for post-auth redirection.
 //
 // Sections:
-//   1. Logo + title
+//   1. Title (the logo is in the header)
 //   2. Google OAuth button
 //   3. Facebook OAuth button
 //   4. "ή με email" divider
@@ -28,7 +28,6 @@ import { safeNextPath } from "@/lib/auth/next-path";
 import KeepEarlyTyping from "@/components/ui/KeepEarlyTyping";
 import { useNextQuery } from "@/lib/auth/use-next-query";
 import { useSay } from "@/lib/say";
-import Logo from "@/components/ui/Logo";
 import ObjectPicture from "@/components/three/ObjectPicture";
 import { useTranslations } from "next-intl";
 import OAuthTermsNote from "@/components/auth/OAuthTermsNote";
@@ -200,59 +199,20 @@ export default function LoginPage() {
         .spin { animation: spin 0.9s linear infinite; }
       `}</style>
 
-      {/* Full-height centred wrapper — brand gradient fills the background */}
-      <div
-        style={{
-          minHeight: "calc(100vh - 64px)",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          padding: "2rem 1rem",
-          background: [
-            "radial-gradient(ellipse 70% 50% at 70% 20%, color-mix(in srgb, var(--color-primary) 10%, transparent) 0%, transparent 70%)",
-            "radial-gradient(ellipse 60% 50% at 15% 85%, color-mix(in srgb, var(--color-accent) 8%, transparent) 0%, transparent 65%)",
-            "var(--color-bg-light)",
-          ].join(", "),
-        }}
-      >
-        {/* Card */}
-        <div
-          style={{
-            width: "100%",
-            maxWidth: "420px",
-            backgroundColor: "var(--color-bg-elevated)",
-            borderRadius: "20px",
-            boxShadow: "0 4px 32px rgba(0,0,0,0.09)",
-            padding: "2.5rem 2rem",
-            border: "1px solid var(--color-border)",
-          }}
-        >
-          {/* ── Logo ── */}
-          <div style={{ textAlign: "center", marginBottom: "1.75rem" }}>
-            <Logo size="lg" />
-            <div style={{ display: "flex", justifyContent: "center", marginTop: "0.75rem" }}><ObjectPicture name="key" size={88} /></div>
-            <h1
-              style={{
-                fontSize: "1.25rem",
-                fontWeight: 700,
-                color: "var(--color-text)",
-                margin: "0.5rem 0 0.25rem",
-                letterSpacing: "-0.02em",
-              }}
-            >
-              {t("loginTitle")}
-            </h1>
-            <p style={{ fontSize: "0.875rem", color: "var(--color-text-muted)", margin: 0 }}>
-              {forPro ? say("Οι απαντήσεις σου είναι κρατημένες σε αυτή τη συσκευή.", "Your answers are kept on this device.") : t("loginSub")}
-            </p>
-            {forPro && (
-              <Link
-                href={`/register${nextQuery}`}
-                style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: "48px", marginTop: "1rem", padding: "0.625rem 1rem", borderRadius: "10px", backgroundColor: "var(--color-primary-fill)", color: "#fff", fontSize: "0.9375rem", fontWeight: 700, textDecoration: "none" }}
-              >
-                {say("Πρώτη φορά εδώ; Φτιάξε λογαριασμό", "First time here? Create an account")}
-              </Link>
-            )}
+      {/* One white sheet on the wall: .entry in globals.css */}
+      <div className="wall entry">
+        <div className="sheet">
+          <div className="entry-head">
+            <div>
+              <h1 className="title-section">{t("loginTitle")}</h1>
+              <p>{forPro ? say("Οι απαντήσεις σου είναι κρατημένες σε αυτή τη συσκευή.", "Your answers are kept on this device.") : t("loginSub")}</p>
+              {forPro && (
+                <Link href={`/register${nextQuery}`} style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: "48px", marginTop: "1rem", padding: "0.625rem 1rem", borderRadius: "var(--corner)", backgroundColor: "var(--color-primary-fill)", color: "#fff", fontSize: "0.9375rem", fontWeight: 700, textDecoration: "none" }}>
+                  {say("Πρώτη φορά εδώ; Φτιάξε λογαριασμό", "First time here? Create an account")}
+                </Link>
+              )}
+            </div>
+            <div style={{ flexShrink: 0 }}><ObjectPicture name="key" size={88} /></div>
           </div>
 
           {/* ── Error banner ── */}

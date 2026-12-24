@@ -69,10 +69,10 @@ export default function HeroSection({ ownWords }: {
   const en = locale === "en";
 
   return (
-    <section className="hero">
+    <section className="hero wall">
       {/* Layout needs media queries, which inline styles cannot express */}
       <style>{`
-        .hero { background: var(--color-primary-bg); padding: 1.5rem 1.5rem 2.5rem; }
+        .hero { padding: 1.5rem 1.25rem 2.5rem; }
         .hero-grid { max-width: 1200px; margin: 0 auto; display: grid; gap: 0 1.5rem; align-items: center;
           grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); grid-template-areas: "text lens" "form lens"; }
         .hero-text { grid-area: text; align-self: end; }
@@ -80,11 +80,9 @@ export default function HeroSection({ ownWords }: {
         .hero-lens { grid-area: lens; position: relative; aspect-ratio: 1368 / 1184; }
         .hero-lens > * { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
         .hero-lens canvas { touch-action: pan-y; cursor: grab; }
-        .hero h1 { color: var(--color-heading); font-size: clamp(2.125rem, 4.4vw, 3.5rem); font-weight: 800;
-          letter-spacing: -0.03em; line-height: 1.08; margin: 0 0 0.75rem; text-wrap: balance; }
-        .hero h1 em { font-style: normal; color: var(--color-accent-large); }
-        .hero-card { background: var(--color-bg-elevated); border-radius: 14px; padding: 1.125rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.875rem; margin: 1.5rem 0 1rem; }
-        .hero-field { width: 100%; height: 50px; padding: 0 1rem; border: 1.5px solid var(--color-border-strong); border-radius: 10px;
+        .hero h1 { margin-bottom: 0.75rem; }
+        .hero-card { background: var(--color-bg-elevated); border-radius: var(--corner); padding: 1.125rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.875rem; margin: 1.5rem 0 1rem; }
+        .hero-field { width: 100%; height: 52px; padding: 0 1rem; border: 1.5px solid var(--color-border-strong); border-radius: var(--corner-in);
           font: inherit; font-size: 1rem; color: var(--color-text); background: var(--color-bg-elevated); }
         .hero-field:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 1px; border-color: var(--color-primary); }
         .hero-field::placeholder { color: var(--color-text); opacity: 1; }
@@ -94,18 +92,19 @@ export default function HeroSection({ ownWords }: {
         .hero-options li[data-active] { background: var(--color-primary-bg); }
         .hero-options li[aria-selected="true"] { font-weight: 700; }
         @media (max-width: 860px) {
-          .hero { padding-top: 1.75rem; }
-          .hero-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "text" "lens" "form"; }
+          /* The search first: on a phone it must fit on the first screen, with the lens under it */
+          .hero { padding: 0.75rem 1.25rem 0; }
+          .hero-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "text" "form" "lens"; }
           .hero-form { max-width: none; }
-          .hero-lens { margin: 0 -0.75rem; }
-          .hero-card { margin-top: 0.5rem; }
+          .hero-lens { margin: 0 -0.5rem; }
+          .hero-card { margin: 1rem 0 0.25rem; }
         }
       `}</style>
 
       <div className="hero-grid">
         <div className="hero-text">
-          <h1>{t.rich("heroTagline", { you: (word) => <em>{word}</em> })}</h1>
-          <p style={{ color: "var(--color-text)", fontSize: "clamp(1rem, 2vw, 1.125rem)", lineHeight: 1.55, margin: 0 }}>
+          <h1 className="title-page">{t("heroTagline")}</h1>
+          <p style={{ color: "var(--color-text)", fontSize: "var(--type-2)", lineHeight: 1.5, margin: 0 }}>
             {t("heroSub")}
           </p>
         </div>
@@ -142,13 +141,6 @@ export default function HeroSection({ ownWords }: {
             </Button>
           </form>
 
-          {/* Offer for professionals */}
-          <p style={{ margin: 0, fontSize: "0.9375rem", color: "var(--color-text)" }}>
-            <strong style={{ background: "var(--color-accent)", color: "var(--color-on-accent)", padding: "0.2rem 0.55rem", borderRadius: "4px", marginRight: "0.5rem", whiteSpace: "nowrap" }}>
-              {en ? "6 months free" : "6 μήνες δωρεάν"}
-            </strong>
-            {en ? "for new professionals" : "για νέους επαγγελματίες"}
-          </p>
         </div>
       </div>
     </section>

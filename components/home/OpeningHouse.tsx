@@ -145,7 +145,7 @@ export default function OpeningHouse({ season }: { season: Season }) {
       ) : (
         <div className="house-stage">
           <canvas ref={canvas} aria-hidden="true" />
-          <a href="#how-it-works" className="house-skip">{t("houseSkip")}</a>
+          <a href="#for-professionals" className="house-skip">{t("houseSkip")}</a>
           <div className="house-caps">
             {STOPS.map((s, i) => (
               <div key={s.key} className="house-cap" data-on={stop === i || undefined}>

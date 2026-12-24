@@ -1224,7 +1224,7 @@ export default function ProfessionalRegistrationPage() {
     <div
       style={{
         minHeight:       "100vh",
-        backgroundColor: "var(--color-bg-light)",
+        backgroundColor: "var(--wall)",
       }}
       className="pro-page"
     >

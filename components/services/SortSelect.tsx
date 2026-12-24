@@ -19,7 +19,7 @@ export default function SortSelect({ hasLocation, byDefault = "reviews" }: { has
 
   // Translated sort options — built after t() is available
   const SORT_OPTIONS = [
-    { value: "reviews", label: byDefault === "reviews" ? `${t("sortReviews")} ${t("sortDefault")}` : t("sortReviews") },
+    { value: "reviews", label: t("sortReviews") },
     { value: "rating",  label: t("sortRating") },
     { value: "price",   label: t("sortPrice") },
     { value: "nearest", label: t("sortNearest") },
@@ -56,6 +56,7 @@ export default function SortSelect({ hasLocation, byDefault = "reviews" }: { has
         value={current}
         onChange={handleChange}
         style={{
+          height:              "44px",
           minWidth:            0,          // may shrink on phones, instead of sticking out
           textOverflow:        "ellipsis",
           padding:             "0.375rem 2rem 0.375rem 0.75rem",

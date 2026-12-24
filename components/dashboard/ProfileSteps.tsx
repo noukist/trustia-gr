@@ -83,7 +83,7 @@ export default async function ProfileSteps({ pro, en }: Props) {
   const done = steps.filter((s) => s.done), left = steps.filter((s) => !s.done), next = left[0];
 
   return (
-    <section aria-label={say("Το προφίλ σου", "Your profile")} style={{ padding: "1.5rem", border: "1.5px solid var(--color-border)", borderRadius: "14px", backgroundColor: "var(--color-bg-elevated, #fff)", color: "var(--color-text)" }}>
+    <section aria-label={say("Το προφίλ σου", "Your profile")} style={{ padding: "1.5rem", borderRadius: "var(--corner)", backgroundColor: "var(--color-bg-elevated)", color: "var(--color-text)" }}>
       <div style={{ display: "flex", flexWrap: "wrap", alignItems: "baseline", justifyContent: "space-between", gap: "0.25rem 1rem", marginBottom: "0.75rem" }}>
         <h3 style={{ margin: 0, fontSize: "0.9375rem", fontWeight: 700 }}>{say("Το προφίλ σου", "Your profile")}</h3>
         <span style={{ fontSize: "0.8125rem", color: "var(--color-text-muted)" }}>{say(`${done.length} από ${steps.length} έτοιμα`, `${done.length} of ${steps.length} ready`)}</span>

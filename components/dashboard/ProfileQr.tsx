@@ -16,7 +16,7 @@ import { FROM_OWN_LINK } from "@/lib/own-link";
 export default function ProfileQr({ slug }: { slug: string }) {
   const say = useSay();
   return (
-    <section style={{ backgroundColor: "var(--color-bg-elevated)", border: "1.5px solid var(--color-border)", borderRadius: "14px", padding: "1.25rem", display: "flex", flexDirection: "column", gap: "1rem" }}>
+    <section style={{ backgroundColor: "var(--color-bg-elevated)", borderRadius: "var(--corner)", padding: "1.25rem", display: "flex", flexDirection: "column", gap: "1rem" }}>
       <div>
         <h2 style={{ margin: 0, fontSize: "1.0625rem", fontWeight: 700, color: "var(--color-text)" }}>{say("Το QR σου", "Your QR code")}</h2>
         <p style={{ margin: "0.375rem 0 0", fontSize: "0.875rem", lineHeight: 1.6, color: "var(--color-text-muted)" }}>

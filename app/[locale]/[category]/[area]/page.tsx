@@ -16,27 +16,24 @@
 //   • Mobile-first, matching the rest of the site's design
 //
 // Content:
-//   1. Breadcrumbs
-//   2. Hero H1 + description
-//   3. Professionals grid (filtered by category + region)
-//   4. Related areas section
-//   5. CTA to register as professional
-//   6. Schema.org JSON-LD
+//   1. The way back, title and one sentence
+//   2. The names (components/services/NamePlate.tsx)
+//   3. Nearby areas and other trades of the area
+//   4. The way in for professionals
+//   5. Schema.org JSON-LD
 // =============================================================
 
 import { placeName } from "@/lib/places";
 import { jsonLdText } from "@/lib/json-ld";
 import { pageMetadata, pageUrl } from "@/lib/seo";
-import ObjectPicture from "@/components/three/ObjectPicture";
-import CategoryLabel from "@/components/ui/CategoryLabel";
-import DemoLabel from "@/components/ui/DemoLabel";
-import { ModeLabel } from "@/components/ui/ServiceIcons";
-import React, { cache, use }                            from "react";
+import { cache } from "react";
+import PageHead from "@/components/ui/PageHead";
+import NamePlate from "@/components/services/NamePlate";
+import { newestWords } from "@/lib/newest-reviews";
 import { notFound }                     from "next/navigation";
 import type { Metadata }                from "next";
-import { MapPin, UserCircle2, ArrowRight } from "lucide-react";
-import { setRequestLocale, getTranslations } from "next-intl/server";
-import { useTranslations, useLocale }   from "next-intl";
+import { ArrowRight }                   from "lucide-react";
+import { setRequestLocale }             from "next-intl/server";
 import { Link }                         from "@/i18n/navigation";
 
 import { createClient }                 from "@/lib/supabase/server";
@@ -45,12 +42,10 @@ import { findCategory } from "@/lib/categories";
 import { profileHref } from "@/lib/trades";
 import AlsoDoes from "@/components/ui/AlsoDoes";
 import { getCategories } from "@/lib/categories-server";
-import type { Category }                from "@/lib/constants";
 import { CITY_PLACES, findPlace, isListed, nearbyPlaces, servesAreaPage, type AreaPro } from "@/lib/areaPages";
 import { fetchAll }                     from "@/lib/supabase/fetch-all";
 import Button                           from "@/components/ui/Button";
 import { isDemoProfessional, NOT_DEMO_FILTER } from "@/lib/demo";
-import CategoryObject                   from "@/components/three/CategoryObject";
 import { getGraphics }                  from "@/lib/graphics-server";
 import { formatter } from "@/lib/format";
 import Rating from "@/components/ui/Rating";
@@ -104,118 +99,6 @@ const realPros = cache(async (categoryId: string): Promise<AreaPro[]> => {
   mustRead("real professionals of the category", error);
   return data.map(({ professional_areas, ...pro }) => ({ ...pro, areas: professional_areas.map((a) => a.area_id as string) }));
 });
-
-// ── Professional card (same style as /services) ───────────────
-function ProfessionalCard({ pro, trade }: { pro: DbProfessional; /** The one this page is about */ trade: string }) {
-  const locale  = useLocale();
-  const en      = locale === "en";
-  const cat     = findCategory(use(getCategories()), trade);
-  const catName = locale === "en" && cat?.nameEn ? cat.nameEn : cat?.nameEl;
-  const href    = profileHref(pro, trade);
-
-  const MODE_META: Record<string, { color: string; label: string }> = {
-    contact: { color: "var(--color-neutral-text)",              label: en ? "Phone"          : "Τηλέφωνο" },
-    date:    { color: "var(--color-primary-text)", label: en ? "Appointment"    : "Ραντεβού" },
-    full:    { color: "var(--color-success-text)",              label: en ? "Online booking" : "Online κράτηση" },
-  };
-  const modeMeta = MODE_META[pro.booking_mode] ?? MODE_META.contact;
-
-  return (
-    <Link
-      href={href}
-      style={{
-        display:         "flex",
-        flexDirection:   "column",
-        backgroundColor: "var(--color-bg-elevated)",
-        border:          "1.5px solid var(--color-border)",
-        borderRadius:    "14px",
-        overflow:        "hidden",
-        textDecoration:  "none",
-        color:           "inherit",
-        transition:      "box-shadow 0.15s, border-color 0.15s",
-      }}
-    >
-      {/* Top accent strip */}
-      <div style={{ height: "4px", backgroundColor: "var(--color-primary-fill)" }} />
-
-      {/* Search engines may not quote made-up people */}
-      <div data-nosnippet={isDemoProfessional(pro.id) || undefined} style={{ padding: "1.125rem" }}>
-        {/* Avatar + name row */}
-        <div style={{ display: "flex", alignItems: "flex-start", gap: "0.875rem", marginBottom: "0.875rem" }}>
-          {pro.avatar_url ? (
-            /* eslint-disable-next-line @next/next/no-img-element */
-            <img
-              src={pro.avatar_url}
-              alt={`${pro.first_name} ${pro.last_name}`}
-              style={{ width: "56px", height: "56px", borderRadius: "50%", objectFit: "cover", flexShrink: 0, border: "2px solid var(--color-border)" }}
-            />
-          ) : (
-            <div
-              style={{
-                width: "56px", height: "56px", borderRadius: "50%",
-                backgroundColor: "var(--color-primary-bg)", display: "flex",
-                alignItems: "center", justifyContent: "center", flexShrink: 0,
-                border: "2px solid var(--color-border)",
-              }}
-            >
-              <UserCircle2 size={32} style={{ color: "var(--color-primary-text)" }} />
-            </div>
-          )}
-
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <p style={{ margin: 0, fontWeight: 700, fontSize: "1rem", color: "var(--color-text)", display: "flex", flexWrap: "wrap", alignItems: "center", gap: "0.1rem 0.4rem" }}>
-              <span style={{ maxWidth: "100%", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{pro.first_name} {pro.last_name}</span>
-              <DemoLabel id={pro.id} />
-            </p>
-            {catName && (
-              <p style={{ margin: "0.2rem 0 0", fontSize: "0.8125rem", color: "var(--color-text-muted)" }}>
-                <CategoryLabel id={cat?.id}>{catName}</CategoryLabel>
-              </p>
-            )}
-            <AlsoDoes trades={pro.category_ids} except={trade} />
-            {pro.city && (
-              <p style={{ display: "flex", alignItems: "center", gap: "0.2rem", margin: "0.2rem 0 0", fontSize: "0.775rem", color: "var(--color-text-muted)" }}>
-                <MapPin size={11} />
-                {placeName(pro.city, locale)}
-              </p>
-            )}
-          </div>
-        </div>
-
-        {/* Rating row */}
-        <div style={{ display: "flex", alignItems: "center", gap: "0.4rem", marginBottom: "0.875rem" }}>
-          <Rating rating={pro.rating} count={pro.review_count} joined={pro.created_at} />
-        </div>
-
-        {/* Badges */}
-        <div style={{ display: "flex", flexWrap: "wrap", gap: "0.375rem" }}>
-          <span
-            style={{
-              display: "inline-flex", alignItems: "center", gap: "0.25rem",
-              backgroundColor: "var(--color-bg-light)", border: "1px solid var(--color-border)",
-              borderRadius: "6px", padding: "0.2rem 0.5rem", fontSize: "0.75rem",
-              color: modeMeta.color, fontWeight: 500,
-            }}
-          >
-            <ModeLabel mode={pro.booking_mode}>{modeMeta.label}</ModeLabel>
-          </span>
-          {pro.price_text && (
-            <span
-              style={{
-                display: "inline-flex", alignItems: "center",
-                backgroundColor: "var(--color-bg-light)", border: "1px solid var(--color-border)",
-                borderRadius: "6px", padding: "0.2rem 0.5rem", fontSize: "0.75rem",
-                color: "var(--color-text)", fontWeight: 500,
-              }}
-            >
-              {pro.price_text}
-            </span>
-          )}
-        </div>
-      </div>
-    </Link>
-  );
-}
 
 // ── Metadata ───────────────────────────────────────────────────
 export async function generateMetadata({ params }: { params: PageParams }): Promise<Metadata> {
@@ -303,6 +186,8 @@ export default async function SeoLandingPage({ params }: { params: PageParams })
     servesHere.filter((p) => !gone.has(p.id) && !isOnVacation(p)), await newMemberEvery(),
   ).slice(0, SHOWN);
 
+  const said = await newestWords(professionals.map((pro) => pro.id));
+
   // ── Sibling areas (for "Other areas" section) ─────────────
   const siblingAreas = nearbyPlaces(place).slice(0, 14);
 
@@ -373,396 +258,54 @@ export default async function SeoLandingPage({ params }: { params: PageParams })
         dangerouslySetInnerHTML={{ __html: jsonLdText(breadcrumbJsonLd) }}
       />
 
-      <div
-        style={{
-          maxWidth:     "1200px",
-          margin:       "0 auto",
-          padding:      "1.5rem 1rem 4rem",
-        }}
-      >
-        {/* ── Breadcrumbs ──────────────────────────────────── */}
-        <nav
-          aria-label="Breadcrumb"
-          style={{
-            display:      "flex",
-            alignItems:   "center",
-            gap:          "0.375rem",
-            fontSize:     "0.8125rem",
-            color:        "var(--color-text-muted)",
-            marginBottom: "1.5rem",
-            flexWrap:     "wrap",
-          }}
-        >
-          <Link href="/" style={{ padding: "0.25rem 0", color: "var(--color-primary-text)", textDecoration: "none" }}>
-            {isEn ? "Home" : "Αρχική"}
-          </Link>
-          <span>›</span>
-          <Link href="/services" style={{ padding: "0.25rem 0", color: "var(--color-primary-text)", textDecoration: "none" }}>
-            {isEn ? "Services" : "Υπηρεσίες"}
-          </Link>
-          <span>›</span>
-          <Link
-            href={`/services?category=${categoryId}`}
-            style={{ padding: "0.25rem 0", color: "var(--color-primary-text)", textDecoration: "none" }}
-          >
-            {catName}
-          </Link>
-          <span>›</span>
-          <span style={{ color: "var(--color-text)" }}>{areaName}</span>
-        </nav>
+      <div className="wall">
+        <div className="page page-wide stack">
+          <nav aria-label="Breadcrumb" className="crumbs">
+            <Link href="/services">{isEn ? "Services" : "Υπηρεσίες"}</Link>
+            <span aria-hidden="true">›</span>
+            <Link href={`/services?category=${categoryId}`}>{catName}</Link>
+          </nav>
 
-        {/* ── Hero section ────────────────────────────────── */}
-        <div style={{ marginBottom: "2rem", display: "flex", alignItems: "center", justifyContent: "space-between", gap: "1rem" }}>
-         <div style={{ minWidth: 0 }}>
-          {/* Category badge */}
-          <div style={{ marginBottom: "0.75rem" }}>
-            <span
-              style={{
-                display:         "inline-flex",
-                alignItems:      "center",
-                gap:             "0.375rem",
-                backgroundColor: "var(--color-primary-bg)",
-                color:           "var(--color-primary-text)",
-                border:          "1px solid var(--color-primary)",
-                borderRadius:    "999px",
-                padding:         "0.2rem 0.875rem",
-                fontSize:        "0.8125rem",
-                fontWeight:      600,
-              }}
-            >
-              <CategoryLabel id={cat.id}>{catName}</CategoryLabel>
-            </span>
-          </div>
+          <PageHead title={isEn ? `${catName} in ${areaName}` : `${catName}, ${areaName}`} picture={show3d ? cat.picture : undefined}>
+            {isEn ? "Read what customers say and make the call." : "Διάβασε τι λένε οι πελάτες και πάρε τηλέφωνο."}
+          </PageHead>
 
-          {/* H1 — main ranking signal */}
-          <h1
-            style={{
-              fontSize:     "clamp(1.625rem, 4vw, 2.25rem)",
-              fontWeight:   800,
-              color:        "var(--color-text)",
-              lineHeight:   1.25,
-              marginBottom: "0.625rem",
-            }}
-          >
-            {catName}
-            {" "}
-            <span style={{ color: "var(--color-primary-text)" }}>
-              {isEn ? "in" : "–"} {areaName}
-            </span>
-          </h1>
-
-          {/* Subtitle */}
-          <p
-            style={{
-              fontSize:     "1rem",
-              color:        "var(--color-text-muted)",
-              lineHeight:   1.6,
-              maxWidth:     "640px",
-              marginBottom: "0.5rem",
-            }}
-          >
-            {isEn
-              ? `Professionals in and around ${fullPlace}. Read customer reviews, call or book directly. Zero commission.`
-              : `Επαγγελματίες στην περιοχή: ${fullPlace}. Διάβασε κριτικές πελατών, κάλεσε ή κλείσε ραντεβού απευθείας. Μηδέν προμήθεια.`
-            }
-          </p>
-
-          {/* Result count */}
-          <p
-            style={{
-              fontSize:  "0.875rem",
-              color:     "var(--color-text-muted)",
-              fontStyle: "italic",
-            }}
-          >
-            {professionals.length > 0
-              ? formatter(isEn).count(professionals.length, ["επαγγελματίας", "επαγγελματίες"], ["professional", "professionals"])
-              : isEn
-                ? "No professionals registered yet in this area."
-                : "Δεν υπάρχουν εγγεγραμμένοι επαγγελματίες ακόμα."
-            }
-          </p>
-         </div>
-         {show3d && <CategoryObject name={cat.picture} />}
-        </div>
-
-        {/* ── Professionals grid ───────────────────────────── */}
-        {professionals.length > 0 ? (
-          <div
-            style={{
-              display:             "grid",
-              gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))",
-              gap:                 "1rem",
-              marginBottom:        "3rem",
-            }}
-          >
-            {professionals.map((pro) => (
-              <ProfessionalCard key={pro.id} pro={pro} trade={categoryId} />
-            ))}
-          </div>
-        ) : (
-          // Zero-results state with pro recruitment CTA
-          <div
-            style={{
-              textAlign:    "center",
-              padding:      "3rem 1rem",
-              marginBottom: "3rem",
-            }}
-          >
-            <div style={{ display: "flex", justifyContent: "center", marginBottom: "1rem" }}><ObjectPicture name="search" size={112} /></div>
-            <h2
-              style={{
-                fontSize:     "1.25rem",
-                fontWeight:   700,
-                color:        "var(--color-text)",
-                marginBottom: "0.5rem",
-              }}
-            >
-              {isEn
-                ? `${catName}: nobody in ${areaName} yet`
-                : `Δεν υπάρχουν ακόμα επαγγελματίες: ${catName}, ${areaName}`
-              }
-            </h2>
-            <p
-              style={{
-                fontSize:   "0.9375rem",
-                color:      "var(--color-text-muted)",
-                maxWidth:   "460px",
-                margin:     "0 auto 2rem",
-                lineHeight: 1.6,
-              }}
-            >
-              {isEn
-                ? "Be the first professional to offer this service in this area."
-                : "Γίνε ο πρώτος επαγγελματίας που προσφέρει αυτή την υπηρεσία στην περιοχή."
-              }
-            </p>
-            <Link href="/register/professional">
-              <Button variant="primary">
-                {isEn ? "Register as Professional" : "Εγγραφή ως Επαγγελματίας"}
-              </Button>
-            </Link>
-          </div>
-        )}
-
-        {/* ── Two-column info + CTA section ───────────────── */}
-        <div
-          style={{
-            display:             "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))",
-            gap:                 "1.5rem",
-            marginBottom:        "3rem",
-          }}
-        >
-          {/* Why Trustia */}
-          <div
-            style={{
-              backgroundColor: "var(--color-bg-light)",
-              border:          "1px solid var(--color-border)",
-              borderRadius:    "14px",
-              padding:         "1.5rem",
-            }}
-          >
-            <h2
-              style={{
-                fontSize:     "1.0625rem",
-                fontWeight:   700,
-                color:        "var(--color-text)",
-                marginBottom: "0.875rem",
-              }}
-            >
-              {isEn ? "Why look on Trustia?" : "Γιατί να ψάξεις στο Trustia;"}
-            </h2>
-            <ul
-              style={{
-                margin:     0,
-                padding:    0,
-                listStyle:  "none",
-                display:    "flex",
-                flexDirection: "column",
-                gap:        "0.625rem",
-              }}
-            >
-              {[
-                isEn ? "✓ Every profile says what we checked" : "✓ Κάθε προφίλ γράφει τι ελέγξαμε",
-                isEn ? "✓ Free for customers" : "✓ Δωρεάν για τον πελάτη",
-                isEn ? "✓ Reviews from bookings carry their own mark" : "✓ Οι κριτικές από κράτηση έχουν ξεχωριστό σήμα",
-                isEn ? "✓ Direct contact — no middleman" : "✓ Απευθείας επικοινωνία — χωρίς ενδιάμεσους",
-                isEn ? "✓ Online booking or phone call" : "✓ Online κράτηση ή τηλεφωνική επικοινωνία",
-              ].map((point, i) => (
-                <li
-                  key={i}
-                  style={{
-                    fontSize: "0.875rem",
-                    color:    "var(--color-text)",
-                    lineHeight: 1.5,
-                  }}
-                >
-                  {point}
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          {/* Pro recruitment CTA */}
-          <div
-            style={{
-              background:   "linear-gradient(135deg, var(--color-primary-fill) 0%, var(--color-primary-dark) 100%)",
-              borderRadius: "14px",
-              padding:      "1.5rem",
-              color:        "#fff",
-            }}
-          >
-            <h2
-              style={{
-                fontSize:     "1.0625rem",
-                fontWeight:   700,
-                marginBottom: "0.625rem",
-              }}
-            >
-              {isEn
-                ? `${catName}: is this what you do?`
-                : `Είσαι επαγγελματίας ${catName.toLowerCase()};`
-              }
-            </h2>
-            <p
-              style={{
-                fontSize:     "0.875rem",
-                lineHeight:   1.6,
-                marginBottom: "1.25rem",
-              }}
-            >
-              {isEn
-                ? `Join Trustia.gr and get new clients in ${areaName}. Flat monthly fee — zero commission.`
-                : `Εγγράψου στο Trustia.gr και απόκτησε νέους πελάτες στην περιοχή σου (${areaName}). Σταθερή μηνιαία συνδρομή — μηδέν προμήθεια.`
-              }
-            </p>
-            <Link href="/register/professional" style={{ textDecoration: "none" }}>
-              <span
-                style={{
-                  display:         "inline-flex",
-                  alignItems:      "center",
-                  gap:             "0.375rem",
-                  backgroundColor: "var(--color-bg-elevated)",
-                  color:           "var(--color-primary-text)",
-                  borderRadius:    "8px",
-                  padding:         "0.625rem 1.25rem",
-                  fontWeight:      700,
-                  fontSize:        "0.9rem",
-                  cursor:          "pointer",
-                }}
-              >
-                {isEn ? "Get Started Free" : "Ξεκίνα Δωρεάν"}
-                <ArrowRight size={16} />
-              </span>
-            </Link>
-          </div>
-        </div>
-
-        {/* ── Related categories ───────────────────────────── */}
-        {relatedCats.length > 0 && (
-          <div style={{ marginBottom: "3rem" }}>
-            <h2
-              style={{
-                fontSize:     "1.125rem",
-                fontWeight:   700,
-                color:        "var(--color-text)",
-                marginBottom: "1rem",
-              }}
-            >
-              {isEn ? "Related services" : "Σχετικές υπηρεσίες"}
-            </h2>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
-              {relatedCats.map((rc) => {
-                const rcName = isEn && rc.nameEn ? rc.nameEn : rc.nameEl;
-                return (
-                  <Link
-                    key={rc.id}
-                    href={`/${rc.id}/${areaId}`}
-                    style={{
-                      display:         "inline-flex",
-                      alignItems:      "center",
-                      gap:             "0.3rem",
-                      backgroundColor: "var(--color-bg-light)",
-                      border:          "1px solid var(--color-border)",
-                      borderRadius:    "8px",
-                      padding:         "0.4rem 0.875rem",
-                      fontSize:        "0.8125rem",
-                      color:           "var(--color-text)",
-                      textDecoration:  "none",
-                      fontWeight:      500,
-                      transition:      "border-color 0.15s",
-                    }}
-                  >
-                    <CategoryLabel id={rc.id}>{rcName}</CategoryLabel>
-                  </Link>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
-        {/* ── Other areas (same category, sibling areas) ──── */}
-        {siblingAreas.length > 0 && (
-          <div style={{ marginBottom: "3rem" }}>
-            <h2
-              style={{
-                fontSize:     "1.125rem",
-                fontWeight:   700,
-                color:        "var(--color-text)",
-                marginBottom: "0.5rem",
-              }}
-            >
-              {isEn
-                ? `${catName} in other areas of ${regionName}`
-                : `${catName}: άλλες περιοχές (${regionName})`
-              }
-            </h2>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
-              {siblingAreas.map((sa) => (
-                <Link
-                  key={sa.id}
-                  href={`/${categoryId}/${sa.id}`}
-                  style={{
-                    display:         "inline-flex",
-                    alignItems:      "center",
-                    gap:             "0.25rem",
-                    backgroundColor: "var(--color-bg-light)",
-                    border:          "1px solid var(--color-border)",
-                    borderRadius:    "8px",
-                    padding:         "0.4rem 0.875rem",
-                    fontSize:        "0.8125rem",
-                    color:           "var(--color-text)",
-                    textDecoration:  "none",
-                    fontWeight:      500,
-                  }}
-                >
-                  <MapPin size={12} />
-                  {isEn ? sa.nameEn : sa.nameEl}
-                </Link>
+          {professionals.length > 0 ? (
+            <div className="sheet plates">
+              {professionals.map((pro) => (
+                <NamePlate key={pro.id} pro={{ ...pro, distanceKm: null, openToday: false }} foundAs={categoryId} place={place.kind === "area" ? place.id : null} here={areaName} said={said.get(pro.id)} />
               ))}
             </div>
-          </div>
-        )}
+          ) : (
+            <section className="sheet part">
+              <h2>{isEn ? "Nobody here yet" : "Κανείς εδώ ακόμα"}</h2>
+              <p style={{ margin: "0 0 1rem", fontSize: "var(--type-2)", lineHeight: 1.5, color: "var(--color-text)" }}>
+                {isEn ? "Look in the areas nearby, or in all of Greece." : "Δες στις κοντινές περιοχές ή σε όλη την Ελλάδα."}
+              </p>
+              <Link href={`/services?category=${categoryId}`}><Button variant="primary">{isEn ? "Search everywhere" : "Ψάξε παντού"}</Button></Link>
+            </section>
+          )}
 
-        {/* ── Bottom internal linking — all areas ──────────── */}
-        <div
-          style={{
-            borderTop:    "1px solid var(--color-border)",
-            paddingTop:   "2rem",
-          }}
-        >
-          <p
-            style={{
-              fontSize:     "0.8125rem",
-              color:        "var(--color-text-muted)",
-              lineHeight:   1.6,
-            }}
-          >
-            {isEn
-              ? `Trustia.gr connects customers with professionals across Greece. This page lists professionals (${catName}) for ${areaName} and nearby areas.`
-              : `Το Trustia.gr συνδέει πελάτες με επαγγελματίες σε όλη την Ελλάδα. Εδώ βλέπεις την κατηγορία ${catName} για ${areaName} και τις γύρω περιοχές.`
-            }
+          {siblingAreas.length > 0 && (
+            <nav aria-labelledby="near" className="sheet part">
+              <h2 id="near">{isEn ? "Nearby areas" : "Κοντινές περιοχές"}</h2>
+              <ul className="words">
+                {siblingAreas.map((sa) => <li key={sa.id}><Link href={`/${categoryId}/${sa.id}`} className="quiet-link">{isEn ? sa.nameEn : sa.nameEl}</Link></li>)}
+              </ul>
+            </nav>
+          )}
+
+          {relatedCats.length > 0 && (
+            <nav aria-labelledby="others" className="sheet part">
+              <h2 id="others">{isEn ? `Others in ${areaName}` : `Άλλοι ειδικοί, ${areaName}`}</h2>
+              <ul className="words">
+                {relatedCats.map((rc) => <li key={rc.id}><Link href={`/${rc.id}/${areaId}`} className="quiet-link">{isEn && rc.nameEn ? rc.nameEn : rc.nameEl}</Link></li>)}
+              </ul>
+            </nav>
+          )}
+
+          <p style={{ margin: 0, paddingInline: "1.25rem" }}>
+            <Link href="/professionals" className="quiet-link">{isEn ? "Is this your trade? Put your name here" : "Κάνεις αυτή τη δουλειά; Βάλε το όνομά σου εδώ"} <ArrowRight size={18} aria-hidden="true" /></Link>
           </p>
         </div>
       </div>

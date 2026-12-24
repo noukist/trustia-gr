@@ -28,7 +28,8 @@ import { createClient }                      from "@/lib/supabase/server";
 import EmailSettings from "@/components/profile/EmailSettings";
 import CustomerProfileForm                   from "@/components/profile/CustomerProfileForm";
 import { formatter } from "@/lib/format";
-import { CalendarDays }                      from "lucide-react";
+import PageHead from "@/components/ui/PageHead";
+import { CalendarDays, ChevronRight }        from "lucide-react";
 import DeleteAccount                         from "@/components/profile/DeleteAccount";
 
 // Dynamic metadata — layout template appends "| Trustia.gr"
@@ -75,251 +76,26 @@ export default async function ProfilePage({
   // ── 3. Fetch customer row (may be null for new OAuth users) ──
   const { data: customer } = await supabase
     .from("customers")
-    .select("id, display_name, phone, email, avatar_url, created_at")
+    .select("id, display_name, phone, email")
     .eq("user_id", user.id)
     .maybeSingle();
-
-  // ── 4. Fetch bookings count (0 if no customer row yet) ───────
-  const { count: bookingsCount } = customer
-    ? await supabase
-        .from("bookings")
-        .select("id", { count: "exact", head: true })
-        .eq("customer_id", customer.id)
-    : { count: 0 };
 
   // ── Derived values ────────────────────────────────────────────
   const displayName      = customer?.display_name ?? (user.user_metadata?.full_name as string) ?? "";
   const phone            = customer?.phone ?? "";
   const email            = customer?.email ?? user.email ?? "";
-  const avatarUrl        = customer?.avatar_url ?? (user.user_metadata?.avatar_url as string) ?? null;
 
   // OAuth detection — email is locked on Google / Facebook accounts
   const provider = user.app_metadata?.provider as string | undefined;
   const isOAuth  = provider === "google" || provider === "facebook";
 
-  // Build initials for the avatar fallback circle
-  const nameInitials = displayName
-    ? displayName
-        .split(" ")
-        .map((w: string) => w.charAt(0))
-        .join("")
-        .toUpperCase()
-        .slice(0, 2)
-    : email.charAt(0).toUpperCase();
-
-  // Member since date — use customer row date, fall back to auth user date
-  const memberSinceISO = customer?.created_at ?? user.created_at;
-  const fmt = formatter(locale === "en");
-  const memberSinceLabel = fmt.long(memberSinceISO);
-
-  // ── Render ────────────────────────────────────────────────────
-
   return (
-    <div
-      style={{
-        minHeight:       "calc(100vh - 72px)",
-        backgroundColor: "var(--color-bg-light)",
-        padding:         "2.5rem 1.5rem",
-      }}
-    >
-      <div style={{ maxWidth: "640px", margin: "0 auto" }}>
-
-        {/* ── Page header ── */}
-        <div style={{ marginBottom: "2rem" }}>
-          <h1
-            style={{
-              fontSize:      "clamp(1.5rem, 4vw, 2rem)",
-              fontWeight:    800,
-              color:         "var(--color-text)",
-              margin:        "0 0 0.4rem",
-              letterSpacing: "-0.025em",
-            }}
-          >
-            {t("title")}
-          </h1>
-          <p style={{ color: "var(--color-text-muted)", margin: 0, fontSize: "0.95rem" }}>
-            {t("subtitle")}
-          </p>
-        </div>
-
-        {/* ── Avatar + name card ── */}
-        <div
-          style={{
-            backgroundColor: "var(--color-bg-elevated)",
-            border:          "1.5px solid var(--color-border)",
-            borderRadius:    "16px",
-            padding:         "1.5rem",
-            marginBottom:    "1rem",
-            display:         "flex",
-            alignItems:      "center",
-            gap:             "1.25rem",
-          }}
-        >
-          {/* Avatar circle / photo */}
-          <div
-            style={{
-              width:           "72px",
-              height:          "72px",
-              borderRadius:    "50%",
-              backgroundColor: "var(--color-primary-fill)",
-              color:           "#ffffff",
-              display:         "flex",
-              alignItems:      "center",
-              justifyContent:  "center",
-              fontSize:        "1.5rem",
-              fontWeight:      700,
-              flexShrink:      0,
-              overflow:        "hidden",
-            }}
-          >
-            {avatarUrl ? (
-              /* eslint-disable-next-line @next/next/no-img-element */
-              <img
-                src={avatarUrl}
-                alt={displayName || email}
-                style={{ width: "100%", height: "100%", objectFit: "cover" }}
-              />
-            ) : (
-              nameInitials
-            )}
-          </div>
-
-          {/* Name + email summary */}
-          <div style={{ minWidth: 0, overflowWrap: "anywhere" }}>
-            <p
-              style={{
-                fontWeight:   700,
-                color:        "var(--color-text)",
-                margin:       "0 0 0.25rem",
-                fontSize:     "1.05rem",
-                lineHeight:   1.3,
-              }}
-            >
-              {displayName || email}
-            </p>
-            <p style={{ fontSize: "0.85rem", color: "var(--color-text-muted)", margin: 0 }}>
-              {email}
-            </p>
-          </div>
-        </div>
-
-        {/* ── Stats strip ── */}
-        <div
-          style={{
-            display:         "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(min(9rem, 100%), 1fr))",
-            gap:             "0.75rem",
-            marginBottom:    "1rem",
-          }}
-        >
-          {/* Bookings count */}
-          <div
-            style={{
-              backgroundColor: "var(--color-bg-elevated)",
-              border:          "1.5px solid var(--color-border)",
-              borderRadius:    "14px",
-              padding:         "1rem 1.25rem",
-            }}
-          >
-            <p
-              style={{
-                fontSize:   "1.875rem",
-                fontWeight: 800,
-                color:      "var(--color-primary-text)",
-                margin:     "0 0 0.125rem",
-                lineHeight: 1,
-              }}
-            >
-              {bookingsCount ?? 0}
-            </p>
-            <p
-              style={{
-                fontSize:  "0.8125rem",
-                color:     "var(--color-text-muted)",
-                margin:    0,
-                fontWeight: 500,
-              }}
-            >
-              {t("statBookings")}
-            </p>
-          </div>
-
-          {/* Member since */}
-          <div
-            style={{
-              backgroundColor: "var(--color-bg-elevated)",
-              border:          "1.5px solid var(--color-border)",
-              borderRadius:    "14px",
-              padding:         "1rem 1.25rem",
-            }}
-          >
-            <p
-              style={{
-                fontSize:   "0.8rem",
-                fontWeight: 800,
-                color:      "var(--color-text)",
-                margin:     "0 0 0.125rem",
-                lineHeight: 1.3,
-              }}
-            >
-              {memberSinceLabel}
-            </p>
-            <p
-              style={{
-                fontSize:  "0.8125rem",
-                color:     "var(--color-text-muted)",
-                margin:    0,
-                fontWeight: 500,
-              }}
-            >
-              {t("statMemberSince")}
-            </p>
-          </div>
-        </div>
-
-        {/* ── My Bookings shortcut card ── */}
-        <Link
-          href="/my-bookings"
-          style={{
-            display:         "flex",
-            alignItems:      "center",
-            justifyContent:  "space-between",
-            backgroundColor: "var(--color-bg-elevated)",
-            borderRadius:    "14px",
-            padding:         "1rem 1.25rem",
-            marginBottom:    "1.25rem",
-            textDecoration:  "none",
-            color:           "var(--color-text)",
-            transition:      "border-color 0.15s, box-shadow 0.15s",
-          }}
-          // the hover lives in globals.css: this page is rendered on the server,
-          // where a mouse handler made the whole page fail
-          className="hover-outline"
-        >
-          <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
-            <div
-              style={{
-                width:           "38px",
-                height:          "38px",
-                borderRadius:    "10px",
-                backgroundColor: "var(--color-primary-bg)",
-                display:         "flex",
-                alignItems:      "center",
-                justifyContent:  "center",
-                flexShrink:      0,
-              }}
-            >
-              <CalendarDays size={18} style={{ color: "var(--color-primary-text)" }} />
-            </div>
-            <span style={{ fontWeight: 600, fontSize: "0.9375rem" }}>
-              {t("viewBookings")}
-            </span>
-          </div>
-          {/* Arrow indicator */}
-          <span style={{ color: "var(--color-primary-text)", fontSize: "1.1rem", fontWeight: 700 }}>
-            →
-          </span>
-        </Link>
+    <div className="page">
+      <PageHead title={t("title")}>{email}</PageHead>
+      <div className="stack">
+        <ul className="sheet rows">
+          <li><Link href="/my-bookings"><CalendarDays size={20} aria-hidden="true" /><strong style={{ flex: 1 }}>{t("viewBookings")}</strong><ChevronRight size={18} aria-hidden="true" /></Link></li>
+        </ul>
 
         {/* ── Editable form + change password (Client Component) ── */}
         <CustomerProfileForm

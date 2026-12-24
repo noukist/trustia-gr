@@ -22,6 +22,8 @@
 
 import CategoryLabel from "@/components/ui/CategoryLabel";
 import DemoLabel from "@/components/ui/DemoLabel";
+import Button from "@/components/ui/Button";
+import PageHead from "@/components/ui/PageHead";
 import { IconText, ModeLabel } from "@/components/ui/ServiceIcons";
 import type { Metadata }      from "next";
 import { redirect }            from "next/navigation";
@@ -29,7 +31,7 @@ import EmailTrouble from "@/components/profile/EmailTrouble";
 import BookingEmailsSetting from "@/components/profile/BookingEmailsSetting";
 import { PushSetting } from "@/components/push/PushSwitch";
 import { setRequestLocale, getTranslations } from "next-intl/server";
-import { CalendarDays, Clock }        from "lucide-react";
+import { Clock }        from "lucide-react";
 import { Link }                from "@/i18n/navigation";
 import { createClient }        from "@/lib/supabase/server";
 import { mustRead } from "@/lib/supabase/must-read";
@@ -153,102 +155,13 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
 
   // ── Render ─────────────────────────────────────────────────
   return (
-    <div
-      style={{
-        maxWidth:        "720px",
-        margin:          "0 auto",
-        padding:         "2rem 1rem 4rem",
-      }}
-    >
-      {/* ── Page header ── */}
-      <div style={{ marginBottom: "1.75rem" }}>
-        <h1
-          style={{
-            fontSize:   "clamp(1.25rem, 3vw, 1.625rem)",
-            fontWeight: 800,
-            color:      "var(--color-text)",
-            margin:     "0 0 0.375rem",
-          }}
-        >
-          {t("title")}
-        </h1>
-        <p style={{ fontSize: "0.875rem", color: "var(--color-text-muted)", margin: 0 }}>
-          {t("subtitle")}
-        </p>
-      </div>
-
-      <EmailTrouble userId={user.id} email={user.email ?? ""} />
-
-      {/* ── Phone and emails on/off, at the top so that they are not lost under a long list ── */}
-      <div style={{ marginBottom: "1.25rem", display: "flex", flexDirection: "column", gap: "0.75rem" }}>
-        <PushSetting />
-        <BookingEmailsSetting initialOn={!emailsOff?.length} />
-        {customer && (
-          <section id="service-reminders" style={{ scrollMarginTop: "6rem", padding: "1rem 1.25rem", borderRadius: "14px", border: "1.5px solid var(--color-border)", backgroundColor: "var(--color-bg)" }}>
-            <h2 style={{ margin: 0, fontSize: "0.9375rem", fontWeight: 700, color: "var(--color-text)" }}>{say("Να σου θυμίζουμε το service;", "Shall we remind you of the service?")}</h2>
-            <p style={{ margin: "0.375rem 0 0.5rem", fontSize: "0.8125rem", lineHeight: 1.55, color: "var(--color-text-muted)" }}>
-              {say("Ένα μήνυμα τον χρόνο, πριν από τη σεζόν. Μόνο αν το ανοίξεις εσύ, και το κλείνεις όποτε θέλεις.", "One message a year, before the season. Only if you turn it on, and you can turn it off any time.")}
-            </p>
-            {Object.keys(SEASONS).filter((id) => findCategory(categories, id)).map((id) => (
-              <ServiceReminder key={id} categoryId={id} initialNext={reminders?.find((r) => r.category_id === id)?.next_on ?? null} />
-            ))}
-          </section>
-        )}
-      </div>
+    <div className="page">
+      <PageHead title={t("title")} picture="calendar">{ordered.length === 0 && t("emptyHint")}</PageHead>
+      {ordered.length > 0 && <p style={{ margin: "-0.75rem 0 0.75rem" }}><a href="#messages" className="quiet-link">{say("Ειδοποιήσεις", "Messages")}</a></p>}
 
       {/* ── Empty state ── */}
       {ordered.length === 0 ? (
-        <div
-          style={{
-            backgroundColor: "var(--color-bg-elevated)",
-            border:          "1.5px solid var(--color-border)",
-            borderRadius:    "16px",
-            padding:         "3rem 2rem",
-            textAlign:       "center",
-          }}
-        >
-          <CalendarDays
-            size={44}
-            style={{ color: "var(--color-primary-text)", opacity: 0.4, margin: "0 auto 1rem" }}
-          />
-          <h2
-            style={{
-              fontSize:     "1.0625rem",
-              fontWeight:   700,
-              color:        "var(--color-text)",
-              margin:       "0 0 0.5rem",
-            }}
-          >
-            {t("empty")}
-          </h2>
-          <p
-            style={{
-              fontSize:  "0.875rem",
-              color:     "var(--color-text-muted)",
-              margin:    "0 0 1.5rem",
-              lineHeight: 1.6,
-            }}
-          >
-            {t("emptyHint")}
-          </p>
-          <Link
-            href="/services"
-            style={{
-              display:         "inline-flex",
-              alignItems:      "center",
-              gap:             "0.5rem",
-              padding:         "0.625rem 1.5rem",
-              backgroundColor: "var(--color-primary-fill)",
-              color:           "#fff",
-              borderRadius:    "10px",
-              fontWeight:      700,
-              fontSize:        "0.9375rem",
-              textDecoration:  "none",
-            }}
-          >
-            {t("browseBtn")}
-          </Link>
-        </div>
+        <Button size="lg" href="/services">{t("browseBtn")}</Button>
       ) : (
         /* ── Booking list ── */
         <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
@@ -297,7 +210,7 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
                   border:          isPending
                     ? "1.5px solid var(--color-warning-border)"
                     : "1.5px solid var(--color-border)",
-                  borderRadius:    "14px",
+                  borderRadius:    "var(--corner)",
                   padding:         "1.25rem",
                   display:         "flex",
                   flexDirection:   "column",
@@ -520,6 +433,24 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
           })}
         </div>
       )}
+
+      {/* ── Phone and emails on/off ── under the bookings, with a link to them from the top */}
+      <div id="messages" style={{ marginTop: "2.5rem", scrollMarginTop: "6rem", display: "flex", flexDirection: "column", gap: "0.75rem" }}>
+        <h2 className="title-section">{say("Ειδοποιήσεις", "Messages")}</h2>
+        <PushSetting />
+        <BookingEmailsSetting initialOn={!emailsOff?.length} />
+        {customer && (
+          <section id="service-reminders" style={{ scrollMarginTop: "6rem", padding: "1rem 1.25rem", borderRadius: "var(--corner)", backgroundColor: "var(--color-bg)" }}>
+            <h2 style={{ margin: 0, fontSize: "0.9375rem", fontWeight: 700, color: "var(--color-text)" }}>{say("Να σου θυμίζουμε το service;", "Shall we remind you of the service?")}</h2>
+            <p style={{ margin: "0.375rem 0 0.5rem", fontSize: "0.8125rem", lineHeight: 1.55, color: "var(--color-text-muted)" }}>
+              {say("Ένα μήνυμα τον χρόνο, πριν από τη σεζόν. Μόνο αν το ανοίξεις εσύ, και το κλείνεις όποτε θέλεις.", "One message a year, before the season. Only if you turn it on, and you can turn it off any time.")}
+            </p>
+            {Object.keys(SEASONS).filter((id) => findCategory(categories, id)).map((id) => (
+              <ServiceReminder key={id} categoryId={id} initialNext={reminders?.find((r) => r.category_id === id)?.next_on ?? null} />
+            ))}
+          </section>
+        )}
+      </div>
     </div>
   );
 }

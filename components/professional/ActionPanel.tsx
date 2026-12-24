@@ -33,7 +33,7 @@ import { Phone, Calendar, Copy, Check } from "lucide-react";
 import { useTranslations }   from "next-intl";
 import { createClient }      from "@/lib/supabase/client";
 import { useSay }            from "@/lib/say";
-import { revealPhone }       from "@/app/actions/reveal-phone";
+import { usePhone }          from "@/hooks/usePhone";
 import LoginPromptModal           from "@/components/ui/LoginPromptModal";
 import DateBookingForm            from "@/components/professional/DateBookingForm";
 import type { AgainBooking }       from "@/components/professional/BookingExtras";
@@ -74,11 +74,9 @@ export default function ActionPanel({
   const t = useTranslations("profile");
   const say = useSay();
 
-  // The number is empty until the server hands it over (see handlePhoneClick)
-  const [phone,         setPhone]        = useState("");
-  const [phoneState,    setPhoneState]   = useState<"idle" | "loading" | "revealed" | "error" | "limit">("idle");
   const [copied,        setCopied]       = useState(false);
   const [modal,         setModal]        = useState<"login-phone" | "login-booking" | "booking" | null>(null);
+  const { phone, state: phoneState, ask: handlePhoneClick } = usePhone(professionalId, trade, () => setModal("login-phone"));
 
   useEffect(() => {
     // md: in Tailwind, the width at which the profile swaps the two panels
@@ -93,32 +91,6 @@ export default function ActionPanel({
     const supabase = createClient();
     const { data }  = await supabase.auth.getSession();
     return data.session;
-  }
-
-  async function handlePhoneClick() {
-    if (phoneState === "revealed" || phoneState === "loading") return;
-    setPhoneState("loading");
-
-    // The server checks the login and only then sends the number
-    const result = await revealPhone(professionalId).catch(
-      () => ({ ok: false, reason: "error" }) as const,
-    );
-    if (!result.ok) {
-      setPhoneState(result.reason === "login" ? "idle" : result.reason);
-      if (result.reason === "login") setModal("login-phone");
-      return;
-    }
-    setPhone(result.phone);
-    setPhoneState("revealed");
-
-    // Fire-and-forget: increment phone_reveals counter via SECURITY DEFINER RPC.
-    // Non-fatal — UI is never blocked by this call.
-    const supabase = createClient();
-    supabase
-      .rpc("increment_phone_reveal", { prof_id: professionalId, p_trade: trade })
-      .then(({ error }) => {
-        if (error) console.warn("[ActionPanel] phone reveal track:", error.message);
-      });
   }
 
   async function handleBookClick() {
@@ -151,9 +123,10 @@ export default function ActionPanel({
     backgroundColor: "var(--color-primary-fill)",
     color:           "#fff",
     border:          "none",
-    borderRadius:    "10px",
+    minHeight:       "56px",
+    borderRadius:    "999px",
     fontWeight:      700,
-    fontSize:        "1rem",
+    fontSize:        "var(--type-2)",
     cursor:          "pointer",
     fontFamily:      "inherit",
     transition:      "opacity 0.15s",
@@ -228,21 +201,15 @@ export default function ActionPanel({
         <div style={{ margin: "0.75rem 0" }}>{sentMe}</div>
 
         {/* Mobile call button */}
-        <a
-          href={`tel:${phone}`}
-          style={{
-            ...primaryBtn,
-            textDecoration: "none",
-          }}
-        >
+        <a href={`tel:${phone}`} className="bell" style={{ width: "100%" }}>
           <Phone size={17} />
           {t("callAction")}
         </a>
       </div>
     ) : (
       <>
-        <button type="button" onClick={handlePhoneClick} disabled={phoneState === "loading"} style={primaryBtn}>
-          <Phone size={17} />
+        <button type="button" onClick={handlePhoneClick} aria-busy={phoneState === "loading"} className="bell" style={{ width: "100%" }}>
+          <Phone size={20} aria-hidden="true" />
           {t("actionCall")}
         </button>
         {(phoneState === "error" || phoneState === "limit") && (
@@ -277,8 +244,7 @@ export default function ActionPanel({
     <div
       style={{
         backgroundColor: "var(--color-bg-elevated)",
-        border:          "1.5px solid var(--color-border)",
-        borderRadius:    "16px",
+        borderRadius:    "var(--corner)",
         padding:         "1.5rem",
         display:         "flex",
         flexDirection:   "column",
@@ -287,11 +253,9 @@ export default function ActionPanel({
     >
       <p
         style={{
-          fontSize:     "0.75rem",
-          fontWeight:   700,
-          textTransform:"uppercase",
-          letterSpacing:"0.06em",
-          color:        "var(--color-text-muted)",
+          fontSize:     "var(--type-3)",
+          fontWeight:   800,
+          color:        "var(--color-text)",
           margin:       0,
         }}
       >
@@ -319,8 +283,9 @@ export default function ActionPanel({
     <div
       style={{
         backgroundColor: "var(--color-bg-elevated)",
-        borderTop:       "1.5px solid var(--color-border)",
-        padding:         "0.75rem 1rem",
+        borderRadius:    "var(--corner) var(--corner) 0 0",
+        boxShadow:       "0 -6px 24px rgba(0,0,0,0.12)",
+        padding:         "0.75rem 1rem calc(0.75rem + env(safe-area-inset-bottom))",
         display:         "flex",
         flexWrap:        "wrap", // the line about Trustia sits above the buttons
         gap:             "0.625rem",
@@ -330,24 +295,8 @@ export default function ActionPanel({
       {phoneState === "revealed" ? (
         <>
           <div style={{ flex: "1 0 100%" }}>{sentMe}</div>
-          <a
-            href={`tel:${phone}`}
-            style={{
-              flex:            1,
-              display:         "flex",
-              alignItems:      "center",
-              justifyContent:  "center",
-              gap:             "0.375rem",
-              padding:         "0.75rem",
-              backgroundColor: "var(--color-primary-fill)",
-              color:           "#fff",
-              borderRadius:    "10px",
-              fontWeight:      700,
-              fontSize:        "0.9375rem",
-              textDecoration:  "none",
-            }}
-          >
-            <Phone size={16} />
+          <a href={`tel:${phone}`} className="bell" style={{ flex: 1 }}>
+            <Phone size={20} aria-hidden="true" />
             {phone}
           </a>
           {bookingContent && (
@@ -359,7 +308,7 @@ export default function ActionPanel({
                 style={{
                   ...outlineBtn,
                   width:   "auto",
-                  padding: "0.75rem 1rem",
+                  padding: "0.75rem 1.25rem",
                   opacity: bookingEnabled ? 1 : 0.5,
                   cursor:  bookingEnabled ? "pointer" : "not-allowed",
                 }}
@@ -375,10 +324,11 @@ export default function ActionPanel({
           <button
             type="button"
             onClick={handlePhoneClick}
-            disabled={phoneState === "loading"}
-            style={{ ...primaryBtn, flex: 1, padding: "0.75rem" }}
+            aria-busy={phoneState === "loading"}
+            className="bell"
+            style={{ flex: 1 }}
           >
-            <Phone size={16} />
+            <Phone size={20} aria-hidden="true" />
             {phoneState === "limit" ? t("phoneLimit") : phoneState === "error" ? t("phoneError") : t("phoneBtn")}
           </button>
           {bookingContent && (
@@ -390,7 +340,7 @@ export default function ActionPanel({
                 ...outlineBtn,
                 flex:    "0 0 auto",
                 width:   "auto",
-                padding: "0.75rem 1rem",
+                padding: "0.75rem 1.25rem",
                 opacity: bookingEnabled ? 1 : 0.5,
                 cursor:  bookingEnabled ? "pointer" : "not-allowed",
               }}

@@ -313,8 +313,7 @@ export default function ServicesEditor({ professionalId }: ServicesEditorProps) 
       style={{
         marginTop:       "1.5rem",
         backgroundColor: "var(--color-bg-elevated)",
-        border:          "1.5px solid var(--color-border)",
-        borderRadius:    "14px",
+        borderRadius:    "var(--corner)",
         padding:         "1.5rem",
       }}
     >

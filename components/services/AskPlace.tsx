@@ -68,17 +68,13 @@ export default function AskPlace() {
   }
 
   return (
-    <section aria-labelledby="ask-place" style={{ maxWidth: "1200px", margin: "0 auto", padding: "1.25rem 1.5rem 0" }}>
+    <section aria-labelledby="ask-place" className="wall-in" style={{ paddingBottom: "1.25rem" }}>
       <form
         onSubmit={submit}
-        style={{
-          backgroundColor: "var(--color-primary-bg)",
-          border:          "1.5px solid var(--color-primary)",
-          borderRadius:    "14px",
-          padding:         "1rem 1.125rem",
-        }}
+        className="sheet"
+        style={{ padding: "1.125rem 1.25rem" }}
       >
-        <h2 id="ask-place" style={{ fontSize: "1.125rem", fontWeight: 700, color: "var(--color-text)", margin: "0 0 0.625rem" }}>
+        <h2 id="ask-place" style={{ fontSize: "var(--type-3)", fontWeight: 800, color: "var(--color-text)", margin: "0 0 0.625rem" }}>
           {say("Πού;", "Where?")}
         </h2>
         <div style={{ display: "flex", flexWrap: "wrap", gap: "0.625rem", alignItems: "flex-start" }}>
@@ -95,7 +91,7 @@ export default function AskPlace() {
             {error}
           </p>
         )}
-        <p style={{ margin: "0.625rem 0 0", fontSize: "0.8125rem", color: "var(--color-text-muted)" }}>
+        <p style={{ margin: "0.625rem 0 0", fontSize: "var(--type-1)", color: "var(--color-text-muted)" }}>
           {say("Ή δες παρακάτω όλη την Ελλάδα.", "Or see all of Greece below.")}
         </p>
       </form>

@@ -10,7 +10,7 @@ test("Π40 the filters of the search show only who fits, and clearing brings eve
   await page.goto("/services?location=Αθήνα");
   const filters = page.locator("aside, main");
   await expect(names.filter({ hasText: "Νίκος" }).first()).toBeVisible();
-  await filters.getByRole("button", { name: "Online", exact: true }).first().click();
+  await filters.getByRole("button", { name: "Ραντεβού online", exact: true }).first().click();
   await expect(page).toHaveURL(/mode=full/);
   await expect(names.filter({ hasText: "Ελένη" })).toHaveCount(0);
   await expect(names.filter({ hasText: "Νίκος" }).first()).toBeVisible();
@@ -65,7 +65,7 @@ test("Π43 a new password from the profile: too short, not the same, then it wor
   await expect(page.getByText(/δεν ταιριάζουν/i)).toBeVisible();
   await second.fill("Allos-kodikos-1!");
   await change.click();
-  await expect(page.getByText("✓ Κωδικός άλλαξε!")).toBeVisible();
+  await expect(page.getByText("✓ Ο κωδικός άλλαξε!")).toBeVisible();
   await page.context().clearCookies();
   await signIn(page, email, "Allos-kodikos-1!");
   await page.waitForURL((u) => !u.pathname.includes("/login"));
@@ -83,7 +83,7 @@ test("Π44 a review can be corrected later, and stays one review", async ({ as }
   await page.goto(`/professional/${(await pro("pro2")).slug}`);
   await page.getByRole("button", { name: /Επεξεργασία κριτικής/ }).first().click();
   await page.locator("textarea").last().fill("Καλή δουλειά, και στην ώρα της.");
-  await page.getByRole("button", { name: "Ενημέρωση" }).click();
+  await page.getByRole("button", { name: "Αποθήκευσε την κριτική" }).click();
   await expect.poll(async () => (await must(root.from("reviews").select("text, type, rating")))).toEqual([{ text: "Καλή δουλειά, και στην ώρα της.", type: "verified", rating: 4 }]);
 });
 
