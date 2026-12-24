@@ -24,6 +24,7 @@ test("Σ1 a ban shows the coming jobs first; cancelling them tells every custome
     await expect(box).toContainText("1 κλεισμένο ραντεβού");
     await expect(box).toContainText("1 αίτημα που περιμένει κλείνει");
     expect((await statusOf(booked.id)).status, "looking changes nothing").toBe("confirmed");
+    await box.getByLabel("Αιτία").selectOption("false_info");
     await box.getByRole("button", { name: "Απόκλεισε και ακύρωσέ τα" }).click();
     await expect(row.getByRole("button", { name: /^Ενεργοποίηση: / })).toBeVisible();
 
@@ -51,7 +52,7 @@ test("Σ2 a ban may leave the booked jobs, and only the right staff may look or 
   }
   try {
     // Two arguments, as the site before this change calls it
-    await must((await dbAs("admin")).rpc("staff_set_professional_status", { p_professional_id: id, p_status: "banned" }).then((r) => ({ data: true, error: r.error })));
+    await must((await dbAs("admin")).rpc("staff_set_professional_status", { p_professional_id: id, p_status: "banned", p_reason: "false_info" }).then((r) => ({ data: true, error: r.error })));
     expect((await statusOf(booked.id)).status).toBe("confirmed");
   } finally { await activate(id); }
 });

@@ -46,6 +46,13 @@ ALTER TABLE private.profile_cases ENABLE ROW LEVEL SECURITY;  -- no rule: only t
 REVOKE ALL ON private.profile_cases FROM PUBLIC, anon, authenticated;
 CREATE UNIQUE INDEX IF NOT EXISTS profile_cases_one_open ON private.profile_cases (professional_id, kind) WHERE closed_at IS NULL;
 
+-- Whoever is stopped already gets the way to object too. No reason was
+-- noted then, so it says "something else", and no message is sent now
+INSERT INTO private.profile_cases (professional_id, kind, reason)
+SELECT p.id, 'stop', 'terms' FROM public.professionals p
+WHERE p.status::text IN ('banned', 'inactive') AND p.deleted_at IS NULL
+  AND NOT EXISTS (SELECT 1 FROM private.profile_cases c WHERE c.professional_id = p.id AND c.closed_at IS NULL AND c.kind <> 'new_details');
+
 -- The same list as in lib/stop-reasons.ts
 CREATE OR REPLACE FUNCTION private.stop_reason(p_reason text, p_en boolean)
 RETURNS text

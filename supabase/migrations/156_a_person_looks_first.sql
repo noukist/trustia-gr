@@ -69,7 +69,8 @@ AS $$
   ORDER BY p.created_at LIMIT 1;
 $$;
 REVOKE EXECUTE ON FUNCTION private.phone_owner(text, uuid) FROM PUBLIC, anon, authenticated;
-CREATE INDEX IF NOT EXISTS professionals_phone_digits ON public.professionals (private.phone_digits(phone)) WHERE deleted_at IS NULL;
+-- No index on phone_digits(): whoever saves a profile would then need the right
+-- to run it. It is asked only at a registration and when a phone changes
 
 -- ── 1. Somebody leaves ────────────────────────────────────────
 -- delete_my_account() (046) empties the row in the same step, so OLD is

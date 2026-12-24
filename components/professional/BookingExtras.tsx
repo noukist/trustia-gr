@@ -108,6 +108,8 @@ export function refusalText(err: unknown, say: Say): string | null {
     case "slot_taken":    return say("Μόλις έκλεισε κάποιος αυτή την ώρα. Διάλεξε άλλη.", "Someone just booked this time. Please choose another one.");
     case "own_profile":   return say("Αυτό είναι το δικό σου προφίλ. Δεν μπορείς να κλείσεις ραντεβού με τον εαυτό σου.", "This is your own profile. You cannot book yourself.");
     case "not_bookable":  return say("Αυτή τη στιγμή δεν δέχεται κρατήσεις από εδώ. Δοκίμασε με τηλέφωνο.", "Bookings are not open here right now. Try by phone.");
+    // The professional takes no more requests from this customer (157). Not said in so many words
+    case "not_for_you":   return say("Δεν μπορείς να στείλεις αίτημα εδώ. Δες άλλους επαγγελματίες κοντά σου.", "You cannot send a request here. See other professionals near you.");
     case "past_time":     return say("Αυτή η ώρα πέρασε. Διάλεξε άλλη.", "This time has passed. Please choose another one.");
     case "too_far":       return say("Διάλεξε ημερομηνία μέσα στον επόμενο χρόνο.", "Choose a date within the next year.");
     case "outside_hours": return say("Δεν δουλεύει εκείνη την ώρα. Διάλεξε άλλη.", "Not available at that time. Please choose another one.");

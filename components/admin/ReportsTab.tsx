@@ -14,6 +14,7 @@
 
 import React, { useState, useTransition } from "react";
 import { setReportStatus } from "@/app/actions/staff";
+import { byUrgency, urgency } from "@/lib/report-order";
 import ReviewStanding from "@/components/admin/ReviewStanding";
 import { Flag, ExternalLink, CheckCircle, XCircle, Eye } from "lucide-react";
 import Link from "next/link";
@@ -50,6 +51,9 @@ const REASON_LABELS: Record<string, string> = {
   scam:          "Απάτη / Scam",
   spam:          "Spam",
   other:         "Άλλο",
+  customer_danger: "Κίνδυνος από πελάτη",
+  customer_abuse:  "Απειλές ή προσβολές από πελάτη",
+  customer_fake:   "Ψεύτικο αίτημα πελάτη",
   did_it_happen: "Συχνές διαφωνίες αν έγινε η δουλειά",
   not_customer:  "Η δουλειά δεν έγινε ποτέ",
   personal_info: "Προσωπικά στοιχεία",
@@ -98,9 +102,10 @@ export default function ReportsTab({ reports: initial }: ReportsTabProps) {
       : { ...r, review_down: down, status: down !== null && r.status === "pending" ? "resolved" : r.status }));
   }
 
+  // The most urgent first, see lib/report-order.ts
   const visible = filter === "pending"
-    ? reports.filter((r) => r.status === "pending" || touched.includes(r.id))
-    : reports;
+    ? byUrgency(reports.filter((r) => r.status === "pending" || touched.includes(r.id)))
+    : byUrgency(reports);
 
   return (
     <div>
@@ -209,6 +214,9 @@ export default function ReportsTab({ reports: initial }: ReportsTabProps) {
                     >
                       {badge.label}
                     </span>
+                    {report.status === "pending" && urgency(report.reason) === 0 && (
+                      <span style={{ padding: "0.175rem 0.5rem", borderRadius: "99px", fontSize: "0.725rem", fontWeight: 700, backgroundColor: "var(--color-danger-bg)", color: "var(--color-danger-text)" }}>Πρώτα αυτό</span>
+                    )}
                   </div>
 
                   {/* Professional link */}

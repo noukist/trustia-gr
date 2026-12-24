@@ -23,6 +23,7 @@ import DemoLabel from "@/components/ui/DemoLabel";
 import { IconText, ModeLabel } from "@/components/ui/ServiceIcons";
 import ShareBox from "@/components/qr/ShareBox";
 import BookingActions from "@/components/booking/BookingActions";
+import CustomerGuard from "@/components/booking/CustomerGuard";
 import BookingPhotos from "@/components/booking/BookingPhotos";
 import { PushInvite } from "@/components/push/PushSwitch";
 import RefreshWhileWaiting from "@/components/booking/RefreshWhileWaiting";
@@ -154,7 +155,7 @@ export default async function BookingPage({ params }: { params: PageParams }) {
   // After an air conditioning or heating job: "remind me next year"
   const offersReminder = isCustomer && b.status === "completed" && !!pro && Object.hasOwn(SEASONS, pro.category_id);
 
-  const [{ data: phone }, { data: reviews }, { data: reminder }] = await Promise.all([
+  const [{ data: phone }, { data: reviews }, { data: reminder }, { data: standing }] = await Promise.all([
     isCustomer && b.status === "confirmed" ? supabase.rpc("booking_phone", { p_booking_id: b.id }) : { data: null },
     b.status === "completed"
       ? supabase.from("reviews").select("id").eq("customer_id", b.customer_id).eq("professional_id", b.professional_id).is("deleted_at", null).limit(1)
@@ -162,6 +163,8 @@ export default async function BookingPage({ params }: { params: PageParams }) {
     offersReminder
       ? supabase.from("service_reminders").select("next_on").eq("customer_id", b.customer_id).eq("category_id", pro.category_id).maybeSingle()
       : { data: null },
+    // Has this professional stopped the requests of the customer, or reported them? (157)
+    isCustomer ? { data: null } : supabase.rpc("customer_standing", { p_booking_id: b.id }).maybeSingle<{ blocked: boolean; reported: boolean }>(),
   ]);
   const reviewed = !!reviews?.length;
   const ask      = b.status === "confirmed" && started && answered === null;
@@ -348,6 +351,8 @@ export default async function BookingPage({ params }: { params: PageParams }) {
           {b.repeat_of && isCustomer && <>. <Link href={`/bookings/${b.repeat_of}`} style={link}>{say("Δες το πρώτο αίτημα", "See the first request")}</Link></>}
         </p>
       </section>
+
+      {standing && <CustomerGuard bookingId={b.id} blocked={standing.blocked} reported={standing.reported} />}
     </div>
   );
 }

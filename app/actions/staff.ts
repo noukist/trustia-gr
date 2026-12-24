@@ -14,6 +14,7 @@
 import { revalidatePath } from "next/cache";
 import type { Grant } from "@/lib/access/permissions";
 import type { ReviewReason } from "@/lib/review-reasons";
+import type { StopReason } from "@/lib/stop-reasons";
 import { createClient } from "@/lib/supabase/server";
 
 export type StaffResult = { ok: true } | { ok: false; message: string };
@@ -24,6 +25,11 @@ const REASONS: Record<string, string> = {
   own_profile:       "Είναι το δικό σου προφίλ. Πρέπει να το κάνει κάποιος άλλος.",
   own_review:        "Είναι δική σου κριτική. Πρέπει να το κάνει κάποιος άλλος.",
   review_changed:    "Κάποιος άλλος το έκανε ήδη. Άνοιξε ξανά τη σελίδα.",
+  reason_needed:     "Διάλεξε πρώτα την αιτία.",
+  note_needed:       "Γράψε δυο λόγια πρώτα.",
+  too_long:          "Το κείμενο είναι πολύ μεγάλο. Γράψε το πιο σύντομα.",
+  case_changed:      "Κάποιος άλλος το έκανε ήδη. Άνοιξε ξανά τη σελίδα.",
+  too_many:          "Έκρυψες ήδη πέντε προφίλ σήμερα. Ειδοποίησε έναν Global admin.",
   not_pending:       "Η πληρωμή έχει ήδη αλλάξει. Άνοιξε ξανά τη σελίδα.",
   not_found:         "Δεν βρέθηκε. Άνοιξε ξανά τη σελίδα.",
   bad_name:          "Γράψε όνομα ομάδας, έως 40 γράμματα.",
@@ -47,9 +53,42 @@ async function call(name: string, args: Record<string, unknown>): Promise<{ data
 }
 
 // ── Professionals, payments, reports ──────────────────────────
-/** cancelJobs, only for a ban: the booked appointments too, and their customers are told (migration 131) */
-export async function setProfessionalStatus(id: string, status: "active" | "banned", cancelJobs = false): Promise<StaffResult> {
-  return (await call("staff_set_professional_status", { p_professional_id: id, p_status: status, p_cancel_jobs: cancelJobs })).failed ?? { ok: true };
+/** For a ban: the reason and a few words, which the professional reads (migration 155), and whether the
+ *  booked appointments are cancelled too (131). For "active": the profile says that they were a member before */
+export async function setProfessionalStatus(id: string, status: "active" | "banned", more: {
+  cancelJobs?: boolean; reason?: StopReason; note?: string; wasMember?: boolean;
+} = {}): Promise<StaffResult> {
+  return (await call("staff_set_professional_status", {
+    p_professional_id: id, p_status: status, p_cancel_jobs: more.cancelJobs ?? false,
+    p_reason: more.reason ?? null, p_note: more.note ?? null, p_was_member: more.wasMember ?? false,
+  })).failed ?? { ok: true };
+}
+
+/** The profile stays hidden, and this is what we answer to the objection */
+export async function answerObjection(caseId: string, answer: string): Promise<StaffResult> {
+  return (await call("staff_answer_objection", { p_case_id: caseId, p_answer: answer })).failed ?? { ok: true };
+}
+
+/** A new name or phone that waited (migration 156) */
+export async function decideDetails(caseId: string, yes: boolean): Promise<StaffResult> {
+  return (await call("staff_decide_details", { p_case_id: caseId, p_yes: yes })).failed ?? { ok: true };
+}
+
+// ── Danger: the right pros.hide ───────────────────────────────
+export interface FoundProfile { id: string; name: string; slug: string | null; category_id: string; city: string | null; status: string; mine: boolean }
+
+export async function findProfile(text: string): Promise<{ ok: true; found: FoundProfile[] } | { ok: false; message: string }> {
+  const { data, failed } = await call("staff_find_profile", { p_text: text });
+  if (failed && !failed.ok) return failed;
+  return { ok: true, found: data as FoundProfile[] };
+}
+
+export async function hideProfile(id: string, why: string): Promise<StaffResult> {
+  return (await call("staff_hide_profile", { p_professional_id: id, p_why: why })).failed ?? { ok: true };
+}
+
+export async function undoHide(id: string): Promise<StaffResult> {
+  return (await call("staff_undo_hide", { p_professional_id: id })).failed ?? { ok: true };
 }
 
 /** How many customers a ban would touch: booked appointments still to come, and open requests */
