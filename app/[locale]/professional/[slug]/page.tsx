@@ -871,7 +871,7 @@ export default async function ProfessionalProfilePage({
                       .svc-head { display: none !important; }
                       .svc-row { grid-template-columns: minmax(0, 1fr) auto; gap: 0.25rem 0.5rem; }
                       .svc-row > :first-child { grid-column: 1 / -1; }
-                      .svc-row > :nth-child(2) { text-align: left !important; }
+                      .svc-row > :nth-child(2) { text-align: left !important; white-space: normal !important; }
                     }
                   `}</style>
                   {/* Table header */}
