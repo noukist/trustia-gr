@@ -24,6 +24,7 @@
 // =============================================================
 
 import { placeName } from "@/lib/places";
+import { formatDuration, formatEuro } from "@/lib/service-format"; // shared with the booking form
 import { jsonLdText } from "@/lib/json-ld";
 import CategoryLabel from "@/components/ui/CategoryLabel";
 import DemoLabel from "@/components/ui/DemoLabel";
@@ -122,26 +123,10 @@ interface DbReview {
 
 // ── Helper functions ──────────────────────────────────────────
 
-/** Convert minutes to a locale-aware duration string */
-function formatDuration(minutes: number, locale: string): string {
-  if (locale === "en") {
-    if (minutes < 60) return `${minutes} min`;
-    const h = Math.floor(minutes / 60);
-    const m = minutes % 60;
-    if (m === 0) return h === 1 ? "1 hour" : `${h} hours`;
-    return `${h}h ${m}m`;
-  }
-  if (minutes < 60) return `${minutes} λεπτά`;
-  const h = Math.floor(minutes / 60);
-  const m = minutes % 60;
-  if (m === 0) return h === 1 ? "1 ώρα" : `${h} ώρες`;
-  return `${h} ώρ. ${m} λεπτ.`;
-}
-
 /** Format a price number — €0 → "Free" (EN) or "Δωρεάν" (EL) */
 function formatPrice(price: number, locale: string): string {
   if (price === 0) return locale === "en" ? "Free" : "Δωρεάν";
-  return `€${price % 1 === 0 ? price : price.toFixed(2)}`;
+  return formatEuro(price);
 }
 
 /** Relative date formatted for the active locale */
@@ -928,8 +913,12 @@ export default async function ProfessionalProfilePage({
               </Section>
             )}
 
-            {/* What we checked and what we did not. Left out when it could not be read. */}
-            {!licenceResult?.error && (
+            {/* What we checked and what we did not. Left out when it could not be read.
+                A trade with a licence rule has something to tell (declared, checked,
+                or missing), so it keeps its card here. A trade without one would get
+                a headed card that only says "nothing": that sentence is one quiet
+                line under the reviews instead (below). */}
+            {!licenceResult?.error && licenceRule(pro.category_id) && (
               <Section title={say("Τι έχουμε ελέγξει", "What we have checked")}>
                 <WhatWeChecked categoryId={pro.category_id} licence={licenceResult?.data ?? null} />
               </Section>
@@ -1233,6 +1222,13 @@ export default async function ProfessionalProfilePage({
                 </div>
               )}
             </Section>
+
+            {/* The same honesty for a trade without a licence rule, as one line */}
+            {!licenceResult?.error && !licenceRule(pro.category_id) && (
+              <div style={{ margin: "-0.5rem 0.25rem 1.25rem" }}>
+                <WhatWeChecked categoryId={pro.category_id} licence={null} />
+              </div>
+            )}
 
           </div>
 

@@ -508,8 +508,8 @@ function PricingSection() {
         sub={t("pricingIntroSub")}
       />
 
-      {/* Selectable 3, 6 or 12 months */}
-      <PlanCards />
+      {/* One price per group; the choice of 3, 6 or 12 months is on /professionals/pricing */}
+      <PlanCards choose={false} />
 
       {/* Founding member note */}
       <div
@@ -650,7 +650,8 @@ function FeaturesSection() {
     { picture: "calendar", title: t("feat3Title"), desc: t("feat3Desc") },
     { picture: "idcard", title: t("feat4Title"), desc: t("feat4Desc") },
     { picture: "chart", title: t("feat5Title"), desc: t("feat5Desc") },
-    { picture: "lock", title: t("feat6Title"), desc: t("feat6Desc") },
+    // The kept price is said once on this page, in the note under the prices
+    // (pricingFoundingNote). It was repeated here as a sixth card.
   ];
 
   return (
@@ -744,9 +745,8 @@ function FinalCTA() {
             lineHeight: 1.6,
           }}
         >
+          {/* The free months are said in the banner above the prices; not a third time here */}
           {t("finalCtaDesc1")}
-          <br />
-          {t("finalCtaDesc2")}
         </p>
 
         <Link

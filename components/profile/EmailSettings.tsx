@@ -30,7 +30,7 @@ export default async function EmailSettings({ userId, forProfessional = false }:
         {locale === "en" ? "Emails I receive" : "Email που λαμβάνω"}
       </h2>
       <BookingEmailsSetting initialOn={!off?.length} forProfessional={forProfessional} />
-      {/* key: an answer in OffersPrompt refreshes the page, and the switch must follow */}
+      {/* key: when the saved answer changes, the switch starts again from it */}
       <OffersEmailsSetting key={String(offers)} initialOn={offers === true} />
     </section>
   );

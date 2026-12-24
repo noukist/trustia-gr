@@ -36,6 +36,7 @@ import { useKeepFocus } from "@/hooks/useKeepFocus";
 import { createClient }                             from "@/lib/supabase/client";
 import { nowInGreece }                              from "@/lib/open-today";
 import { freeSlots, minToTime, timeToMin }          from "@/lib/slots";
+import { formatDuration, formatEuro }               from "@/lib/service-format"; // same words as the profile
 import { PhotoPicker, useNewPhotos } from "@/components/booking/PhotoPicker";
 import { addBookingPhotos } from "@/lib/booking-photos";
 import { DemoBookingNote, BookingSent, refusalText, type AgainBooking, type SentBooking, PhoneField, isPhoneOk, useCustomerPhone } from "@/components/professional/BookingExtras";
@@ -402,11 +403,11 @@ export default function FullCalendarBookingForm({
                         {name}
                       </p>
                       <p style={{ fontSize: "0.8rem", color: "var(--color-text-muted)", margin: "0.15rem 0 0" }}>
-                        {s.duration_minutes} {t("bookingFullMin")}
+                        {formatDuration(s.duration_minutes, locale)}
                       </p>
                     </div>
                     <span style={{ fontWeight: 700, fontSize: "0.9rem", color: "var(--color-primary-text)", flexShrink: 0 }}>
-                      {s.price > 0 ? `€${Number(s.price).toFixed(2)}` : t("bookingFullFree")}
+                      {s.price > 0 ? formatEuro(s.price) : t("bookingFullFree")}
                     </span>
                   </label>
                 );
@@ -425,11 +426,11 @@ export default function FullCalendarBookingForm({
               }}
             >
               <span style={{ fontSize: "0.875rem", color: "var(--color-text-muted)" }}>
-                {t("bookingFullDuration")}: <strong style={{ color: "var(--color-text)" }}>{totalDuration} {t("bookingFullMin")}</strong>
+                {t("bookingFullDuration")}: <strong style={{ color: "var(--color-text)" }}>{formatDuration(totalDuration, locale)}</strong>
               </span>
               <span style={{ fontSize: "0.875rem", color: "var(--color-text-muted)" }}>
                 {t("bookingFullTotal")}: <strong style={{ color: "var(--color-primary-text)" }}>
-                  {totalPrice > 0 ? `€${totalPrice.toFixed(2)}` : t("bookingFullFree")}
+                  {totalPrice > 0 ? formatEuro(totalPrice) : t("bookingFullFree")}
                 </strong>
               </span>
             </div>
@@ -588,7 +589,7 @@ export default function FullCalendarBookingForm({
               <div key={s.id} style={{ display: "flex", justifyContent: "space-between", gap: "0.75rem", fontSize: "0.875rem" }}>
                 <span style={{ color: "var(--color-text)", minWidth: 0, overflowWrap: "anywhere" }}>{name}</span>
                 <span style={{ color: "var(--color-text-muted)" }}>
-                  {s.price > 0 ? `€${Number(s.price).toFixed(2)}` : t("bookingFullFree")}
+                  {s.price > 0 ? formatEuro(s.price) : t("bookingFullFree")}
                 </span>
               </div>
             );
@@ -598,7 +599,7 @@ export default function FullCalendarBookingForm({
               <ModeLabel mode="full" size={16}>{formattedDate} · {selectedSlot}</ModeLabel>
             </span>
             <span style={{ fontWeight: 700, color: "var(--color-primary-text)" }}>
-              {totalPrice > 0 ? `€${totalPrice.toFixed(2)}` : t("bookingFullFree")}
+              {totalPrice > 0 ? formatEuro(totalPrice) : t("bookingFullFree")}
             </span>
           </div>
         </div>
