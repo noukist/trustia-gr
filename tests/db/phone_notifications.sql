@@ -65,11 +65,11 @@ select pg_temp.eq('ten at most', count(*)::text, '10') from push_devices, who wh
 -- ── The test message ──
 select pg_temp.try('visitor: no test', null, 'select public.send_test_push()', 'ERR 42501');
 select pg_temp.try('no device, no test', b, 'select public.send_test_push()', 'no_device') from who;
-select pg_temp.try('a test', a, 'select public.send_test_push()', '') from who;
+select pg_temp.try('a test', a, 'select (public.send_test_push() is not null)::text', 'true') from who;
 select pg_temp.try('not twice at once', a, 'select public.send_test_push()', 'too_soon') from who;
 select pg_temp.eq('to the phone, not by email', push_status||' '||email_status||' '||read, 'pending skipped true') from notifications, who where user_id = a and kind = 'push_test';
 update notifications set created_at = now() - interval '31 seconds' from who where user_id = a;
-select pg_temp.try('again later', a, 'select public.send_test_push()', '') from who;
+select pg_temp.try('again later', a, 'select (public.send_test_push() is not null)::text', 'true') from who;
 select pg_temp.eq('old tests do not pile up', count(*)::text, '1') from notifications, who where user_id = a;
 
 -- ── The status is ours alone ──

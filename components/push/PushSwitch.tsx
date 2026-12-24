@@ -25,7 +25,7 @@ import { BellRing } from "lucide-react";
 import { useLocale } from "next-intl";
 import PictureSteps from "@/components/help/PictureSteps";
 import Button from "@/components/ui/Button";
-import { type PushState, isInstalled, isPhone, pushState, sendTestPush, turnPushOff, turnPushOn } from "@/lib/push";
+import { PUSH_CHANGED, type PushState, isInstalled, isPhone, letPushGo, pushState, pushWasLost, sendTestPush, turnPushOff, turnPushOn } from "@/lib/push";
 import { IPHONE_ICON, SILENT_PHONE } from "@/lib/help/iphone-guide";
 import { useSay } from "@/lib/say";
 
@@ -39,6 +39,7 @@ function usePush() {
   const [state, setState] = useState<PushState | null>(null);
   const [busy,  setBusy]  = useState(false);
   const [note,  setNote]  = useState<{ bad: boolean; text: string } | null>(null);
+  const [broken, setBroken] = useState(false); // a test did not get through, even with a new address
 
   useEffect(() => {
     let open = true;
@@ -46,7 +47,8 @@ function usePush() {
     look();
     // Back from the settings of the phone, or switched on elsewhere on the page
     window.addEventListener("focus", look);
-    return () => { open = false; window.removeEventListener("focus", look); };
+    window.addEventListener(PUSH_CHANGED, look); // renewed or lost by itself
+    return () => { open = false; window.removeEventListener("focus", look); window.removeEventListener(PUSH_CHANGED, look); };
   }, []);
 
   /** One thing at a time, and always a word on how it went */
@@ -72,13 +74,23 @@ function usePush() {
   const turnOff = () => run(async () => {
     await turnPushOff();
     setState("off");
+    setBroken(false);
     return say("Έκλεισαν σε αυτή τη συσκευή.", "They are off on this device.");
   });
-  const test    = () => run(async () => await sendTestPush() === "sent"
-    ? say("Στάλθηκε. Θα τη δεις σε λίγα δευτερόλεπτα.", "Sent. You will see it in a few seconds.")
-    : say("Μόλις στείλαμε μία. Δοκίμασε ξανά σε μισό λεπτό.", "We just sent one. Try again in half a minute."));
+  const test    = () => run(async () => {
+    const result = await sendTestPush();
+    if (result === "failed") setBroken(true);
+    else if (result !== "too_soon") setBroken(false);
+    return {
+      sent:     say("Στάλθηκε. Θα τη δεις σε λίγα δευτερόλεπτα.", "Sent. You will see it in a few seconds."),
+      renewed:  say("Η σύνδεση με τη συσκευή σου είχε χαθεί. Την ανανεώσαμε και στάλθηκε: θα τη δεις σε λίγα δευτερόλεπτα.", "The link to your device had been lost. We renewed it and sent one: you will see it in a few seconds."),
+      slow:     say("Αργεί λίγο. Αν δεν έρθει σε δύο λεπτά, δοκίμασε ξανά.", "It is taking a little longer. If it does not come in two minutes, try again."),
+      too_soon: say("Μόλις στείλαμε μία. Δοκίμασε ξανά σε μισό λεπτό.", "We just sent one. Try again in half a minute."),
+      failed:   "", // said below, and it stays
+    }[result];
+  });
 
-  return { state, busy, note, turnOn, turnOff, test };
+  return { state, busy, note, broken, turnOn, turnOff, test };
 }
 
 function Note({ note }: { note: { bad: boolean; text: string } | null }) {
@@ -100,9 +112,10 @@ function IosSteps() {
 // ── In the settings ──────────────────────────────────────────
 export function PushSetting() {
   const say = useSay();
-  const { state, busy, note, turnOn, turnOff, test } = usePush();
+  const { state, busy, note, broken, turnOn, turnOff, test } = usePush();
   if (!state) return null;
   const canSwitch = state === "on" || state === "off";
+  const lost = state === "off" && pushWasLost();
 
   return (
     <section
@@ -131,7 +144,9 @@ export function PushSetting() {
         <p style={muted}>
           {{
             on:          say("Μαθαίνεις αμέσως τα νέα για τα ραντεβού σου, ακόμα και με κλειστό το Trustia.", "You hear at once about your appointments, even when Trustia is closed."),
-            off:         say("Άνοιξέ τις για να μαθαίνεις αμέσως τα νέα για τα ραντεβού σου. Δεν κατεβάζεις τίποτα. Είναι δωρεάν, και μόνο για ό,τι σε αφορά.", "Turn them on to hear at once about your appointments. Nothing to download. Free, and only about your own bookings."),
+            off:         lost
+              ? say("Σταμάτησαν σε αυτή τη συσκευή χωρίς να τις κλείσεις εσύ. Άνοιξέ τις ξανά με ένα πάτημα.", "They stopped on this device without you turning them off. Turn them on again with one press.")
+              : say("Άνοιξέ τις για να μαθαίνεις αμέσως τα νέα για τα ραντεβού σου. Δεν κατεβάζεις τίποτα. Είναι δωρεάν, και μόνο για ό,τι σε αφορά.", "Turn them on to hear at once about your appointments. Nothing to download. Free, and only about your own bookings."),
             blocked:     say("Είναι κλειστές από τις ρυθμίσεις της συσκευής. Άνοιξε εκεί τις ειδοποιήσεις για το Trustia ή τον browser σου και γύρνα εδώ.", "They are blocked in the settings of your device. Allow notifications there for Trustia or your browser, then come back."),
             "in-app":    say("Άνοιξε το Trustia στο Safari ή στο Chrome. Μέσα από άλλη εφαρμογή δεν γίνεται.", "Open Trustia in Safari or Chrome. It cannot be done from inside another app."),
             unsupported: say("Αυτός ο browser δεν τις υποστηρίζει. Σε iPhone χρειάζεται iOS 16.4 ή νεότερο.", "This browser does not support them. An iPhone needs iOS 16.4 or later."),
@@ -140,6 +155,12 @@ export function PushSetting() {
       )}
       {busy && <p role="status" style={muted}>{say("Μισό λεπτό…", "One moment…")}</p>}
       <Note note={note} />
+      {broken && !busy && (
+        <p role="alert" style={{ ...muted, color: "var(--color-danger)" }}>
+          {say("Οι ειδοποιήσεις δεν φτάνουν σε αυτή τη συσκευή. Κλείσε τον διακόπτη και άνοιξέ τον ξανά. Αν δεν αλλάξει κάτι, δες στις ρυθμίσεις της αν επιτρέπονται για το Trustia ή τον browser σου. Τα νέα σου θα τα βρίσκεις πάντα μέσα στο Trustia.",
+            "Notifications do not reach this device. Turn the switch off and on again. If that does not help, check in its settings that they are allowed for Trustia or your browser. You will always find your news inside Trustia.")}
+        </p>
+      )}
       {state === "on" && (
         <div><Button size="sm" variant="outline" disabled={busy} onClick={test}>{say("Στείλε μου μία δοκιμαστική", "Send me a test")}</Button></div>
       )}
@@ -161,12 +182,14 @@ export function PushInvite({ reason = "news", inApp = false }: {
 
   useEffect(() => {
     // Read after the page is there: the server knows neither
+    // An old "Not now" does not count for somebody whose notifications stopped by themselves
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    try { setHidden(isInstalled() !== inApp || Date.now() - Number(localStorage.getItem(NOT_NOW) ?? 0) < NOT_NOW_MS); } catch { /* private mode: stays hidden */ }
+    try { setHidden(isInstalled() !== inApp || (!pushWasLost() && Date.now() - Number(localStorage.getItem(NOT_NOW) ?? 0) < NOT_NOW_MS)); } catch { /* private mode: stays hidden */ }
   }, [inApp]);
 
   function notNow() {
     try { localStorage.setItem(NOT_NOW, String(Date.now())); } catch { /* asked again next time */ }
+    letPushGo();
     setHidden(true);
   }
 

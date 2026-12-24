@@ -11,7 +11,8 @@
 //   with OUR key pair, made here on the first run (push_keys).
 //   On the phone, public/sw.js shows it.
 //
-// A DEVICE THAT IS GONE (404, 410: switched off, app removed) is deleted.
+// A DEVICE THAT IS GONE (404, 410: switched off, app removed) is deleted,
+// and its address is not accepted again (migration 119).
 // =============================================================
 
 import webpush from "npm:web-push@3.6.7";
@@ -127,7 +128,9 @@ async function sendToDevices(supabase: SupabaseClient, row: Row, keys: Keys): Pr
       if (res.ok) { await res.body?.cancel(); return "sent"; }
       if (res.status === 404 || res.status === 410) {
         await res.body?.cancel();
-        await supabase.from("push_devices").delete().eq("id", device.id);
+        // Remembered as dead (119): the browser would hand us the same address again
+        const { error: goneError } = await supabase.rpc("push_device_gone", { p_id: device.id });
+        if (goneError) console.error("[push] dead device not removed:", goneError.message);
         return "gone";
       }
       // The address of the device stays out of the log: it is a secret
