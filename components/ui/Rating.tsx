@@ -13,11 +13,9 @@
 
 import { Sprout, Star } from "lucide-react";
 import { useFormat } from "@/lib/format";
+import { isNewMember } from "@/lib/new-members";
 import { useSay } from "@/lib/say";
 
-const NEW_FOR_DAYS = 183;
-export const isNewMember = (joined: string): boolean =>
-  Date.now() - new Date(joined).getTime() < NEW_FOR_DAYS * 86_400_000;
 
 export function Stars({ rating, size = "0.875rem" }: { rating: number; size?: string }) {
   const say  = useSay();

@@ -63,6 +63,7 @@ import { getGraphics }   from "@/lib/graphics-server";
 import EmailCaptureForm  from "@/components/services/EmailCaptureForm";
 import { useFormat } from "@/lib/format";
 import Rating from "@/components/ui/Rating";
+import { newMemberEvery, withNewMembers } from "@/lib/new-members";
 import MissingService    from "@/components/services/MissingService";
 
 // ── Types ──────────────────────────────────────────────────────
@@ -105,6 +106,8 @@ interface ProfessionalWithDistance extends DbProfessional {
 
 /** Cards per page of results */
 const PER_PAGE = 24;
+/** How far "nearby" reaches when a search finds nobody */
+const NEARBY_KM = 200;
 /** More ids than this make the address of a database request too long */
 const MAX_IDS_IN_URL = 150;
 
@@ -942,6 +945,11 @@ export default async function ServicesPage({
     );
   }
 
+  // ── A place for new members (lib/new-members.ts) ─────────
+  // Only in our own order, not in one that the visitor asked for
+  const ownOrder = sortBy !== "price" && sortBy !== "rating" && !(sortBy === "nearest" && hasLocation);
+  if (ownOrder) results = withNewMembers(results, await newMemberEvery());
+
   const pages = Math.ceil(results.length / PER_PAGE);
   const page  = currentPage(str("page"), pages);
   const shown = results.slice((page - 1) * PER_PAGE, page * PER_PAGE);
@@ -966,7 +974,9 @@ export default async function ServicesPage({
   let nearbyPros: ProfessionalWithDistance[] = [];
 
   if (results.length === 0 && categoryId && hasLocation) {
-    let nearbyQuery = supabase
+    // Everybody in the rectangle around the place: a limit would cut off those without reviews
+    const box = boundingBox(userLat!, userLng!, NEARBY_KM);
+    const { data: nearby } = await fetchAll((from, to) => supabase
       .from("professionals")
       .select(
         "id, slug, first_name, last_name, avatar_url, category_id, tier, city, lat, lng, " +
@@ -977,14 +987,10 @@ export default async function ServicesPage({
       .eq("profile_complete", true)
       .is("deleted_at",       null)
       .eq("category_id",      categoryId)
-      .order("review_count",  { ascending: false })
-      .limit(100); // sorted by distance below; the page shows the closest 6
-
-    if (expiredProIds.length > 0 && expiredProIds.length <= MAX_IDS_IN_URL) {
-      nearbyQuery = nearbyQuery.not("id", "in", `(${expiredProIds.join(",")})`);
-    }
-
-    const { data: nearby } = await nearbyQuery;
+      .gte("lat", box.minLat).lte("lat", box.maxLat)
+      .gte("lng", box.minLng).lte("lng", box.maxLng)
+      .order("id")
+      .range(from, to));
 
     nearbyPros = ((nearby ?? []) as unknown as DbProfessional[])
       .map((pro) => ({
@@ -997,7 +1003,7 @@ export default async function ServicesPage({
         openToday:   isOpen(pro),
       }))
       // Unknown distance is not "nearby"
-      .filter((p) => p.distanceKm !== null && p.distanceKm <= 200 && !expiredProIds.includes(p.id))
+      .filter((p) => p.distanceKm !== null && p.distanceKm <= NEARBY_KM && !expiredProIds.includes(p.id))
       .sort((a, b) => (a.distanceKm ?? Infinity) - (b.distanceKm ?? Infinity));
   }
 

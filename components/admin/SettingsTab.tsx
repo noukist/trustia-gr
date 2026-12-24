@@ -33,6 +33,7 @@ const KNOWN: Record<string, { label: string; help: string; unit?: string; min?: 
   auto_activate_without_payment: { label: "Το προφίλ βγαίνει αμέσως", help: "Αν το κλείσεις, κάθε νέο προφίλ περιμένει να το ενεργοποιήσει ένας διαχειριστής.", onOff: true },
   grace_period_days:             { label: "Περιθώριο μετά τη λήξη", help: "Πόσες μέρες μένει κάποιος στην αναζήτηση αφού λήξει η συνδρομή του.", unit: "μέρες", min: 0, max: 365 },
   response_deadline_hours:       { label: "Χρόνος για απάντηση σε αίτημα", help: "Μετά το αίτημα κλείνει και ο πελάτης βλέπει άλλους.", unit: "ώρες", min: 1, max: 168 },
+  new_member_every:              { label: "Θέση για νέα μέλη", help: "Κάθε πόσα αποτελέσματα μία θέση ανήκει σε κάποιον που γράφτηκε τους τελευταίους 6 μήνες και δεν έχει ακόμα κριτικές. Με 0 δεν υπάρχει τέτοια θέση. Αλλάζει στο site μέσα σε 5 λεπτά.", unit: "αποτελέσματα", min: 0, max: 24 },
 };
 const UNUSED = new Set([
   "auto_deactivate_enabled", "auto_deactivate_days", "payment_alert_days", "max_categories_per_professional",

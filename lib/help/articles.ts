@@ -272,6 +272,7 @@ export const ARTICLES: Article[] = [
         ["«Συνδρομή»: {grace} μέρες μετά τη λήξη, το προφίλ βγαίνει από την αναζήτηση. Δεν σβήνεται και επιστρέφει με την ανανέωση.", "“Subscription”: {grace} days after it ends, the profile leaves the search. It is not deleted, and it returns when you renew."],
       ] },
       { h: ["Εμφανίζομαι, αλλά χαμηλά", "I appear, but far down"] },
+      { p: ["Πρώτοι εμφανίζονται όσοι έχουν τις περισσότερες κριτικές. Στα νέα μέλη, που δεν έχουν ακόμα κριτικές, κρατάμε μερικές θέσεις ανάμεσά τους για τους πρώτους 6 μήνες. Καμία θέση δεν πουλιέται.", "Those with the most reviews come first. For new members, who have no reviews yet, we keep some places among them for the first 6 months. No place is for sale."] },
       { p: ["Βοηθούν μια καθαρή φωτογραφία, περιγραφή, τιμές, φωτογραφίες από δουλειές και κριτικές, κυρίως οι επαληθευμένες.", "What helps: a clear photo, a description, prices, photos of your work and reviews, above all verified ones."] },
     ],
     links: [
