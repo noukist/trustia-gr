@@ -43,7 +43,6 @@ import { isCategoryListed } from "@/lib/areaPages";
 import { isDemoProfessional, NOT_DEMO_FILTER } from "@/lib/demo";
 import { mustRead } from "@/lib/supabase/must-read";
 import { openToday }     from "@/lib/open-today";
-import { isDemoProfessional } from "@/lib/demo";
 import { fetchAll }      from "@/lib/supabase/fetch-all";
 import { findCategory } from "@/lib/categories";
 import { getCategories } from "@/lib/categories-server";
