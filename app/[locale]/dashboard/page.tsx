@@ -9,7 +9,7 @@
 //   3. Session + pro row        → render dashboard
 //
 // TABS (via ?tab= URL param)
-//   overview     (default) — stats, completion, quick actions
+//   overview     (default) — stats, what the profile still needs, quick actions
 //   profile      — placeholder
 //   bookings     — placeholder
 //   reviews      — placeholder
@@ -47,6 +47,7 @@ import ServicesEditor  from "@/components/dashboard/ServicesEditor";
 import PortfolioEditor from "@/components/dashboard/PortfolioEditor";
 import BookingsTab          from "@/components/dashboard/BookingsTab";
 import ProfileQr from "@/components/dashboard/ProfileQr";
+import ProfileSteps from "@/components/dashboard/ProfileSteps";
 import { PushInvite } from "@/components/push/PushSwitch";
 import ReviewsTab           from "@/components/dashboard/ReviewsTab";
 import AvailabilityEditor   from "@/components/dashboard/AvailabilityEditor";
@@ -124,27 +125,6 @@ const RENEWAL_WINDOW_DAYS = 30;
 // ── Display label helpers (return maps from t() inside components) ─
 
 // ── Helpers ───────────────────────────────────────────────────
-
-/** Profile completion: returns 0-100 and list of missing field keys (translated at render) */
-function calcCompletion(pro: DbProfessional): {
-  percent: number;
-  missing: { field: string; labelKey: string; weight: number }[];
-} {
-  // Required fields are always filled at registration → 50% base
-  const base = 50;
-
-  // Optional fields — labelKey maps to dashboard.overview.addX translation
-  const optionals = [
-    { field: "avatar_url", labelKey: "addPhoto", weight: 20, done: !!pro.avatar_url },
-    { field: "bio",        labelKey: "addBio",   weight: 20, done: !!pro.bio && pro.bio.length > 5 },
-    { field: "price_text", labelKey: "addPrice", weight: 10, done: !!pro.price_text },
-  ];
-
-  const earnedBonus = optionals.filter((o) => o.done).reduce((s, o) => s + o.weight, 0);
-  const missing     = optionals.filter((o) => !o.done);
-
-  return { percent: base + earnedBonus, missing };
-}
 
 /** Days remaining until a date */
 function daysUntil(iso: string): number {
@@ -297,7 +277,6 @@ function OverviewTab({
   const say        = useSay();
   const en         = useLocale() === "en";
   const cat        = findCategory(use(getCategories()), pro.category_id);
-  const completion = calcCompletion(pro);
   const daysLeft   = sub ? daysUntil(sub.ends_at) : null;
 
   return (
@@ -410,94 +389,8 @@ function OverviewTab({
       {/* ── The code for cards and for sending: only once the profile can be seen ── */}
       {pro.profile_complete && pro.slug && <ProfileQr slug={pro.slug} />}
 
-      {/* ── Profile completion ── */}
-      <Card>
-        <CardTitle>{t("overview.completionTitle")}</CardTitle>
-
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.625rem" }}>
-          <span style={{ fontWeight: 700, fontSize: "1.5rem", color: "var(--color-text)" }}>
-            {completion.percent}%
-          </span>
-          {completion.percent === 100 ? (
-            <span
-              style={{
-                display:         "flex",
-                alignItems:      "center",
-                gap:             "0.25rem",
-                backgroundColor: "rgba(39,174,96,0.1)",
-                color:           "#27AE60",
-                borderRadius:    "6px",
-                padding:         "0.2rem 0.6rem",
-                fontSize:        "0.8rem",
-                fontWeight:      600,
-              }}
-            >
-              <CheckCircle2 size={14} />
-              {t("overview.completionFull")}
-            </span>
-          ) : (
-            <span
-              style={{
-                backgroundColor: pro.profile_complete ? "rgba(39,174,96,0.1)" : "rgba(217,119,6,0.1)",
-                color:           pro.profile_complete ? "#27AE60" : "#D97706",
-                borderRadius:    "6px",
-                padding:         "0.2rem 0.6rem",
-                fontSize:        "0.8rem",
-                fontWeight:      600,
-              }}
-            >
-              {pro.profile_complete ? t("overview.completionVisible") : t("overview.completionHidden")}
-            </span>
-          )}
-        </div>
-
-        <ProgressBar
-          value={completion.percent}
-          color={completion.percent === 100 ? "#27AE60" : "var(--color-primary)"}
-          height={10}
-        />
-
-        {/* Missing fields */}
-        {completion.missing.length > 0 && (
-          <div style={{ marginTop: "1rem" }}>
-            <p style={{ fontSize: "0.8125rem", color: "var(--color-text-muted)", marginBottom: "0.625rem" }}>
-              {t("overview.completionHint")}
-            </p>
-            <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "flex", flexDirection: "column", gap: "0.375rem" }}>
-              {completion.missing.map((m) => (
-                <li
-                  key={m.field}
-                  style={{
-                    display:    "flex",
-                    alignItems: "center",
-                    gap:        "0.5rem",
-                    fontSize:   "0.875rem",
-                    color:      "var(--color-text)",
-                  }}
-                >
-                  <span
-                    style={{
-                      width:           "20px",
-                      height:          "20px",
-                      borderRadius:    "50%",
-                      border:          "2px dashed var(--color-border)",
-                      display:         "inline-flex",
-                      alignItems:      "center",
-                      justifyContent:  "center",
-                      flexShrink:      0,
-                      fontSize:        "0.6rem",
-                      color:           "var(--color-text-muted)",
-                    }}
-                  >
-                    +{m.weight}%
-                  </span>
-                  {t(`overview.${m.labelKey}` as Parameters<typeof t>[0])}
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-      </Card>
+      {/* ── What the profile still needs, then the first reviews ── */}
+      <ProfileSteps pro={pro} en={en} />
 
       {/* ── Quick actions ── */}
       <Card>

@@ -24,15 +24,20 @@
 
 import { ModeLabel } from "@/components/ui/ServiceIcons";
 import LandingObjects from "@/components/three/LandingObjects";
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import { X, ChevronLeft, Loader2 }   from "lucide-react";
 import { useTranslations, useLocale }               from "next-intl";
 import { sendWaitingEmails } from "@/app/actions/send-notification-emails";
 import Button from "@/components/ui/Button";
 import { useSay } from "@/lib/say";
+import { useDialogFocus } from "@/hooks/useDialogFocus";
+import { useEscape } from "@/hooks/useEscape";
+import { useKeepFocus } from "@/hooks/useKeepFocus";
 import { createClient }                             from "@/lib/supabase/client";
 import { nowInGreece }                              from "@/lib/open-today";
 import { freeSlots, minToTime, timeToMin }          from "@/lib/slots";
+import { PhotoPicker, useNewPhotos } from "@/components/booking/PhotoPicker";
+import { addBookingPhotos } from "@/lib/booking-photos";
 import { DemoBookingNote, BookingSent, refusalText, type AgainBooking, type SentBooking, PhoneField, isPhoneOk, useCustomerPhone } from "@/components/professional/BookingExtras";
 
 // ── Types ─────────────────────────────────────────────────────
@@ -87,6 +92,8 @@ export default function FullCalendarBookingForm({
   const [phone,            setPhone]            = useCustomerPhone();
   const [submitting,       setSubmitting]       = useState(false);
   const [sent,             setSent]             = useState<SentBooking | null>(null);
+  const newPhotos = useNewPhotos();
+  const [lostPhotos, setLostPhotos] = useState(0);
   const [error,            setError]            = useState("");
   const [validationMsg,    setValidationMsg]    = useState("");
 
@@ -96,11 +103,7 @@ export default function FullCalendarBookingForm({
   const totalPrice       = selectedServices.reduce((sum, s) => sum + Number(s.price), 0);
 
   // ── Close on Escape ───────────────────────────────────────
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  useEscape(onClose);
 
   // ── Prevent body scroll ───────────────────────────────────
   useEffect(() => {
@@ -257,6 +260,9 @@ export default function FullCalendarBookingForm({
       if (bookingErr) throw bookingErr;
       // Email the professional; the booking stands even if this fails
       void sendWaitingEmails().catch(() => {});
+      // The photos need the booking's id. If they fail, the request has still been sent
+      if (newPhotos.photos.length > 0)
+        setLostPhotos(await addBookingPhotos(supabase, saved.id, newPhotos.photos.map((p) => p.blob)).catch(() => newPhotos.photos.length));
       setSent(saved);
     } catch (err: unknown) {
       console.error("[FullCalendarBookingForm] submit error:", err);
@@ -300,7 +306,7 @@ export default function FullCalendarBookingForm({
             <p style={{ fontSize: "0.875rem", color: "var(--color-text-muted)", marginBottom: "1.5rem" }}>
               <ModeLabel mode="full" size={16}>{formattedDate} · {selectedSlot}</ModeLabel>
             </p>
-            <BookingSent booking={sent} />
+            <BookingSent booking={sent} lostPhotos={lostPhotos} />
             <Button variant="ghost" fullWidth onClick={onClose}>{t("bookingFullClose")}</Button>
           </div>
         </Card>
@@ -462,10 +468,11 @@ export default function FullCalendarBookingForm({
 
           {/* Date picker */}
           <div style={{ marginBottom: "1.25rem" }}>
-            <label style={{ display: "block", fontWeight: 600, fontSize: "0.875rem", color: "var(--color-text)", marginBottom: "0.5rem" }}>
+            <label htmlFor="booking-date" style={{ display: "block", fontWeight: 600, fontSize: "0.875rem", color: "var(--color-text)", marginBottom: "0.5rem" }}>
               {t("bookingDateLabel")}
             </label>
             <input
+              id="booking-date"
               type="date"
               value={selectedDate}
               min={todayISO()}
@@ -480,10 +487,10 @@ export default function FullCalendarBookingForm({
 
           {/* Time slots */}
           {selectedDate && (
-            <div style={{ marginBottom: "1.25rem" }}>
-              <label style={{ display: "block", fontWeight: 600, fontSize: "0.875rem", color: "var(--color-text)", marginBottom: "0.625rem" }}>
+            <div role="group" aria-labelledby="booking-time-label" style={{ marginBottom: "1.25rem" }}>
+              <span id="booking-time-label" style={{ display: "block", fontWeight: 600, fontSize: "0.875rem", color: "var(--color-text)", marginBottom: "0.625rem" }}>
                 {t("bookingFullPickTime")}
-              </label>
+              </span>
               {loadingSlots ? (
                 <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", color: "var(--color-text-muted)", fontSize: "0.875rem" }}>
                   <Loader2 size={16} style={{ animation: "spin 1s linear infinite" }} />
@@ -501,6 +508,7 @@ export default function FullCalendarBookingForm({
                       <button
                         key={slot}
                         type="button"
+                        aria-pressed={isSelected}
                         onClick={() => { setSelectedSlot(slot); setValidationMsg(""); }}
                         style={{
                           padding:         "0.5rem 0.875rem",
@@ -597,10 +605,11 @@ export default function FullCalendarBookingForm({
 
         {/* Description */}
         <div style={{ marginBottom: "1.25rem" }}>
-          <label style={{ display: "block", fontWeight: 600, fontSize: "0.875rem", color: "var(--color-text)", marginBottom: "0.5rem" }}>
+          <label htmlFor="booking-desc" style={{ display: "block", fontWeight: 600, fontSize: "0.875rem", color: "var(--color-text)", marginBottom: "0.5rem" }}>
             {t("bookingDescLabel")}
           </label>
           <textarea
+            id="booking-desc"
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             rows={3}
@@ -609,6 +618,10 @@ export default function FullCalendarBookingForm({
             disabled={submitting}
             style={{ ...inputStyle, resize: "vertical", lineHeight: 1.6 }}
           />
+        </div>
+
+        <div style={{ marginBottom: "1.25rem" }}>
+          <PhotoPicker value={newPhotos} disabled={submitting} />
         </div>
 
         <div style={{ marginBottom: "1.25rem" }}>
@@ -682,8 +695,15 @@ function Card({
   title?:   string;
 }) {
   const tc = useTranslations("common");
+  const box = useRef<HTMLDivElement>(null);
+  useDialogFocus(box);
+  useKeepFocus(box, children); // every step has other buttons
   return (
     <div
+      ref={box}
+      role="dialog"
+      aria-modal="true"
+      aria-label={title ?? "Κράτηση"}
       onClick={(e) => e.stopPropagation()}
       style={{
         backgroundColor: "#fff", borderRadius: "20px",

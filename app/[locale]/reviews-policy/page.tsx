@@ -2,7 +2,7 @@
 // app/[locale]/reviews-policy/page.tsx
 // =============================================================
 // How reviews work, in plain words. Every sentence here must be true in
-// the database (migrations 022, 031, 036): change both together.
+// the database (migrations 022, 031, 036, 085, 086): change both together.
 // =============================================================
 
 import type { Metadata } from "next";
@@ -32,6 +32,15 @@ export default async function ReviewsPolicyPage({ params }: { params: PageParams
       ],
     },
     {
+      title: say("Οι ερωτήσεις με ένα πάτημα", "The one-tap questions"),
+      lines: [
+        say("Ήταν στην ώρα, κράτησε την τιμή, άφησε καθαρό τον χώρο, θα καλούσες ξανά: απαντάς όποια θέλεις, ή καμία.", "On time, kept the price, left the place clean, would you call again: answer any of them, or none."),
+        say("Ρωτάμε μόνο όταν ξέρουμε ότι έγινε δουλειά, δηλαδή σε επαληθευμένη κριτική ή με πρόσκληση.", "We ask only when we know that there was a job, that is in a verified or invited review."),
+        say("Στο προφίλ φαίνονται όλα τα σύνολα, καλά και κακά, από 3 απαντήσεις και πάνω. Στη λίστα με τα αποτελέσματα φαίνεται μόνο το πιο δυνατό, αν είπαν «ναι» τουλάχιστον 8 στους 10.", "The profile shows every total, good or bad, from 3 answers up. The list of results shows only the strongest one, if at least 8 out of 10 said yes."),
+        say("Δεν δείχνουμε σε κανέναν τι απάντησες εσύ. Οι απαντήσεις δεν αλλάζουν τη βαθμολογία με τα αστέρια.", "We show nobody what you answered. The answers do not change the star rating."),
+      ],
+    },
+    {
       title: say("Τι δεν μπορεί να κάνει ένας επαγγελματίας", "What a professional cannot do"),
       lines: [
         say("Να σβήσει, να κρύψει ή να αλλάξει μια κριτική.", "Delete, hide or change a review."),
@@ -44,12 +53,22 @@ export default async function ReviewsPolicyPage({ params }: { params: PageParams
       title: say("Τι μπορεί να κάνει", "What they can do"),
       lines: [
         say("Να απαντήσει δημόσια, μία απάντηση κάτω από κάθε κριτική.", "Answer in public, one answer under each review."),
+        say("Να αναφέρει μια κριτική, όπως κάθε χρήστης. Την κοιτάζει άνθρωπος, και μέχρι τότε η κριτική μένει στη θέση της.", "Report a review, as any user can. A person looks into it, and until then the review stays where it is."),
+      ],
+    },
+    {
+      title: say("Πότε κατεβαίνει μια κριτική", "When a review is taken down"),
+      lines: [
+        say("Μόνο για έναν από αυτούς τους λόγους: η δουλειά δεν έγινε ποτέ, το κείμενο προσβάλλει, δείχνει προσωπικά στοιχεία, ή είναι διαφήμιση.", "Only for one of these reasons: the job never took place, the wording is insulting, it shows personal details, or it is advertising."),
+        say("Το ότι είναι κακή δεν είναι λόγος.", "Being a bad review is not a reason."),
+        say("Όποιος την έγραψε μαθαίνει τον λόγο και μπορεί να μας γράψει αν διαφωνεί. Αν κάναμε λάθος, την ξαναβάζουμε.", "The person who wrote it is told the reason, and can write to us if they disagree. If we were wrong, we put it back."),
       ],
     },
     {
       title: say("Τι ισχύει για σένα", "What applies to you"),
       lines: [
         say("Γράφεις μία κριτική για κάθε επαγγελματία, και την αλλάζεις όποτε θέλεις.", "You write one review per professional, and you can change it whenever you like."),
+        say("Δίπλα της φαίνεται το μικρό σου όνομα και ένα αρχικό, π.χ. «Μαρία Π.». Ποτέ ολόκληρο το επίθετο.", "Next to it people see your first name and an initial, for example \"Maria P.\". Never your full surname."),
         say("Κάθε πρόσκληση ισχύει για έναν πελάτη και για 30 μέρες.", "Each invitation is for one customer and lasts 30 days."),
       ],
     },

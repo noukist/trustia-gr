@@ -14,6 +14,7 @@ import { after } from "next/server";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { sendNotificationEmails } from "@/lib/email/notifications";
+import { copyBookingPhotos } from "@/lib/booking-photos";
 import { SITE_IS_DEMO } from "@/lib/demo";
 import type { BookingAction } from "@/lib/bookings";
 
@@ -56,7 +57,10 @@ export async function changeBooking(bookingId: string, action: BookingAction, re
 
 /** The same request to another professional. `id` is the new booking */
 export async function sendToAnother(bookingId: string, professionalId: string) {
-  return run("send_to_another", { p_booking_id: bookingId, p_professional_id: professionalId });
+  const sent = await run("send_to_another", { p_booking_id: bookingId, p_professional_id: professionalId });
+  // The request stands even if a photo does not make it
+  if (sent.ok && sent.id) await copyBookingPhotos(await createClient(), bookingId, sent.id).catch(() => {});
+  return sent;
 }
 
 /** "Can you do another time?" from either side. Without an hour: only the day */
