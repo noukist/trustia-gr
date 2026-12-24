@@ -7,10 +7,11 @@
 
 "use client";
 
+import Button from "@/components/ui/Button";
 import ConfirmButton from "@/components/admin/ConfirmButton";
 import { setProfessionalStatus, verifyPayment } from "@/app/actions/staff";
 
-export default function ProActions({ id, name, status, waitingPayment, canSetStatus, canVerify }: {
+export default function ProActions({ id, name, status, waitingPayment, canSetStatus, canVerify, canDeal }: {
   id:             string;
   name:           string;
   status:         string;
@@ -18,6 +19,7 @@ export default function ProActions({ id, name, status, waitingPayment, canSetSta
   waitingPayment: string | null;
   canSetStatus:   boolean;
   canVerify:      boolean;
+  canDeal:        boolean;
 }) {
   return (
     <span style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
@@ -26,6 +28,7 @@ export default function ProActions({ id, name, status, waitingPayment, canSetSta
           Πληρώθηκε
         </ConfirmButton>
       )}
+      {canDeal && <Button size="sm" variant="outline" href={`/admin?tab=deals&pro=${id}`} aria-label={`Συμφωνία: ${name}`}>Συμφωνία</Button>}
       {canSetStatus && status === "active" && (
         <ConfirmButton key="ban" label={`Αποκλεισμός: ${name}`} question="Να κρυφτεί από το site;" yes="Ναι, απόκλεισε" action={() => setProfessionalStatus(id, "banned")}>
           Αποκλεισμός

@@ -21,6 +21,7 @@ import {
   History,
   ShieldCheck,
   Tag,
+  HeartHandshake,
   LogOut,
 } from "lucide-react";
 import { signOut } from "@/lib/auth/helpers";
@@ -49,6 +50,7 @@ const NAV_ITEMS: NavItem[] = [
   { id: "professionals",  labelEl: "Επαγγελματίες",  shortEl: "Επαγγ.",   icon: Users           },
   { id: "categories",     labelEl: "Κατηγορίες",     shortEl: "Κατηγ.",   icon: Shapes          },
   { id: "prices",         labelEl: "Τιμές",          shortEl: "Τιμές",    icon: Tag             },
+  { id: "deals",          labelEl: "Συμφωνίες",      shortEl: "Συμφων.",  icon: HeartHandshake  },
   { id: "reports",        labelEl: "Αναφορές",       shortEl: "Αναφορές", icon: Flag            },
   { id: "announcements",  labelEl: "Ανακοινώσεις",   shortEl: "Ανακ.",    icon: Megaphone       },
   { id: "appearance",     labelEl: "Εμφάνιση",       shortEl: "Χρώματα",  icon: Palette         },
@@ -221,7 +223,7 @@ export default function AdminNav({ tab, tabs, newMessages }: AdminNavProps) {
           borderTop:       "1px solid var(--color-border)",
           alignItems:      "stretch",
           height:          "58px",
-          overflowX:       "auto", // up to ten pages: they scroll sideways instead of shrinking
+          overflowX:       "auto", // up to twelve pages: they scroll sideways instead of shrinking
         }}
       >
         {items.map((item) => {

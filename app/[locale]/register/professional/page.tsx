@@ -36,7 +36,7 @@ import { useSearchParams }  from "next/navigation";
 import {
   ChevronRight, ChevronLeft,
   Check, Phone, CalendarDays, CalendarRange,
-  Star, Lock, Sparkles,
+  Star, Sparkles,
 } from "lucide-react";
 
 import { createClient }            from "@/lib/supabase/client";
@@ -521,27 +521,6 @@ function Step3({
                 {fmt(perMo)} {say("/ μήνα", "/ month")}
               </p>
 
-              {/* Lock badge for annual */}
-              {isAnnual && (
-                <span
-                  style={{
-                    display:         "inline-flex",
-                    alignItems:      "center",
-                    gap:             "0.25rem",
-                    backgroundColor: "var(--color-primary-bg)",
-                    color:           "var(--color-primary-dark)",
-                    fontSize:        "0.7rem",
-                    fontWeight:      600,
-                    padding:         "0.2rem 0.5rem",
-                    borderRadius:    "6px",
-                    marginTop:       "0.25rem",
-                  }}
-                >
-                  <Lock size={10} />
-                  {say("Κλείδωμα Τιμής Γνωριμίας", "Introductory price locked in")}
-                </span>
-              )}
-
               {/* Selected indicator */}
               {isSelected && (
                 <span
@@ -570,7 +549,7 @@ function Step3({
         {say("Οι τιμές περιλαμβάνουν ΦΠΑ.", "Prices include VAT.")}
       </p>
 
-      {/* Founding note */}
+      {/* Who keeps the price */}
       <p
         style={{
           marginTop: "1rem",
@@ -580,7 +559,7 @@ function Step3({
         }}
       >
         <Star size={12} style={{ verticalAlign: "middle", marginRight: "4px", color: "var(--color-accent)" }} />
-        {say("Οι πρώτοι 50 επαγγελματίες κλειδώνουν αυτή την τιμή για πάντα", "The first 50 professionals keep this price for ever")}
+        {say("Οι πρώτοι 100 που θα πληρώσουν κρατούν την τιμή τους όσο υπάρχει το Trustia και ανανεώνουν.", "The first 100 who pay keep their price for as long as Trustia runs and they renew.")}
       </p>
     </div>
   );
