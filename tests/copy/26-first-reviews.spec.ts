@@ -11,7 +11,7 @@ const WINDOW = "Γράψε κριτική"; // the menu of a phone is a dialog t
 const PHONE = { width: 375, height: 740 };
 const shot = async (page: Page, name: string) => { 
   if (!process.env.SHOTS) return;
-  await page.getByRole("button", { name: "Όχι", exact: true }).click({ timeout: 500 }).catch(() => {}); // the question about offers
+  await page.getByRole("button", { name: "Όχι", exact: true }).click({ timeout: 2500 }).catch(() => {}); // the question about offers
   await page.screenshot({ path: join(process.env.SHOTS, `${name}.png`) });
 };
 const setting = (key: string, value: number) => must(root.from("platform_settings").update({ value }).eq("key", key).select("key"));
@@ -279,18 +279,22 @@ test("Κ73 a booking that the professional denies: the customer still writes", a
   const eleni = await as("pro2");
   await eleni.setViewportSize(PHONE);
   await eleni.goto(`/bookings/${b.id}`);
-  await eleni.getByRole("button", { name: "Όχι, δεν έγινε" }).click();
-  await eleni.getByRole("button", { name: "Άλλος λόγος" }).click({ timeout: 4000 }).catch(() => {});
+  await eleni.getByRole("button", { name: "Η δουλειά δεν έγινε" }).click();
+  await eleni.getByRole("button", { name: "Άλλος λόγος" }).click();
   await expect.poll(async () => ((await must(root.from("bookings").select("professional_happened").eq("id", b.id).single())) as { professional_happened: boolean | null }).professional_happened).toBe(false);
   const maria = await as("customer");
   await maria.setViewportSize(PHONE);
   await maria.goto(`/bookings/${b.id}`);
-  await maria.getByRole("button", { name: /Ναι, έγινε|Κι όμως, έγινε/ }).first().click();
+  await maria.getByRole("button", { name: "Κι όμως, έγινε" }).click();
   await maria.getByRole("button", { name: "Γράψε κριτική" }).click();
   await maria.getByRole("radio", { name: "2 αστέρια" }).click();
   await maria.getByRole("button", { name: "Δημοσίευση" }).click();
   await expect.poll(async () => (await must(root.from("reviews").select("id"))).length).toBe(1);
-  expect(await reviewOf("customer", "pro2")).toMatchObject({ type: "verified", rating: 2, status: "active" });
+  expect(await reviewOf("customer", "pro2")).toMatchObject({ type: "verified", rating: 2, status: "active", professional_disagrees: true });
+  // Both sides are told on the profile, and nobody is judged
+  await maria.goto(`/professional/${(await pro("pro2")).slug}`);
+  await maria.getByText("ο επαγγελματίας λέει ότι δεν έγινε δουλειά").first().click();
+  await expect(maria.getByText("δεν κρίνουμε ποιος έχει δίκιο", { exact: false }).first()).toBeVisible();
 });
 
 test("Χ93 five plumbers, a colleague, a booking, a review: who gets the message and who does not", async () => {

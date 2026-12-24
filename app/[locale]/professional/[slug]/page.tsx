@@ -43,7 +43,6 @@ import { pageMetadata, pageUrl }                from "@/lib/seo";
 import { createClient }                        from "@/lib/supabase/server";
 import { mustRead } from "@/lib/supabase/must-read";
 import { setRequestLocale, getTranslations }   from "next-intl/server";
-import { useTranslations, useLocale }          from "next-intl";
 import { findCategory } from "@/lib/categories";
 import { getCategories } from "@/lib/categories-server";
 import { isDemoProfessional }                  from "@/lib/demo";
