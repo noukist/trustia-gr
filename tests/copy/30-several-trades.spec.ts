@@ -342,7 +342,7 @@ test.describe("the price", () => {
 
     // The plans there have the sum too, and choosing another one is accepted
     await anna.goto("/dashboard?tab=subscription");
-    await expect(anna.getByRole("main")).toContainText("€117.00");
+    await expect(anna.getByRole("main")).toContainText(/117\s€ με ΦΠΑ/);
     await anna.getByRole("radio", { name: /3 Μήνες/ }).check();
     await anna.getByRole("button", { name: "Επιλογή αυτού του πλάνου" }).click();
     await expect.poll(async () => (await annasPrice()).total_amount).toBe(42);

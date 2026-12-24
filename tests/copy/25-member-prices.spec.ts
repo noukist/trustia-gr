@@ -53,7 +53,7 @@ test("Τ1 the admin finds somebody and gives a free place; they see the thanks a
   await admin.goto("/admin?tab=professionals");
   await expect(admin.getByRole("button", { name: "Επιβεβαίωση πληρωμής: Ελένη Ηλεκτρολόγου" })).toHaveCount(0);
   await admin.goto("/admin?tab=history&area=deal");
-  await expect(admin.getByText("Γιατί: Μας έφερε κόσμο")).toBeVisible();
+  await expect(admin.getByText("Γιατί: Μας έφερε κόσμο").first()).toBeVisible();
 });
 
 test("Τ2 a discount is in the price that the member chooses and owes", async ({ as }) => {
@@ -162,5 +162,26 @@ test("Τ7 it fits on a phone", async ({ as }) => {
   for (const url of ["/admin?tab=deals", `/admin?tab=deals&pro=${eleni.id}`]) {
     await page.goto(url);
     expect(await page.evaluate(() => document.documentElement.scrollWidth), url).toBeLessThanOrEqual(360);
+  }
+});
+
+// Migration 163 puts the sum of the price groups inside the price of 125. Running 125 again without 163 loses it without an error
+test("Τ8 a discount comes off the sum of two price groups, and a free place covers both", async () => {
+  const anna = await pro("pro3"), db = await dbAs("pro3"), admin = await dbAs("admin");
+  const owes = async () => Number((await must(root.from("subscriptions").select("total_amount").eq("professional_id", anna.id).single())).total_amount);
+  const give = (percent: number | null, seen: string | null) =>
+    must(admin.rpc("staff_give_deal", { p_professional_id: anna.id, p_percent: percent, p_months: null, p_reason: "test", p_seen: seen }).then((r) => ({ data: true, error: r.error })));
+  const trades = (extra: string[]) => must(db.rpc("set_my_trades", { p_extra: extra }).then((r) => ({ data: true, error: r.error })));
+  try {
+    await trades(["plumber"]);
+    expect(await owes()).toBe(117);
+    await give(25, null);
+    expect(await owes()).toBe(87.75);
+    const card = await must(admin.rpc("staff_member", { p_professional_id: anna.id })) as unknown as { price: { list: number; own: number }; deal: { id: string } };
+    expect(card.price).toEqual({ list: 117, own: 87.75 });
+    await give(null, card.deal.id);
+    expect(await owes()).toBe(0);
+  } finally {
+    await trades([]);
   }
 });
