@@ -38,8 +38,8 @@ export async function generateMetadata({
   return {
     title: {
       default: isEl
-        ? "Trustia.gr — Βρες τον ειδικό για κάθε ανάγκη"
-        : "Trustia.gr — Find the expert for every need",
+        ? "Trustia.gr — Βρες τον σωστό ειδικό. Κρίνε τον εσύ."
+        : "Trustia.gr — Find the right expert. You be the judge.",
       template: "%s | Trustia.gr",
     },
     description: isEl
@@ -62,8 +62,8 @@ export async function generateMetadata({
           width:  1200,
           height: 630,
           alt:    isEl
-            ? "Trustia.gr — Βρες τον ειδικό για κάθε ανάγκη"
-            : "Trustia.gr — Find the expert for every need",
+            ? "Trustia.gr — Βρες τον σωστό ειδικό. Κρίνε τον εσύ."
+            : "Trustia.gr — Find the right expert. You be the judge.",
         },
       ],
     },

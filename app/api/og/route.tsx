@@ -25,8 +25,8 @@ export async function GET(req: NextRequest) {
   const locale = searchParams.get("locale") ?? "el";
   const title  = searchParams.get("title")  ??
     (locale === "en"
-      ? "Find the expert for every need"
-      : "Βρες τον ειδικό για κάθε ανάγκη");
+      ? "Find the right expert. You be the judge."
+      : "Βρες τον σωστό ειδικό. Κρίνε τον εσύ.");
   const sub    = searchParams.get("sub")    ??
     (locale === "en"
       ? "Trusted professionals across Greece"
