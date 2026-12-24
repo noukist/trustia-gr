@@ -51,10 +51,13 @@ test("Κ3 παράθυρο σύνδεσης: παίρνει και επιστρ�
   const opener = page.getByRole("button", { name: "Εμφάνιση τηλεφώνου" }).first();
   const dialog = page.locator("[role=dialog][aria-modal=true]:not([inert])");
   await expect(async () => {
-    if (await dialog.isVisible()) return; // it was only slow: do not take the focus back
-    await opener.focus();
-    await page.keyboard.press("Enter");
-    await expect(dialog).toBeVisible({ timeout: 1000 });
+    // A second press behind an opening window would open it again after Escape,
+    // so press only while it is closed, and give a slow answer time to arrive
+    if (!(await dialog.isVisible())) {
+      await opener.focus();
+      await page.keyboard.press("Enter");
+    }
+    await expect(dialog).toBeVisible({ timeout: 5000 });
   }).toPass();
   for (let i = 0; i < 10; i++) {
     await page.keyboard.press("Tab");

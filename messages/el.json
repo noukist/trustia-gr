@@ -360,6 +360,7 @@
     "resetSentPrefix": "✓ Στάλθηκε email επαναφοράς στο",
     "checkInbox": "Έλεγξε τα εισερχόμενά σου.",
     "registerSubCustomer": "Εγγράψου δωρεάν ως πελάτης",
+    "registerSubPro": "Είναι δωρεάν. Μετά ολοκληρώνεις την εγγραφή σου, με όσα έγραψες.",
     "passwordHint": "τουλάχιστον 8 χαρακτήρες",
     "gdprAcceptPrefix": "Αποδέχομαι τους",
     "gdprTermsLink": "Όρους Χρήσης",

@@ -10,7 +10,7 @@ const NOTICE = /Στο τέλος θα χρειαστείς έναν δωρεά�
 const ASK    = /υπάρχει μια εγγραφή που δεν τελείωσε/;
 const KEPT   = "Κρατήσαμε τις απαντήσεις σου.";
 
-/** Signed out: all five steps, up to the page that asks who you are */
+/** Signed out: all four steps, up to the page that asks who you are */
 async function fillEverything(page: Page, phone: string) {
   await page.goto("/register/professional");
   await expect(page.getByText(NOTICE), "said at the first step").toBeVisible();
@@ -18,21 +18,21 @@ async function fillEverything(page: Page, phone: string) {
   await page.getByRole("button", { name: "Ελαιοχρωματιστής" }).click();
   await next.click();
   await next.click();
-  await next.click();
   await page.getByLabel("Όνομα *").fill("Σάκης");
   await page.getByLabel("Επώνυμο *").fill("Μπογιατζής");
   await page.getByLabel("Τηλέφωνο *").fill(phone);
   await page.getByPlaceholder("π.χ. Θεσσαλονίκη").fill("Λάρισα");
   await next.click();
-  for (const box of await page.getByRole("checkbox").all()) if (await box.isVisible()) await box.check();
+  await expect(page.getByRole("checkbox"), "terms and offers are asked on the sign-up page, not twice").toHaveCount(0);
   await page.getByRole("button", { name: "Συνέχεια με λογαριασμό" }).click();
-  await page.waitForURL(/\/login\?next=/);
+  await page.waitForURL(/\/register\?next=/);
 }
 
 /** The last button is ready at once, and what it saves is what was written before */
 async function finish(page: Page, email: string, phone: string) {
   await expect(page.getByText(KEPT)).toBeVisible();
   await expect(page.getByText(NOTICE)).toHaveCount(0);
+  await page.getByRole("checkbox", { name: /ευθύνομαι εγώ/ }).check();
   await page.getByRole("button", { name: "Ολοκλήρωση Εγγραφής" }).click();
   await expect(page).toHaveURL(/dashboard/);
   const [row] = await must(root.from("professionals").select("first_name, last_name, city, category_id").eq("phone", phone));
@@ -44,6 +44,8 @@ test("Ζ20 the answers survive signing in", async ({ page }) => {
   const email = `palios.${Date.now()}@trustia.test`;
   expect((await root.auth.admin.createUser({ email, password: PASSWORD, email_confirm: true })).error).toBeNull();
   await fillEverything(page, "2100000020");
+  await page.locator('a[href*="/login?next="]').click();
+  await page.waitForURL(/\/login\?next=/);
   await page.locator("input[type=email]").fill(email);
   await page.locator("input[type=password]").fill(PASSWORD);
   await page.locator("form button[type=submit]").click();
@@ -54,8 +56,6 @@ test("Ζ20 the answers survive signing in", async ({ page }) => {
 test("Ζ21 the answers survive a new account, with the email opened in another tab", async ({ page, context }) => {
   const email = `kainourgios.${Date.now()}@trustia.test`, start = Date.now() - 1000;
   await fillEverything(page, "2100000021");
-  await page.locator('a[href*="/register?next="]').click();
-  await page.waitForURL(/\/register\?next=/);
   await page.locator("input[type=email]").fill(email);
   for (const field of await page.locator("input[type=password]").all()) await field.fill(PASSWORD);
   for (const box of await page.locator("form input[type=checkbox]").all()) await box.check();
@@ -76,18 +76,17 @@ test("Ζ22 a refresh keeps the step, a newly chosen category wins, and Start ove
   await expect(page.getByText(NOTICE)).toBeVisible();
   await page.getByRole("button", { name: "Ελαιοχρωματιστής" }).click();
   await page.getByRole("button", { name: "Επόμενο" }).click();
-  await page.getByRole("button", { name: "Επόμενο" }).click();
   await page.reload();
-  await expect(page.getByText(/Βήμα 3 από 5/)).toBeVisible();
+  await expect(page.getByText(/Βήμα 2 από 4/)).toBeVisible();
 
   await page.goto("/register/professional?category=plumber");
   await expect(page.getByText(KEPT)).toBeVisible();
-  await expect(page.getByText(/Βήμα 1 από 5/)).toBeVisible();
+  await expect(page.getByText(/Βήμα 1 από 4/)).toBeVisible();
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem("trustia_registration")!).data.categoryId)).toBe("plumber");
 
   await page.getByRole("button", { name: "Ξεκίνα από την αρχή" }).click();
   await expect(page.getByText(KEPT)).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Επόμενο" })).toBeDisabled();
+  await expect(page.locator('.trade-card[aria-pressed="true"]')).toHaveCount(0);
   expect(await page.evaluate(() => localStorage.getItem("trustia_registration"))).toBeNull();
 });
 

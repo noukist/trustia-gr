@@ -38,7 +38,7 @@ export default async function TermsPage({
         {say("Όροι Χρήσης", "Terms of Use")}
       </h1>
       <p style={{ fontSize: "0.875rem", color: "var(--color-text-muted)", marginBottom: "2.5rem" }}>
-        {say("Τελευταία ενημέρωση: Μάιος 2026", "Last updated: May 2026")}
+        {say("Τελευταία ενημέρωση: Δεκέμβριος 2026", "Last updated: December 2026")}
       </p>
 
       <div
@@ -59,7 +59,7 @@ export default async function TermsPage({
             {say("Σε εξέλιξη", "In progress")}
           </p>
           <p style={{ fontSize: "0.875rem", color: "var(--color-warning-text)", margin: 0, lineHeight: 1.6 }}>
-            {say("Το πλήρες κείμενο των Όρων Χρήσης βρίσκεται σε νομική επεξεργασία. Επικοινωνήστε μαζί μας στο", "The full Terms of Use are still going through legal drafting. Write to us at")}{" "}
+            {say("Οι όροι δεν είναι ακόμα πλήρεις. Το Trustia είναι demo και τα περισσότερα προφίλ είναι φανταστικά. Επικοινωνήστε μαζί μας στο", "These terms are not complete yet. Trustia is a demo and most profiles are invented. Write to us at")}{" "}
             <a href="mailto:info@trustia.gr" style={{ color: "var(--color-warning-text)", fontWeight: 700 }}>
               info@trustia.gr
             </a>{" "}
@@ -84,21 +84,38 @@ export default async function TermsPage({
 
         <h2 style={{ fontWeight: 700, fontSize: "1.125rem", margin: "0 0 0.75rem" }}>{say("2. Περιγραφή Υπηρεσίας", "2. What the service is")}</h2>
         <p style={{ marginBottom: "1.5rem" }}>
-          {say("Το Trustia.gr είναι πλατφόρμα σύνδεσης επαγγελματιών και πελατών. Δεν αναλαμβάνουμε εκτέλεση υπηρεσιών και δεν είμαστε εργοδότης κανενός επαγγελματία.", "Trustia.gr is a platform that connects professionals and customers. We do not carry out any services ourselves, and we are not the employer of any professional.")}
+          {say("Το Trustia.gr είναι πλατφόρμα σύνδεσης επαγγελματιών και πελατών. Δεν κάνουμε εμείς τη δουλειά, δεν εγγυόμαστε για όποιον την κάνει και δεν είμαστε εργοδότης κανενός επαγγελματία. Η συμφωνία, η πληρωμή και μια πιθανή ζημιά είναι ανάμεσα σε εσάς και τον επαγγελματία.", "Trustia.gr is a platform that connects professionals and customers. We do not do the work ourselves, we do not vouch for whoever does it, and we are not the employer of any professional. The agreement, the payment and any damage are between you and the professional.")}
         </p>
 
-        <h2 style={{ fontWeight: 700, fontSize: "1.125rem", margin: "0 0 0.75rem" }}>{say("3. Λογαριασμός Χρήστη", "3. Your account")}</h2>
+        {/* Who answers for what. Two limits we may not write away: what we say ourselves,
+            and what we do once a clear report has reached us. Keep both when you edit. */}
+        <h2 style={{ fontWeight: 700, fontSize: "1.125rem", margin: "0 0 0.75rem" }}>{say("3. Ποιος ευθύνεται για τι", "3. Who is responsible for what")}</h2>
+        <ul style={{ listStyle: "disc", margin: "0 0 1.5rem", paddingLeft: "1.25rem", display: "grid", gap: "0.625rem" }}>
+          <li>{say("Ο επαγγελματίας ευθύνεται για τη δουλειά του, για τις άδειες που χρειάζεται και για όσα γράφει στο προφίλ του.", "The professional is responsible for their work, for the licences it needs and for what they write in their profile.")}</li>
+          <li>{say("Τα προφίλ, τις φωτογραφίες και τις κριτικές τα ανεβάζουν οι χρήστες, και ο καθένας ευθύνεται για τα δικά του. Δεν τα ελέγχουμε πριν δημοσιευτούν και δεν εγγυόμαστε ότι είναι αληθινά.", "Profiles, photos and reviews come from the users who posted them, and those users are responsible for them. We do not check them before they are published and we do not guarantee that they are true.")}</li>
+          <li>{say("Εμείς ευθυνόμαστε για όσα λέμε οι ίδιοι. Όταν λάβουμε συγκεκριμένη αναφορά, τη διαβάζουμε και αφαιρούμε ό,τι είναι παράνομο.", "We are responsible for what we say ourselves. When we receive a specific report, we read it and remove whatever is unlawful.")}</li>
+          <li>{say("Δεν ελέγχουμε τους επαγγελματίες. Μόνο όπου ένα προφίλ γράφει «Η άδεια ελέγχθηκε», έχουμε ελέγξει την άδεια, και όχι την ποιότητα της δουλειάς.", "We do not check the professionals. Only where a profile says “Licence checked” have we checked the licence, and not the quality of the work.")}</li>
+          <li>{say("Αν κινδυνεύει κάποιος, καλέστε πρώτα το 112.", "If anyone is in danger, call 112 first.")}</li>
+        </ul>
+        <p style={{ marginBottom: "1.5rem" }}>
+          {say("Οι όροι αυτοί δεν περιορίζουν δικαιώματα που σας δίνει ο νόμος.", "These terms do not limit any right the law gives you.")}{" "}
+          <Link href="/reviews-policy" style={{ color: "var(--color-primary-text)", fontWeight: 600 }}>
+            {say("Πώς λειτουργούν οι κριτικές", "How reviews work")}
+          </Link>
+        </p>
+
+        <h2 style={{ fontWeight: 700, fontSize: "1.125rem", margin: "0 0 0.75rem" }}>{say("4. Λογαριασμός Χρήστη", "4. Your account")}</h2>
         <p style={{ marginBottom: "1.5rem" }}>
           {say("Είστε υπεύθυνοι για την ασφάλεια του κωδικού σας και για κάθε δραστηριότητα στον λογαριασμό σας.", "You are responsible for keeping your password safe and for everything that happens in your account.")}
         </p>
 
-        <h2 style={{ fontWeight: 700, fontSize: "1.125rem", margin: "0 0 0.75rem" }}>{say("4. Κριτικές", "4. Reviews")}</h2>
+        <h2 style={{ fontWeight: 700, fontSize: "1.125rem", margin: "0 0 0.75rem" }}>{say("5. Κριτικές", "5. Reviews")}</h2>
         <p style={{ marginBottom: "1.5rem" }}>
           {say("Τις κριτικές τις γράφουν οι χρήστες και κάθε χρήστης ευθύνεται για τη δική του. Το Trustia.gr δεν ελέγχει αν το περιεχόμενό τους είναι αληθές και δεν μεσολαβεί σε διαφωνίες μεταξύ πελάτη και επαγγελματία. Ο επαγγελματίας μπορεί να απαντήσει δημόσια. Για ψευδές ή παράνομο περιεχόμενο υπάρχει η «Αναφορά» κάτω από κάθε κριτική, και τη βλέπει άνθρωπος.", "Reviews are written by users, and each user is responsible for their own. Trustia.gr does not check whether their content is true and does not mediate in disagreements between a customer and a professional. The professional can answer in public. For false or illegal content there is \"Report\" under each review, and a person looks at it.")}{" "}
           <Link href="/reviews-policy" style={{ color: "var(--color-primary-text)", fontWeight: 600 }}>{say("Πώς λειτουργούν οι κριτικές", "How reviews work")}</Link>
         </p>
 
-        <h2 style={{ fontWeight: 700, fontSize: "1.125rem", margin: "0 0 0.75rem" }}>{say("5. Επικοινωνία", "5. Contact")}</h2>
+        <h2 style={{ fontWeight: 700, fontSize: "1.125rem", margin: "0 0 0.75rem" }}>{say("6. Επικοινωνία", "6. Contact")}</h2>
         <p style={{ marginBottom: "1.5rem" }}>
           {say("Για ερωτήσεις σχετικά με τους Όρους Χρήσης:", "For questions about the Terms of Use:")}{" "}
           <a href="mailto:info@trustia.gr" style={{ color: "var(--color-primary-text)", fontWeight: 600 }}>

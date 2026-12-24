@@ -39,7 +39,7 @@ import { nowInGreece }                              from "@/lib/open-today";
 import { freeSlots, minToTime, timeToMin }          from "@/lib/slots";
 import { PhotoPicker, useNewPhotos } from "@/components/booking/PhotoPicker";
 import { addBookingPhotos } from "@/lib/booking-photos";
-import { DemoBookingNote, BookingSent, refusalText, type AgainBooking, type SentBooking, PhoneField, isPhoneOk, useCustomerPhone } from "@/components/professional/BookingExtras";
+import { DemoBookingNote, BookingSent, BookingTerms, refusalText, type AgainBooking, type SentBooking, PhoneField, isPhoneOk, useCustomerPhone } from "@/components/professional/BookingExtras";
 
 // ── Types ─────────────────────────────────────────────────────
 
@@ -668,6 +668,7 @@ export default function FullCalendarBookingForm({
             {submitting ? t("bookingFullConfirming") : t("bookingFullConfirm")}
           </button>
         </div>
+        <BookingTerms />
       </Card>
     </Overlay>
   );

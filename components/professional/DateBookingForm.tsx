@@ -33,7 +33,7 @@ import { useSay }            from "@/lib/say";
 import { nowInGreece }       from "@/lib/open-today";
 import { PhotoPicker, useNewPhotos } from "@/components/booking/PhotoPicker";
 import { addBookingPhotos } from "@/lib/booking-photos";
-import { DemoBookingNote, BookingSent, refusalText, type AgainBooking, type SentBooking, PhoneField, isPhoneOk, useCustomerPhone } from "@/components/professional/BookingExtras";
+import { DemoBookingNote, BookingSent, BookingTerms, refusalText, type AgainBooking, type SentBooking, PhoneField, isPhoneOk, useCustomerPhone } from "@/components/professional/BookingExtras";
 
 // ── Props ──────────────────────────────────────────────────────
 interface DateBookingFormProps {
@@ -395,6 +395,7 @@ export default function DateBookingForm({
                   : <><CalendarDays size={17} /> {t("bookingSubmit")}</>
                 }
               </button>
+              <BookingTerms />
             </form>
           </>
         )}

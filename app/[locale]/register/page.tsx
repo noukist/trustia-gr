@@ -95,6 +95,8 @@ export default function RegisterPage() {
 
   // Loading flags per button
   const nextQuery = useNextQuery();
+  /** Came from the last step of the professional registration, and goes back there */
+  const forPro = decodeURIComponent(nextQuery).endsWith("/register/professional");
   const [loadingGoogle,   setLoadingGoogle]   = useState(false);
   const [loadingFacebook, setLoadingFacebook] = useState(false);
   const [loadingEmail,    setLoadingEmail]    = useState(false);
@@ -365,7 +367,7 @@ export default function RegisterPage() {
               {t("registerTitle")}
             </h1>
             <p style={{ fontSize: "0.875rem", color: "var(--color-text-muted)", margin: 0 }}>
-              {t("registerSubCustomer")}
+              {t(forPro ? "registerSubPro" : "registerSubCustomer")}
             </p>
           </div>
 
@@ -628,7 +630,7 @@ export default function RegisterPage() {
           {/* ── Footer ── */}
           <div style={{ marginTop: "1.75rem", display: "flex", flexDirection: "column", gap: "0.75rem", alignItems: "center", textAlign: "center" }}>
             {/* Professional registration CTA */}
-            <p style={{ fontSize: "0.875rem", color: "var(--color-text-muted)", margin: 0 }}>
+            {!forPro && <p style={{ fontSize: "0.875rem", color: "var(--color-text-muted)", margin: 0 }}>
               {t("proRegisterCta")}{" "}
               <Link
                 href="/register/professional"
@@ -636,7 +638,7 @@ export default function RegisterPage() {
               >
                 {t("proRegisterLink")}
               </Link>
-            </p>
+            </p>}
 
             {/* Login link */}
             <p style={{ fontSize: "0.875rem", color: "var(--color-text-muted)", margin: 0 }}>

@@ -433,6 +433,14 @@ export default async function AdminPage({
     for (const c of (data ?? []) as unknown as { id: string; email: string | null }[]) emailOf.set(c.id, c.email);
   }
 
+  // "Who told you about us?", asked at the registration (migration 135)
+  const heardFrom = new Map<string, string>();
+  if (tab === "professionals" && shownPros.length) {
+    const { data, error } = await supabase.from("professional_sources").select("professional_id, heard_from").in("professional_id", shownPros.map((p) => p.id));
+    if (error) console.error("[admin] who told them:", error.message);
+    for (const s of data ?? []) heardFrom.set(s.professional_id, s.heard_from);
+  }
+
   // ── Render ─────────────────────────────────────────────────
   return (
     <div
@@ -714,6 +722,11 @@ export default async function AdminPage({
                                     </a>
                                   )}
                                 </div>
+                                {heardFrom.has(pro.id) && (
+                                  <span style={{ display: "block", maxWidth: "16rem", overflowWrap: "anywhere", fontSize: "0.775rem", fontWeight: 400, color: "var(--color-text-muted)" }}>
+                                    Ποιος μίλησε για εμάς: {heardFrom.get(pro.id)}
+                                  </span>
+                                )}
                               </td>
 
                               {/* Email — hidden on mobile */}
