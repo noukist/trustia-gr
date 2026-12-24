@@ -18,7 +18,10 @@
 //   • news that is no longer true: "you have a new request" is tried again
 //     for hours, and the customer may have cancelled it since
 //   • anyone who switched the emails off (a row in email_unsubscribes),
-//     except staff when somebody reports a danger (151)
+//     except staff when somebody reports a danger (151), and members when
+//     it is about the end, the payment or the price of their subscription
+//     ("always" in template.ts). An offer is never one of these: it would
+//     need the consent for offers (030); no notification is an offer today
 //   • made-up accounts (…@example.invalid)
 //
 // THE KEY OF RESEND
@@ -34,7 +37,7 @@
 
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { createRemoteJWKSet, jwtVerify } from "npm:jose@6";
-import { type Details, notificationEmail, stillTrue } from "./template.ts"; // how the email looks
+import { type Details, ignoresSwitch, notificationEmail, stillTrue } from "./template.ts"; // how the email looks
 import { sendWaitingPushes } from "./push.ts";                  // phone notifications
 
 // Keep in step with SITE_IS_DEMO in lib/demo.ts
@@ -176,7 +179,7 @@ async function sendOne(
   if (account.error && account.error.status !== 404) throw new Error(account.error.message);
 
   const to = account.data.user?.email;
-  if (!to || to.endsWith(".invalid") || (off.data.length > 0 && row.kind !== "danger_report")) return "skipped";
+  if (!to || to.endsWith(".invalid") || (off.data.length > 0 && !ignoresSwitch(row.kind))) return "skipped";
 
   if (!stillTrue(row.kind, details)) return "skipped";
 

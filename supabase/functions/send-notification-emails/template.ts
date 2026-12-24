@@ -222,7 +222,8 @@ const KINDS: Record<string, Kind> = {
  * the facts of the booking do: which other time was proposed, why a review went
  * down. The database writes them in the reader's language. Here only the look.
  */
-const PLAIN: Record<string, { picture: string; button: (say: Say) => string; /** Not about an appointment */ other?: boolean }> = {
+const PLAIN: Record<string, { picture: string; button: (say: Say) => string; /** Not about an appointment */ other?: boolean;
+  /** The end, the payment or the price of their own subscription: sent also with the emails switched off. Never for an offer */ always?: true }> = {
   // Another time (migration 041)
   time_asked:       { picture: "request",   button: (say) => say("Απάντησε στο αίτημα", "Answer the request") },
   time_proposed:    { picture: "request",   button: (say) => say("Απάντησε στην πρόταση", "Answer the proposal") },
@@ -247,13 +248,13 @@ const PLAIN: Record<string, { picture: string; button: (say: Say) => string; /**
   profile_hidden:     { picture: "general",   button: (say) => say("Δες το και αποφάσισε", "Look and decide"), other: true },
   report_answered:    { picture: "general",   button: (say) => say("Γράψε μας", "Write to us"), other: true },
   // The subscription (migrations 125, 126)
-  deal_given:       { picture: "confirmed", button: (say) => say("Δες τη συνδρομή σου", "See your subscription"), other: true },
-  deal_stopped:     { picture: "general",   button: (say) => say("Δες τη συνδρομή σου", "See your subscription"), other: true },
-  price_paused:     { picture: "general",   button: (say) => say("Δες τη συνδρομή σου", "See your subscription"), other: true },
-  price_kept:       { picture: "confirmed", button: (say) => say("Δες τη συνδρομή σου", "See your subscription"), other: true },
-  price_let_go:     { picture: "general",   button: (say) => say("Δες τη συνδρομή σου", "See your subscription"), other: true },
-  period_ends:      { picture: "general",   button: (say) => say("Διάλεξε πλάνο", "Choose a plan"), other: true },
-  period_ended:     { picture: "general",   button: (say) => say("Διάλεξε πλάνο", "Choose a plan"), other: true },
+  deal_given:       { picture: "confirmed", button: (say) => say("Δες τη συνδρομή σου", "See your subscription"), other: true, always: true },
+  deal_stopped:     { picture: "general",   button: (say) => say("Δες τη συνδρομή σου", "See your subscription"), other: true, always: true },
+  price_paused:     { picture: "general",   button: (say) => say("Δες τη συνδρομή σου", "See your subscription"), other: true, always: true },
+  price_kept:       { picture: "confirmed", button: (say) => say("Δες τη συνδρομή σου", "See your subscription"), other: true, always: true },
+  price_let_go:     { picture: "general",   button: (say) => say("Δες τη συνδρομή σου", "See your subscription"), other: true, always: true },
+  period_ends:      { picture: "general",   button: (say) => say("Διάλεξε πλάνο", "Choose a plan"), other: true, always: true },
+  period_ended:     { picture: "general",   button: (say) => say("Διάλεξε πλάνο", "Choose a plan"), other: true, always: true },
   deal_decision:    { picture: "general",   button: (say) => say("Δες το και αποφάσισε", "Look and decide"), other: true }, // to staff
   service_reminder: { picture: "general",   button: (say) => say("Κλείσε ραντεβού", "Book an appointment"), other: true },
   // Reviews; review_down and review_back come with migration 105
@@ -266,6 +267,12 @@ const PLAIN: Record<string, { picture: string; button: (say: Say) => string; /**
   review_down:      { picture: "general",   button: (say) => say("Δες το προφίλ", "See the profile"), other: true },
   review_back:      { picture: "review",    button: (say) => say("Δες την κριτική", "See the review"), other: true },
 };
+
+/** Does this kind leave although the person switched off the emails about bookings and reviews? */
+export function ignoresSwitch(kind: string | null): boolean {
+  return kind === "danger_report" // to staff (151)
+    || (!!kind && Object.hasOwn(PLAIN, kind) && !!PLAIN[kind].always);
+}
 
 /**
  * Is the news still true? An email that could not leave is tried again for
@@ -373,9 +380,12 @@ export function notificationEmail(row: Notification, en: boolean, { site, demo: 
     : say("Το Trustia είναι ακόμα σε demo. Το ραντεβού δεν είναι πραγματικό.", "Trustia is still a demo. This is not a real appointment.");
   const why  = kind?.asked ? say("Το λαμβάνεις επειδή ζήτησες να σε ειδοποιήσουμε. Δεν θα σου ξαναγράψουμε για αυτή την αναζήτηση.", "You get this because you asked us to let you know. We will not write again about this search.")
     : start ? say("Το λαμβάνεις μία φορά, επειδή άνοιξες λογαριασμό στο Trustia.", "You get this once, because you opened an account at Trustia.")
+    : plain?.always ? say("Το λαμβάνεις επειδή αφορά τη συνδρομή σου στο Trustia.", "You get this because it is about your Trustia subscription.")
     : say("Το λαμβάνεις επειδή έχεις ανοιχτά τα email για τις κρατήσεις και τις κριτικές σου.", "You get this because emails about your bookings and reviews are on.");
   // Somebody without an account has no settings: one page that stops these emails
   const stop = kind?.asked && row.stop ? `${base}${row.stop}` : "";
+  // No link to a switch that does not stop this email
+  const noLink = (kind?.asked && !stop) || plain?.always;
   const off  = stop ? say("Δεν το ζήτησες, ή δεν θέλεις άλλα; Σταμάτησέ τα.", "You did not ask, or want no more? Stop them.") : start ? say("Ρυθμίσεις email", "Email settings") : say("Αλλαγή ρύθμισης", "Change this setting");
   const motto = say("Βρες τον σωστό ειδικό. Κρίνε τον εσύ.", "Find the right expert. You be the judge.");
 
@@ -399,7 +409,7 @@ export function notificationEmail(row: Notification, en: boolean, { site, demo: 
     subject: title,
     text: [title, ...(kind ? [box.map((f) => `${f.label}: ${f.value}`).join("\n"), words] : [row.body]), next,
       steps.map(([name, text, page], i) => `${i + 1}. ${name}\n${text}\n${base}${page}`).join("\n\n"),
-      `${open}: ${url}`, also ? `${also[0]} ${also[1]}: ${base}${also[2]}` : "", demo, kind?.asked && !stop ? why : `${why} ${off}${stop ? "" : ":"} ${stop || settings}`]
+      `${open}: ${url}`, also ? `${also[0]} ${also[1]}: ${base}${also[2]}` : "", demo, noLink ? why : `${why} ${off}${stop ? "" : ":"} ${stop || settings}`]
       .filter(Boolean).join("\n\n"),
     html: `<!doctype html>
 <html lang="${en ? "en" : "el"}"><head>
@@ -423,7 +433,7 @@ ${also ? `<p class="soft" style="margin:0 0 24px;font-size:15px;line-height:23px
 ${demo ? `<p class="note" style="margin:0 0 24px;padding:12px 16px;background:#FDF6E3;border-radius:10px;font-size:14px;line-height:21px;color:#5C4513">${escapeHtml(demo)}</p>` : ""}
 </td></tr>
 <tr><td style="padding:0 22px 24px"><div class="line soft" style="border-top:1px solid #E5E7EB;padding-top:18px;font-size:13px;line-height:20px;color:#5B6472">
-<b>${escapeHtml(motto)}</b><br>${escapeHtml(why)}${kind?.asked && !stop ? "" : ` <a href="${escapeHtml(stop || settings)}" class="link" style="color:#1A6E6E">${escapeHtml(off)}</a>`}</div></td></tr>
+<b>${escapeHtml(motto)}</b><br>${escapeHtml(why)}${noLink ? "" : ` <a href="${escapeHtml(stop || settings)}" class="link" style="color:#1A6E6E">${escapeHtml(off)}</a>`}</div></td></tr>
 </table></td></tr></table></body></html>`,
   };
 }

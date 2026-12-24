@@ -7,6 +7,7 @@
 // Shown in "My bookings" (customers) and in the bookings tab of the
 // dashboard (professionals). Emails link here with #booking-emails.
 //
+// Emails about the end or the price of a subscription ignore it.
 // Off = a row in email_unsubscribes; each person can write only their own.
 // News and offers are a separate choice: OffersEmailsSetting.tsx.
 // =============================================================
@@ -59,6 +60,8 @@ export default function BookingEmailsSetting({ initialOn, forProfessional = fals
           ? say("Κράτησέ το ανοιχτό: έτσι μαθαίνεις αμέσως ότι κάποιος ζήτησε ραντεβού.", "Keep it on: this is how you hear at once that someone asked for an appointment.")
           : say("Κράτησέ το ανοιχτό: έτσι επιβεβαιώνονται οι κρατήσεις σου.", "Keep it on: this is how your bookings are confirmed.")
         : say("Είναι κλειστό. Θα μαθαίνεις τα νέα μόνο όταν μπαίνεις στο Trustia, οπότε μπορεί να χάσεις κάποια απάντηση.", "It is off. You will only hear the news when you visit Trustia, so you may miss an answer.")}
+      {/* As in the email function: "always" in template.ts */}
+      {forProfessional && " " + say("Τα email για τη λήξη και την τιμή της συνδρομής σου έρχονται πάντα.", "Emails about the end and the price of your subscription always arrive.")}
     </EmailSwitch>
   );
 }

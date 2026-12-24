@@ -2,6 +2,7 @@
 // Every single rule is checked in tests/db/member_prices.sql; here is what people see and press.
 import { execFileSync } from "node:child_process";
 import { test, expect, pro, root, must, cleanSlate, dbAs, visitor, PEOPLE } from "./lib";
+import { ignoresSwitch, notificationEmail } from "../../supabase/functions/send-notification-emails/template";
 
 /** Straight into the copy's own database: the deals are in a schema that the API does not publish */
 const sql = (text: string) => execFileSync("docker",
@@ -184,4 +185,30 @@ test("Τ8 a discount comes off the sum of two price groups, and a free place cov
   } finally {
     await trades([]);
   }
+});
+
+test("Τ9 emails about their subscription leave with the switch off, everything else keeps to it", async ({ as }) => {
+  // Every kind that the database writes to a member, straight from its functions
+  const written = execFileSync("docker", ["exec", "-i", "supabase_db_trustia-copy", "psql", "-U", "postgres", "-d", "postgres", "-qAt"], { encoding: "utf8", input:
+    String.raw`SELECT DISTINCT m[1] FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace,
+      regexp_matches(p.prosrc, $r$tell_member\([^,]+,\s*'([a-z_]+)'$r$, 'g') m WHERE n.nspname IN ('public', 'private')` }).trim().split("\n").sort();
+  expect(written).toEqual(["deal_given", "deal_stopped", "period_ended", "period_ends", "price_kept", "price_let_go", "price_paused"]);
+
+  const mail = (kind: string, en: boolean) => notificationEmail({ title: "Τ", body: "Κ", link: "/dashboard?tab=subscription", kind }, en, { site: "https://example.test", demo: true });
+  for (const kind of written) {
+    expect(ignoresSwitch(kind), kind).toBe(true);
+    // The email gives the true reason, and no link to a switch that would not stop it
+    for (const en of [false, true]) for (const words of [mail(kind, en).text, mail(kind, en).html]) {
+      expect(words).toContain(en ? "about your Trustia subscription" : "αφορά τη συνδρομή σου");
+      expect(words).not.toContain("booking-emails");
+    }
+  }
+  for (const kind of ["requested", "declined", "new_review", "service_reminder", "phone_review", "deal_decision", "welcome_professional", "toString", "", null])
+    expect(ignoresSwitch(kind), String(kind)).toBe(false);
+  expect(mail("new_review", false).text).toContain("booking-emails");
+
+  // The professional reads it beside the switch
+  const page = await as("pro");
+  await page.goto("/dashboard?tab=bookings");
+  await expect(page.locator("#booking-emails-why")).toContainText("Τα email για τη λήξη και την τιμή της συνδρομής σου έρχονται πάντα.");
 });
