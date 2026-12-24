@@ -85,6 +85,33 @@ test("Σ14 the trade of the job decides, the choice of the professional comes fi
   await must(root.from("professionals").update({ arrival_window: null }).eq("id", id).select("id"));
 });
 
+test("Σ15 a hairdresser who is also a plumber: two hours for the plumbing, the exact hour for the hair", async ({ as }) => {
+  const { id, slug } = await pro("pro");
+  const trades = (category_id: string, category_ids: string[]) => must(root.from("professionals").update({ category_id, category_ids }).eq("id", id).select("id"));
+  await trades("hairdresser", ["hairdresser", "plumber"]);
+  try {
+    const page = await as("customer");
+    for (const [trade, minutes] of [["plumber", 120], ["hairdresser", null], ["painter", null]] as const) {
+      await cleanSlate();
+      await page.goto(`/professional/${slug}?trade=${trade}`);
+      await page.getByRole("button", { name: /ραντεβού|κράτηση/i }).last().click();
+      const form = page.getByRole("dialog");
+      await form.getByRole("checkbox", { name: new RegExp(FIRST) }).check();
+      await form.getByRole("button", { name: /Επόμενο/ }).click();
+      await form.locator("input[type=date]").fill(day(4));
+      await expect(form.getByRole("button", { name: "11:00", exact: true })).toBeVisible();
+      await expect(form.getByText("Η άφιξη γίνεται μέσα σε δύο ώρες"), trade).toHaveCount(minutes ? 1 : 0);
+      await form.getByRole("button", { name: "11:00", exact: true }).click();
+      await form.getByRole("button", { name: /Επόμενο/ }).click();
+      await form.getByRole("button", { name: SEND_HOUR }).click();
+      await expect(page.getByText(SENT)).toBeVisible();
+      expect((await newest()).arrival_minutes, trade).toBe(minutes);
+    }
+  } finally {
+    await trades("plumber", ["plumber"]);
+  }
+});
+
 test("Χ96 nobody says 'it did not happen' while the two hours still run", async () => {
   const c = await dbAs("customer");
   const now = new Date();

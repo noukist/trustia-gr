@@ -492,7 +492,7 @@ export default async function ProfessionalProfilePage({
   const modeLabel = bookingLabels[pro.booking_mode] ?? pro.booking_mode;
 
   const worksToday = pro.booking_mode === "full" && (await openToday(supabase, pro.id)).has(pro.id);
-  const { data: arrival } = pro.booking_mode === "full" ? await supabase.rpc("arrival_minutes", { p_professional_id: pro.id }) : { data: null };
+  const { data: arrival } = pro.booking_mode === "full" ? await supabase.rpc("arrival_minutes", { p_professional_id: pro.id, p_category_id: trade ?? undefined }) : { data: null };
 
   // Is professional currently on vacation?
   const onVacation = isOnVacation(pro);
