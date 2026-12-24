@@ -321,11 +321,12 @@ export default async function BookingsTab({
                       display:        "flex",
                       justifyContent: "space-between",
                       alignItems:     "center",
+                      gap:            "0.75rem",
                       fontSize:       "0.875rem",
                       color:          "var(--color-text)",
                     }}
                   >
-                    <span>
+                    <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>
                       {svc.name}
                       <span style={{ color: "var(--color-text-muted)", marginLeft: "0.375rem" }}>
                         ({svc.duration} {t("minutes")})

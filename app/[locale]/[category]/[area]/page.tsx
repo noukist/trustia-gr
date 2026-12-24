@@ -423,17 +423,17 @@ export default async function SeoLandingPage({ params }: { params: PageParams })
             flexWrap:     "wrap",
           }}
         >
-          <Link href="/" style={{ color: "var(--color-primary-text)", textDecoration: "none" }}>
+          <Link href="/" style={{ padding: "0.25rem 0", color: "var(--color-primary-text)", textDecoration: "none" }}>
             {isEn ? "Home" : "Αρχική"}
           </Link>
           <span>›</span>
-          <Link href="/services" style={{ color: "var(--color-primary-text)", textDecoration: "none" }}>
+          <Link href="/services" style={{ padding: "0.25rem 0", color: "var(--color-primary-text)", textDecoration: "none" }}>
             {isEn ? "Services" : "Υπηρεσίες"}
           </Link>
           <span>›</span>
           <Link
             href={`/services?category=${categoryId}`}
-            style={{ color: "var(--color-primary-text)", textDecoration: "none" }}
+            style={{ padding: "0.25rem 0", color: "var(--color-primary-text)", textDecoration: "none" }}
           >
             {catName}
           </Link>

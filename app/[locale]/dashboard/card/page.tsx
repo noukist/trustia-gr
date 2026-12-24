@@ -54,7 +54,8 @@ export default async function CardPage({ params }: { params: Promise<{ locale: s
             // The first one is read out, the other nine are the same
             <div key={i} className="card-sheet-card" aria-hidden={i > 0 || undefined}>
               <div>
-                <strong className="card-sheet-name">{pro.first_name} {pro.last_name}</strong>
+                {/* The card has a fixed size: a very long name gets smaller letters, or it pushes the address off the paper */}
+                <strong className="card-sheet-name" style={`${pro.first_name} ${pro.last_name}`.length > 32 ? { fontSize: "3.6mm" } : undefined}>{pro.first_name} {pro.last_name}</strong>
                 <span>{[category && (locale === "en" ? category.nameEn : category.nameEl), pro.city].filter(Boolean).join(", ")}</span>
                 <span className="card-sheet-call">{say("Δες τη δουλειά μου, κλείσε ραντεβού, πες τη γνώμη σου.", "See my work, book me, tell your opinion.")}</span>
                 <span className="card-sheet-site">trustia.gr</span>

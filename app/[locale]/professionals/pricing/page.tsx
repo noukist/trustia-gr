@@ -150,7 +150,7 @@ export default async function PricingPage({ params }: Props) {
                 <li key={cat.id}>
                   <Link href={`/register/professional?category=${cat.id}`} className="pr-cat">
                     <ObjectPicture name={cat.picture} size={64} />
-                    {say(cat.nameEl, cat.nameEn)}
+                    <span>{say(cat.nameEl, cat.nameEn)}</span>
                   </Link>
                 </li>
               ))}

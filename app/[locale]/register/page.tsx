@@ -545,6 +545,7 @@ export default function RegisterPage() {
                   alignItems: "flex-start",
                   gap: "0.625rem",
                   cursor: "pointer",
+                  padding: "0.25rem 0", // easier to press with a thumb
                   fontSize: "0.8375rem",
                   color: "var(--color-text-muted)",
                   lineHeight: 1.5,
@@ -577,6 +578,7 @@ export default function RegisterPage() {
                   alignItems: "flex-start",
                   gap: "0.625rem",
                   cursor: "pointer",
+                  padding: "0.25rem 0", // easier to press with a thumb
                   fontSize: "0.8375rem",
                   color: "var(--color-text-muted)",
                   lineHeight: 1.5,

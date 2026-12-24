@@ -35,7 +35,9 @@ export function findFaults(page: Page): Promise<Fault[]> {
     const inBody = (e: Element) => chain(e).filter((p) => p !== document.body && p !== document.documentElement);
     // The closed phone menu waits next to the screen, and does not make the page wider
     const parked = (e: Element) => { const f = [e, ...inBody(e)].find((p) => getComputedStyle(p).position === "fixed")?.getBoundingClientRect(); return !!f && (f.left >= wide || f.right <= 0 || f.top >= innerHeight || f.bottom <= 0); };
-    const all = [...document.body.querySelectorAll("*")].filter((e) => !e.closest("svg, canvas, script, style, nextjs-portal") && seen(e) && !parked(e));
+    // With a window open in front, only the window counts
+    const front = [...document.querySelectorAll('[role=dialog][aria-modal=true]')].filter((e) => seen(e) && !parked(e)).pop() ?? document.body;
+    const all = [...front.querySelectorAll("*")].filter((e) => !e.closest("svg, canvas, script, style, nextjs-portal") && seen(e) && !parked(e));
 
     // Past the edge. Only the outermost one is reported
     const past: Element[] = [];
@@ -49,7 +51,7 @@ export function findFaults(page: Page): Promise<Fault[]> {
 
     // The visible pieces of text
     const texts: { e: Element; r: DOMRect }[] = [];
-    const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    const walk = document.createTreeWalker(front, NodeFilter.SHOW_TEXT);
     while (walk.nextNode()) {
       const node = walk.currentNode, e = node.parentElement!;
       if (!node.textContent?.trim() || e.closest("svg, script, style, option, nextjs-portal") || !seen(e) || parked(e)) continue;
@@ -69,6 +71,8 @@ export function findFaults(page: Page): Promise<Fault[]> {
           if (over > 2 && !dots && !(e as HTMLElement).dataset.fault) add("cut", e, `${Math.round(over)}px`);
           if (over > 2) continue;
         }
+        // Scrolled out of its own box, so nobody sees it now
+        if (inBody(e).some((p) => { const b = p.getBoundingClientRect(); return (clips(p, "Y") && (r.top >= b.bottom || r.bottom <= b.top)) || (clips(p, "X") && (r.left >= b.right || r.right <= b.left)); })) continue;
         const button = e.closest("button, a, [role=button]");
         if (button && getComputedStyle(button).display !== "inline") {
           const b = button.getBoundingClientRect();

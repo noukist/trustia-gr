@@ -328,7 +328,8 @@ export default function DashboardNav({
               type="button"
               onClick={() => navigate(item.id)}
               style={{
-                flex:            1,
+                flex:            "1 1 auto",
+                minWidth:        0,
                 display:         "flex",
                 flexDirection:   "column",
                 alignItems:      "center",
@@ -344,7 +345,7 @@ export default function DashboardNav({
               }}
             >
               <Icon size={20} />
-              <span style={{ fontSize: "0.6rem", fontWeight: active ? 700 : 400, lineHeight: 1 }}>
+              <span style={{ fontSize: "clamp(0.6rem, 3vw, 0.6875rem)", fontWeight: active ? 700 : 400, lineHeight: 1 }}>
                 {say(item.shortEl, item.shortEn)}
               </span>
             </button>
@@ -356,7 +357,8 @@ export default function DashboardNav({
           type="button"
           onClick={() => setMoreOpen((v) => !v)}
           style={{
-            flex:            1,
+            flex:            "1 1 auto",
+            minWidth:        0,
             display:         "flex",
             flexDirection:   "column",
             alignItems:      "center",
@@ -373,7 +375,7 @@ export default function DashboardNav({
           }}
         >
           <MoreHorizontal size={20} />
-          <span style={{ fontSize: "0.6rem", fontWeight: (moreOpen || activeIsOverflow) ? 700 : 400, lineHeight: 1 }}>
+          <span style={{ fontSize: "clamp(0.6rem, 3vw, 0.6875rem)", fontWeight: (moreOpen || activeIsOverflow) ? 700 : 400, lineHeight: 1 }}>
             {say("Περισσότερα", "More")}
           </span>
           {/* Dot indicator when active tab is hidden in overflow */}

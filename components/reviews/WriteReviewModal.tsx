@@ -86,7 +86,7 @@ function StarPicker({
             border:      "none",
             padding:     "0.125rem",
             cursor:      disabled ? "default" : "pointer",
-            fontSize:    "2rem",
+            fontSize:    "min(2rem, 10vw)",
             lineHeight:  1,
             color:       star <= active ? "#F59E0B" : "var(--color-border)",
             transition:  "color 0.1s, transform 0.1s",

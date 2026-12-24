@@ -596,6 +596,8 @@ export default async function ProfessionalProfilePage({
             display:        "flex",
             justifyContent: "space-between",
             alignItems:     "center",
+            flexWrap:       "wrap",
+            gap:            "0.5rem",
           }}
         >
           {/* Back to results */}
@@ -609,6 +611,7 @@ export default async function ProfessionalProfilePage({
               textDecoration: "none",
               fontSize:       "0.875rem",
               fontWeight:     500,
+              padding:        "0.25rem 0",
             }}
           >
             <ArrowLeft size={16} />
@@ -734,7 +737,7 @@ export default async function ProfessionalProfilePage({
             {/* Their business page */}
             {businessResult.data && (
               <p style={{ margin: "0 0 0.75rem", fontSize: "0.875rem", overflowWrap: "anywhere" }}>
-                <Link href={`/business/${businessResult.data.slug}`} style={{ color: "var(--color-primary-text)", fontWeight: 600 }}>
+                <Link href={`/business/${businessResult.data.slug}`} style={{ display: "inline-block", padding: "0.25rem 0", color: "var(--color-primary-text)", fontWeight: 600 }}>
                   <IconText icon={Building2}>{say("Η επιχείρηση", "The business")}: {businessResult.data.business_name}</IconText>
                 </Link>
               </p>

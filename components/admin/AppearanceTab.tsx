@@ -212,7 +212,7 @@ export default function AppearanceTab({ saved: initial, graphics, today, sampleS
         <div>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "0.5rem", marginBottom: "0.75rem" }}>
             <h3 style={{ fontSize: "1rem", fontWeight: 700, margin: 0 }}>Προεπισκόπηση</h3>
-            <div role="group" aria-label="Σελίδα προεπισκόπησης" style={{ display: "flex", gap: "0.25rem", marginRight: "auto" }}>
+            <div role="group" aria-label="Σελίδα προεπισκόπησης" style={{ display: "flex", flexWrap: "wrap", gap: "0.25rem", marginRight: "auto" }}>
               {pages.map((p) => (
                 <button
                   key={p.path}
