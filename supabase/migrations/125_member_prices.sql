@@ -466,6 +466,7 @@ BEGIN
     SELECT * FROM public.subscriptions s
     WHERE s.professional_id = NEW.professional_id AND s.id <> NEW.id AND s.deleted_at IS NULL AND s.starts_at >= OLD.ends_at
     ORDER BY s.starts_at, s.created_at
+    FOR UPDATE   -- two refunds at the same moment: wait, then read the dates the other one left
   LOOP
     start := least(later.starts_at, CASE WHEN later.ends_at = later.starts_at THEN till
                                          ELSE greatest(till, now(), private.free_until(NEW.professional_id)) END);
