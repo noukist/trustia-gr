@@ -195,8 +195,11 @@ export function momentLabel(iso: string, en: boolean): string {
 
 /** A date and an hour in Greece as a real moment. Knows summer and winter time */
 export function greekTime(date: string, time: string): Date {
-  const guess = new Date(`${date.slice(0, 10)}T${time.slice(0, 5)}:00Z`);
-  const there = nowInGreece(guess);
-  const ahead = new Date(`${there.date}T${there.time}Z`).getTime() - guess.getTime();
-  return new Date(guess.getTime() - ahead);
+  const asUtc = new Date(`${date.slice(0, 10)}T${time.slice(0, 5)}:00Z`).getTime();
+  const ahead = (moment: number) => {
+    const there = nowInGreece(new Date(moment));
+    return new Date(`${there.date}T${there.time}Z`).getTime() - moment;
+  };
+  // Twice: in the nights when the clocks change, the first answer can be from the other side of the change
+  return new Date(asUtc - ahead(asUtc - ahead(asUtc)));
 }

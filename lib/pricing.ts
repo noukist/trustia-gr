@@ -59,7 +59,8 @@ export function sumOf(plan: PlanOption, groups: TierId[]): { total: number; perM
 export function savedPercent(plans: PlanOption[], plan: PlanOption, tier: TierId): number {
   const shortest = plans.reduce((a, b) => (b.months < a.months ? b : a));
   const full = (shortest.total[tier] / shortest.months) * plan.months;
-  return Math.floor((1 - plan.total[tier] / full) * 100);
+  // Rounded a little first: for the computer 90 out of 100 saves 9.999999999999998%, which would show as 9
+  return Math.floor(Math.round((1 - plan.total[tier] / full) * 1e6) / 1e4);
 }
 
 /**

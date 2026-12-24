@@ -27,6 +27,7 @@ const copy = (command) => run(command === "start" ? "The copy" : "Cleaning up", 
 let site, ok = false;
 try {
   // The quickest first: no copy, no browser, a few seconds
+  if (!run("Prices, dates and rights", ["node_modules/@playwright/test/cli.js", "test", "-c", "playwright.unit.config.ts"])) throw new Error("The checks of prices, dates and rights failed.");
   if (!run("The AI features", ["node_modules/@playwright/test/cli.js", "test", "-c", "playwright.ai.config.ts"])) throw new Error("The checks of the AI features failed.");
   if (!copy("start")) throw new Error("The copy did not start.");
 
