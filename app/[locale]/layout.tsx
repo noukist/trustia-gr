@@ -46,8 +46,8 @@ export async function generateMetadata({
       template: "%s | Trustia.gr",
     },
     description: isEl
-      ? "Βρες αξιόπιστους επαγγελματίες για κάθε ανάγκη. Υδραυλικός, ηλεκτρολόγος, καθαρισμός, ανακαίνιση και πολλά ακόμα."
-      : "Find trusted professionals for every need in Greece. Plumbers, electricians, cleaning, renovation and more.",
+      ? "Βρες επαγγελματίες για κάθε ανάγκη, διάβασε κριτικές και κάλεσε απευθείας. Υδραυλικός, ηλεκτρολόγος, καθαρισμός, ανακαίνιση και πολλά ακόμα."
+      : "Find professionals for every need in Greece, read reviews and call them directly. Plumbers, electricians, cleaning, renovation and more.",
     metadataBase: new URL(SITE_URL),
     // The house mark in the palette's colours; favicon.ico is the fallback for old browsers
     icons: {

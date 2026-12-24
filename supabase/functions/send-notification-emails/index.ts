@@ -17,7 +17,8 @@
 // WHO GETS NONE
 //   • news that is no longer true: "you have a new request" is tried again
 //     for hours, and the customer may have cancelled it since
-//   • anyone who switched the emails off (a row in email_unsubscribes)
+//   • anyone who switched the emails off (a row in email_unsubscribes),
+//     except staff when somebody reports a danger (151)
 //   • made-up accounts (…@example.invalid)
 //
 // THE KEY OF RESEND
@@ -174,7 +175,7 @@ async function sendOne(
   if (account.error && account.error.status !== 404) throw new Error(account.error.message);
 
   const to = account.data.user?.email;
-  if (!to || to.endsWith(".invalid") || off.data.length > 0) return "skipped";
+  if (!to || to.endsWith(".invalid") || (off.data.length > 0 && row.kind !== "danger_report")) return "skipped";
 
   if (!stillTrue(row.kind, details)) return "skipped";
 

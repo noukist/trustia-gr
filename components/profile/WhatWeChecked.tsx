@@ -39,7 +39,7 @@ export default function WhatWeChecked({ categoryId, licence }: {
           <div>
             <p style={{ margin: 0, fontWeight: 700, color: "var(--color-text)" }}>
               {checked
-                ? say("Η άδεια ελέγχθηκε", "Licence checked")
+                ? say("Επιβεβαιώσαμε ότι έχει άδεια", "We confirmed that there is a licence")
                 : licence
                   ? say("Δήλωσε άδεια, δεν την έχουμε ελέγξει", "Licence declared, not checked by us")
                   : say("Δεν υπάρχει δηλωμένη άδεια", "No licence declared")}
@@ -48,7 +48,7 @@ export default function WhatWeChecked({ categoryId, licence }: {
               {!licence && say("Γι' αυτή τη δουλειά χρειάζεται: ", "This work needs: ")}
               {say(rule.el, rule.en)}.{" "}
               {checked
-                ? say(`Την ελέγξαμε στις ${date}.`, `We checked it on ${date}.`)
+                ? say(`Το είδαμε στις ${date}. Δεν ελέγξαμε τίποτα άλλο.`, `We looked at it on ${date}. We checked nothing else.`)
                 : say("Ζήτησε να τη δεις πριν ξεκινήσει η δουλειά.", "Ask to see it before the work starts.")}
             </p>
           </div>

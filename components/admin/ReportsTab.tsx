@@ -38,6 +38,10 @@ interface Report {
   review_text?:      string | null;
   /** Why the review is down, or null while it is on the site */
   review_down?:      string | null;
+  /** Left by a visitor, for our answer */
+  reporter_email?:   string | null;
+  /** Written without an account */
+  by_visitor?:       boolean;
 }
 
 interface ReportsTabProps {
@@ -46,6 +50,8 @@ interface ReportsTabProps {
 
 // ── Reason labels ──────────────────────────────────────────────
 const REASON_LABELS: Record<string, string> = {
+  danger:        "Κίνδυνος για άνθρωπο",
+  identity:      "Χρησιμοποιεί στοιχεία άλλου",
   fake_info:     "Ψεύτικες πληροφορίες",
   inappropriate: "Ακατάλληλο περιεχόμενο",
   scam:          "Απάτη / Scam",
@@ -275,9 +281,19 @@ export default function ReportsTab({ reports: initial }: ReportsTabProps) {
                     </p>
                   )}
 
-                  <p style={{ margin: "0.375rem 0 0", fontSize: "0.75rem", color: "var(--color-text-muted)" }}>
+                  <p style={{ margin: "0.375rem 0 0", fontSize: "0.75rem", color: "var(--color-text-muted)", overflowWrap: "anywhere" }}>
                     {formatter(false).moment(report.created_at)}
+                    {report.by_visitor && (report.reporter_email
+                      ? <>, από <a href={`mailto:${report.reporter_email}`} style={{ color: "var(--color-primary-text)", fontWeight: 600 }}>{report.reporter_email}</a> (χωρίς λογαριασμό)</>
+                      : ", από επισκέπτη χωρίς email")}
                   </p>
+
+                  {/* Regulation 2022/2065, article 18 */}
+                  {report.reason === "danger" && report.status === "pending" && (
+                    <p style={{ margin: "0.5rem 0 0", padding: "0.5rem 0.75rem", borderRadius: "8px", fontSize: "0.8125rem", lineHeight: 1.5, backgroundColor: "var(--color-danger-bg)", color: "var(--color-text)" }}>
+                      Αν φαίνεται ότι κινδυνεύει ζωή ή η ασφάλεια κάποιου, πρέπει να το πούμε αμέσως στην αστυνομία (100). Μην ειδοποιήσεις τον επαγγελματία πριν μιλήσεις μαζί τους.
+                    </p>
+                  )}
                 </div>
 
                 {/* Actions */}

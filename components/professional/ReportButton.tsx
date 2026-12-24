@@ -18,8 +18,8 @@ import ReportModal    from "@/components/professional/ReportModal";
 interface ReportButtonProps {
   professionalId:   string;
   professionalName: string;
-  /** auth.users.id — null means not logged in → button hidden */
-  userId:           string | null;
+  /** False for a visitor, who can also report and may leave an email */
+  signedIn:         boolean;
   /** Under one review: a small text button, and the report is about that review */
   reviewId?:        string;
 }
@@ -27,14 +27,11 @@ interface ReportButtonProps {
 export default function ReportButton({
   professionalId,
   professionalName,
-  userId,
+  signedIn,
   reviewId,
 }: ReportButtonProps) {
   const t = useTranslations("report");
   const [open, setOpen] = useState(false);
-
-  // Don't render anything for anonymous visitors
-  if (!userId) return null;
 
   return (
     <>
@@ -53,14 +50,15 @@ export default function ReportButton({
       ) : <button
         type="button"
         onClick={() => setOpen(true)}
-        title={t("btnLabel")}
-        aria-label={t("btnLabel")}
         style={{
           display:         "inline-flex",
           alignItems:      "center",
           justifyContent:  "center",
-          width:           "36px",
-          height:          "36px",
+          gap:             "0.375rem",
+          minHeight:       "36px",
+          padding:         "0 0.625rem",
+          fontFamily:      "inherit",
+          fontSize:        "0.8125rem",
           border:          "1.5px solid var(--color-border)",
           borderRadius:    "8px",
           backgroundColor: "transparent",
@@ -79,14 +77,15 @@ export default function ReportButton({
           e.currentTarget.style.backgroundColor = "transparent";
         }}
       >
-        <Flag size={15} />
+        <Flag size={15} aria-hidden="true" />
+        {t("btnLabel")}
       </button>}
 
       {open && (
         <ReportModal
           professionalId={professionalId}
           professionalName={professionalName}
-          userId={userId}
+          signedIn={signedIn}
           reviewId={reviewId}
           onClose={() => setOpen(false)}
         />

@@ -24,7 +24,7 @@ export async function GET(req: NextRequest) {
 
   const en    = searchParams.get("locale") === "en";
   const title = en ? "Find the expert for every need" : "Βρες τον ειδικό για κάθε ανάγκη";
-  const sub   = en ? "Trusted professionals across Greece" : "Αξιόπιστοι επαγγελματίες σε όλη την Ελλάδα";
+  const sub   = en ? "Professionals across Greece" : "Επαγγελματίες σε όλη την Ελλάδα";
 
   // CSS variables do not exist in here, so the palette is read directly
   const { vars } = buildTheme((await getThemeColors()) ?? DEFAULT_COLORS);

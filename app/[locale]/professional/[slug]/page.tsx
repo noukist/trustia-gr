@@ -603,11 +603,11 @@ export default async function ProfessionalProfilePage({
               proName={name}
               categoryEl={catDispName}
             />
-            {/* Report button — hidden for anonymous visitors (userId null) */}
+            {/* Report button, also for visitors without an account */}
             <ReportButton
               professionalId={pro.id}
               professionalName={name}
-              userId={user?.id ?? null}
+              signedIn={!!user}
             />
           </div>
         </div>
@@ -1139,9 +1139,9 @@ export default async function ProfessionalProfilePage({
                         </p>
                       )}
                       {/* Not under their own review: that one they can change */}
-                      {user && review.id !== reviewExisting?.id && (
+                      {review.id !== reviewExisting?.id && (
                         <div style={{ marginTop: "0.375rem" }}>
-                          <ReportButton professionalId={pro.id} professionalName={name} userId={user.id} reviewId={review.id} />
+                          <ReportButton professionalId={pro.id} professionalName={name} signedIn={!!user} reviewId={review.id} />
                         </div>
                       )}
                     </article>

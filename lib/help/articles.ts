@@ -155,7 +155,7 @@ export const ARTICLES: Article[] = [
       { p: ["Τα αστέρια, το κείμενο και, στις νέες κριτικές, το μικρό σου όνομα με το αρχικό του επωνύμου, όπως «Μαρία Π.». Αν το ραντεβού έγινε ή σε προσκάλεσε ο επαγγελματίας, ρωτάμε και τέσσερα πράγματα με ένα πάτημα, για παράδειγμα αν ήταν στην ώρα του. Από αυτά φαίνονται μόνο τα σύνολα, όχι τι απάντησες.", "The stars, the text and, on new reviews, your first name with the initial of your surname, such as “Maria P.”. If the appointment took place or the professional invited you, we also ask four things with one tap, for example whether they were on time. Only totals of those are shown, not what you answered."] },
       { h: ["Γιατί μετράνε διαφορετικά;", "Why do they count differently?"] },
       { list: [
-        ["Επαληθευμένη: το ραντεβού κλείστηκε στο Trustia και έγινε. Μετράει διπλά.", "Verified: the appointment was booked on Trustia and took place. It counts double."],
+        ["Επαληθευμένη: το ραντεβού κλείστηκε στο Trustia, και ο πελάτης ή ο επαγγελματίας είπε ότι έγινε. Μετράει διπλά.", "Verified: the appointment was booked on Trustia, and the customer or the professional said that it took place. It counts double."],
         ["Με πρόσκληση: τη ζήτησε ο επαγγελματίας από πελάτη του. Μετράει μία φορά.", "By invitation: the professional asked a customer for it. It counts once."],
         ["Χωρίς σήμα: δεν ξέρουμε αν έγινε δουλειά. Μετράει μισή.", "No badge: we do not know whether there was a job. It counts half."],
       ] },

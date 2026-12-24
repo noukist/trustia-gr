@@ -90,8 +90,6 @@ export default async function ReviewsTab({ professionalId }: { professionalId: s
 
   const fmt      = formatter(locale === "en");
 
-  const userId = (await supabase.auth.getUser()).data.user?.id ?? null; // reports carry the name of who wrote them
-
   // The totals of the one-tap questions, as on the public profile
   const { data: facts } = await supabase
     .from("review_facts").select("*").eq("professional_id", professionalId).maybeSingle<Facts>();
@@ -353,7 +351,7 @@ export default async function ReviewsTab({ professionalId }: { professionalId: s
             )}
 
             <ReviewReply reviewId={review.id} initial={review.review_replies?.text ?? null} />
-            <div><ReportButton professionalId={professionalId} professionalName={locale === "en" ? "In your profile" : "Στο προφίλ σου"} userId={userId} reviewId={review.id} /></div>
+            <div><ReportButton professionalId={professionalId} professionalName={locale === "en" ? "In your profile" : "Στο προφίλ σου"} signedIn reviewId={review.id} /></div>
           </div>
         );
       })}

@@ -223,6 +223,8 @@ const PLAIN: Record<string, { picture: string; button: (say: Say) => string; /**
   time_closed:      { picture: "cancelled", button: (say) => say("Δες το αίτημα", "See the request") },
   service_reminder: { picture: "general",   button: (say) => say("Κλείσε ραντεβού", "Book an appointment"), other: true },
   // Reviews; review_down and review_back come with migration 105
+  // To staff (migration 151)
+  danger_report:    { picture: "general",   button: (say) => say("Δες την αναφορά", "See the report"), other: true },
   new_review:       { picture: "review",    button: (say) => say("Δες την κριτική", "See the review"), other: true },
   review_reply:     { picture: "review",    button: (say) => say("Δες την απάντηση", "See the reply"), other: true },
   review_down:      { picture: "general",   button: (say) => say("Δες το προφίλ", "See the profile"), other: true },
