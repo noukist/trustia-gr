@@ -83,7 +83,7 @@ test("Π44 a review can be corrected later, and stays one review", async ({ as }
   await page.goto(`/professional/${(await pro("pro2")).slug}`);
   await page.getByRole("button", { name: /Επεξεργασία κριτικής/ }).first().click();
   await page.locator("textarea").last().fill("Καλή δουλειά, και στην ώρα της.");
-  await page.getByRole("button", { name: "Αποθήκευση" }).click();
+  await page.getByRole("button", { name: "Αποθήκευσε την κριτική" }).click();
   await expect.poll(async () => (await must(root.from("reviews").select("text, type, rating")))).toEqual([{ text: "Καλή δουλειά, και στην ώρα της.", type: "verified", rating: 4 }]);
 });
 
