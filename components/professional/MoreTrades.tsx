@@ -8,8 +8,9 @@
 
 "use client";
 
-import { X } from "lucide-react";
+import { Plus, X } from "lucide-react";
 import { useCategories } from "@/components/CategoriesProvider";
+import { RELATED_TRADES } from "@/lib/related-trades";
 import { TIER_ORDER, findCategory, type Tier } from "@/lib/categories";
 import { useSay } from "@/lib/say";
 
@@ -24,6 +25,8 @@ export default function MoreTrades({ main, extra, onChange, disabled = false }: 
   const say  = useSay();
   const all  = useCategories();
   const free = all.filter((c) => c.id !== main && !extra.includes(c.id));
+  // One press adds them, nothing is ticked beforehand. A trade that is switched off is not in `free`
+  const related = (RELATED_TRADES[main] ?? []).flatMap((id) => free.find((c) => c.id === id) ?? []);
 
   return (
     <div>
@@ -52,6 +55,25 @@ export default function MoreTrades({ main, extra, onChange, disabled = false }: 
             );
           })}
         </ul>
+      )}
+
+      {related.length > 0 && (
+        <div role="group" aria-labelledby="related-trades" style={{ marginBottom: "0.75rem" }}>
+          <p id="related-trades" style={{ margin: "0 0 0.375rem", fontSize: "0.8125rem", fontWeight: 600, color: "var(--color-text-muted)" }}>
+            {say("Ταιριάζουν με το επάγγελμά σου. Πάτα όποιο κάνεις:", "These go with your trade. Press the ones you do:")}
+          </p>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
+            {related.map((c) => (
+              <button
+                key={c.id} type="button" disabled={disabled} aria-label={say(`Προσθήκη: ${c.nameEl}`, `Add: ${c.nameEn}`)}
+                onClick={() => onChange([...extra, c.id])}
+                style={{ display: "inline-flex", alignItems: "center", gap: "0.375rem", minHeight: "44px", padding: "0.375rem 0.875rem", borderRadius: "99px", border: "1.5px dashed var(--color-border)", backgroundColor: "var(--color-bg-elevated)", color: "var(--color-text)", font: "inherit", fontSize: "0.875rem", fontWeight: 600, cursor: "pointer" }}
+              >
+                <Plus size={15} aria-hidden="true" />{say(c.nameEl, c.nameEn)}
+              </button>
+            ))}
+          </div>
+        </div>
       )}
 
       {/* The phone's own list: long, but quick to scroll and always readable */}

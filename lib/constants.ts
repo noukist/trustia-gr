@@ -50,7 +50,7 @@ export interface Category {
 // PLAN_OPTIONS reflects the correct "Τιμή Γνωριμίας" figures from PRD §49.
 
 // -------------------------------------------------------------
-// CATEGORIES — All 52 service categories
+// CATEGORIES — All 53 service categories
 // Each category is assigned to a tier which determines its price
 // The ID is used in URLs: trustia.gr/services/plumber
 // The emoji is temporary — we'll replace with Lucide icons later
@@ -83,12 +83,13 @@ export const CATEGORIES: Category[] = [
   { id: "security-doors", nameEl: "Πόρτες Ασφαλείας", nameEn: "Security Doors", icon: "DoorOpen", emoji: "🚪", tier: "trades" },
   { id: "drainage", nameEl: "Αποχέτευση / Αποφράξεις", nameEn: "Drainage", icon: "Droplets", emoji: "🚰", tier: "trades" },
   { id: "drywall", nameEl: "Γυψοσανίδες", nameEn: "Drywall", icon: "LayoutGrid", emoji: "📐", tier: "trades" },
-  { id: "flooring", nameEl: "Πατώματα / Δάπεδα", nameEn: "Flooring", icon: "Layers", emoji: "🪵", tier: "trades" },
+  { id: "flooring", nameEl: "Ξύλινα Δάπεδα / Laminate", nameEn: "Wooden Floors / Laminate", icon: "Layers", emoji: "🪵", tier: "trades" },
   { id: "tiles-marble", nameEl: "Πλακάκια / Μάρμαρα", nameEn: "Tiles / Marble", icon: "Grid3x3", emoji: "🧱", tier: "trades" },
   { id: "plastering", nameEl: "Σοβατίσματα", nameEn: "Plastering", icon: "HardHat", emoji: "🏗️", tier: "trades" },
   { id: "carpentry", nameEl: "Ξυλουργικές", nameEn: "Carpentry", icon: "Axe", emoji: "🪚", tier: "trades" },
   { id: "railings", nameEl: "Κάγκελα / Μεταλλουργεία", nameEn: "Railings / Metalwork", icon: "Fence", emoji: "⚙️", tier: "trades" },
   { id: "heating", nameEl: "Θέρμανση / Φυσικό Αέριο", nameEn: "Heating / Natural Gas", icon: "Flame", emoji: "🔥", tier: "trades" },
+  { id: "boiler-service", nameEl: "Συντήρηση Καυστήρα / Λέβητα", nameEn: "Boiler / Burner Service", icon: "Heater", emoji: "♨️", tier: "trades" },
   { id: "wallpaper", nameEl: "Ταπετσαρίες", nameEn: "Wallpaper", icon: "Image", emoji: "🖼️", tier: "trades" },
   { id: "glass-glazing", nameEl: "Τζάμια / Υαλοπίνακες", nameEn: "Glass / Glazing", icon: "GlassWater", emoji: "🪞", tier: "trades" },
   { id: "alarms-cctv", nameEl: "Συναγερμοί / Κάμερες", nameEn: "Alarms / CCTV", icon: "Camera", emoji: "📹", tier: "trades" },

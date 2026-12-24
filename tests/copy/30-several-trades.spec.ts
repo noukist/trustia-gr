@@ -398,3 +398,47 @@ test.describe("the price", () => {
     expect(await must((await dbAs("pro3")).rpc("my_price_with", { p_extra: ["plumber", "no-such-trade"] }))).toMatchObject([{ now_total: 33, new_total: 117, months: 12, paid_until: null }]);
   });
 });
+
+test("Ψ16 the trades that go with the main one are offered, never ticked, and one press adds them", async ({ page }) => {
+  await page.goto("/register/professional");
+  await page.getByRole("button", { name: "Πλακάκια / Μάρμαρα" }).click();
+  const add = page.getByRole("button", { name: /^Προσθήκη: / }), chosen = page.getByRole("button", { name: /^Αφαίρεση: / });
+  await expect(add).toHaveText(["Ξύλινα Δάπεδα / Laminate", "Σοβατίσματα", "Γυψοσανίδες"]);
+  await expect(chosen, "nothing is ticked for them").toHaveCount(0);
+  const price = page.getByText("Η συνδρομή σου γίνεται");
+  await add.first().click();
+  await expect(chosen).toHaveText(["Ξύλινα Δάπεδα / Laminate"]);
+  await expect(add, "not offered twice").toHaveText(["Σοβατίσματα", "Γυψοσανίδες"]);
+  await expect(price, "one price group").toHaveCount(0);
+  await chosen.first().click();
+  await expect(add).toHaveCount(3);
+  // A trade of another price group: the new total appears, as with the list
+  await page.goto("/register/professional?category=small-moving");
+  await page.getByRole("button", { name: "Προσθήκη: Μετακομίσεις" }).click();
+  await expect(price).toContainText(/117\s€ για 12 μήνες, αντί για 33\s€/);
+});
+
+test("Ψ17 boiler service is a trade of its own, with its licence, its month and its words", async ({ page, as }) => {
+  test.skip(!hasMigration("175"), "boiler service comes with migration 175");
+  await more(["boiler-service"]);
+  const { slug } = await pro("pro3");
+  const anna = await as("pro3");
+  await anna.goto("/dashboard?tab=profile");
+  await expect(anna.locator("#licence-number-boiler-service")).toBeVisible();
+  for (const typed of ["συντήρηση καυστήρα", "sintirisi levita"]) {
+    await page.goto(`/services?q=${encodeURIComponent(typed)}`);
+    await expect(page.locator(`a[href*="/professional/${slug}?trade=boiler-service"]`), typed).toHaveCount(1);
+  }
+  expect((await root.rpc("service_month", { p_category_id: "boiler-service" })).data).toBe(9);
+  // One switch for the boiler, not two that read the same: the one that is on
+  const customer = await customerId("customer"), wipe = () => must(root.from("service_reminders").delete().eq("customer_id", customer).select("category_id"));
+  await wipe();
+  expect((await (await dbAs("customer")).rpc("set_service_reminder", { p_category_id: "boiler-service", p_on: true })).error).toBeNull();
+  const maria = await as("customer");
+  await maria.goto("/my-bookings");
+  await expect(maria.getByRole("switch", { name: /Service λέβητα/ })).toHaveCount(1);
+  await expect(maria.getByRole("switch", { name: /Service λέβητα/ })).toBeChecked();
+  await wipe();
+  // Its own picture, in every size
+  for (const size of ["", "small/", "large/"]) expect((await page.request.get(`/img/objects/${size}boiler.webp`)).status()).toBe(200);
+});

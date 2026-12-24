@@ -40,7 +40,7 @@ import { getCategories } from "@/lib/categories-server";
 import BookingActions          from "@/components/booking/BookingActions";
 import ReviewButton            from "@/components/booking/ReviewButton";
 import ServiceReminder         from "@/components/booking/ServiceReminder";
-import { SEASONS }             from "@/lib/reminders";
+import { reminderList }        from "@/lib/reminders";
 import SimilarProfessionals    from "@/components/booking/SimilarProfessionals";
 import { SITE_IS_DEMO, isDemoProfessional } from "@/lib/demo";
 import { badgeOf, canReview, canSayHappened, hasStarted, hourText, isForgotten, momentLabel, priceText, totalText, type Proposal } from "@/lib/bookings";
@@ -445,7 +445,7 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
             <p style={{ margin: "0.375rem 0 0.5rem", fontSize: "0.8125rem", lineHeight: 1.55, color: "var(--color-text-muted)" }}>
               {say("Ένα μήνυμα τον χρόνο, πριν από τη σεζόν. Μόνο αν το ανοίξεις εσύ, και το κλείνεις όποτε θέλεις.", "One message a year, before the season. Only if you turn it on, and you can turn it off any time.")}
             </p>
-            {Object.keys(SEASONS).filter((id) => findCategory(categories, id)).map((id) => (
+            {reminderList((id) => !!findCategory(categories, id), (id) => !!reminders?.some((r) => r.category_id === id)).map((id) => (
               <ServiceReminder key={id} categoryId={id} initialNext={reminders?.find((r) => r.category_id === id)?.next_on ?? null} />
             ))}
           </section>

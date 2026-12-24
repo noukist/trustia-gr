@@ -188,8 +188,8 @@ plyntirio,appliance-repair,mixed,fresh
 thermosifonas,plumber,mixed,fresh
 θερμοσίφωνας,plumber,mixed,fresh
 kalorifer,heating,mixed,fresh
-leviτας,heating,mixed,fresh
-λεβητας,heating,mixed,fresh
+leviτας,heating|boiler-service,mixed,fresh
+λεβητας,heating|boiler-service,mixed,fresh
 kourema,hairdresser,mixed,fresh
 koureas,hairdresser,mixed,fresh
 κομμώτρια,hairdresser,mixed,fresh
@@ -256,3 +256,20 @@ accountant,nothing,mixed,fresh
 καφετέρια,nothing,mixed,fresh
 plastic surgeon,nothing,mixed,fresh
 personal trainer,nothing,mixed,fresh
+πάτωμα,flooring|tiles-marble,other-word,practice
+δάπεδα,flooring|tiles-marble,other-word,practice
+patomata,flooring|tiles-marble,greeklish,practice
+dapeda,flooring|tiles-marble,greeklish,practice
+ξύλινο πάτωμα,flooring,other-word,practice
+laminate,flooring,other-word,practice
+πλακάκια δαπέδου,tiles-marble,other-word,practice
+συντήρηση καυστήρα,boiler-service,other-word,practice
+συντήρηση λέβητα,boiler-service,other-word,practice
+sintirisi kaustira,boiler-service,greeklish,practice
+syntirisi levita,boiler-service,greeklish,practice
+service καυστήρα,boiler-service,mixed,practice
+σέρβις λέβητα,boiler-service,other-word,practice
+καυστηρατζής,boiler-service,other-word,practice
+kafstiras,heating|boiler-service,greeklish,practice
+καθαρισμός λέβητα,boiler-service,other-word,practice
+συντήρηση κλιματιστικού,hvac,other-word,practice

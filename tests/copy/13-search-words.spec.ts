@@ -37,6 +37,15 @@ test("Ω1 η λίστα με τις υπηρεσίες: greeklish, χωρίς τ
   expect(missed.length, missed.join(", ")).toBeLessThanOrEqual(4);
 });
 
+test("Ω1β πάτωμα και δάπεδο βρίσκουν και τα ξύλινα και τα πλακάκια, το παρκέ μόνο τα ξύλινα", () => {
+  const ids = (typed: string) => findServices(typed, CATEGORIES).ids.sort();
+  for (const typed of ["πάτωμα", "πατώματα", "δάπεδο", "patoma", "dapeda", "flooring"]) expect(ids(typed), typed).toEqual(["flooring", "tiles-marble"]);
+  for (const typed of ["παρκέ", "laminate", "ξύλινο πάτωμα"]) expect(ids(typed), typed).toEqual(["flooring"]);
+  expect(ids("πλακάκια δαπέδου")).toEqual(["tiles-marble"]);
+  for (const typed of ["λέβητας", "kaustiras"]) expect(ids(typed), typed).toEqual(["boiler-service", "heating"]);
+  expect(ids("εγκατάσταση φυσικού αερίου")).toEqual(["heating"]);
+});
+
 test("Ω2 η λίστα με τις περιοχές", () => {
   const areas = (name: string) => areasOfPlace({ name, lat: null, lng: null }).join();
   const missed = list("places").filter(({ typed, expected }) => {

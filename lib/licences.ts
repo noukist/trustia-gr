@@ -8,6 +8,9 @@
 // site asks nothing. Sources (December 2026):
 //   plumber, electrician, hvac, heating   ν. 3982/2011 with π.δ. 112/2012,
 //                                         108/2013, 1/2013, 114/2012
+//   boiler-service the same paper as heating: setting burners and cleaning
+//                  boilers is work of the "τεχνικός εγκαταστάσεων καύσης"
+//                  (Region of Central Macedonia, Guide 7, 2026)
 //   elevators      mitos.gov.gr, "Άδεια Συνεργείου Συντήρησης Ανελκυστήρα"
 //   alarms-cctv    mitos.gov.gr, licence of the police, ν. 2518/1997
 //   pest-control   mitos.gov.gr, notification for the use of biocides
@@ -34,6 +37,7 @@ const LICENCES: Record<string, LicenceRule> = {
   "electrician":    { el: "Άδεια εγκαταστάτη ηλεκτρολόγου",           en: "Electrical installer's licence", ...REGION },
   "hvac":           { el: "Άδεια ψυκτικού",                           en: "Refrigeration technician's licence", ...REGION },
   "heating":        { el: "Άδεια εγκαταστάτη εγκαταστάσεων καύσης",   en: "Combustion installer's licence", ...REGION },
+  "boiler-service": { el: "Άδεια εγκαταστάτη εγκαταστάσεων καύσης",   en: "Combustion installer's licence", ...REGION },
   "elevators":      { el: "Άδεια συνεργείου συντήρησης ανελκυστήρων", en: "Lift maintenance licence", ...REGION },
   "alarms-cctv":    { el: "Άδεια για συστήματα ασφαλείας",            en: "Security systems licence", issuerEl: "π.χ. Ελληνική Αστυνομία", issuerEn: "e.g. Hellenic Police" },
   "pest-control":   { el: "Γνωστοποίηση επιχείρησης απεντομώσεων",    en: "Pest control business notification", issuerEl: "π.χ. ΔΑΟΚ Καβάλας", issuerEn: "e.g. DAOK Kavala" },

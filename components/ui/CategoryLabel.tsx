@@ -1,7 +1,7 @@
 // =============================================================
 // components/ui/CategoryLabel.tsx
 // =============================================================
-// The name of a category with its small line icon. The first 52 have
+// The name of a category with its small line icon. The first 53 have
 // an icon of their own; for those an admin adds, or gives another
 // picture, the icon follows the 3D object that was picked.
 // =============================================================
@@ -13,7 +13,7 @@ import {
   AppWindow, ArrowUpDown, Axe, Baby, Bike, Blinds, BookOpen, BrickWall, Brush, Bug, Building2,
   Camera, Car, CarFront, Cctv, CircleGauge, Clock, Construction, CookingPot, DoorClosed, DraftingCompass, Droplets,
   Dumbbell, Eye, Fence, Flame, FlameKindling, Flower2, Gift, GraduationCap, Grid3x3, Hammer, Hand,
-  HardHat, Heart, HeartHandshake, House, KeyRound, Laptop, Layers, Package, PaintRoller, PaintbrushVertical,
+  HardHat, Heart, HeartHandshake, Heater, House, KeyRound, Laptop, Layers, Package, PaintRoller, PaintbrushVertical,
   PawPrint, Phone, PlugZap, RectangleHorizontal, Ruler, Scissors, Shirt, ShoppingBag, Shovel,
   Smartphone, Snowflake, Sofa, SprayCan, Square, Star, Sun, Tent, Thermometer, Truck,
   Wallpaper, WashingMachine, Waves, Wrench, Zap, Armchair, type LucideIcon,
@@ -32,7 +32,7 @@ const CATEGORY_ICON: Record<string, LucideIcon> = {
   "furniture-assembly": Armchair, "appliance-repair": WashingMachine, "windows-frames": AppWindow,
   "awnings": Tent, "security-doors": DoorClosed, "drainage": Droplets, "drywall": Layers,
   "flooring": RectangleHorizontal, "tiles-marble": Grid3x3, "plastering": PaintbrushVertical, "carpentry": Axe,
-  "railings": Fence, "heating": Flame, "wallpaper": Wallpaper, "glass-glazing": Square, "alarms-cctv": Cctv,
+  "railings": Fence, "heating": Flame, "boiler-service": Heater, "wallpaper": Wallpaper, "glass-glazing": Square, "alarms-cctv": Cctv,
   "shutters": Blinds, "nail-tech": Hand, "makeup-artist": Brush, "hairdresser": Scissors, "lash-brow": Eye,
   "renovation": HardHat, "architect": DraftingCompass, "civil-engineer": Ruler, "interior-designer": Sofa,
   "solar-panels": Sun, "smart-home": Smartphone, "kitchen-bath": CookingPot, "insulation": Thermometer,
@@ -45,7 +45,7 @@ const OBJECT_ICON: Record<string, LucideIcon> = {
   car: Car, bodywork: SprayCan, battery: PlugZap, tyre: CircleGauge, carwash: CarFront, motorbike: Bike,
   laptop: Laptop, photo: Camera, dumbbell: Dumbbell, handyman: Hammer, electrician: Zap, painter: PaintRoller,
   key: KeyRound, renovation: HardHat, bricks: BrickWall, digger: Shovel, cone: Construction, moving: Truck, cleaning: SprayCan,
-  gardener: Flower2, fence: Fence, pool: Waves, solar: Sun, hvac: Snowflake, heating: Flame, fireplace: FlameKindling,
+  gardener: Flower2, fence: Fence, pool: Waves, solar: Sun, hvac: Snowflake, heating: Flame, boiler: Heater, fireplace: FlameKindling,
   insulation: Thermometer, washer: WashingMachine, ironing: Shirt, kitchen: CookingPot, armchair: Sofa, carpentry: Axe,
   flooring: RectangleHorizontal, tiles: Grid3x3, plastering: PaintbrushVertical, drywall: Layers, wallpaper: Wallpaper,
   window: AppWindow, glazing: Square, shutter: Blinds, awning: Tent, safedoor: DoorClosed, railing: Fence, elevator: ArrowUpDown,
