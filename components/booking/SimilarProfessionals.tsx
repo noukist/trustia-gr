@@ -9,6 +9,7 @@
 // Data: similar_professionals() in migration 031.
 // =============================================================
 
+import { placeName } from "@/lib/places";
 import { Star } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 import { createClient } from "@/lib/supabase/server";
@@ -39,8 +40,8 @@ export default async function SimilarProfessionals({ bookingId, categoryId, time
       <p style={{ margin: 0, fontSize: "0.9rem", lineHeight: 1.5, color: "var(--color-text)" }}>
         <strong>
           {found.length > 0
-            ? say("Μπορούν να σε βοηθήσουν κοντά σου", "They can help you nearby")
-            : say("Δεν βρήκαμε άλλον της ίδιας κατηγορίας κοντά.", "We found nobody else of this category nearby.")}
+            ? say("Μπορούν να σε βοηθήσουν κοντά σου", "These professionals nearby can help")
+            : say("Δεν βρήκαμε άλλον της ίδιας κατηγορίας κοντά.", "We found nobody else in this category nearby.")}
         </strong>
       </p>
 
@@ -64,7 +65,7 @@ export default async function SimilarProfessionals({ bookingId, categoryId, time
                         {Number(pro.rating).toFixed(1)} ·{" "}
                       </>
                     )}
-                    {pro.city}
+                    {pro.city && placeName(pro.city, locale)}
                     {pro.distance_km ? ` · ${pro.distance_km} ${say("χλμ.", "km")}` : ""}
                   </span>
                 </span>

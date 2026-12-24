@@ -15,7 +15,8 @@
 // =============================================================
 
 import { REGIONS } from "@/lib/constants";
-import { kmBetween, normalize } from "@/lib/location";
+import { kmBetween } from "@/lib/location";
+import { placeKey } from "@/lib/places";
 
 /** Centre of each area of REGIONS. A new area there needs a line here too, or a search for the place will miss it. */
 const CENTRES: Record<string, [lat: number, lng: number]> = {
@@ -50,6 +51,18 @@ const SAME_NAME_KM = 15;
 
 interface Place { name: string; lat: number | null; lng: number | null }
 
+/** Areas typed together with their city. Areas whose own name has the city in it are not needed here. */
+function areaInCity(name: string): string[] {
+  const words = name.split(/[\s,]+/).filter(Boolean);
+  for (let i = 1; i < words.length; i++) {
+    const area = placeKey(words.slice(0, i).join(" ")), city = placeKey(words.slice(i).join(" "));
+    const region = REGIONS.find((r) => placeKey(r.name) === city || (r.id === "attiki" && placeKey("Αθήνα") === city));
+    const found = region?.municipalities.flatMap((m) => m.areas).filter((a) => placeKey(a.name) === area) ?? [];
+    if (found.length > 0) return found.map((a) => a.id);
+  }
+  return [];
+}
+
 /** The areas of our list that a searched place stands for. Empty: the list does not cover it. */
 export function areasOfPlace({ name, lat, lng }: Place): string[] {
   const near = (id: string, km: number) => {
@@ -57,19 +70,22 @@ export function areasOfPlace({ name, lat, lng }: Place): string[] {
     return centre !== undefined && lat !== null && lng !== null && kmBetween(lat, lng, centre[0], centre[1]) <= km;
   };
   const known = lat !== null && lng !== null;
-  const wanted = normalize(name.split(",")[0]);
+  // "Τούμπα Θεσσαλονίκη" and "Κέντρο, Θεσσαλονίκη": an area with its city
+  const inCity = areaInCity(name);
+  if (inCity.length > 0 && (!known || inCity.some((id) => near(id, SAME_NAME_KM)))) return inCity;
+  const wanted = placeKey(name);
 
   // A whole city: any of its areas will do
   for (const region of REGIONS) {
     const ids   = region.municipalities.flatMap((m) => m.areas.map((a) => a.id));
-    const names = [region.name, ...(region.id === "attiki" ? ["Αθήνα"] : [])].map(normalize);
+    const names = [region.name, ...(region.id === "attiki" ? ["Αθήνα"] : [])].map(placeKey);
     if (names.includes(wanted) && (!known || ids.some((id) => near(id, SAME_NAME_KM)))) return ids;
   }
 
   const areas = REGIONS.flatMap((r) => r.municipalities.flatMap((m) => m.areas));
   // One area by its name. "Κέντρο" exists in every city: without coordinates it says nothing
   const named = areas.filter((a) =>
-    normalize(a.name) === wanted && (known ? near(a.id, SAME_NAME_KM) : wanted !== "κεντρο"));
+    placeKey(a.name) === wanted && (known ? near(a.id, SAME_NAME_KM) : wanted !== placeKey("Κέντρο")));
   if (named.length > 0) return named.map((a) => a.id);
 
   return areas.filter((a) => near(a.id, NEIGHBOUR_KM)).map((a) => a.id);

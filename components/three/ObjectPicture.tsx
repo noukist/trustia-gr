@@ -30,7 +30,7 @@ function draw(name: string, palette: ObjectPalette): Promise<string> {
       applyPalette(palette);
       return picture(name) as Promise<string>;
     });
-    queue = url.catch(() => {}); // one failure must not stop the rest
+    queue = url.catch(() => { drawn.delete(key); }); // one failure must not stop the rest, and may be tried again
     drawn.set(key, url);
   }
   return url;
@@ -60,8 +60,10 @@ export default function ObjectPicture({ name, size, className, fluid }: {
   }, [name, ready]);
 
   return (
+    // A phone needs a quarter of the pixels: small/ is made by tools/small-pictures.mjs
     // eslint-disable-next-line @next/next/no-img-element -- small, pre-sized, and swapped for a blob: URL
-    <img src={src} alt="" width={size} height={size} loading="lazy" decoding="async" className={className}
+    <img src={src} srcSet={src === ready && !fluid ? `/img/objects/small/${name}.webp 240w, ${ready} 480w` : undefined} sizes={fluid ? undefined : `${size}px`}
+      alt="" width={size} height={size} loading="lazy" decoding="async" className={className}
       style={{ width: fluid ? "100%" : size, height: fluid ? "auto" : size, maxWidth: "100%", objectFit: "contain", display: "block" }} />
   );
 }

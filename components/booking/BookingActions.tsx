@@ -166,7 +166,7 @@ export default function BookingActions(props: BookingActionsProps) {
       {plays && !proposed && !asking && !moving && (
         <div style={{ padding: "0.875rem 1rem", borderRadius: "10px", backgroundColor: "var(--color-accent-bg)" }}>
           <p style={{ margin: "0 0 0.75rem", fontSize: "0.875rem", lineHeight: 1.5, color: "var(--color-text)" }}>
-            <strong>{say("Είμαστε ακόμα σε demo, σύντομα κοντά σας!", "We are still a demo, coming soon!")}</strong>{" "}
+            <strong>{say("Είμαστε ακόμα σε demo, σύντομα κοντά σας!", "We are still a demo. The real thing is coming soon!")}</strong>{" "}
             {say("Το προφίλ είναι φανταστικό και δεν θα απαντήσει κανείς. Διάλεξε εσύ την απάντηση, για να δεις τι γίνεται.", "This profile is made up and nobody will answer. Choose the answer yourself to see what happens.")}
           </p>
           <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>

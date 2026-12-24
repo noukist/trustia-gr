@@ -22,6 +22,7 @@ import { useSay } from "@/lib/say";
 import LandingObjects from "@/components/three/LandingObjects";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { X }                  from "lucide-react";
+import { useDialogFocus } from "@/hooks/useDialogFocus";
 import { useTranslations }    from "next-intl";
 import { sendWaitingEmails } from "@/app/actions/send-notification-emails";
 import { createClient }       from "@/lib/supabase/client";
@@ -123,6 +124,7 @@ export default function WriteReviewModal({
   const [validationMsg, setValidationMsg] = useState("");
 
   const dialogRef = useRef<HTMLDivElement>(null);
+  useDialogFocus(dialogRef);
 
   // ── Close on Escape ───────────────────────────────────────
   useEffect(() => {

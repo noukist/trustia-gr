@@ -84,7 +84,7 @@ const KINDS: Record<string, Kind> = {
   expired_unanswered: {
     picture: "cancelled",
     title:   (say) => say("Το αίτημα έκλεισε χωρίς απάντηση", "The request closed without an answer"),
-    next:    (say) => say("Προτείναμε στον πελάτη άλλους κοντά του. Η ώρα είναι πάλι ελεύθερη.", "We suggested others nearby to the customer. The hour is free again."),
+    next:    (say) => say("Προτείναμε στον πελάτη άλλους κοντά του. Η ώρα είναι πάλι ελεύθερη.", "We suggested others nearby to the customer. The time slot is free again."),
     button:  (say) => say("Δες το αίτημα", "See the request"),
   },
   // To the customer
@@ -105,7 +105,7 @@ const KINDS: Record<string, Kind> = {
   completed: {
     picture: "review",
     title:   (say) => say("Πώς πήγε η συνεργασία;", "How did it go?"),
-    next:    (say) => say("Γράψε μια κριτική. Έτσι ξεχωρίζουν όσοι το αξίζουν.", "Write a review. It lifts the ones who deserve it."),
+    next:    (say) => say("Γράψε μια κριτική. Έτσι ξεχωρίζουν όσοι το αξίζουν.", "Write a review. It helps good professionals stand out."),
     button:  (say) => say("Γράψε κριτική", "Write a review"),
   },
   cancelled_by_professional: {
@@ -122,7 +122,7 @@ const KINDS: Record<string, Kind> = {
   },
   expired: {
     picture: "declined",
-    title:   (say) => say("Δεν ήρθε απάντηση", "No answer came"),
+    title:   (say) => say("Δεν ήρθε απάντηση", "There was no answer"),
     next:    (say) => say("Κλείσαμε το αίτημα για να μην περιμένεις άλλο. Δες ποιος άλλος μπορεί κοντά σου.", "We closed the request so that you do not wait any longer. See who else can help nearby."),
     button:  (say) => say("Στείλε το σε άλλον", "Send it to someone else"),
   },
@@ -136,7 +136,7 @@ const KINDS: Record<string, Kind> = {
   day_before: {
     picture: "confirmed",
     title:   (say) => say("Αύριο έχεις ραντεβού", "You have an appointment tomorrow"),
-    next:    (say) => say("Αν άλλαξε κάτι, πες το τώρα, για να μην περιμένει κανείς άδικα.", "If something changed, say so now, so that nobody waits in vain."),
+    next:    (say) => say("Αν άλλαξε κάτι, πες το τώρα, για να μην περιμένει κανείς άδικα.", "If something changed, say so now, so that nobody waits for nothing."),
     button:  (say) => say("Δες το ραντεβού", "See the appointment"),
   },
   did_it_happen: {
@@ -161,7 +161,7 @@ const KINDS: Record<string, Kind> = {
       steps: (say) => [
         [say("Βρες τον σωστό ειδικό", "Find the right expert"), say("Διάλεξε τι χρειάζεσαι και πού. Βλέπεις κριτικές, τιμές και απόσταση.", "Choose what you need and where. You see reviews, prices and distance."), "/services"],
         [say("Στείλε αίτημα ή πάρε τηλέφωνο", "Send a request or call"), say("Στις κρατήσεις σου βλέπεις κάθε στιγμή αν σου απάντησαν.", "Your bookings show at any time whether they answered."), "/my-bookings"],
-        [say("Κρίνε τον εσύ", "You be the judge"), say("Μετά τη δουλειά γράψε δυο λόγια. Έτσι ξεχωρίζουν όσοι το αξίζουν.", "After the job, write a few words. It lifts the ones who deserve it."), "/reviews-policy"],
+        [say("Κρίνε τον εσύ", "You be the judge"), say("Μετά τη δουλειά γράψε δυο λόγια. Έτσι ξεχωρίζουν όσοι το αξίζουν.", "After the job, write a few words. It helps good professionals stand out."), "/reviews-policy"],
       ],
       also: (say) => [say("Είσαι επαγγελματίας;", "Are you a professional?"), say("Φτιάξε το προφίλ σου", "Create your profile"), "/register/professional"],
     },
@@ -174,7 +174,7 @@ const KINDS: Record<string, Kind> = {
     start: {
       steps: (say) => [
         [say("Βάλε φωτογραφίες της δουλειάς σου", "Add photos of your work"), say("Ένα «πριν και μετά» δείχνει περισσότερα από κάθε περιγραφή.", "A \"before and after\" says more than any description."), "/dashboard?tab=profile"],
-        [say("Διάλεξε τις περιοχές σου", "Choose your areas"), say("Εμφανίζεσαι εκεί που πραγματικά πηγαίνεις.", "You appear where you really go."), "/dashboard?tab=areas"],
+        [say("Διάλεξε τις περιοχές σου", "Choose your areas"), say("Εμφανίζεσαι εκεί που πραγματικά πηγαίνεις.", "You appear in the places you actually go to."), "/dashboard?tab=areas"],
         [say("Ζήτησε την πρώτη κριτική", "Ask for your first review"), say("Στείλε το link σε έναν πελάτη σου ή δείξε του τον κωδικό QR.", "Send the link to a customer of yours, or show them the QR code."), "/dashboard?tab=reviews"],
       ],
     },

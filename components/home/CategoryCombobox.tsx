@@ -2,8 +2,9 @@
 // components/home/CategoryCombobox.tsx
 // =============================================================
 // "Τι χρειάζεσαι;" field of the homepage search. Starts empty, which
-// means all services; typing filters the categories, ignoring accents
-// and capitals and matching Greek and English names.
+// means all services; typing filters the categories by name and by what
+// people call the trade, also in greeklish or with a wrong letter
+// (lib/search-words.ts).
 //
 // With `ownWords` on, text that is no category's name can also be a
 // description ("τρέχει νερό κάτω από τον νεροχύτη"): the last option of
@@ -18,8 +19,9 @@
 
 import CategoryLabel from "@/components/ui/CategoryLabel";
 import { IconText } from "@/components/ui/ServiceIcons";
-import { useId, useRef, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 import { ChevronDown, House, Search, TriangleAlert } from "lucide-react";
+import { useRouter } from "@/i18n/navigation";
 import { useCategories } from "@/components/CategoriesProvider";
 import type { SiteCategory } from "@/lib/categories";
 import { normalize } from "@/lib/location";
@@ -27,6 +29,7 @@ import { findService } from "@/app/actions/triage";
 import { ADVICE } from "@/lib/ai/triage/advice";
 import { MAX_LETTERS } from "@/lib/ai/triage/guard";
 import type { TriageAnswer } from "@/lib/ai/triage/types";
+import { suggestServices } from "@/lib/search-words";
 
 /** Value of the option that asks for a match; no category has this id */
 const ASK = "?";
@@ -40,6 +43,7 @@ export default function CategoryCombobox({ value, onChange, locale, ownWords }: 
   ownWords: boolean;
 }) {
   const categories = useCategories();
+  const router = useRouter();
   const id     = useId();
   const input  = useRef<HTMLInputElement>(null);
   const en     = locale === "en";
@@ -52,7 +56,8 @@ export default function CategoryCombobox({ value, onChange, locale, ownWords }: 
 
   const chosen  = categories.find((c) => c.id === value);
   const query   = normalize(typed ?? "");
-  const matches = categories.filter((c) => !query || normalize(`${c.nameEl} ${c.nameEn}`).includes(query));
+  const matches = useMemo(() => !query ? categories
+    : suggestServices(query, categories).flatMap((found) => categories.find((c) => c.id === found) ?? []), [query, categories]);
 
   // The answer to a description. "asking" while it is on its way.
   const [answer, setAnswer] = useState<TriageAnswer | "asking" | "failed" | null>(null);
@@ -86,6 +91,11 @@ export default function CategoryCombobox({ value, onChange, locale, ownWords }: 
     setOpen(false);
   }
 
+  /** No service has this name: to the field "Which service is missing?", with what they typed */
+  function tellUs() {
+    router.push(`/services?missing=${encodeURIComponent((typed ?? "").trim())}#missing`);
+  }
+
   /** Leaving the field: text that is exactly one category counts as chosen, an emptied field as "all" */
   function leave() {
     setOpen(false);
@@ -103,11 +113,15 @@ export default function CategoryCombobox({ value, onChange, locale, ownWords }: 
     document.getElementById(`${id}-${to}`)?.scrollIntoView({ block: "nearest" });
   }
 
+  // Nothing to offer, and no answer on its way
+  const unknown = options.length === 0 && answer !== "asking" && answer !== "failed";
+
   function onKeyDown(e: React.KeyboardEvent) {
     if (e.key === "ArrowDown") { e.preventDefault(); move(open ? Math.min(active + 1, options.length - 1) : 0); }
     if (e.key === "ArrowUp")   { e.preventDefault(); move(Math.max(active - 1, 0)); }
     if (e.key === "Escape")    { setOpen(false); setTyped(null); }
     if (e.key === "Enter" && answer === "asking") { e.preventDefault(); return; } // not a search yet
+    if (e.key === "Enter" && open && unknown) { e.preventDefault(); tellUs(); }
     if (e.key === "Enter" && open && options[active]) { e.preventDefault(); choose(options[active].id); }
   }
 
@@ -123,7 +137,7 @@ export default function CategoryCombobox({ value, onChange, locale, ownWords }: 
           aria-expanded={open}
           aria-controls={`${id}-list`}
           aria-autocomplete="list"
-          aria-activedescendant={open && options[active] ? `${id}-${active}` : undefined}
+          aria-activedescendant={open && (options[active] || unknown) ? `${id}-${active}` : undefined}
           autoComplete="off"
           placeholder={all}
           value={typed ?? (chosen ? nameOf(chosen) : "")}
@@ -141,6 +155,7 @@ export default function CategoryCombobox({ value, onChange, locale, ownWords }: 
           <ul
             id={`${id}-list`}
             role="listbox"
+            tabIndex={-1} // it scrolls, so Chrome made it a Tab stop, and the focus was lost when it closed
             aria-label={en ? "Services" : "Υπηρεσίες"}
             onMouseDown={(e) => e.preventDefault()} // keep the focus, or blur would close the list first
             className="hero-options"
@@ -164,13 +179,16 @@ export default function CategoryCombobox({ value, onChange, locale, ownWords }: 
                 {o.id === ASK ? <IconText icon={Search} size={18}>{o.label}</IconText> : o.id ? <CategoryLabel id={o.id} size={18}>{o.label}</CategoryLabel> : <IconText icon={House} size={18}>{o.label}</IconText>}
               </li>
             ))}
-            {options.length === 0 && (
+            {unknown && (
+              <li id={`${id}-0`} role="option" aria-selected="false" data-active onClick={tellUs}>
+                {en ? "We do not have this service. Tell us it is missing" : "Δεν έχουμε αυτή την υπηρεσία. Πες μας ότι λείπει"}
+              </li>
+            )}
+            {options.length === 0 && !unknown && (
               <li role="option" aria-selected="false" aria-disabled="true" style={{ color: "var(--color-text-muted)", cursor: "default" }}>
                 <span role="status">
                   {answer === "asking" ? (en ? "Looking…" : "Ψάχνουμε…")
-                    : answer === "failed" ? (en ? "That did not work. Choose from the list." : "Κάτι δεν πήγε καλά. Διάλεξε από τη λίστα.")
-                    : found ? (en ? "We found nothing that fits. Try other words." : "Δεν βρήκαμε κάτι που ταιριάζει. Δοκίμασε με άλλα λόγια.")
-                    : (en ? "No service with this name" : "Δεν βρήκαμε υπηρεσία με αυτό το όνομα")}
+                    : (en ? "That did not work. Choose from the list." : "Κάτι δεν πήγε καλά. Διάλεξε από τη λίστα.")}
                 </span>
               </li>
             )}

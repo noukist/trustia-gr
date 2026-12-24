@@ -45,7 +45,7 @@ export function statusLabel(status: string, say: Say): string {
 /** The same codes as in booking_action(). Written so that either side can read them */
 export function reasonLabel(reason: string | null, say: Say): string | null {
   switch (reason) {
-    case "busy":                return say("Δεν υπάρχει χρόνος τότε", "No time then");
+    case "busy":                return say("Δεν υπάρχει χρόνος τότε", "Not free at that time");
     case "far":                 return say("Η περιοχή είναι μακριά", "The area is too far");
     case "other_work":          return say("Δεν κάνει αυτή τη δουλειά", "Does not do this kind of work");
     case "urgent":              return say("Κάτι έτυχε", "Something came up");
@@ -62,7 +62,7 @@ export function reasonLabel(reason: string | null, say: Say): string | null {
 export function myReasonLabel(reason: string, side: BookingSide, say: Say): string | null {
   const mine = side === "professional";
   switch (reason) {
-    case "busy":                return say("Δεν έχω χρόνο τότε", "I have no time then");
+    case "busy":                return say("Δεν έχω χρόνο τότε", "I'm not free at that time");
     case "far":                 return say("Είναι μακριά για μένα", "It is too far for me");
     case "other_work":          return say("Δεν κάνω αυτή τη δουλειά", "I don't do this kind of work");
     case "found_other":         return say("Βρήκα κάποιον άλλον", "I found someone else");

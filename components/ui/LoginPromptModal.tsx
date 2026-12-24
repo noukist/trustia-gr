@@ -29,9 +29,10 @@
 
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useRef } from "react";
 import { Link, usePathname }           from "@/i18n/navigation";
 import { X, Mail, LogIn, Loader2 }              from "lucide-react";
+import { useDialogFocus } from "@/hooks/useDialogFocus";
 import { useTranslations }             from "next-intl";
 import { signInWithGoogle, signInWithFacebook } from "@/lib/auth/helpers";
 
@@ -54,6 +55,9 @@ export default function LoginPromptModal({
   // Track loading state for each OAuth provider to give visual feedback
   const [loadingGoogle,   setLoadingGoogle]   = useState(false);
   const [loadingFacebook, setLoadingFacebook] = useState(false);
+
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useDialogFocus(dialogRef);
 
   // ── Close on Escape key ───────────────────────────────────
   useEffect(() => {
@@ -113,6 +117,7 @@ export default function LoginPromptModal({
     >
       {/* ── Modal card ── */}
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="login-modal-title"

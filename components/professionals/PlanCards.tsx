@@ -36,14 +36,14 @@ export default function PlanCards() {
         .plan-card { position: relative; display: flex; flex-direction: column; gap: 1.25rem; padding: 1.75rem; border-radius: 16px; background: var(--color-bg-elevated); border: 2px solid var(--color-border); }
         .plan-card.top { border-color: var(--color-primary); }
         .plan-tag { position: absolute; top: -2px; right: 1.25rem; padding: 0.25rem 0.875rem; border-radius: 0 0 8px 8px; background: var(--color-primary-fill); color: #fff; font-size: 0.75rem; font-weight: 700; }
-        .plan-card h3 { margin: 0.5rem 0 0.25rem; font-size: 1.125rem; font-weight: 800; color: var(--color-text); }
+        .plan-card h2 { margin: 0.5rem 0 0.25rem; font-size: 1.125rem; font-weight: 800; color: var(--color-text); }
         .plan-small { margin: 0; font-size: 0.8125rem; line-height: 1.5; color: var(--color-text-muted); }
         /* two lines for everyone, so the prices line up side by side */
         @media (min-width: 900px) { .plan-examples { min-height: 3em; } }
         .plan-price { margin: 0; font-size: 2.25rem; font-weight: 800; line-height: 1.1; color: var(--color-text); font-variant-numeric: tabular-nums; }
         .plan-price span { font-size: 0.9375rem; font-weight: 500; color: var(--color-text-muted); }
-        .plan-options { display: grid; gap: 0.5rem; margin: 0; padding: 0; border: 0; }
-        .plan-option { position: relative; display: flex; align-items: center; gap: 0.625rem; min-height: 48px; padding: 0.5rem 0.875rem; border-radius: 10px; border: 1.5px solid var(--color-border); background: var(--color-bg-elevated); cursor: pointer; font-size: 0.9375rem; color: var(--color-text); }
+        .plan-options { min-width: 0; display: grid; gap: 0.5rem; margin: 0; padding: 0; border: 0; }
+        .plan-option { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 0.625rem; min-height: 48px; padding: 0.5rem 0.875rem; border-radius: 10px; border: 1.5px solid var(--color-border); background: var(--color-bg-elevated); cursor: pointer; font-size: 0.9375rem; color: var(--color-text); }
         .plan-option:hover { border-color: var(--color-primary); }
         .plan-option:has(input:checked) { border-color: var(--color-primary); background: var(--color-primary-bg); font-weight: 700; }
         .plan-option:has(input:focus-visible) { outline: 3px solid var(--color-accent); outline-offset: 2px; }
@@ -61,7 +61,7 @@ export default function PlanCards() {
 
           <div>
             <ObjectPicture name={tier.picture} size={88} />
-            <h3>{t(tier.label)}</h3>
+            <h2>{t(tier.label)}</h2>
             <p className="plan-small plan-examples">{t(tier.examples)}</p>
             <Link href={`/professionals/pricing#${tier.id}`} className="plan-count">
               {say(`Δες και τις ${count(tier.id)} κατηγορίες`, `See all ${count(tier.id)} categories`)}

@@ -29,7 +29,7 @@ export default async function NotFound() {
   const t      = await getTranslations({ locale, namespace: "notFound" });
 
   return (
-    <main
+    <div
       style={{
         minHeight:       "calc(100vh - 72px)",
         display:         "flex",
@@ -43,6 +43,7 @@ export default async function NotFound() {
     >
       {/* ── Large 404 graphic ── */}
       <p
+        aria-hidden="true"
         style={{
           fontSize:    "clamp(5rem, 20vw, 10rem)",
           fontWeight:  900,
@@ -109,6 +110,6 @@ export default async function NotFound() {
       >
         {t("backHome")}
       </Link>
-    </main>
+    </div>
   );
 }

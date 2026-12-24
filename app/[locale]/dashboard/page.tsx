@@ -20,6 +20,7 @@
 //   subscriptions row (latest, for the professional)
 // =============================================================
 
+import { placeName } from "@/lib/places";
 import { useSay } from "@/lib/say";
 import ObjectPicture from "@/components/three/ObjectPicture";
 import CategoryLabel from "@/components/ui/CategoryLabel";
@@ -390,7 +391,7 @@ function OverviewTab({
           {t("overview.greeting", { name: pro.first_name })}
         </h1>
         <p style={{ color: "var(--color-text-muted)", margin: "0.25rem 0 0", fontSize: "0.875rem" }}>
-          <CategoryLabel id={cat?.id}>{en ? cat?.nameEn : cat?.nameEl}{pro.city ? ` · ${pro.city}` : ""}</CategoryLabel>
+          <CategoryLabel id={cat?.id}>{en ? cat?.nameEn : cat?.nameEl}{pro.city ? ` · ${placeName(pro.city, en ? "en" : "el")}` : ""}</CategoryLabel>
         </p>
       </div>
 
@@ -1248,7 +1249,7 @@ export default async function DashboardPage({
       />
 
       {/* ── Main content area ── */}
-      <main
+      <div
         style={{
           flex:          1,
           minWidth:      0,
@@ -1259,6 +1260,8 @@ export default async function DashboardPage({
         }}
       >
         {/* Section heading */}
+        {/* The overview has a greeting as main heading; the other tabs get one for screen readers */}
+        {tab !== "overview" && <h1 className="sr-only">{locale === "en" ? "Dashboard" : "Πίνακας ελέγχου"}</h1>}
         <h2
           style={{
             fontSize:     "1.125rem",
@@ -1324,7 +1327,7 @@ export default async function DashboardPage({
         )}
         {/* The very end of the profile tab */}
         {tab === "profile" && <DeleteAccount forProfessional />}
-      </main>
+      </div>
     </div>
   );
 }

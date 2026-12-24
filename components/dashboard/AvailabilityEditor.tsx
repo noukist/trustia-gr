@@ -472,6 +472,7 @@ export default function AvailabilityEditor({
                         {/* Start time */}
                         <input
                           type="time"
+                          aria-label={`${say(day.label, day.en)}, ${say("από", "from")}`}
                           value={w.start}
                           onChange={e =>
                             updateWindow(day.id, w.tempId, "start", e.target.value)
@@ -489,6 +490,7 @@ export default function AvailabilityEditor({
                         {/* End time */}
                         <input
                           type="time"
+                          aria-label={`${say(day.label, day.en)}, ${say("έως", "until")}`}
                           value={w.end}
                           onChange={e =>
                             updateWindow(day.id, w.tempId, "end", e.target.value)
@@ -604,6 +606,7 @@ export default function AvailabilityEditor({
           >
             <input
               type="date"
+              aria-label={say("Ημέρα που δεν δουλεύεις", "Day you are not working")}
               value={newDate}
               min={todayISO()}
               onChange={e => setNewDate(e.target.value)}

@@ -12,7 +12,8 @@
 
 import { createPublicClient } from "@/lib/supabase/public";
 import { fetchAll } from "@/lib/supabase/fetch-all";
-import { DEFAULT_RADIUS_KM, isSamePlace, kmBetween } from "@/lib/location";
+import { DEFAULT_RADIUS_KM, kmBetween } from "@/lib/location";
+import { isSamePlace } from "@/lib/places";
 import { areasOfPlace, servesPlace } from "@/lib/areas";
 import { findCategory } from "@/lib/categories";
 import { getCategories } from "@/lib/categories-server";

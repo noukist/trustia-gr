@@ -178,14 +178,14 @@ export default async function AdminPage({
   const access = await getStaffAccess(supabase);
   if (!access) {
     return (
-      <main style={{ maxWidth: "520px", margin: "0 auto", padding: "4rem 1.25rem 6rem", textAlign: "center" }}>
+      <div style={{ maxWidth: "520px", margin: "0 auto", padding: "4rem 1.25rem 6rem", textAlign: "center" }}>
         <ShieldCheck size={40} aria-hidden="true" style={{ margin: "0 auto 1rem", color: "var(--color-text-muted)" }} />
         <h1 style={{ margin: "0 0 0.75rem", fontSize: "1.375rem", fontWeight: 800 }}>Αυτή η σελίδα είναι για το προσωπικό</h1>
         <p style={{ margin: "0 0 1.5rem", lineHeight: 1.6, color: "var(--color-text-muted)", overflowWrap: "anywhere" }}>
           Ο λογαριασμός {user.email} δεν ανήκει σε καμία ομάδα. Αν σε πρόσθεσαν με άλλο email, αποσυνδέσου και μπες με εκείνο.
         </p>
         <Button href="/" variant="outline">Αρχική σελίδα</Button>
-      </main>
+      </div>
     );
   }
 
@@ -429,7 +429,7 @@ export default async function AdminPage({
       <AdminNav tab={tab} tabs={openTabs(access)} newMessages={newMessages} />
 
       {/* Main content */}
-      <main
+      <div
         style={{
           flex:       1,
           padding:    "2rem 1.5rem 5rem",
@@ -437,6 +437,8 @@ export default async function AdminPage({
         }}
       >
         <div style={{ maxWidth: "1100px", margin: "0 auto" }}>
+          {/* The overview shows its own main heading; the other tabs get one for screen readers */}
+          {tab !== "overview" && <h1 className="sr-only">Διαχείριση</h1>}
 
           {/* ══════════════════════════════════════════════════
               TAB: OVERVIEW
@@ -661,7 +663,7 @@ export default async function AdminPage({
                           </th>
                           {/* Actions — always visible */}
                           <th style={{ padding: "0.875rem", textAlign: "left", fontWeight: 700, color: "var(--color-text-muted)", fontSize: "0.725rem", textTransform: "uppercase", letterSpacing: "0.06em", whiteSpace: "nowrap" }}>
-                            &nbsp;
+                            <span className="sr-only">Ενέργειες</span>
                           </th>
                         </tr>
                       </thead>
@@ -688,6 +690,7 @@ export default async function AdminPage({
                                       href={`/${locale}/professional/${pro.slug}`}
                                       target="_blank"
                                       rel="noopener noreferrer"
+                                      aria-label={`Προφίλ: ${pro.first_name} ${pro.last_name}`}
                                       style={{ color: "var(--color-text-muted)", lineHeight: 1 }}
                                     >
                                       <ExternalLink size={12} />
@@ -853,7 +856,7 @@ export default async function AdminPage({
           {tab === "history" && <HistoryTab rows={history} area={area} page={historyPage} categoryNames={Object.fromEntries(everyCategory.map((c) => [c.id, c.name_el]))} />}
 
         </div>
-      </main>
+      </div>
     </div>
   );
 }

@@ -182,8 +182,8 @@ export default function CustomerProfileForm({
 
         {/* ── Display name ── */}
         <div>
-          <label style={labelStyle}>{t("displayNameLabel")}</label>
-          <input
+          <label htmlFor="profile-name" style={labelStyle}>{t("displayNameLabel")}</label>
+          <input id="profile-name"
             type="text"
             value={displayName}
             onChange={(e) => setDisplayName(e.target.value)}
@@ -195,8 +195,8 @@ export default function CustomerProfileForm({
 
         {/* ── Phone ── */}
         <div>
-          <label style={labelStyle}>{t("phoneLabel")}</label>
-          <input
+          <label htmlFor="profile-phone" style={labelStyle}>{t("phoneLabel")}</label>
+          <input id="profile-phone"
             type="tel"
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
@@ -208,8 +208,8 @@ export default function CustomerProfileForm({
 
         {/* ── Email (read-only) ── */}
         <div>
-          <label style={labelStyle}>{t("emailLabel")}</label>
-          <input
+          <label htmlFor="profile-email" style={labelStyle}>{t("emailLabel")}</label>
+          <input id="profile-email"
             type="email"
             value={initialEmail}
             readOnly
@@ -306,8 +306,8 @@ export default function CustomerProfileForm({
 
           {/* New password */}
           <div>
-            <label style={labelStyle}>{t("newPasswordLabel")}</label>
-            <input
+            <label htmlFor="profile-password" style={labelStyle}>{t("newPasswordLabel")}</label>
+            <input id="profile-password"
               type="password"
               value={newPassword}
               onChange={(e) => { setNewPassword(e.target.value); setPwStatus("idle"); }}
@@ -319,8 +319,8 @@ export default function CustomerProfileForm({
 
           {/* Confirm password */}
           <div>
-            <label style={labelStyle}>{t("confirmPasswordLabel")}</label>
-            <input
+            <label htmlFor="profile-password-again" style={labelStyle}>{t("confirmPasswordLabel")}</label>
+            <input id="profile-password-again"
               type="password"
               value={confirmPassword}
               onChange={(e) => { setConfirmPassword(e.target.value); setPwStatus("idle"); }}

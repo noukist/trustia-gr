@@ -49,7 +49,7 @@ export default function ConfirmEmail() {
   const Icon = state === "ok" ? CheckCircle2 : state === "checking" ? Loader2 : AlertCircle;
 
   return (
-    <main style={{ minHeight: "calc(100vh - 128px)", display: "flex", alignItems: "center", justifyContent: "center", padding: "2rem 1rem", backgroundColor: "var(--color-bg-light)" }}>
+    <div style={{ minHeight: "calc(100vh - 128px)", display: "flex", alignItems: "center", justifyContent: "center", padding: "2rem 1rem", backgroundColor: "var(--color-bg-light)" }}>
       <div
         role="status"
         style={{ width: "100%", maxWidth: "420px", backgroundColor: "var(--color-bg-elevated)", borderRadius: "16px", border: "1.5px solid var(--color-border)", padding: "2.5rem 1.5rem", textAlign: "center", boxShadow: "0 4px 24px rgba(0,0,0,0.06)" }}
@@ -91,6 +91,6 @@ export default function ConfirmEmail() {
           </>
         )}
       </div>
-    </main>
+    </div>
   );
 }

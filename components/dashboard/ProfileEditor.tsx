@@ -120,10 +120,11 @@ function ProgressBar({ value, color = "var(--color-primary-text)" }: { value: nu
 }
 
 // ── Field wrapper ─────────────────────────────────────────────
-function FieldGroup({ label, children, hint }: { label: string; children: React.ReactNode; hint?: string }) {
+function FieldGroup({ label, children, hint, htmlFor }: { label: string; children: React.ReactNode; hint?: string; htmlFor?: string }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "0.375rem" }}>
       <label
+        htmlFor={htmlFor}
         style={{
           fontSize:   "0.8125rem",
           fontWeight: 600,
@@ -726,9 +727,10 @@ export default function ProfileEditor({
             </p>
 
             {/* Bio textarea */}
-            <FieldGroup label={t("bioOptional")}>
+            <FieldGroup label={t("bioOptional")} htmlFor="profile-bio">
               <div style={{ position: "relative" }}>
                 <textarea
+                  id="profile-bio"
                   value={form.bio}
                   onChange={(e) => setField("bio", e.target.value)}
                   maxLength={520}          // slightly above limit so user sees the error
@@ -914,10 +916,10 @@ export default function ProfileEditor({
             {/* Date range inputs */}
             <div style={{ display: "flex", gap: "0.875rem", flexWrap: "wrap", alignItems: "flex-end" }}>
               <div style={{ flex: 1, minWidth: "140px", display: "flex", flexDirection: "column", gap: "0.375rem" }}>
-                <label style={{ fontSize: "0.8125rem", fontWeight: 600, color: "var(--color-text)" }}>
+                <label htmlFor="vacation_start" style={{ fontSize: "0.8125rem", fontWeight: 600, color: "var(--color-text)" }}>
                   {t("vacationFrom")}
                 </label>
-                <input
+                <input id="vacation_start"
                   type="date"
                   value={form.vacation_start}
                   onChange={(e) => setField("vacation_start", e.target.value)}
@@ -935,10 +937,10 @@ export default function ProfileEditor({
                 />
               </div>
               <div style={{ flex: 1, minWidth: "140px", display: "flex", flexDirection: "column", gap: "0.375rem" }}>
-                <label style={{ fontSize: "0.8125rem", fontWeight: 600, color: "var(--color-text)" }}>
+                <label htmlFor="vacation_end" style={{ fontSize: "0.8125rem", fontWeight: 600, color: "var(--color-text)" }}>
                   {t("vacationTo")}
                 </label>
-                <input
+                <input id="vacation_end"
                   type="date"
                   value={form.vacation_end}
                   onChange={(e) => setField("vacation_end", e.target.value)}
