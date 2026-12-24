@@ -40,6 +40,8 @@ export function useKeepFocus(box: RefObject<HTMLElement | null>, state: unknown,
       group.current = at.closest("[role=group]");
     };
     document.addEventListener("focusin", note);
+    // Reached with the keyboard before React had started: nobody told us then
+    if (box.current?.contains(document.activeElement)) wasInside.current = true;
     return () => document.removeEventListener("focusin", note);
   }, [box]);
 

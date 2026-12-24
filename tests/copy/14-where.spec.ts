@@ -1,15 +1,14 @@
 // Which place: nobody with a flooded kitchen wants a list of all Greece
 import { test, expect } from "./lib";
-import { findPlace, nearestName } from "../../lib/known-places";
 
-test("Ε30 a place is known in Greek and English, without accents", () => {
-  expect(findPlace("θεσσαλονικη")?.el).toBe("Θεσσαλονίκη");
-  expect(findPlace("Chania")?.el).toBe("Χανιά");
-  expect(findPlace("ano poli")?.el).toBe("Άνω Πόλη");
-  expect(findPlace("Κέντρο")).toBeNull();
-  expect(findPlace("δεν υπάρχει")).toBeNull();
-  expect(nearestName(40.61, 22.98)?.el).toBe("Τούμπα");
-  expect(nearestName(36, 20)).toBeNull(); // open sea
+test("Ε30 a place is known in Greek and English, without accents", async ({ request }) => {
+  const first = async (q: string) => (await (await request.get(`/api/villages?q=${encodeURIComponent(q)}`)).json()).places[0]?.name;
+  for (const [typed, name] of [["θεσσαλονικη", "Θεσσαλονίκη"], ["Chania", "Χανιά"], ["ano poli", "Άνω Πόλη"], ["Athens", "Αθήνα"],
+    ["piraeus", "Πειραιάς"], ["Heraklion", "Ηράκλειο"], ["rhodes", "Ρόδος"], ["corfu", "Κέρκυρα"]]) expect(await first(typed), typed).toBe(name);
+  expect(await first("δεν υπάρχει")).toBeUndefined();
+  const near = async (lat: number, lng: number) => (await (await request.get(`/api/villages?lat=${lat}&lng=${lng}`)).json()).places[0]?.name;
+  expect(await near(40.61, 22.98)).toBe("Νέα Ελβετία"); // a neighbourhood of Θεσσαλονίκη, next to Τούμπα
+  expect(await near(36, 20)).toBeUndefined(); // open sea
 });
 
 test("Ε31 without a place the results ask for it first, and the list stays", async ({ page }) => {
@@ -28,17 +27,21 @@ test("Ε31 without a place the results ask for it first, and the list stays", as
 });
 
 test("Ε32 near me sends only a rounded point, and a refusal is explained", async ({ browser }) => {
+  const asked: string[] = [];
   const open = async (options: object) => {
     const context = await browser.newContext({ locale: "el-GR", ...options });
     const page = await context.newPage();
+    page.on("request", (r) => { const u = new URL(r.url()); if (u.searchParams.has("lat") && u.pathname === "/api/villages") asked.push(u.search); });
     await page.goto("/services?category=plumber");
-    await page.getByRole("button", { name: "Κοντά μου" }).click();
+    await page.getByRole("region", { name: "Πού;" }).getByRole("button", { name: "Κοντά μου" }).click();
     return page;
   };
   const yes = await open({ permissions: ["geolocation"], geolocation: { latitude: 40.61327, longitude: 22.97612 } });
-  await expect(yes).toHaveURL(/lat=40\.61&lng=22\.98$/);
-  await expect(yes.getByRole("heading", { level: 1 })).toContainText("κοντά σε");
+  // The page goes on with the name of the place, not with where the person stands
+  await expect(yes.getByRole("heading", { level: 1 })).toContainText("Νέα Ελβετία");
+  expect(yes.url()).not.toMatch(/40\.61327|22\.97612/);
+  expect(asked).toEqual(["?lat=40.61&lng=22.98"]);
   const no = await open({});
-  await expect(no.getByRole("alert").filter({ hasText: "Δεν βρήκαμε πού είσαι" })).toBeVisible();
+  await expect(no.getByRole("alert").filter({ hasText: "Γράψε το χωριό ή την περιοχή σου" })).toBeVisible();
   await yes.context().close(); await no.context().close();
 });

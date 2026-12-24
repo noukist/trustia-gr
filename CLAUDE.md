@@ -17,7 +17,9 @@ Customers use the platform for free.
 - **Icons**: Lucide React (mapping in lib/categoryIcons.tsx)
 
 ## Key Files
-- `lib/constants.ts` — All 48 categories, tiers, pricing, regions, areas
+- `lib/constants.ts` — All 48 categories, tiers, pricing
+- `lib/regions.ts` — Cities, their sides, municipalities and areas with coordinates. The rule for who serves what: `lib/areas.ts`. The picker: `components/areas/AreaPicker.tsx`
+- `lib/settlements/` — Every village of Greece (GeoNames), for customers who type one that professionals cannot choose. Server only, 800 KB. Who comes up there: `lib/nearby.ts`
 - `lib/supabase/client.ts` (browser), `lib/supabase/server.ts` (server) — Supabase clients
 - `lib/supabase/must-read.ts` — Call it after every read that decides what a page is; otherwise a failed read looks like "not found"
 - `app/globals.css` — Brand colors as CSS variables (--color-primary: #2A8F8F, --color-accent: #D4A039)

@@ -40,7 +40,7 @@ import { nowInGreece }                              from "@/lib/open-today";
 import { freeSlots, minToTime, timeToMin }          from "@/lib/slots";
 import { PhotoPicker, useNewPhotos } from "@/components/booking/PhotoPicker";
 import { addBookingPhotos } from "@/lib/booking-photos";
-import { DemoBookingNote, BookingSent, BookingTerms, refusalText, type AgainBooking, type SentBooking, PhoneField, isPhoneOk, useCustomerPhone, phoneError } from "@/components/professional/BookingExtras";
+import { DemoBookingNote, BookingSent, BookingTerms, refusalText, type AgainBooking, type SentBooking, PhoneField, isPhoneOk, useCustomerPhone, phoneError, JobPlaceField, useJobPlace } from "@/components/professional/BookingExtras";
 import { useFormat } from "@/lib/format";
 
 // ── Types ─────────────────────────────────────────────────────
@@ -101,6 +101,7 @@ export default function FullCalendarBookingForm({
   const say = useSay();
   const fmt = useFormat();
   const [phone,            setPhone]            = useCustomerPhone();
+  const [jobPlace, setJobPlace, searchedPlace] = useJobPlace();
   const [submitting,       setSubmitting]       = useState(false);
   const [sent,             setSent]             = useState<SentBooking | null>(null);
   const newPhotos = useNewPhotos();
@@ -265,6 +266,7 @@ export default function FullCalendarBookingForm({
           services:        servicesPayload,
           total_price:     totalPrice,
           description:     description.trim() || null,
+          area_id:         jobPlace?.id ?? null, // where the job is
         })
         .select("id, response_deadline")
         .single<SentBooking>();
@@ -634,6 +636,10 @@ export default function FullCalendarBookingForm({
             disabled={submitting}
             style={{ ...inputStyle, resize: "vertical", lineHeight: 1.6 }}
           />
+        </div>
+
+        <div style={{ marginBottom: "1.25rem" }}>
+          <JobPlaceField value={jobPlace} start={searchedPlace} onChange={setJobPlace} />
         </div>
 
         <div style={{ marginBottom: "1.25rem" }}>

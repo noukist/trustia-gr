@@ -17,7 +17,7 @@
 // =============================================================
 
 import CustomerFact, { type Fact } from "@/components/booking/CustomerFact";
-import { User, Phone, Mail } from "lucide-react";
+import { MapPin, User, Phone, Mail } from "lucide-react";
 import ObjectPicture from "@/components/three/ObjectPicture";
 import { IconText } from "@/components/ui/ServiceIcons";
 import CategoryLabel from "@/components/ui/CategoryLabel";
@@ -31,6 +31,7 @@ import { badgeOf, canSayHappened, hasStarted, hourText, isForgotten, momentLabel
 import BookingEmailsSetting from "@/components/profile/BookingEmailsSetting";
 import { PushSetting } from "@/components/push/PushSwitch";
 import { formatter } from "@/lib/format";
+import { jobPlaceLine } from "@/lib/job-place";
 import { getLocale, getTranslations } from "next-intl/server";
 
 // ── DB row type ───────────────────────────────────────────────
@@ -62,6 +63,8 @@ interface DbBooking extends Proposal {
   created_at:     string;
   response_deadline:     string | null;
   professional_happened: boolean | null;
+  /** Where the job is: an area or a village (lib/job-place.ts) */
+  area_id: string | null;
 }
 
 // ── Component ─────────────────────────────────────────────────
@@ -93,7 +96,7 @@ export default async function BookingsTab({
       "id, professional_id, booking_date, start_time, end_time, arrival_minutes, booking_mode, status, " +
       "category_id, description, customer_name, customer_phone, customer_email, " +
       "total_price, services, created_at, response_deadline, professional_happened, " +
-      "proposed_by, proposed_date, proposed_start",
+      "proposed_by, proposed_date, proposed_start, area_id",
     )
     .eq("professional_id", professionalId)
     .filter("status", open ? "in" : "not.in", "(pending,confirmed)")
@@ -106,6 +109,10 @@ export default async function BookingsTab({
   mustRead("bookings of the professional", open.error ?? past.error); // not "no bookings yet"
 
   const rows = [...(open.data ?? []), ...(past.data ?? [])] as unknown as DbBooking[];
+
+  // To say when a job is outside the areas they chose
+  const { data: areas } = await supabase.from("professional_areas").select("area_id").eq("professional_id", professionalId);
+  const chosen = (areas ?? []).map((a) => a.area_id as string);
 
   // How they hear of a request. A row means that this person switched the emails off
   const { data: { user } } = await supabase.auth.getUser();
@@ -207,6 +214,7 @@ export default async function BookingsTab({
         // Format the booking date in the user's locale
         const dateLabel = fmt.weekday(booking.booking_date);
         // Append start time if present (strip seconds from HH:MM:SS)
+        const job = jobPlaceLine(booking.area_id, chosen, locale);
         const timeLabel = booking.start_time ? ` — ${booking.arrival_minutes ? hourText(booking, say) : booking.start_time.slice(0, 5)}` : "";
 
         return (
@@ -305,6 +313,13 @@ export default async function BookingsTab({
                     <IconText icon={Mail}>{booking.customer_email}</IconText>
                   </a>
                 )}
+              </div>
+            )}
+
+            {/* Where the job is, and whether they go there */}
+            {job && (
+              <div style={{ fontSize: "0.875rem", color: "var(--color-text)" }}>
+                <IconText icon={MapPin}>{job.place}{job.outside && <strong style={{ color: "var(--color-warning-text)" }}> · {job.outside}</strong>}</IconText>
               </div>
             )}
 

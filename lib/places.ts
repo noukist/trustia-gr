@@ -12,7 +12,7 @@
 // letters. Names of people and street addresses stay as they were given.
 // =============================================================
 
-import { REGIONS } from "@/lib/constants";
+import { areasIn, REGIONS } from "@/lib/regions";
 import { normalize } from "@/lib/location";
 import { soundWords, wrongLetters } from "@/lib/search-words";
 
@@ -24,16 +24,16 @@ const NAMES: Record<string, string> = {
   "Κέντρο": "City centre", "Ντεπώ": "Depo", "Γλυφάδα": "Glyfada",
   "Κέντρο Αθήνας": "Athens city centre", "Κέντρο Βόλου": "Volos city centre", "Κέντρο Ηρακλείου": "Heraklion city centre",
   "Κέντρο Καβάλας": "Kavala city centre", "Κέντρο Λάρισας": "Larissa city centre", "Κέντρο Πάτρας": "Patras city centre",
-  // Municipalities: in Greek the name stands in the genitive ("of the Athenians")
-  "Δήμος Αθηναίων": "Athens", "Δήμος Αμαρουσίου": "Marousi", "Δήμος Αμπελοκήπων-Μενεμένης": "Ampelokipoi-Menemeni",
-  "Δήμος Βόλου": "Volos", "Δήμος Γλυφάδας": "Glyfada", "Δήμος Δέλτα": "Delta", "Δήμος Ευόσμου-Κορδελιού": "Evosmos-Kordelio",
-  "Δήμος Ηρακλείου": "Heraklion", "Δήμος Θέρμης": "Thermi", "Δήμος Θερμαϊκού": "Thermaikos", "Δήμος Θεσσαλονίκης": "Thessaloniki",
-  "Δήμος Καβάλας": "Kavala", "Δήμος Καλαμαριάς": "Kalamaria", "Δήμος Κηφισιάς": "Kifisia", "Δήμος Λαρισαίων": "Larissa",
-  "Δήμος Νέστου": "Nestos", "Δήμος Νεάπολης-Συκεών": "Neapoli-Sykies", "Δήμος Παγγαίου": "Pangaio", "Δήμος Πατρέων": "Patras",
-  "Δήμος Παύλου Μελά": "Pavlos Melas", "Δήμος Πειραιά": "Piraeus", "Δήμος Περιστερίου": "Peristeri",
-  "Δήμος Πυλαίας-Χορτιάτη": "Pylaia-Chortiatis",
+  "Ηράκλειο Αττικής": "Irakleio (Attica)", "Ύδρα": "Hydra", "Αίγινα": "Aegina",
 };
-const ENGLISH = new Map(Object.entries(NAMES).map(([el, en]) => [normalize(el), en]));
+const ENGLISH = new Map([
+  ...Object.entries(NAMES),
+  // Sides, and municipalities: in Greek their name stands in the genitive ("of the Athenians")
+  ...REGIONS.flatMap((r) => [...r.sides, ...r.municipalities]).map((p) => [p.name, p.nameEn]),
+].map(([el, en]) => [normalize(el), en]));
+
+/** "Αθήνα" → "Athens", for the few whose English name is a word of its own */
+export const englishName = (name: string): string | undefined => NAMES[name];
 
 /** Other ways to type the same place, in Latin letters */
 const ALSO: Record<string, string> = {
@@ -95,14 +95,19 @@ function writtenKey(name: string): string {
 const KNOWN = new Map<string, string>();
 {
   const names = [
-    ...REGIONS.flatMap((r) => [r.name, ...r.municipalities.flatMap((m) => m.areas.map((a) => a.name))]),
-    ...Object.entries(NAMES).filter(([el]) => !el.startsWith("Δήμος")).flat(), ...Object.keys(ALSO), ...Object.values(ALSO),
+    ...REGIONS.flatMap((r) => [r.name, ...r.sides.map((s) => s.name), ...areasIn(r).map((a) => a.name)]),
+    ...Object.entries(NAMES).flat(), ...Object.keys(ALSO), ...Object.values(ALSO),
   ];
   const unclear = new Set<string>();
   for (const name of names) {
     const sound = spoken(name), key = writtenKey(name);
     if (KNOWN.has(sound) && KNOWN.get(sound) !== key) unclear.add(sound);
     KNOWN.set(sound, key);
+  }
+  // Other names of the same place lead to its key: Ρετζίκι is Πεύκα
+  for (const { name, also } of REGIONS.flatMap((r) => [...r.sides, ...areasIn(r)])) for (const other of also) {
+    if (KNOWN.has(spoken(other)) && KNOWN.get(spoken(other)) !== writtenKey(name)) unclear.add(spoken(other));
+    KNOWN.set(spoken(other), writtenKey(name));
   }
   for (const sound of unclear) KNOWN.delete(sound);
 }

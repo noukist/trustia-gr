@@ -104,11 +104,14 @@ test("Γ5 numbers outside the limits come back inside them", async () => {
 });
 
 test("Γ6 the areas of each city are the same in the database and in the code", () => {
-  const sql = readFileSync(join(__dirname, "..", "..", "supabase", "migrations", "065_coverage_gaps.sql"), "utf8");
+  const file = (name: string) => readFileSync(join(__dirname, "..", "..", "supabase", "migrations", name), "utf8");
+  const sql = file("065_coverage_gaps.sql");
+  // 122 wrote the areas of the big cities again, when they got their sides
+  const later = new Map([...file("122_cities_with_all_their_areas.sql").matchAll(/area_ids = (ARRAY\[[^\]]*\]) WHERE id = '(\w+)'/g)].map((m) => [m[2], m[1]]));
   const rows = [...sql.matchAll(/^ {2}\('(\w+)', '([^']+)', '[^']+', \d+, ([\d.]+), ([\d.]+),\s+(ARRAY\[[^\]]*\]|'\{\}')/gm)];
   expect(rows).toHaveLength(31);
   for (const [, id, name, lat, lng, areas] of rows)
-    expect([...areas.matchAll(/'([\w-]+)'/g)].map((m) => m[1]).sort(), id)
+    expect([...(later.get(id) ?? areas).matchAll(/'([\w-]+)'/g)].map((m) => m[1]).sort(), id)
       .toEqual(areasOfPlace({ name, lat: Number(lat), lng: Number(lng) }).sort());
 });
 

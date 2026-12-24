@@ -36,6 +36,14 @@
 // ARIA pattern: combobox (role="combobox") + listbox (role="listbox")
 //   per WAI-ARIA 1.2 combobox pattern.
 //
+// Without an answer from Google (no key, no billing) the suggestions come
+//   from /api/villages: our own areas and every village of Greece. Their
+//   placeId is "own-…" for an area and "gn-…" for a village.
+//
+// "Near me" (nearMe): the browser asks for permission when it is pressed,
+//   never before. The position is rounded to about 1 km, turned into the name
+//   of the closest place, and forgotten.
+//
 // Styling: matches Input.tsx / globals.css ".ui-field-*" classes so
 //   this component drops in wherever a regular <Input> would go.
 // =============================================================
@@ -50,7 +58,10 @@ import React, {
   useCallback,
   useId,
 } from "react";
-import { MapPin, Loader2, X } from "lucide-react";
+import { useLocale } from "next-intl";
+import { LocateFixed, MapPin, Loader2, X } from "lucide-react";
+import { isSamePlace, placeName } from "@/lib/places";
+import type { FoundPlace } from "@/lib/area-choice";
 
 // ── Types ──────────────────────────────────────────────────────
 
@@ -79,6 +90,8 @@ interface Prediction {
     main_text:      string; // the local place name
     secondary_text: string; // parent context (municipality, region)
   };
+  /** From our own list (lib/regions.ts), when Google has nothing to say */
+  own?: FoundPlace;
 }
 
 export interface LocationAutocompleteProps {
@@ -92,6 +105,10 @@ export interface LocationAutocompleteProps {
   defaultValue?: string;
   /** Red border + error message below the field */
   error?:        string;
+  /** Offers "Near me" under the field, with the position of the device */
+  nearMe?:       boolean;
+  /** Only places we have an id for: our areas and the villages, never Google's */
+  ownOnly?:      boolean;
   /** Extra CSS class on the root element */
   className?:    string;
 }
@@ -187,6 +204,17 @@ function extractMunicipality(
   return "";
 }
 
+/** "Λακκιά, Δήμος Θέρμης". A city stands alone: "Λάρισα", not "Λάρισα, Ελλάδα" */
+export const wholeName = (own: FoundPlace) => (own.where && own.where !== "Ελλάδα" ? `${own.name}, ${own.where}` : own.name);
+
+/** A place of our own list as a row of suggestions */
+function asPrediction(own: FoundPlace, locale: string): Prediction {
+  return {
+    place_id: own.id, description: placeName(wholeName(own), locale), own,
+    structured_formatting: { main_text: placeName(own.name, locale), secondary_text: placeName(own.where, locale) },
+  };
+}
+
 // ── Component ──────────────────────────────────────────────────
 export default function LocationAutocomplete({
   onSelect,
@@ -194,9 +222,12 @@ export default function LocationAutocomplete({
   placeholder,
   defaultValue = "",
   error,
+  nearMe = false,
+  ownOnly = false,
   className,
 }: LocationAutocompleteProps) {
   const say = useSay();
+  const locale = useLocale();
   // ── State ───────────────────────────────────────────────────
   const [query,       setQuery]       = useState(defaultValue);
   const [suggestions, setSuggestions] = useState<Prediction[]>([]);
@@ -205,6 +236,9 @@ export default function LocationAutocomplete({
   const [highlighted, setHighlighted] = useState(-1);
   /** True once the user has committed to a selection */
   const [hasSelection, setHasSelection] = useState(!!defaultValue);
+  const [locating,    setLocating]    = useState(false);
+  /** Why "near me" did not work, and what to do instead */
+  const [notFound,    setNotFound]    = useState("");
 
   // ── Refs ────────────────────────────────────────────────────
   const inputRef      = useRef<HTMLInputElement>(null);
@@ -238,36 +272,38 @@ export default function LocationAutocomplete({
     abortRef.current = new AbortController();
 
     setIsLoading(true);
-    try {
-      const res = await fetch(
-        `/api/places?input=${encodeURIComponent(input)}&language=el`,
-        { signal: abortRef.current.signal },
-      );
-
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-
-      const data = await res.json();
-      const preds: Prediction[] = data.predictions ?? [];
-
-      setSuggestions(preds);
-      setIsOpen(preds.length > 0);
-      setHighlighted(-1);
-    } catch (err) {
-      if ((err as Error).name !== "AbortError") {
-        // Log for debugging; don't surface API errors to the user
-        // since the input is still usable as a plain text field
-        console.warn("[LocationAutocomplete] fetch error:", err);
-        setSuggestions([]);
+    const { signal } = abortRef.current;
+    /** The answer of one of our addresses; nothing when it fails, so that the other can still answer */
+    const ask = async <T,>(url: string): Promise<T | null> => {
+      try {
+        const res = await fetch(url, { signal });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return await res.json();
+      } catch (err) {
+        if (!signal.aborted) console.warn("[LocationAutocomplete] fetch error:", err);
+        return null;
       }
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
+    };
+    // Both at once: waiting for Google first would make every letter slow
+    const text = encodeURIComponent(input);
+    const [google, ours] = await Promise.all([
+      ownOnly ? null : ask<{ predictions?: Prediction[] }>(`/api/places?input=${text}&language=el`),
+      ask<{ places: FoundPlace[] }>(`/api/villages?q=${text}`),
+    ]);
+    if (signal.aborted) return; // a newer request is on its way
+
+    const preds: Prediction[] = google?.predictions?.length ? google.predictions : (ours?.places ?? []).map((own) => asPrediction(own, locale));
+    setSuggestions(preds);
+    setIsOpen(preds.length > 0);
+    setHighlighted(-1);
+    setIsLoading(false);
+  }, [locale, ownOnly]);
 
   // ── Debounce input changes ──────────────────────────────────
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const val = e.target.value;
     setQuery(val);
+    setNotFound("");
     setHasSelection(false); // user is typing again — clear the previous selection
     onTextChange?.(val);
 
@@ -294,6 +330,13 @@ export default function LocationAutocomplete({
       setSuggestions([]);
       setIsOpen(false);
       setHasSelection(true);
+
+      if (prediction.own) {
+        // The Greek name goes on, because profiles are saved and compared in Greek
+        const { id, where, lat, lng } = prediction.own;
+        onSelect({ placeId: id, displayName: wholeName(prediction.own), lat, lng, municipality: where.startsWith("Δήμος ") ? where.slice(6) : "" });
+        return;
+      }
       setIsLoading(true);
 
       try {
@@ -343,6 +386,29 @@ export default function LocationAutocomplete({
     [onSelect],
   );
 
+  // ── Near me ─────────────────────────────────────────────────
+  function findMe() {
+    setNotFound("");
+    const failed = (refused: boolean) => {
+      setLocating(false);
+      setNotFound(refused
+        ? say("Δεν δόθηκε άδεια για την τοποθεσία. Γράψε το χωριό ή την περιοχή σου.", "Location was not allowed. Type your village or area.")
+        : say("Δεν βρήκαμε πού είσαι. Γράψε το χωριό ή την περιοχή σου.", "We could not find where you are. Type your village or area."));
+      inputRef.current?.focus();
+    };
+    if (!navigator.geolocation) return failed(false);
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(async ({ coords }) => {
+      // Two decimals are about 1 km: enough to name the village
+      const [lat, lng] = [coords.latitude, coords.longitude].map((n) => n.toFixed(2));
+      const answer = await fetch(`/api/villages?lat=${lat}&lng=${lng}`).then((r) => r.json()).catch(() => null) as { places: FoundPlace[] } | null;
+      const own = answer?.places[0];
+      if (!own) return failed(false);
+      setLocating(false);
+      await selectPrediction(asPrediction(own, locale));
+    }, (err) => failed(err.code === err.PERMISSION_DENIED), { timeout: 10_000, maximumAge: 600_000 });
+  }
+
   // ── Keyboard navigation ─────────────────────────────────────
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (!isOpen || suggestions.length === 0) return;
@@ -359,10 +425,10 @@ export default function LocationAutocomplete({
         break;
 
       case "Enter":
+        // With nothing highlighted Enter belongs to the form: search for what was typed
+        if (highlighted < 0) { setIsOpen(false); break; }
         e.preventDefault();
-        if (highlighted >= 0) {
-          selectPrediction(suggestions[highlighted]);
-        }
+        selectPrediction(suggestions[highlighted]);
         break;
 
       case "Escape":
@@ -447,6 +513,13 @@ export default function LocationAutocomplete({
           onFocus={() => {
             if (suggestions.length > 0) setIsOpen(true);
           }}
+          // Typed in full and left without a pick: when only one place has that
+          // name it is chosen, so that it is saved with its position
+          onBlur={() => {
+            if (hasSelection) return;
+            const same = suggestions.filter((p) => p.own && isSamePlace(p.own.name, query));
+            if (same.length === 1) void selectPrediction(same[0]);
+          }}
           autoComplete="off"
           spellCheck={false}
           className={[
@@ -483,6 +556,23 @@ export default function LocationAutocomplete({
           </button>
         )}
       </div>
+
+      {nearMe && !query && (
+        <button
+          type="button"
+          onClick={findMe}
+          disabled={locating}
+          aria-busy={locating}
+          style={{
+            display: "inline-flex", alignItems: "center", gap: "0.375rem", minHeight: "44px", padding: 0, border: 0, background: "none",
+            font: "inherit", fontSize: "0.9375rem", fontWeight: 600, color: "var(--color-primary-text)", cursor: "pointer",
+          }}
+        >
+          {locating ? <Loader2 size={17} aria-hidden="true" style={{ animation: "ui-spin 0.75s linear infinite" }} /> : <LocateFixed size={17} aria-hidden="true" />}
+          {locating ? say("Βρίσκω πού είσαι…", "Finding where you are…") : say("Κοντά μου", "Near me")}
+        </button>
+      )}
+      {notFound && <p className="ui-field-error-msg" role="alert">{notFound}</p>}
 
       {/* Error message */}
       {error && (
@@ -586,7 +676,8 @@ export default function LocationAutocomplete({
             );
           })}
 
-          {/* Attribution — required by Google's Terms of Service */}
+          {/* Attribution — required by Google's Terms of Service, for Google's own suggestions */}
+          {!suggestions[0]?.own && (
           <li
             aria-hidden="true"
             style={{
@@ -600,6 +691,7 @@ export default function LocationAutocomplete({
               style={{ height: "14px", opacity: 0.7 }}
             />
           </li>
+          )}
         </ul>
       )}
     </div>

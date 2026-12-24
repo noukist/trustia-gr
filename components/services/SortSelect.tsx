@@ -11,7 +11,7 @@ import { useRouter, usePathname } from "@/i18n/navigation";
 import { useSearchParams }        from "next/navigation";
 import { useTranslations } from "next-intl";
 
-export default function SortSelect({ hasLocation }: { hasLocation: boolean }) {
+export default function SortSelect({ hasLocation, byDefault = "reviews" }: { hasLocation: boolean; byDefault?: "reviews" | "nearest" }) {
   const t           = useTranslations("services");
   const router      = useRouter();
   const pathname    = usePathname();
@@ -19,13 +19,13 @@ export default function SortSelect({ hasLocation }: { hasLocation: boolean }) {
 
   // Translated sort options — built after t() is available
   const SORT_OPTIONS = [
-    { value: "reviews", label: `${t("sortReviews")} ${t("sortDefault")}` },
+    { value: "reviews", label: byDefault === "reviews" ? `${t("sortReviews")} ${t("sortDefault")}` : t("sortReviews") },
     { value: "rating",  label: t("sortRating") },
     { value: "price",   label: t("sortPrice") },
     { value: "nearest", label: t("sortNearest") },
   ] as const;
 
-  const current = searchParams.get("sort") ?? "reviews";
+  const current = searchParams.get("sort") ?? byDefault;
 
   function handleChange(e: React.ChangeEvent<HTMLSelectElement>) {
     const params = new URLSearchParams(searchParams.toString());

@@ -82,23 +82,26 @@ test("Κ3 hours that make no sense are not thrown away in silence", async ({ as 
   expect(await slots()).toHaveLength(length);
 });
 
-test("Κ4 areas: choose one, all, none; the search follows", async ({ as }) => {
+test("Κ4 areas: choose one, a whole side, none; the search follows", async ({ as }) => {
   const { id } = await pro("pro");
   const chosen = async () => (await must(root.from("professional_areas").select("area_id").eq("professional_id", id))).length;
   const nikos = await as("pro");
   await nikos.goto("/dashboard?tab=areas");
   const save = nikos.getByRole("button", { name: "Αποθήκευση Περιοχών" });
-  await nikos.getByRole("button", { name: "Παγκράτι" }).click();
+  const pagkrati = nikos.getByRole("button", { name: /Παγκράτι/ }).first();
+  await nikos.getByLabel("Βρες μια περιοχή").fill("Παγκράτι");
+  await pagkrati.click();
   await save.click();
   await expect(nikos.getByText("Αποθηκεύτηκε επιτυχώς!")).toBeVisible();
   expect(await chosen()).toBe(1);
   await nikos.reload();
-  await expect(nikos.getByText("(1 επιλεγμένες)")).toBeVisible();
-  await nikos.getByRole("button", { name: "Επιλογή όλων" }).first().click();
+  const side = nikos.getByRole("checkbox", { name: /Κεντρική Αθήνα/ });
+  await expect(side).toHaveAttribute("aria-checked", "mixed");
+  await side.click();
   await save.click();
   await expect.poll(chosen).toBeGreaterThan(5);
-  await nikos.getByRole("button", { name: "Αποεπιλογή όλων" }).first().click();
-  await nikos.getByRole("button", { name: "Παγκράτι" }).click();
+  await side.click();
+  await expect(side).toHaveAttribute("aria-checked", "false");
   await save.click();
   await expect.poll(chosen).toBe(0);
 });

@@ -31,7 +31,7 @@ import ObjectPicture from "@/components/three/ObjectPicture";
 import CategoryLabel from "@/components/ui/CategoryLabel";
 import DemoLabel from "@/components/ui/DemoLabel";
 import { ModeLabel } from "@/components/ui/ServiceIcons";
-import React, { use }                            from "react";
+import React, { cache, use }                            from "react";
 import { notFound }                     from "next/navigation";
 import type { Metadata }                from "next";
 import { MapPin, UserCircle2, ArrowRight } from "lucide-react";
@@ -46,14 +46,16 @@ import { profileHref } from "@/lib/trades";
 import AlsoDoes from "@/components/ui/AlsoDoes";
 import { getCategories } from "@/lib/categories-server";
 import type { Category }                from "@/lib/constants";
-import { CITY_PLACES, findPlace, isListed, nearbyPlaces, placeAreaIds, regionFilter, type Place } from "@/lib/areaPages";
+import { CITY_PLACES, findPlace, isListed, nearbyPlaces, servesAreaPage, type AreaPro } from "@/lib/areaPages";
+import { fetchAll }                     from "@/lib/supabase/fetch-all";
 import Button                           from "@/components/ui/Button";
 import { isDemoProfessional, NOT_DEMO_FILTER } from "@/lib/demo";
 import CategoryObject                   from "@/components/three/CategoryObject";
 import { getGraphics }                  from "@/lib/graphics-server";
 import { formatter } from "@/lib/format";
 import Rating from "@/components/ui/Rating";
-import { newMemberEvery, newSince, withNewMembers } from "@/lib/new-members";
+import { isOnVacation } from "@/lib/open-today";
+import { newMemberEvery, withNewMembers } from "@/lib/new-members";
 
 // ── Next.js 16: params are a Promise ─────────────────────────
 type PageParams = Promise<{ locale: string; category: string; area: string }>;
@@ -69,6 +71,8 @@ interface DbProfessional {
   /** Every trade, the main one first */
   category_ids:    string[];
   city:            string | null;
+  lat:             number | null;
+  lng:             number | null;
   rating:          number;
   review_count:    number;
   /** Our own order, the same as in the search (migration 152) */
@@ -83,28 +87,23 @@ interface DbProfessional {
 
 // ── Helpers ────────────────────────────────────────────────────
 
-/**
- * How many real professionals of this category serve the place: decides
- * whether the page is listed. The same two groups as in the page below.
- */
-async function countRealPros(categoryId: string, place: Place): Promise<number> {
+/** The real professionals of a category: they decide whether a page is listed (lib/areaPages.ts) */
+const realPros = cache(async (categoryId: string): Promise<AreaPro[]> => {
   const supabase = await createClient();
-  const real = (columns: string) => supabase
+  const { data, error } = await fetchAll((from, to) => supabase
     .from("professionals")
-    .select(columns, { count: "exact", head: true })
+    .select("id, city, lat, lng, professional_areas(area_id)")
     .contains("category_ids", [categoryId])
     .eq("status", "active")
     .eq("profile_complete", true)
     .is("deleted_at", null)
-    .or(NOT_DEMO_FILTER);
-  const [chosen, inRegion] = await Promise.all([
-    real("id, professional_areas!inner(area_id)").in("professional_areas.area_id", placeAreaIds(place)),
-    real("id, professional_areas(area_id)").is("professional_areas", null).or(regionFilter(place.region)),
-  ]);
+    .or(NOT_DEMO_FILTER)
+    .order("id")
+    .range(from, to));
   // Without an answer the page would tell Google not to list it
-  mustRead("real professionals of the place", chosen.error ?? inRegion.error);
-  return (chosen.count ?? 0) + (inRegion.count ?? 0);
-}
+  mustRead("real professionals of the category", error);
+  return data.map(({ professional_areas, ...pro }) => ({ ...pro, areas: professional_areas.map((a) => a.area_id as string) }));
+});
 
 // ── Professional card (same style as /services) ───────────────
 function ProfessionalCard({ pro, trade }: { pro: DbProfessional; /** The one this page is about */ trade: string }) {
@@ -228,7 +227,7 @@ export async function generateMetadata({ params }: { params: PageParams }): Prom
 
   const catName  = locale === "en" && cat.nameEn ? cat.nameEn : cat.nameEl;
   const areaName = locale === "en" ? place.nameEn : place.nameEl;
-  const listed   = isListed(place, await countRealPros(categoryId, place));
+  const listed   = isListed(place, await realPros(categoryId));
 
   // NOTE: layout.tsx template appends "| Trustia.gr" automatically.
   // Do NOT add it manually here or it will appear twice.
@@ -270,62 +269,42 @@ export default async function SeoLandingPage({ params }: { params: PageParams })
   const areaName    = isEn ? place.nameEn : place.nameEl;
   const regionName  = isEn ? region.nameEn : region.name;
   // "Καλαμαριά, Θεσσαλονίκη", but only "Καβάλα" for the city itself
-  const fullPlace   = place.isCity ? areaName : `${areaName}, ${regionName}`;
+  const fullPlace   = place.kind === "city" ? areaName : `${areaName}, ${regionName}`;
 
   // ── DB: fetch professionals for this category + region ──────
   const supabase = await createClient();
 
-  // Whoever chose this area (or any area of this city) in the dashboard, and those of the region who
-  // chose no areas (lib/areas.ts). When there are none the page says so,
+  // Whoever chose this area (or any area of this side or city) in the dashboard, and those based
+  // near it who chose no areas (lib/areas.ts). When there are none the page says so,
   // instead of listing people from the other end of the country.
-  let professionals: DbProfessional[] = [];
+  const columns = "id, slug, first_name, last_name, avatar_url, category_id, category_ids, city, lat, lng, rating, review_count, list_score, created_at, price_text, booking_mode, booking_enabled, vacation_start, vacation_end";
+  const { data: everyone, error } = await fetchAll((from, to) => supabase
+    .from("professionals")
+    .select(`${columns}, professional_areas(area_id)`)
+    .contains("category_ids", [categoryId])
+    .eq("status", "active")
+    .eq("profile_complete", true)
+    .is("deleted_at", null)
+    .order("list_score", { ascending: false })
+    .order("review_count", { ascending: false })
+    .order("id")
+    .range(from, to));
+  mustRead("professionals of the category", error);
 
-  {
-    const columns = "id, slug, first_name, last_name, avatar_url, category_id, category_ids, city, rating, review_count, list_score, created_at, price_text, booking_mode, booking_enabled, vacation_start, vacation_end";
-    const chosen = () => supabase
-      .from("professionals")
-      .select(`${columns}, professional_areas!inner(area_id)`)
-      .in("professional_areas.area_id", placeAreaIds(place))
-      .contains("category_ids", [categoryId])
-      .eq("status", "active")
-      .eq("profile_complete", true)
-      .is("deleted_at", null);
-    const inRegion = () => supabase
-      .from("professionals")
-      .select(`${columns}, professional_areas(area_id)`)
-      .contains("category_ids", [categoryId])
-      .eq("status", "active")
-      .eq("profile_complete", true)
-      .is("deleted_at", null)
-      .is("professional_areas", null) // chose no areas
-      .or(regionFilter(region));
-    // The first of our own order, and separately the new members, who would never be among the first 24
-    const best  = { ascending: false }, since = newSince().toISOString();
-    const lists = await Promise.all([
-      chosen().order("list_score", best).order("review_count", best).limit(SHOWN),
-      inRegion().order("list_score", best).order("review_count", best).limit(SHOWN),
-      chosen().eq("review_count", 0).gte("created_at", since).order("created_at", best).limit(SHOWN),
-      inRegion().eq("review_count", 0).gte("created_at", since).order("created_at", best).limit(SHOWN),
-    ]);
-    mustRead("professionals of the place", lists.find((l) => l.error)?.error ?? null);
+  const servesHere = (everyone as unknown as (DbProfessional & { professional_areas: { area_id: string }[] })[])
+    .filter((p) => servesAreaPage({ ...p, areas: p.professional_areas.map((a) => a.area_id) }, place));
 
-    // As in the search: not those on vacation, nor those whose subscription has ended
-    const { data: ended } = await supabase.rpc("expired_professional_ids");
-    const gone = new Set((ended ?? []) as string[]);
-    const now  = new Date();
-    const away = (p: DbProfessional) =>
-      !!p.vacation_start && !!p.vacation_end && now >= new Date(p.vacation_start) && now <= new Date(p.vacation_end);
-
-    const people = new Map((lists.flatMap((l) => l.data ?? []) as DbProfessional[])
-      .filter((p) => !gone.has(p.id) && !away(p)).map((p) => [p.id, p]));
-    professionals = withNewMembers(
-      [...people.values()].sort((a, b) => b.list_score - a.list_score || b.review_count - a.review_count),
-      await newMemberEvery(),
-    ).slice(0, SHOWN);
-  }
+  // As in the search: not those on vacation, nor those whose subscription has ended
+  const { data: ended, error: endedError } = await supabase.rpc("expired_professional_ids", undefined, { get: true });
+  mustRead("expired professionals", endedError);
+  const gone = new Set((ended ?? []) as string[]);
+  // Our own order, with a place for new members (lib/new-members.ts)
+  const professionals: DbProfessional[] = withNewMembers(
+    servesHere.filter((p) => !gone.has(p.id) && !isOnVacation(p)), await newMemberEvery(),
+  ).slice(0, SHOWN);
 
   // ── Sibling areas (for "Other areas" section) ─────────────
-  const siblingAreas = nearbyPlaces(place).slice(0, 8);
+  const siblingAreas = nearbyPlaces(place).slice(0, 14);
 
   // ── Related categories (same tier) ─────────────────────────
   const relatedCats = (await getCategories())

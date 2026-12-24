@@ -33,7 +33,7 @@ import { useSay }            from "@/lib/say";
 import { nowInGreece }       from "@/lib/open-today";
 import { PhotoPicker, useNewPhotos } from "@/components/booking/PhotoPicker";
 import { addBookingPhotos } from "@/lib/booking-photos";
-import { DemoBookingNote, BookingSent, BookingTerms, refusalText, type AgainBooking, type SentBooking, PhoneField, isPhoneOk, useCustomerPhone, phoneError } from "@/components/professional/BookingExtras";
+import { DemoBookingNote, BookingSent, BookingTerms, refusalText, type AgainBooking, type SentBooking, PhoneField, isPhoneOk, useCustomerPhone, phoneError, JobPlaceField, useJobPlace } from "@/components/professional/BookingExtras";
 
 // ── Props ──────────────────────────────────────────────────────
 interface DateBookingFormProps {
@@ -65,6 +65,7 @@ export default function DateBookingForm({
   const [date,        setDate]        = useState("");
   const [description, setDescription] = useState(again?.description ?? "");
   const [phone,       setPhone]       = useCustomerPhone();
+  const [jobPlace, setJobPlace, searchedPlace] = useJobPlace();
   const say = useSay();
   const [submitting,  setSubmitting]  = useState(false);
   const [sent,        setSent]        = useState<SentBooking | null>(null);
@@ -153,6 +154,7 @@ export default function DateBookingForm({
           booking_date:    date,
           booking_mode:    "date",
           description:     description.trim() || null,
+          area_id:         jobPlace?.id ?? null, // where the job is
           status:          "pending",
         })
         .select("id, response_deadline")
@@ -365,6 +367,8 @@ export default function DateBookingForm({
                   }}
                 />
               </div>
+
+              <JobPlaceField value={jobPlace} start={searchedPlace} onChange={setJobPlace} />
 
               <PhotoPicker value={newPhotos} disabled={submitting} />
 

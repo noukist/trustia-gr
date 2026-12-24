@@ -128,6 +128,7 @@ export default function HeroSection({ ownWords }: {
               <p aria-hidden="true" style={{ margin: "0 0 0.375rem", fontWeight: 600, fontSize: "0.9375rem" }}>{en ? "Where?" : "Πού;"}</p>
               {/* Location autocomplete — Google Places-powered, Greece-restricted */}
               <LocationAutocomplete
+                nearMe
                 placeholder={en ? "e.g. Thessaloniki" : "π.χ. Θεσσαλονίκη"}
                 onSelect={setSelectedLocation}
                 onTextChange={(text) => {

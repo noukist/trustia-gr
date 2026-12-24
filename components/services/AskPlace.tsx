@@ -5,24 +5,23 @@
 // a plumber at the other end of Greece helps nobody.
 //
 // Three ways to answer, none of them needs a paid service:
-//   1. type a place we know (lib/places.ts) or pick one from Google
-//   2. "Κοντά μου": the browser asks for permission first. The point is
-//      rounded to about 1 km before it goes anywhere
+//   1. type any place of Greece, or pick one that is suggested
+//   2. "Κοντά μου", part of the place field: the browser asks for
+//      permission first, and the page gets only the name of a place
 //   3. ignore it: the list of all Greece is right below
 // =============================================================
 
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { useSearchParams } from "next/navigation";
-import { LocateFixed, Search } from "lucide-react";
+import { Search } from "lucide-react";
 import { useRouter, usePathname } from "@/i18n/navigation";
 import { useSay } from "@/lib/say";
-import { findPlace, nearestName } from "@/lib/known-places";
+import { isSamePlace } from "@/lib/places";
+import type { FoundPlace } from "@/lib/area-choice";
 import Button from "@/components/ui/Button";
-import LocationAutocomplete from "@/components/ui/LocationAutocomplete";
-
-interface Chosen { name: string; lat?: number; lng?: number; placeId?: string }
+import LocationAutocomplete, { wholeName, type LocationResult } from "@/components/ui/LocationAutocomplete";
 
 export default function AskPlace() {
   const say      = useSay();
@@ -30,15 +29,19 @@ export default function AskPlace() {
   const pathname = usePathname();
   const search   = useSearchParams();
 
-  const [typed, setTyped]       = useState("");
-  const [locating, setLocating] = useState(false);
-  const [error, setError]       = useState("");
-  const [loading, start]        = useTransition();
+  const [typed, setTyped]     = useState("");
+  const [asking, setAsking]   = useState(false);
+  const [error, setError]     = useState("");
+  const [loading, start]      = useTransition();
+  // Leaving the field can pick the typed place by itself, a moment before
+  // the press on the button arrives: then the search is already on its way
+  const gone = useRef(false);
 
   /** Same address as before, plus the place. The other filters stay. */
-  function go({ name, lat, lng, placeId }: Chosen) {
+  function go({ displayName, lat, lng, placeId }: Partial<LocationResult> & { displayName: string }) {
+    gone.current = true;
     const params = new URLSearchParams(search.toString());
-    params.set("location", name);
+    params.set("location", displayName);
     if (placeId) params.set("placeId", placeId);
     // 0,0 is what the autocomplete sends when Google gave no point
     if (lat !== undefined && lng !== undefined && (lat !== 0 || lng !== 0)) {
@@ -49,30 +52,19 @@ export default function AskPlace() {
     start(() => router.push(`${pathname}?${params.toString()}`));
   }
 
-  function submit(e: React.FormEvent) {
+  async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!typed.trim()) return setError(say("Γράψε πόλη ή περιοχή.", "Type a city or an area."));
-    // The search compares Greek names, so a place we know always goes with its Greek one
-    const place = findPlace(typed);
-    go(place ? { name: place.el, lat: place.lat, lng: place.lng } : { name: typed.trim() });
-  }
-
-  function nearMe() {
-    setError("");
-    const failed = () => {
-      setLocating(false);
-      setError(say("Δεν βρήκαμε πού είσαι. Γράψε την πόλη ή την περιοχή.", "We could not find where you are. Type the city or area."));
-    };
-    if (!navigator.geolocation) return failed();
-    setLocating(true);
-    navigator.geolocation.getCurrentPosition(({ coords }) => {
-      setLocating(false);
-      const [lat, lng] = [coords.latitude, coords.longitude].map((n) => Math.round(n * 100) / 100);
-      const near = nearestName(lat, lng);
-      go({ lat, lng, name: near
-        ? say(`κοντά σε ${near.el}`, `near ${near.en}`)
-        : say("κοντά μου", "near me") });
-    }, failed, { timeout: 10_000, maximumAge: 600_000 });
+    if (gone.current) return;
+    const text = typed.trim();
+    if (!text) return setError(say("Γράψε πόλη ή περιοχή.", "Type a city or an area."));
+    setAsking(true);
+    // Typed faster than the suggestions came. When one place has that name it
+    // goes on with its Greek name and its position, otherwise the page decides
+    const answer = await fetch(`/api/villages?q=${encodeURIComponent(text)}`).then((r) => r.json()).catch(() => null) as { places: FoundPlace[] } | null;
+    setAsking(false);
+    const same = (answer?.places ?? []).filter((p) => isSamePlace(p.name, text));
+    if (gone.current) return;
+    go(same.length === 1 ? { displayName: wholeName(same[0]), lat: same[0].lat, lng: same[0].lng, placeId: same[0].id } : { displayName: text });
   }
 
   return (
@@ -91,14 +83,12 @@ export default function AskPlace() {
         </h2>
         <div style={{ display: "flex", flexWrap: "wrap", gap: "0.625rem", alignItems: "flex-start" }}>
           <LocationAutocomplete
-            placeholder={say("Πόλη ή περιοχή", "City or area")}
-            onTextChange={(text) => { setTyped(text); setError(""); }}
-            onSelect={(p) => go({ name: p.displayName, lat: p.lat, lng: p.lng, placeId: p.placeId })}
+            nearMe
+            placeholder={say("Πόλη, χωριό ή περιοχή", "City, village or area")}
+            onTextChange={(text) => { gone.current = false; setTyped(text); setError(""); }}
+            onSelect={go}
           />
-          <Button type="submit" icon={Search} loading={loading}>{say("Βρες κοντά", "Search here")}</Button>
-          <Button type="button" variant="outline" icon={LocateFixed} loading={locating} onClick={nearMe}>
-            {say("Κοντά μου", "Near me")}
-          </Button>
+          <Button type="submit" icon={Search} loading={loading || asking}>{say("Βρες κοντά", "Search here")}</Button>
         </div>
         {error && (
           <p role="alert" style={{ margin: "0.5rem 0 0", fontSize: "0.875rem", fontWeight: 600, color: "var(--color-danger-text, var(--color-danger))" }}>

@@ -33,6 +33,7 @@ import ServiceReminder from "@/components/booking/ServiceReminder";
 import Button from "@/components/ui/Button";
 import CustomerFact, { type Fact } from "@/components/booking/CustomerFact";
 import SimilarProfessionals from "@/components/booking/SimilarProfessionals";
+import { jobPlaceLine } from "@/lib/job-place";
 import { createClient } from "@/lib/supabase/server";
 import { findCategory } from "@/lib/categories";
 import { getCategories } from "@/lib/categories-server";
@@ -52,7 +53,7 @@ interface Booking extends Proposal {
   booking_mode: string;
   id: string; customer_id: string; professional_id: string; category_id: string | null; status: string; cancelled_by: string | null;
   booking_date: string; start_time: string | null; end_time: string | null; arrival_minutes: number | null;
-  description: string | null; address: string | null;
+  description: string | null; address: string | null; area_id: string | null;
   customer_name: string | null; customer_phone: string | null; customer_email: string | null;
   decline_reason: string | null; cancel_reason: string | null;
   services: { name: string; duration: number; price: number | null }[] | null; total_price: number | null;
@@ -136,7 +137,7 @@ export default async function BookingPage({ params }: { params: PageParams }) {
 
   const [{ data, error }, { data: customer }, categories] = await Promise.all([
     supabase.from("bookings").select(
-      "id, customer_id, professional_id, status, cancelled_by, booking_date, start_time, end_time, arrival_minutes, description, address, " +
+      "id, customer_id, professional_id, status, cancelled_by, booking_date, start_time, end_time, arrival_minutes, description, address, area_id, " +
       "customer_name, customer_phone, customer_email, decline_reason, cancel_reason, services, total_price, created_at, " +
       "category_id, response_deadline, repeat_of, booking_mode, proposed_by, proposed_date, proposed_start, customer_happened, professional_happened, " +
       "professionals(user_id, first_name, last_name, slug, category_id)",
@@ -168,6 +169,10 @@ export default async function BookingPage({ params }: { params: PageParams }) {
   const time       = b.start_time?.slice(0, 5) ?? null;
   // After an air conditioning or heating job: "remind me next year"
   const offersReminder = isCustomer && b.status === "completed" && !!pro && Object.hasOwn(SEASONS, trade);
+
+  // Only the professional reads how far it is from the areas they chose
+  const { data: areas } = isCustomer || !b.area_id ? { data: [] } : await supabase.from("professional_areas").select("area_id").eq("professional_id", b.professional_id);
+  const job = jobPlaceLine(b.area_id, (areas ?? []).map((a) => a.area_id as string), locale);
 
   const [{ data: phone }, { data: reviews }, { data: reminder }, { data: standing }, { data: fact }] = await Promise.all([
     isCustomer && b.status === "confirmed" ? supabase.rpc("booking_phone", { p_booking_id: b.id }) : { data: null },
@@ -357,6 +362,7 @@ export default async function BookingPage({ params }: { params: PageParams }) {
         )}
         {!isCustomer && b.customer_phone && <a href={`tel:${b.customer_phone}`} style={link}><IconText icon={Phone}>{b.customer_phone}</IconText></a>}
         {!isCustomer && b.customer_email && <a href={`mailto:${b.customer_email}`} style={{ ...link, overflowWrap: "anywhere" }}><IconText icon={Mail}>{b.customer_email}</IconText></a>}
+        {job && <IconText icon={MapPin}>{job.place}{job.outside && <strong style={{ color: "var(--color-warning-text)" }}> · {job.outside}</strong>}</IconText>}
         {b.address && <IconText icon={MapPin}>{b.address}</IconText>}
 
         {!!b.services?.length && (

@@ -48,7 +48,8 @@
     "terms": "Terms of Use",
     "privacy": "Privacy Policy",
     "cookies": "Cookie Policy",
-    "madeWith": "Made with love in Greece"
+    "madeWith": "Made with love in Greece",
+    "placesFrom": "Villages and towns from"
   },
 
   "home": {
@@ -213,6 +214,10 @@
     "availableToday": "✓ Works today",
     "reviews": "rev.",
     "comesHere": "Comes to your area",
+    "goesNear": "Goes to {place}, {km} km from here",
+    "nearTitle": "They go close to here",
+    "nearSub": "They have not chosen this area. Ask them if they come.",
+    "whichPlace": "Several places have this name. Which one is yours?",
     "catInLocation": "{catName} in {location}",
     "searchResults": "Search results",
     "browseTierLight": "Cleaning & Light Services",

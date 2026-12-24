@@ -41,7 +41,7 @@ import MoreTrades from "@/components/professional/MoreTrades";
 import ToolboxProgress from "@/components/professional/ToolboxProgress";
 import TradePicker, { TIER_LABEL } from "@/components/professional/TradePicker";
 import { isPhoneOk } from "@/components/professional/BookingExtras";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useRouter }  from "@/i18n/navigation";
 import { useLocale }        from "next-intl";
 import { useSearchParams }  from "next/navigation";
@@ -55,6 +55,9 @@ import { createClient }            from "@/lib/supabase/client";
 import { usePlans } from "@/components/PlansProvider";
 import { clearDraft, isMine, leaveForLogin, loadDraft, saveDraft, type RegistrationDraft } from "@/lib/registration-draft";
 import { LICENCE_ISSUER_MAX, LICENCE_NUMBER_MAX, licenceRule } from "@/lib/licences";
+import { describeChoice }          from "@/lib/area-choice";
+import { pointOfPlace }            from "@/lib/areas";
+import AreaPicker                  from "@/components/areas/AreaPicker";
 import Button                      from "@/components/ui/Button";
 import Input                       from "@/components/ui/Input";
 import LocationAutocomplete, {
@@ -85,6 +88,7 @@ interface WizardData {
   city:          string;   // displayName from LocationAutocomplete
   lat:           number | null;  // with lng: needed for the distance search
   lng:           number | null;
+  areas:         string[];       // ids of lib/regions.ts, the places they serve
   bio:           string;
   priceText:     string;
   licenceNumber: string;   // only in the trades of lib/licences.ts
@@ -107,6 +111,7 @@ const INITIAL_DATA: WizardData = {
   city:             "",
   lat:              null,
   lng:              null,
+  areas:            [],
   bio:              "",
   priceText:        "",
   licenceNumber:    "",
@@ -537,10 +542,12 @@ function Step3({
   onChange: (d: Partial<WizardData>) => void;
 }) {
   const say = useSay();
+  const locale = useLocale();
   const BIO_MAX = 500;
   // Open from the start only for whoever has already written something there
   const [licenceOpen, setLicenceOpen] = useState(data.licenceNumber !== "" || data.licenceIssuer !== "");
   const [extras] = useState(data.priceText !== "" || data.bio !== "");
+  const base = useMemo(() => ({ city: data.city, lat: data.lat, lng: data.lng }), [data.city, data.lat, data.lng]);
   const licence = licenceRule(data.categoryId);
 
   function handleLocationSelect(loc: LocationResult) {
@@ -603,11 +610,28 @@ function Step3({
             onSelect={handleLocationSelect}
             // Without a pick from the list the typed place counts. Otherwise nobody
             // could finish the registration while the suggestions are unavailable.
-            onTextChange={(text) => onChange({ city: text, lat: null, lng: null })}
+            // Our own list may know where it is.
+            onTextChange={(text) => onChange({ city: text, lat: null, lng: null, ...pointOfPlace(text) })}
           />
           {errorOf("city") && <p role="alert" className="ui-field-error-msg">{errorOf("city")}</p>}
         </div>
       </div>
+
+      {/* Areas served: optional, can be changed later in the dashboard */}
+      <fieldset style={{ margin: "1.25rem 0 0", padding: "1rem", border: "1.5px solid var(--color-border)", borderRadius: "12px", minWidth: 0 }}>
+        <legend style={{ padding: "0 0.375rem", fontWeight: 700, fontSize: "0.9375rem", color: "var(--color-text)" }}>
+          {say("Πού πηγαίνεις για δουλειά; (προαιρετικό)", "Where do you go for work? (optional)")}
+        </legend>
+        <p style={{ margin: "0 0 0.875rem", fontSize: "0.8125rem", lineHeight: 1.5, color: "var(--color-text-muted)" }}>
+          {say("Αν δεν διαλέξεις, σε βρίσκουν έως 60 χλμ. από την πόλη σου. Το αλλάζεις όποτε θέλεις.", "If you choose nothing, customers find you up to 60 km from your city. You can change it any time.")}
+        </p>
+        <AreaPicker short chosen={new Set(data.areas)} onChange={(next) => onChange({ areas: [...next] })} base={base} />
+        {data.areas.length > 0 && (
+          <p aria-live="polite" style={{ margin: "0.875rem 0 0", fontSize: "0.875rem", fontWeight: 600, color: "var(--color-primary-text)" }}>
+            {describeChoice(new Set(data.areas), locale)}
+          </p>
+        )}
+      </fieldset>
 
       {/* Licence — only in the trades that need one. Not required: the
           profile then says that none was declared. */}
@@ -710,6 +734,7 @@ function Step4({
 }) {
   const say = useSay();
   const { price: fmt } = useFormat();
+  const locale = useLocale();
   // Find the selected category and plan for the summary
   const categories = useCategories();
   const category = categories.find((c) => c.id === data.categoryId);
@@ -745,6 +770,7 @@ function Step4({
         </SummaryRow>
         <SummaryRow label={say("Τηλέφωνο", "Phone")} {...change(3)}>{data.phone}</SummaryRow>
         <SummaryRow label={say("Πόλη", "City")} {...change(3)}>{data.city}</SummaryRow>
+        {data.areas.length > 0 && <SummaryRow label={say("Περιοχές", "Areas")} {...change(3)}>{describeChoice(new Set(data.areas), locale)}</SummaryRow>}
         {licenceRule(data.categoryId) && (
           <SummaryRow label={say("Άδεια", "Licence")} {...change(3)}>
             {data.licenceNumber.trim() || say("Δεν δηλώθηκε", "Not declared")}
@@ -1165,7 +1191,16 @@ export default function ProfessionalRegistrationPage() {
         if (sourceError) console.error("[register] who told them not saved:", sourceError.message);
       }
 
-      // 7. The first months are free (migration 026), so there is no payment step.
+      // 7. The areas they serve. Like the licence: the account exists already,
+      // and the dashboard has the same list if this fails.
+      if (data.areas.length > 0) {
+        const { data: me } = await supabase.from("professionals").select("id").eq("user_id", user.id).single();
+        const { error: areasError } = await supabase.from("professional_areas")
+          .insert(data.areas.map((area_id) => ({ professional_id: me?.id, area_id })));
+        if (areasError) console.error("[register] areas not saved:", areasError.message);
+      }
+
+      // 8. The first months are free (migration 026), so there is no payment step.
       // The plan is paid later from the dashboard.
       void sendWaitingEmails().catch(() => {}); // the welcome that the database just wrote (043)
       router.push("/dashboard?welcome=1");

@@ -1,15 +1,9 @@
 // =============================================================
 // lib/known-places.ts
 // =============================================================
-// Places the site knows without asking Google: the cities of the
-// home page map and the areas of our own list (lib/areas.ts).
-//   findPlace   "τουμπα" or "Chania" as typed → its name and point
-//   nearestName a point → "Τούμπα", to say where "near me" is
+// The cities on the map of the home page (components/home/CityMap).
+// What somebody types is looked up in lib/settlements (/api/villages).
 // =============================================================
-
-import { REGIONS } from "@/lib/constants";
-import { CENTRES } from "@/lib/areas";
-import { kmBetween, normalize } from "@/lib/location";
 
 export interface KnownPlace { el: string; en: string; lat: number; lng: number }
 
@@ -34,28 +28,3 @@ export const CITIES: KnownPlace[] = [
   { el: "Χίος",           en: "Chios",          lat: 38.3680, lng: 26.1358 },
   { el: "Σύρος",          en: "Syros",          lat: 37.4415, lng: 24.9423 },
 ];
-
-/** "ano-poli" → "Ano Poli": the areas have no English name of their own */
-const latin = (id: string) => id.replace(/(^|-)(\w)/g, (_, dash, letter) => (dash ? " " : "") + letter.toUpperCase());
-
-/** Every area of our list with its centre. "Κέντρο" exists in every city and says nothing by itself. */
-const AREAS: KnownPlace[] = REGIONS
-  .flatMap((r) => r.municipalities.flatMap((m) => m.areas))
-  .filter((a) => a.name !== "Κέντρο" && CENTRES[a.id])
-  .map((a) => ({ el: a.name, en: latin(a.id), lat: CENTRES[a.id][0], lng: CENTRES[a.id][1] }));
-
-/** Further away than this, the name of a place no longer tells where somebody is */
-const NAME_KM = 15;
-
-/** What somebody typed, in Greek or English, with or without accents. Cities first. */
-export function findPlace(typed: string): KnownPlace | null {
-  const wanted = normalize(typed.split(",")[0]);
-  return [...CITIES, ...AREAS].find((p) => normalize(p.el) === wanted || normalize(p.en) === wanted) ?? null;
-}
-
-/** The closest place we know by name, or null when there is none around */
-export function nearestName(lat: number, lng: number): KnownPlace | null {
-  const km = (p: KnownPlace) => kmBetween(lat, lng, p.lat, p.lng);
-  const best = [...CITIES, ...AREAS].reduce((a, b) => (km(b) < km(a) ? b : a));
-  return km(best) <= NAME_KM ? best : null;
-}

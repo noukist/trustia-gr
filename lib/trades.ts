@@ -13,11 +13,12 @@
 export const tradeOf = (trades: string[], searched: string | null | undefined): string | null =>
   searched && trades.includes(searched) ? searched : null;
 
-/** Link to a profile. With one trade there is nothing to carry along */
-export function profileHref(pro: { slug: string | null; category_ids: string[] }, searched?: string | null): string {
+/** Link to a profile. With one trade there is nothing to carry along. `place`: the searched area or village, for the booking */
+export function profileHref(pro: { slug: string | null; category_ids: string[] }, searched?: string | null, place?: string | null): string {
   if (!pro.slug) return "#";
   const trade = pro.category_ids.length > 1 ? tradeOf(pro.category_ids, searched) : null;
-  return `/professional/${pro.slug}${trade ? `?trade=${encodeURIComponent(trade)}` : ""}`;
+  const carried = new URLSearchParams({ ...(trade && { trade }), ...(place && { place }) }).toString();
+  return `/professional/${pro.slug}${carried && `?${carried}`}`;
 }
 
 /** For a query: category_ids contains this one. Used inside .or() */

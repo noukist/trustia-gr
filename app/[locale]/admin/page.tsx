@@ -51,6 +51,8 @@ import PricesTab from "@/components/admin/PricesTab";
 import { PRICE_COLUMNS, toPlans, type PlanOption } from "@/lib/pricing";
 import DemandList, { groupDemand, type DemandRow } from "@/components/admin/DemandList";
 import CategoriesTab, { type CategoryRequest } from "@/components/admin/CategoriesTab";
+import MissingPlaces, { type AddedPlaceRow, type MissingPlaceRow } from "@/components/admin/MissingPlaces";
+import { settlementById } from "@/lib/settlements";
 import type { MissingServiceRow } from "@/components/admin/MissingServices";
 import AppearanceTab     from "@/components/admin/AppearanceTab";
 import { DEFAULT_COLORS } from "@/lib/theme";
@@ -292,16 +294,26 @@ export default async function AdminPage({
   let missingServices: MissingServiceRow[] = [];
   let demand: ReturnType<typeof groupDemand> | null = null; // only a Global admin may read the requests
   const prosPerCategory: Record<string, number> = {};
+  let missingPlaces: MissingPlaceRow[] = [];
+  let addedPlaces: AddedPlaceRow[] = [];
   if (tab === "categories") {
-    const [counts, requests, missing, wanted] = await Promise.all([
+    const [counts, requests, villages, added, missing, wanted] = await Promise.all([
       supabase.rpc("staff_category_counts"),
       supabase.from("contact_messages").select("id, name, message, created_at")
         .eq("subject", CATEGORY_REQUEST_SUBJECT).neq("status", "closed").order("created_at", { ascending: false }).limit(30),
+      supabase.rpc("staff_missing_places"),
+      supabase.from("service_areas").select("id, name, place").not("name", "is", null).order("name").limit(500),
       supabase.rpc("staff_missing_services"),
       access.global
         ? supabase.from("notification_requests").select("category_id, location, email, notified_at").order("created_at", { ascending: false }).limit(1000)
         : null,
     ]);
+    // The names are in our own list; a number that is no village is passed over
+    missingPlaces = ((villages.data ?? []) as { settlement_id: number; times: number; last_at: string; hidden: boolean }[]).flatMap((row) => {
+      const village = settlementById(`gn-${row.settlement_id}`);
+      return village ? [{ id: row.settlement_id, name: village.name, where: village.where, times: row.times, last_at: row.last_at, hidden: row.hidden }] : [];
+    });
+    addedPlaces = (added.data ?? []).map((a) => ({ id: Number(a.id.slice(3)), name: a.name as string, where: (a.place as string | null) ?? "" }));
     if (missing.error) console.error("[admin] missing services:", missing.error.message);
     missingServices = (missing.data ?? []) as MissingServiceRow[];
     if (wanted?.error) console.error("[admin] demand not read:", wanted.error.message);
@@ -872,6 +884,8 @@ export default async function AdminPage({
             />
           )}
 
+          {/* The right to change categories everywhere also covers the areas: the database checks it */}
+          {tab === "categories" && canEverywhere(access, "categories.edit") && <MissingPlaces wanted={missingPlaces} added={addedPlaces} />}
           {tab === "categories" && (
             <>
             {demand && <DemandList {...demand} names={Object.fromEntries(everyCategory.map((c) => [c.id, c.name_el]))} />}
