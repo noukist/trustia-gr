@@ -10,8 +10,9 @@
 -- SEEN    by staff who may add categories, in the tab "Κατηγορίες". A row
 --         disappears by itself once a category with that name exists.
 -- LIMITS  what looks like an email, a phone or a link is refused, and at
---         most 50 new names an hour, 2,000 in all. Anyone can press more
---         than once, so the numbers are a hint and not a vote.
+--         most 50 new names an hour. Of 2,000 the least wanted makes room for
+--         a new one, so that nobody can fill the list up and close it.
+--         Anyone can press more than once: the numbers are a hint, no vote.
 -- =============================================================
 
 CREATE TABLE IF NOT EXISTS public.missing_services (
@@ -52,10 +53,13 @@ BEGIN
 
   -- New names are counted one after the other, so that many at once cannot pass together
   PERFORM pg_advisory_xact_lock(hashtext('missing_services'));
-  IF (SELECT count(*) FROM public.missing_services WHERE first_at > now() - interval '1 hour') >= 50
-     OR (SELECT count(*) FROM public.missing_services) >= 2000 THEN
+  IF (SELECT count(*) FROM public.missing_services WHERE first_at > now() - interval '1 hour') >= 50 THEN
     RAISE EXCEPTION 'too_many';
   END IF;
+  -- Full: asked for the fewest times, and longest ago, goes first
+  DELETE FROM public.missing_services WHERE key IN (
+    SELECT m.key FROM public.missing_services m ORDER BY m.times, m.last_at
+    LIMIT greatest(0, (SELECT count(*) FROM public.missing_services) - 1999));
   INSERT INTO public.missing_services (key, name) VALUES (k, clean)
   ON CONFLICT (key) DO UPDATE SET times = public.missing_services.times + 1, last_at = now();
 END;

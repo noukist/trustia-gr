@@ -112,6 +112,15 @@ test("Χ63 the field takes only names, counts the same one once, and only staff 
   expect(new Set(flood)).toEqual(new Set(["ok", "too_many"]));
   expect(await suggest("Τεχνικός Η/Υ")).toBe("ok"); // one that is known still counts
 
+  // A full list makes room instead of closing: the least wanted and oldest goes
+  await forget();
+  const old = "2026-01-01T00:00:00Z";
+  await must(root.from("missing_services").insert(Array.from({ length: 2000 }, (_, i) => ({ key: `γεματο ${i}`, name: `Γεμάτο ${i}`, times: i === 0 ? 5 : 1, first_at: old, last_at: i === 1 ? "2025-01-01T00:00:00Z" : old }))).select("key"));
+  expect(await suggest("Επισκευή ποδηλάτων")).toBe("ok");
+  const kept = await root.from("missing_services").select("key", { count: "exact" }).in("key", ["γεματο 0", "γεματο 1", "επισκευη ποδηλατων"]);
+  expect(kept.data!.map((r) => r.key).sort()).toEqual(["γεματο 0", "επισκευη ποδηλατων"]);
+  expect((await root.from("missing_services").select("key", { count: "exact", head: true })).count).toBe(2000);
+
   // Once the category exists, it is no longer missing
   await forget();
   await suggest("ΥΔΡΑΥΛΙΚΟΣ"); await suggest("Επισκευή ποδηλάτων");

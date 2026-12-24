@@ -85,3 +85,5 @@ $$;
 DROP TRIGGER IF EXISTS trg_guard_report ON public.reports;
 CREATE TRIGGER trg_guard_report BEFORE INSERT ON public.reports
   FOR EACH ROW EXECUTE FUNCTION public.guard_report();
+-- The limit of migration 050 does the same: whichever comes second, only this one stays
+DROP TRIGGER IF EXISTS trg_limit_reports ON public.reports;
