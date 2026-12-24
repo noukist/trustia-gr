@@ -359,7 +359,7 @@ export default function ReferralsTab({ proId, proSlug }: ReferralsTabProps) {
         >
           <li>{say("Αντίγραψε τον προσωπικό σου σύνδεσμο παραπομπής από πάνω.", "Copy your personal referral link above.")}</li>
           <li>{say("Στείλε τον σε επαγγελματίες που γνωρίζεις.", "Send it to professionals you know.")}</li>
-          <li>{say("Όταν εγγραφούν μέσω του συνδέσμου σου, καταχωρείται η παραπομπή.", "When they sign up through your link, the referral is recorded.")}</li>
+          <li>{say("Μόλις γραφτούν από τον σύνδεσμό σου, θα το δεις εδώ.", "Once they sign up through your link, you will see it here.")}</li>
         </ol>
       </div>
 

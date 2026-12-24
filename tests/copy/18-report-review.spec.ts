@@ -21,13 +21,13 @@ test("Ζ20 the professional reports a review; it stays, and the admin sees it wh
   await boss.getByRole("button", { name: "Αναφορά" }).click();
   const box = boss.getByRole("dialog", { name: "Αναφορά κριτικής" });
   await box.getByText("Δεν έγινε ποτέ αυτή η δουλειά").click();
-  await box.getByRole("button", { name: "Υποβολή αναφοράς" }).click();
+  await box.getByRole("button", { name: "Στείλε την αναφορά" }).click();
   await expect(box.getByText("η κριτική μένει στη θέση της")).toBeVisible();
   // Once more: told why not, in words
   await boss.reload();
   await boss.getByRole("button", { name: "Αναφορά" }).click();
   await box.getByText("Άλλο").click();
-  await box.getByRole("button", { name: "Υποβολή αναφοράς" }).click();
+  await box.getByRole("button", { name: "Στείλε την αναφορά" }).click();
   await expect(box.getByText("Το έχεις ήδη αναφέρει")).toBeVisible();
 
   const admin = await as("admin");

@@ -709,7 +709,7 @@ export default function AvailabilityEditor({
           }}
         >
           <Check size={16} />
-          {say("Αποθηκεύτηκε επιτυχώς!", "Saved!")}
+          {say("Αποθηκεύτηκε!", "Saved!")}
         </div>
       )}
       {status === "error" && (

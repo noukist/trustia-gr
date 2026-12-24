@@ -31,7 +31,7 @@ test("Κ1 working hours: change a day, close another, add a day off; the custome
   await nikos.locator("input[type=date]").fill(off);
   await nikos.getByRole("button", { name: "Προσθήκη", exact: true }).click();
   await nikos.getByRole("button", { name: "Αποθήκευση Προγράμματος" }).click();
-  await expect(nikos.getByText("Αποθηκεύτηκε επιτυχώς!")).toBeVisible();
+  await expect(nikos.getByText("Αποθηκεύτηκε!")).toBeVisible();
 
   const saved = await slots();
   expect(saved.filter((s) => s.day_of_week === 1)).toMatchObject([{ start_time: "10:00:00", end_time: "12:00:00" }]);
@@ -77,7 +77,7 @@ test("Κ3 hours that make no sense are not thrown away in silence", async ({ as 
   await expect(nikos.getByText("Η ώρα λήξης πρέπει να είναι μεταγενέστερη")).toBeVisible();
   const { length } = await slots();
   await nikos.getByRole("button", { name: "Αποθήκευση Προγράμματος" }).click();
-  await expect(nikos.getByText("Αποθηκεύτηκε επιτυχώς!")).toHaveCount(0);
+  await expect(nikos.getByText("Αποθηκεύτηκε!")).toHaveCount(0);
   await expect(nikos.getByText(/Διόρθωσε/)).toBeVisible();
   expect(await slots()).toHaveLength(length);
 });
@@ -90,7 +90,7 @@ test("Κ4 areas: choose one, all, none; the search follows", async ({ as }) => {
   const save = nikos.getByRole("button", { name: "Αποθήκευση Περιοχών" });
   await nikos.getByRole("button", { name: "Παγκράτι" }).click();
   await save.click();
-  await expect(nikos.getByText("Αποθηκεύτηκε επιτυχώς!")).toBeVisible();
+  await expect(nikos.getByText("Αποθηκεύτηκε!")).toBeVisible();
   expect(await chosen()).toBe(1);
   await nikos.reload();
   await expect(nikos.getByText("(1 επιλεγμένες)")).toBeVisible();

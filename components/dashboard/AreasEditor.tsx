@@ -154,7 +154,7 @@ export default function AreasEditor({
       >
         <MapPin size={16} style={{ color: "var(--color-primary-text)", flexShrink: 0, marginTop: "2px" }} />
         <p style={{ fontSize: "0.8375rem", color: "var(--color-primary-text)", margin: 0, lineHeight: 1.5 }}>
-          {say("Επίλεξε τις περιοχές που εξυπηρετείς. Σε αυτή τη λίστα εμφανίζεσαι μόνο όπου επιλέγεις, ακόμα κι αν η έδρα σου είναι μακριά. Αν δεν επιλέξεις καμία, εμφανίζεσαι έως 60 χλμ. από την έδρα σου.", "Choose the areas you serve. Within this list you appear only where you choose, even if you are based far away. If you choose none, you appear up to 60 km from your base.")}
+          {say("Διάλεξε πού πηγαίνεις. Από αυτές τις περιοχές θα σε βλέπουν μόνο όσοι ψάχνουν εκεί που διάλεξες. Αν δεν διαλέξεις καμία, σε βλέπουν έως 60 χλμ. από την έδρα σου.", "Choose the areas you serve. Within this list you appear only where you choose, even if you are based far away. If you choose none, you appear up to 60 km from your base.")}
           {selected.size > 0 && (
             <strong> ({selected.size} {say("επιλεγμένες", "selected")})</strong>
           )}
@@ -263,7 +263,7 @@ export default function AreasEditor({
       {/* ── Status banners ── */}
       {status === "success" && (
         <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", padding: "0.75rem 1rem", backgroundColor: "var(--color-success-bg)", border: "1.5px solid var(--color-success-border)", borderRadius: "10px", color: "var(--color-success-text)", fontSize: "0.875rem", fontWeight: 600 }}>
-          <Check size={16} /> {say("Αποθηκεύτηκε επιτυχώς!", "Saved!")}
+          <Check size={16} /> {say("Αποθηκεύτηκε!", "Saved!")}
         </div>
       )}
       {status === "error" && (
