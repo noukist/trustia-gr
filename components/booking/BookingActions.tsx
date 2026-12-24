@@ -10,10 +10,11 @@
 
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { useLocale } from "next-intl";
 import { CalendarClock, Check, CircleAlert, X } from "lucide-react";
 import Button from "@/components/ui/Button";
+import { useKeepFocus } from "@/hooks/useKeepFocus";
 import { useSay, type Say } from "@/lib/say";
 import { REASONS, momentLabel, myReasonLabel, timeLabel, type BookingAction, type BookingSide, type Proposal } from "@/lib/bookings";
 import { answerTime, changeBooking, playAnswer, playOtherTime, proposeTime, type BookingError } from "@/app/actions/booking";
@@ -92,6 +93,10 @@ export default function BookingActions(props: BookingActionsProps) {
   const [moving,  setMoving]  = useState(false);                             // the form for another time is open
   const [result,  setResult]  = useState<{ ok: boolean; text: string } | null>(null);
 
+  // Every answer changes the buttons
+  const box = useRef<HTMLDivElement>(null);
+  useKeepFocus(box, `${status} ${asking} ${moving} ${result?.text}`, !working);
+
   function press(name: string, work: () => ReturnType<typeof changeBooking>, success: string) {
     setPressed(name);
     setResult(null);
@@ -130,7 +135,7 @@ export default function BookingActions(props: BookingActionsProps) {
   if (!answers && !plays && !saysDone && !corrects && !objects && !cancels && !moves && !result) return null;
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
+    <div ref={box} style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
       {/* ── The open proposal ── */}
       {proposed && !asking && !moving && (
         <div style={{ padding: "0.875rem 1rem", borderRadius: "10px", border: "1.5px solid var(--color-accent)", backgroundColor: "var(--color-accent-bg)", fontSize: "0.9375rem", lineHeight: 1.5, color: "var(--color-text)" }}>
@@ -186,7 +191,7 @@ export default function BookingActions(props: BookingActionsProps) {
         />
       ) : asking ? (
         // ── The reasons ──
-        <fieldset style={{ border: "1.5px solid var(--color-border)", borderRadius: "12px", padding: "0.875rem 1rem", margin: 0, minWidth: 0 }}>
+        <fieldset tabIndex={-1} data-focus-first style={{ border: "1.5px solid var(--color-border)", borderRadius: "12px", padding: "0.875rem 1rem", margin: 0, minWidth: 0 }}>
           <legend style={{ padding: "0 0.375rem", fontSize: "0.9rem", fontWeight: 700, color: "var(--color-text)" }}>
             {asking === "cancel" ? say("Γιατί ακυρώνεις;", "Why are you cancelling?")
               : asking === "decline" ? say("Γιατί δεν μπορείς;", "Why not?")
@@ -241,7 +246,7 @@ export default function BookingActions(props: BookingActionsProps) {
         </div>
       )}
 
-      {result && <ActionResult ok={result.ok}>{result.text}</ActionResult>}
+      {result && <div tabIndex={-1} data-focus-first={asking || moving ? undefined : true}><ActionResult ok={result.ok}>{result.text}</ActionResult></div>}
     </div>
   );
 }

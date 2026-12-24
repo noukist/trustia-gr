@@ -18,14 +18,25 @@ import { useEffect, useRef, type RefObject } from "react";
 const CAN_FOCUS = "a[href], button:enabled, input:enabled:not([type=hidden]):not([hidden]), select:enabled, textarea:enabled";
 
 /**
+ * Something marked data-focus-first (with tabIndex -1) is preferred. Use it
+ * where the first button acts at once: a key held a moment too long would
+ * press that one as well.
+ *
+ * In a box with groups (role="group"), the group where the focus was comes first.
+ *
  * @param state changes when the contents of the box change
  * @param ready false while an answer is awaited and the buttons are off
  */
 export function useKeepFocus(box: RefObject<HTMLElement | null>, state: unknown, ready = true): void {
   const wasInside = useRef(false);
+  const group = useRef<Element | null>(null);
 
   useEffect(() => {
-    const note = (e: FocusEvent) => { wasInside.current = !!box.current?.contains(e.target as Node); };
+    const note = (e: FocusEvent) => {
+      const at = e.target as Element;
+      wasInside.current = !!box.current?.contains(at);
+      group.current = at.closest("[role=group]");
+    };
     document.addEventListener("focusin", note);
     return () => document.removeEventListener("focusin", note);
   }, [box]);
@@ -33,7 +44,10 @@ export function useKeepFocus(box: RefObject<HTMLElement | null>, state: unknown,
   useEffect(() => {
     const el = box.current;
     if (!el || !ready || !wasInside.current || document.activeElement !== document.body) return;
-    const next = el.getAttribute("role") === "dialog" ? null : el.querySelector<HTMLElement>("input[type=radio]:checked:enabled") ?? el.querySelector<HTMLElement>(CAN_FOCUS);
+    const first = (area: Element) => area.querySelector<HTMLElement>("[data-focus-first]")
+      ?? area.querySelector<HTMLElement>("input[type=radio]:checked:enabled") ?? area.querySelector<HTMLElement>(CAN_FOCUS);
+    const near = group.current && el.contains(group.current) ? first(group.current) : null;
+    const next = el.getAttribute("role") === "dialog" ? null : near ?? first(el);
     // A window, or a box with only an answer left to read
     if (!next) el.setAttribute("tabindex", "-1");
     (next ?? el).focus({ preventScroll: true });

@@ -279,6 +279,8 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
             return (
               <div
                 key={booking.id}
+                role="group"
+                aria-label={[pro && `${pro.first_name} ${pro.last_name}`, dateLabel].filter(Boolean).join(", ")}
                 style={{
                   backgroundColor: "#fff",
                   border:          isPending
