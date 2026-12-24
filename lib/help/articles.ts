@@ -297,7 +297,7 @@ export const ARTICLES: Article[] = [
     body: [
       { list: [
         ["Φωτογραφία, όνομα, τηλέφωνο, πόλη, περιγραφή έως 500 χαρακτήρες και τιμή: στην κορυφή της καρτέλας.", "Photo, name, phone, city, a description of up to 500 characters and price: at the top of the tab."],
-        ["Υπηρεσίες με διάρκεια και τιμή: στον «Κατάλογο Υπηρεσιών». Αν αφήσεις την τιμή άδεια, γράφει «Δωρεάν».", "Services with duration and price: in the “Services Catalog”. An empty price is shown as “Free”."],
+        ["Υπηρεσίες με διάρκεια και τιμή: στον «Κατάλογο Υπηρεσιών». Αν αφήσεις την τιμή κενή, γράφει «Κατόπιν συνεννόησης». Με 0 γράφει «Δωρεάν».", "Services with duration and price: in the “Services Catalog”. An empty price is shown as “By agreement”, and 0 as “Free”."],
         ["Έως 20 φωτογραφίες από δουλειές, και ζευγάρια πριν και μετά: πιο κάτω.", "Up to 20 photos of your work, and before and after pairs: further down."],
         ["Άδεια, στα επαγγέλματα που χρειάζεται: γράφεις τον αριθμό και ποιος την έδωσε. Τον αριθμό δεν τον βλέπουν οι πελάτες.", "Licence, in trades that need one: write the number and who issued it. Customers do not see the number."],
         ["Σελίδα με εξώφυλλο, λογότυπο και ομάδα: στην καρτέλα «Επιχείρηση».", "A page with a cover, a logo and your team: in the tab “Business”."],

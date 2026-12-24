@@ -16,9 +16,9 @@ import { STOP_REASONS, isStopReason } from "@/lib/stop-reasons";
 import type { Say } from "@/lib/say";
 
 interface Case {
-  kind: "stop" | "returning" | "same_phone" | "new_details" | "many_disagreements";
+  kind: "stop" | "returning" | "new_details" | "many_disagreements";
   reason: string | null; note: string | null; objection: string | null; answer: string | null;
-  new_name: string | null; new_phone: string | null;
+  new_name: string | null;
 }
 
 function Box({ stopped, title, children }: { stopped: boolean; title: string; children: React.ReactNode }) {
@@ -70,7 +70,7 @@ export default async function ProfileStanding() {
     // The profile stays visible: only new requests wait (migration 158)
     if (c.kind === "many_disagreements") return (
       <Box key="paused" stopped={false} title={say("Τα νέα αιτήματα σταμάτησαν για λίγο", "New requests are paused for now")}>
-        <p style={line}>{say("Πολλοί πελάτες μέσα σε λίγες μέρες είπαν το αντίθετο από εσένα για το αν έγινε η δουλειά. Δεν κρίνουμε ποιος έχει δίκιο. Θέλουμε όμως να το δει άνθρωπος πριν έρθουν νέα αιτήματα.", "Many customers in a few days said the opposite of you about whether the job was done. We do not judge who is right, but a person should look before new requests come.")}</p>
+        <p style={line}>{say("Πολλοί πελάτες μέσα σε λίγες μέρες είπαν το αντίθετο από εσένα για το αν έγινε η δουλειά. Δεν κρίνουμε ποιος έχει δίκιο. Μέχρι να αποφασίσουμε, δεν έρχονται νέα αιτήματα.", "Many customers in a few days said the opposite of you about whether the job was done. We do not judge who is right. Until we decide, no new requests come.")}</p>
         <p style={line}>{say("Το προφίλ σου φαίνεται και τα κλεισμένα ραντεβού ισχύουν.", "Your profile is visible and your booked appointments stand.")}</p>
         {c.objection ? <p style={{ margin: 0 }}>{say("Λάβαμε όσα μας έγραψες. Θα τα διαβάσει άνθρωπος.", "We got what you wrote. A person will read it.")}</p> : <ObjectionForm />}
       </Box>
@@ -78,16 +78,13 @@ export default async function ProfileStanding() {
     if (c.kind === "new_details") return (
       <Box key="details" stopped={false} title={say("Η αλλαγή σου περιμένει μια ματιά", "Your change waits for a quick look")}>
         {c.new_name && <p style={line}><strong>{say("Νέο όνομα:", "New name:")}</strong> {c.new_name}. {say("Το προφίλ έχει κριτικές, και οι κριτικές ανήκουν σε έναν άνθρωπο. Γι' αυτό το κοιτάμε πρώτα.", "The profile has reviews, and reviews belong to one person. So we look at it first.")}</p>}
-        {c.new_phone && <p style={line}><strong>{say("Νέο τηλέφωνο:", "New phone:")}</strong> {c.new_phone}. {say("Το έχει ήδη άλλο προφίλ. Κοιτάμε πρώτα ποιου είναι.", "Another profile already has it. We first look at whose it is.")}</p>}
         <p style={{ margin: 0 }}>{say("Μέχρι τότε φαίνονται τα παλιά στοιχεία. Θα σου γράψουμε.", "Until then the old details are shown. We will write to you.")}</p>
       </Box>
     );
     return (
       <Box key="wait" stopped={false} title={say("Το προφίλ σου περιμένει μια ματιά", "Your profile waits for a quick look")}>
         <p style={line}>
-          {c.kind === "same_phone"
-            ? say("Το τηλέφωνο που έβαλες υπάρχει ήδη σε άλλο προφίλ. Κοιτάμε πρώτα ποιου είναι.", "The phone number you gave is already on another profile. We first look at whose it is.")
-            : say("Φαίνεται ότι είχες προφίλ και παλιότερα. Μπορείς να επιστρέψεις, απλώς το βλέπει πρώτα άνθρωπος.", "It looks as if you had a profile before. You can come back, a person just looks at it first.")}
+          {say("Είχαμε κρύψει ένα προφίλ με το ίδιο email. Γι' αυτό το βλέπει πρώτα άνθρωπος.", "We had hidden a profile with the same email. So a person looks at it first.")}
         </p>
         <p style={{ margin: 0 }}>
           {say("Μέχρι τότε δεν φαίνεται στο site. Θα σου γράψουμε μόλις φανεί, και στο μεταξύ μπορείς να το συμπληρώσεις.", "Until then it is not on the site. We will write to you when it is, and meanwhile you can complete it.")}{" "}

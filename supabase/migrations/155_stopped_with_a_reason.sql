@@ -21,15 +21,16 @@
 
 -- ── 1. The cases ──────────────────────────────────────────────
 -- kind: stop         staff stopped the profile; open while it is stopped
---       returning    registered again after a stopped or badly reviewed profile (156)
---       same_phone   registered with the phone of another profile (156)
---       new_details  a new name or phone that waits for a yes (156)
---       many_disagreements  no new requests for now; the profile stays visible (158)
+--       returning    registered again after a stopped or badly reviewed profile (156).
+--                    With details.waits it is hidden until a yes, else a warning
+--       new_details  a new name that waits for a yes (156)
+--       many_disagreements  a person looks; with details.paused no new requests
+--                    meanwhile, and the profile stays visible (158)
 -- Nobody reads the table directly. details is for staff only.
 CREATE TABLE IF NOT EXISTS private.profile_cases (
   id              uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   professional_id uuid NOT NULL REFERENCES public.professionals(id) ON DELETE CASCADE,
-  kind            text NOT NULL CHECK (kind IN ('stop', 'returning', 'same_phone', 'new_details', 'many_disagreements')),
+  kind            text NOT NULL CHECK (kind IN ('stop', 'returning', 'new_details', 'many_disagreements')),
   reason          text,
   note            text,          -- to the professional, beside the reason
   details         jsonb NOT NULL DEFAULT '{}',
@@ -92,7 +93,7 @@ LANGUAGE plpgsql
 SET search_path = ''
 AS $$
 BEGIN
-  PERFORM private.close_cases(pro.id, ARRAY['stop', 'returning', 'same_phone', 'many_disagreements'], 'no');
+  PERFORM private.close_cases(pro.id, ARRAY['stop', 'returning', 'many_disagreements'], 'no');
   INSERT INTO private.profile_cases (professional_id, kind, reason, note, details, quick, created_by)
   VALUES (pro.id, 'stop', p_reason, p_note, p_details, p_quick, auth.uid());
   PERFORM private.write_audit('professional.stop', 'professional', pro.id, concat_ws(' ', pro.first_name, pro.last_name),
@@ -127,6 +128,7 @@ DECLARE
   pro  public.professionals%ROWTYPE;
   said text := nullif(btrim(p_note), '');
   n    integer;
+  paused boolean;
 BEGIN
   SELECT * INTO pro FROM public.professionals WHERE id = p_professional_id AND deleted_at IS NULL FOR UPDATE;
   IF pro.id IS NULL OR pro.category_id NOT IN (SELECT private.staff_categories('pros.status')) THEN
@@ -141,17 +143,21 @@ BEGIN
   END IF;
 
   IF p_status = 'active' THEN
-    -- A visible profile whose requests were paused (158): they open again
+    -- A visible profile with many disagreements (158): it stays as it is. Only
+    -- if its requests were paused does the professional hear that they are open
     IF pro.status::text = 'active' THEN
-      IF EXISTS (SELECT 1 FROM private.profile_cases WHERE professional_id = pro.id AND kind = 'many_disagreements' AND closed_at IS NULL) THEN
-        PERFORM private.close_cases(pro.id, ARRAY['many_disagreements'], 'yes');
+      paused := EXISTS (SELECT 1 FROM private.profile_cases WHERE professional_id = pro.id AND kind = 'many_disagreements' AND closed_at IS NULL AND details ? 'paused');
+      -- "Seen": a warning about an earlier profile (156) closes too
+      PERFORM private.close_cases(pro.id, ARRAY['many_disagreements', 'returning'], 'yes');
+      IF p_was_member THEN UPDATE public.professionals SET returned_member = true WHERE id = pro.id; END IF;
+      IF paused THEN
         PERFORM public.tell(pro.user_id, 'requests_open', '/dashboard', NULL,
           'Δέχεσαι ξανά αιτήματα', 'Το κοιτάξαμε. Οι πελάτες μπορούν πάλι να σου στέλνουν αιτήματα από το Trustia.',
           'You can get requests again', 'We looked at it. Customers can send you requests through Trustia again.');
       END IF;
       RETURN;
     END IF;
-    PERFORM private.close_cases(pro.id, ARRAY['stop', 'returning', 'same_phone', 'many_disagreements'], 'yes');
+    PERFORM private.close_cases(pro.id, ARRAY['stop', 'returning', 'many_disagreements'], 'yes');
     UPDATE public.professionals SET status = 'active', returned_member = returned_member OR coalesce(p_was_member, false) WHERE id = pro.id;
     PERFORM public.tell(pro.user_id, 'profile_visible', '/dashboard', NULL,
       'Το προφίλ σου φαίνεται στο Trustia', 'Όλα εντάξει. Οι πελάτες σε βρίσκουν στην αναζήτηση.',
@@ -203,14 +209,14 @@ GRANT  EXECUTE ON FUNCTION public.staff_set_professional_status(uuid, text, bool
 -- What the professional sees about their own profile. Never who decided,
 -- never what staff wrote for each other. (new_name comes with 156)
 CREATE OR REPLACE FUNCTION public.my_profile_cases()
-RETURNS TABLE (kind text, reason text, note text, objection text, answer text, new_name text, new_phone text, since timestamptz)
+RETURNS TABLE (kind text, reason text, note text, objection text, answer text, new_name text, since timestamptz)
 LANGUAGE sql STABLE SECURITY DEFINER
 SET search_path = ''
 AS $$
-  SELECT c.kind, c.reason, c.note, c.objection, c.answer, c.details ->> 'name', c.details ->> 'phone', c.created_at
+  SELECT c.kind, c.reason, c.note, c.objection, c.answer, c.details ->> 'name', c.created_at
   FROM private.profile_cases c JOIN public.professionals p ON p.id = c.professional_id
   WHERE p.user_id = auth.uid() AND p.deleted_at IS NULL AND c.closed_at IS NULL
-    AND (c.kind IN ('new_details', 'many_disagreements') OR p.status::text <> 'active')
+    AND (c.kind = 'new_details' OR (c.kind = 'many_disagreements' AND c.details ? 'paused') OR (p.status::text <> 'active' AND (c.kind = 'stop' OR (c.kind = 'returning' AND c.details ? 'waits'))))
   ORDER BY c.created_at;
 $$;
 REVOKE EXECUTE ON FUNCTION public.my_profile_cases() FROM PUBLIC, anon;
@@ -230,7 +236,7 @@ BEGIN
   UPDATE private.profile_cases c SET objection = said, objected_at = now()
   FROM public.professionals p
   WHERE p.id = c.professional_id AND p.user_id = auth.uid() AND p.deleted_at IS NULL
-    AND c.kind IN ('stop', 'many_disagreements') AND c.closed_at IS NULL AND c.objection IS NULL;
+    AND (c.kind = 'stop' OR (c.kind = 'many_disagreements' AND c.details ? 'paused')) AND c.closed_at IS NULL AND c.objection IS NULL;
   IF NOT FOUND THEN RAISE EXCEPTION 'already_said'; END IF;
 END;
 $$;
@@ -284,7 +290,7 @@ AS $$
   LEFT JOIN public.professionals o ON o.id = (c.details ->> 'other')::uuid AND o.deleted_at IS NULL
   WHERE c.closed_at IS NULL AND p.category_id IN (SELECT private.staff_categories('pros.status'))
     AND (c.kind <> 'stop' OR ((c.quick OR (c.objection IS NOT NULL AND c.answered_at IS NULL)) AND p.status::text <> 'active'))
-  ORDER BY c.quick DESC, c.kind IN ('same_phone', 'many_disagreements') DESC, coalesce(c.objected_at, c.created_at)
+  ORDER BY c.quick DESC, c.kind = 'many_disagreements' DESC, (c.kind = 'returning' AND NOT c.details ? 'waits'), coalesce(c.objected_at, c.created_at)
   LIMIT 100;
 $$;
 REVOKE EXECUTE ON FUNCTION public.staff_profile_cases() FROM PUBLIC, anon;

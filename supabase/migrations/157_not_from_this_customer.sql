@@ -9,6 +9,8 @@
 --      request. "Did not pay" and "we disagree" are not on the list:
 --      Trustia is not the middleman.
 --   3. Whoever reported something hears once how it ended.
+--   4. Beside a request the professional reads one fact: a new account, or
+--      how many appointments were done. No rating of customers.
 --
 -- The customer does not hear who stopped their requests, only that a
 -- request can not be sent there. Safe to run again. Needs 028, 131 and 155.
@@ -41,7 +43,7 @@ SET search_path = ''
 AS $$
   SELECT EXISTS (SELECT 1 FROM private.customer_blocks k WHERE k.professional_id = b.professional_id AND k.customer_id = b.customer_id),
          EXISTS (SELECT 1 FROM public.reports r WHERE r.reporter_id = auth.uid() AND r.target_type = 'booking' AND r.target_id = b.id
-                 AND r.reason LIKE 'customer\_%' AND r.status::text = 'pending')
+                 AND r.reason IN ('customer_danger', 'customer_abuse', 'customer_fake') AND r.status::text = 'pending')
   FROM private.my_job(p_booking_id) b WHERE b.id IS NOT NULL;
 $$;
 REVOKE EXECUTE ON FUNCTION public.customer_standing(uuid) FROM PUBLIC, anon;
@@ -75,7 +77,7 @@ AS $$
 BEGIN
   IF EXISTS (SELECT 1 FROM private.customer_blocks WHERE professional_id = NEW.professional_id AND customer_id = NEW.customer_id)
      -- or new requests are paused until a person looks (158)
-     OR EXISTS (SELECT 1 FROM private.profile_cases WHERE professional_id = NEW.professional_id AND kind = 'many_disagreements' AND closed_at IS NULL) THEN
+     OR EXISTS (SELECT 1 FROM private.profile_cases WHERE professional_id = NEW.professional_id AND kind = 'many_disagreements' AND closed_at IS NULL AND details ? 'paused') THEN
     RAISE EXCEPTION 'not_for_you';
   END IF;
   RETURN NEW;
@@ -106,7 +108,7 @@ BEGIN
   -- The same limits as guard_report() (086), which does not see functions
   PERFORM pg_advisory_xact_lock(hashtextextended('report' || auth.uid(), 0));
   IF EXISTS (SELECT 1 FROM public.reports r WHERE r.reporter_id = auth.uid() AND r.target_type = 'booking' AND r.target_id = b.id
-             AND r.reason LIKE 'customer\_%' AND r.status::text = 'pending') THEN RAISE EXCEPTION 'already_reported'; END IF;
+             AND r.reason IN ('customer_danger', 'customer_abuse', 'customer_fake') AND r.status::text = 'pending') THEN RAISE EXCEPTION 'already_reported'; END IF;
   IF (SELECT count(*) FROM public.reports r WHERE r.reporter_id = auth.uid() AND r.created_at > now() - interval '24 hours') >= 10 THEN
     RAISE EXCEPTION 'too_many';
   END IF;
@@ -141,3 +143,23 @@ CREATE TRIGGER trg_tell_reporter AFTER UPDATE OF status ON public.reports
   FOR EACH ROW WHEN (OLD.status::text IN ('pending', 'reviewed') AND NEW.status::text IN ('resolved', 'dismissed')
                      AND NEW.reporter_id IS NOT NULL AND NEW.reason <> 'did_it_happen')
   EXECUTE FUNCTION private.tell_reporter();
+
+-- ── 4. One fact beside a request ──────────────────────────────
+-- done: finished appointments with anybody. is_new: opened in the last week.
+-- Without a booking only the open ones of the caller are answered
+CREATE OR REPLACE FUNCTION public.customer_facts(p_booking_id uuid DEFAULT NULL)
+RETURNS TABLE (booking_id uuid, done integer, is_new boolean)
+LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path = ''
+AS $$
+  SELECT b.id,
+         (SELECT count(*) FROM public.bookings o WHERE o.customer_id = b.customer_id AND o.status = 'completed' AND o.deleted_at IS NULL)::integer,
+         c.created_at > now() - interval '7 days'
+  FROM public.bookings b
+  JOIN public.professionals p ON p.id = b.professional_id AND p.user_id = auth.uid() AND p.deleted_at IS NULL
+  JOIN public.customers c     ON c.id = b.customer_id AND c.deleted_at IS NULL
+  WHERE b.deleted_at IS NULL AND CASE WHEN p_booking_id IS NULL THEN b.status IN ('pending', 'confirmed') ELSE b.id = p_booking_id END
+  LIMIT 500;
+$$;
+REVOKE EXECUTE ON FUNCTION public.customer_facts(uuid) FROM PUBLIC, anon;
+GRANT  EXECUTE ON FUNCTION public.customer_facts(uuid) TO authenticated;

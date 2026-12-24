@@ -1,4 +1,4 @@
-// Gaps 5 to 10 of the map of what can go wrong (migrations 155 to 157):
+// Gaps 5 to 10 of the map of what can go wrong (migrations 155 to 159):
 // a ban with a reason and an objection, somebody else's phone, a new name on
 // old reviews, coming back after a deletion, a customer who is not welcome,
 // the right to hide a dangerous profile, and the order of the reports.
@@ -118,38 +118,17 @@ test("Τ2 no stop without a reason from the list, and nobody but the right staff
   expect(await must(root.from("professionals").select("status, returned_member").eq("id", id).single())).toEqual({ status: "banned", returned_member: false });
 });
 
-test("Τ3 an ordinary registration waits for nobody; one with another profile's phone waits, and says so", async ({ browser, problems, baseURL, as }) => {
-  const easy = await fresh();
-  ok(await register(easy, phone()));
-  expect((await own(easy)).status).toBe("active");
-  expect(await kinds(easy.uid)).not.toContain("profile_waits");
-
-  const taken = await fresh();
-  ok(await register(taken, "+30 210 000 0001")); // written another way
-  expect((await own(taken)).status).toBe("inactive");
-  expect((await kinds(taken.uid)).sort()).toEqual(["profile_waits"]); // and no "your profile is ready"
-  const { slug } = await own(taken);
-
-  const page = await (await browser.newContext({ baseURL, locale: "el-GR" })).newPage();
-  watch(page, problems);
-  await signIn(page, taken.email);
-  await page.waitForURL((u) => !u.pathname.includes("/login"));
-  await page.goto("/dashboard");
-  await expect(page.getByRole("status").filter({ hasText: "περιμένει μια ματιά" })).toContainText("υπάρχει ήδη σε άλλο προφίλ");
-  await page.context().close();
-
-  const admin = await as("admin");
-  await admin.goto("/admin?tab=professionals");
-  const row = admin.locator("#cases li").filter({ hasText: "Παύλος Δοκιμαστής" });
-  await expect(row).toContainText("Νίκος Υδραυλικός");
-  await row.getByRole("button", { name: /^Να φαίνεται στο site/ }).click();
-  await expect(admin.locator("#cases")).toHaveCount(0, wait);
-  expect(await own(taken)).toMatchObject({ status: "active", returned_member: false });
-  expect(await kinds(taken.uid)).toContain("profile_visible");
-  expect((await visitor().from("professionals").select("id").eq("slug", slug)).data).toHaveLength(1);
+test("Τ3 a new account is visible at once, also with the phone of another profile: phones are mistyped and shared", async () => {
+  for (const number of [phone(), "+30 210 000 0001", "2100000001"]) {
+    const c = await fresh();
+    ok(await register(c, number));
+    expect((await own(c)).status, number).toBe("active");
+    expect(await kinds(c.uid)).not.toContain("profile_waits");
+  }
+  expect(await waiting(), "and staff is not bothered").toEqual([]);
 });
 
-test("Τ4 deleting a badly reviewed profile: whoever comes back waits, and a person decides what the profile says", async ({ page }) => {
+test("Τ4 deleting a badly reviewed profile: whoever comes back is visible, and staff may say it on the profile", async ({ page, as }) => {
   const number = phone();
   const first = await fresh();
   ok(await register(first, number));
@@ -157,21 +136,34 @@ test("Τ4 deleting a badly reviewed profile: whoever comes back waits, and a per
   await review((await own(first)).id, 2, "customer2");
   ok(await first.rpc("delete_my_account"));
 
-  const back = await fresh(); // another email, the same phone
-  ok(await register(back, number));
-  expect((await own(back)).status).toBe("inactive");
+  const other = await fresh(); // the same phone says nothing
+  ok(await register(other, number));
+  expect(await waiting()).toEqual([]);
+
+  const back = await fresh(first.email);
+  ok(await register(back, phone(), "Επιστροφέας"));
+  expect((await own(back)).status).toBe("active");
+  expect(await must(back.rpc("my_profile_cases"))).toEqual([]);
   const [row] = await waiting();
   expect(row).toMatchObject({ kind: "returning", details: { was: "left", reviews: 2 } });
-  expect(JSON.stringify(row), "no code, no phone").not.toMatch(new RegExp(`${number}|code`));
-  ok(await decide((await own(back)).id, "active", { p_was_member: true }));
-  const now = await own(back);
-  expect(now).toMatchObject({ status: "active", returned_member: true });
-  await page.goto(`/professional/${now.slug}`);
+  expect(JSON.stringify(row), "no code").not.toMatch(/code/);
+  const admin = await as("admin");
+  await admin.goto("/admin?tab=professionals");
+  await admin.locator("#cases li").filter({ hasText: "Επιστροφέας" }).getByRole("button", { name: /^Εντάξει, το είδα/ }).click();
+  await expect(admin.locator("#cases")).toHaveCount(0, wait);
+  expect(await own(back)).toMatchObject({ status: "active", returned_member: true });
+  await page.goto(`/professional/${(await own(back)).slug}`);
   await expect(page.getByText("Ήταν μέλος και παλιότερα")).toBeVisible();
 
-  const same = await fresh(first.email); // the same email, another phone
-  ok(await register(same, phone()));
-  expect((await own(same)).status).toBe("inactive");
+  // Somebody writes the address of another person on a bad profile and leaves: that person must not pay for it
+  const victim = await fresh();
+  const rival = await fresh();
+  ok(await rival.rpc("register_professional", { p_first_name: "Κακός", p_last_name: "Αντίπαλος", p_phone: phone(), p_email: victim.email, p_category_id: "plumber",
+    p_booking_mode: "date", p_billing_plan: "annual", p_expected_total: await total(), p_city: "Θεσσαλονίκη" }));
+  await review((await own(rival)).id, 1);
+  ok(await rival.rpc("delete_my_account"));
+  ok(await register(victim, phone()));
+  expect(await waiting()).toEqual([]);
 });
 
 test("Τ5 nothing is remembered about a good or an unreviewed profile", async () => {
@@ -187,16 +179,30 @@ test("Τ5 nothing is remembered about a good or an unreviewed profile", async ()
   }
 });
 
-test("Τ6 a stopped professional does not come back with a new email, unless a person says yes", async () => {
+test("Τ6 a stopped professional who comes back with the same email waits for a person; the phone alone says nothing", async ({ browser, problems, baseURL }) => {
   const number = phone();
   const first = await fresh();
   ok(await register(first, number));
   ok(await decide((await own(first)).id, "banned", { p_reason: "fraud" }));
   expect((await first.rpc("delete_my_account")).error?.message).toBe("stopped");
+  const stranger = await fresh();
+  ok(await register(stranger, number, "Άλλος"));
+  expect((await own(stranger)).status).toBe("active");
+  expect(await waiting()).toEqual([]);
+
+  // Another account that writes the same address
   const back = await fresh();
-  ok(await register(back, number, "Άλλος"));
+  ok(await back.rpc("register_professional", { p_first_name: "Παύλος", p_last_name: "Ξανά", p_phone: phone(), p_email: first.email.toUpperCase(), p_category_id: "plumber",
+    p_booking_mode: "date", p_billing_plan: "annual", p_expected_total: await total(), p_city: "Θεσσαλονίκη" }));
   expect((await own(back)).status).toBe("inactive");
   expect((await waiting())[0]).toMatchObject({ kind: "returning", details: { was: "stopped" }, other_name: "Παύλος Δοκιμαστής" });
+  const page = await (await browser.newContext({ baseURL, locale: "el-GR" })).newPage();
+  watch(page, problems);
+  await signIn(page, back.email);
+  await page.waitForURL((u) => !u.pathname.includes("/login"));
+  await page.goto("/dashboard");
+  await expect(page.getByRole("status").filter({ hasText: "περιμένει μια ματιά" })).toContainText("με το ίδιο email");
+  await page.context().close();
   // A payment must not open the door either
   await root.from("subscriptions").update({ payment_status: "verified" }).eq("professional_id", (await own(back)).id);
   expect((await own(back)).status).toBe("inactive");
@@ -232,10 +238,10 @@ test("Τ7 a new name on old reviews waits; accents, capitals and profiles withou
   ok(await (await dbAs("admin")).rpc("staff_decide_details", { p_case_id: (await waiting())[0].id, p_yes: true }));
   expect((await own(c)).last_name).toBe("Πρώτος-Νικολάου");
 
-  // Somebody else's phone, after the registration
+  // The phone is never held
   await c.from("professionals").update({ phone: "210 0000001" }).eq("user_id", c.uid);
-  expect((await must(root.from("professionals").select("phone").eq("user_id", c.uid).single())).phone).not.toContain("0000001");
-  expect((await waiting())[0]).toMatchObject({ kind: "new_details", other_name: "Νίκος Υδραυλικός" });
+  expect((await must(root.from("professionals").select("phone").eq("user_id", c.uid).single())).phone).toContain("0000001");
+  expect(await waiting()).toEqual([]);
 });
 
 test("Τ8 no more requests from one customer: requests stop, a review and the booked job do not", async ({ as }) => {
@@ -275,8 +281,8 @@ test("Τ9 a report about a customer reaches staff first, and the professional he
   const page = await as("pro2");
   await page.goto(`/bookings/${job.id}`);
   await page.getByRole("button", { name: "Αναφορά πελάτη" }).click();
-  await page.getByLabel("Κινδύνεψα, ή κινδυνεύει κάποιος").check();
-  await expect(page.getByText("πάρε το 112")).toBeVisible();
+  await page.getByLabel("Με απείλησε ή κινδύνεψα").check();
+  await expect(page.getByRole("link", { name: "100", exact: true })).toBeVisible();
   await page.getByLabel("Πες μας τι ξέρεις").fill("Με απείλησε με μαχαίρι.");
   await page.getByRole("button", { name: "Στείλε την αναφορά" }).click();
   await expect(page.getByText("Η αναφορά σου περιμένει να τη δούμε.")).toBeVisible(wait);
@@ -289,7 +295,7 @@ test("Τ9 a report about a customer reaches staff first, and the professional he
   const admin = await as("admin");
   await admin.goto("/admin?tab=reports");
   const text = await admin.locator("main").innerText();
-  expect(text.indexOf("Κίνδυνος από πελάτη"), "danger before an older spam report").toBeLessThan(text.indexOf("Spam"));
+  expect(text.indexOf("Απειλή ή κίνδυνος από πελάτη"), "danger before an older spam report").toBeLessThan(text.indexOf("Spam"));
   expect(text).toContain("Πρώτα αυτό");
   await admin.getByRole("button", { name: "Επίλυση" }).first().click();
   await expect.poll(async () => kinds(me.uid), wait).toContain("report_answered");
@@ -373,7 +379,7 @@ test("Τ12 the lists agree with the database, and the order is danger, somebody 
 const setting = (key: string, value: number) => must(root.from("platform_settings").update({ value }).eq("key", key).select("key"));
 const told = async (uid: string, kind: string) => (await must(root.from("notifications").select("title, body").eq("user_id", uid).eq("kind", kind))) as { title: string; body: string }[];
 
-test("Τ13 many disagreements in a few days stop new requests until a person looks, and nothing else", async ({ as }) => {
+test("Τ13 many disagreements in a few days stop nothing by themselves: staff hears at once and stops the requests with one press", async ({ as }) => {
   const boss = await dbAs("pro2");
   const { id } = await pro("pro2");
   const admin = await dbAs("admin");
@@ -394,7 +400,22 @@ test("Τ13 many disagreements in a few days stop new requests until a person loo
     await disagree("customer", 1); await disagree("customer", 2);
     expect(await paused()).toHaveLength(0);
     await disagree("customer2", 1);
-    expect(await paused()).toMatchObject([{ details: { customers: 2, days: 7 } }]);
+    const [found] = await paused();
+    expect(found.details).toEqual({ customers: 2, days: 7, new_accounts: 2 });
+    // Five made-up customers must not stop anybody, nor worry them
+    expect(await request()).toBeUndefined();
+    expect(await told(boss.uid, "requests_paused")).toEqual([]);
+    expect(await must(boss.rpc("my_profile_cases"))).toEqual([]);
+    for (const c of [visitor(), await dbAs("customer"), boss]) expect((await c.rpc("staff_pause_requests", { p_case_id: found.id })).error).not.toBeNull();
+    const staff = await as("admin");
+    await staff.goto("/admin?tab=professionals");
+    const row = staff.locator("#cases li").filter({ hasText: "Πολλές διαφωνίες" });
+    await expect(row).toContainText("2 από 2");
+    await row.getByRole("button", { name: /^Σταμάτα τα νέα αιτήματα/ }).click();
+    const yes = row.getByRole("button", { name: /^Ναι/ });
+    if (await yes.isVisible().catch(() => false)) await yes.click();
+    await expect(row).toContainText("δεν δέχεται νέα αιτήματα", wait);
+    expect((await admin.rpc("staff_pause_requests", { p_case_id: found.id })).error?.message, "once").toBe("case_changed");
     expect(await reports(), "one matter in one place").not.toContain("pending");
     expect(await request()).toContain("not_for_you");
     expect(await must(root.from("professionals").select("status, booking_enabled").eq("id", id).single())).toEqual({ status: "active", booking_enabled: false });
@@ -413,9 +434,7 @@ test("Τ13 many disagreements in a few days stop new requests until a person loo
     await box.getByRole("button", { name: "Στείλε το" }).click();
     await expect(box).toContainText("Λάβαμε όσα μας έγραψες", wait);
 
-    const staff = await as("admin");
-    await staff.goto("/admin?tab=professionals");
-    const row = staff.locator("#cases li").filter({ hasText: "Πολλές διαφωνίες" });
+    await staff.reload();
     await expect(row).toContainText("Ήμουν εκεί και τις δύο φορές.");
     await row.getByRole("button", { name: /^Να δέχεται ξανά αιτήματα/ }).click();
     const sure = row.getByRole("button", { name: /^Ναι/ });
@@ -427,12 +446,19 @@ test("Τ13 many disagreements in a few days stop new requests until a person loo
     // What a person has looked at does not count again
     await disagree("customer", 3);
     expect(await paused()).toHaveLength(0);
-    // With 0 it never happens by itself
+    // The automatic stop is a setting
+    await must(root.from("platform_settings").update({ value: true }).eq("key", "disagreements_auto_stop").select("key"));
+    await disagree("customer2", 4);
+    expect(await paused()).toMatchObject([{ details: { paused: true } }]);
+    expect(await request()).toContain("not_for_you");
+    ok(await decide(id, "active"));
+    // With 0 nobody is told
     await setting("disagreements_to_pause", 0);
     await disagree("customer2", 3);
     expect(await paused()).toHaveLength(0);
   } finally {
     await setting("disagreements_to_pause", 5);
+    await must(root.from("platform_settings").update({ value: false }).eq("key", "disagreements_auto_stop").select("key"));
     await root.from("professionals").update({ booking_enabled: before }).eq("id", id);
   }
 });
@@ -455,4 +481,57 @@ test("Τ14 after a ban the customers hear of complaints only if complaints were 
     await expect(page.locator("main")).not.toContainText(/παράπονα|εξαπάτηση|Μυστική/);
     ok(await decide(id, "active"));
   }
+});
+
+test("Τ15 beside a request the professional reads one fact: a new account, or how many appointments were done", async ({ as }) => {
+  const [a, b] = [await makeBooking("customer", "pro2"), await makeBooking("customer2", "pro2")];
+  for (const ago of [3, 9]) await makeBooking("customer", "pro", { status: "completed", booking_date: day(-ago) });
+  const page = await as("pro2");
+  await page.goto("/dashboard?tab=bookings");
+  await expect(page.getByText("Έχει κάνει 2 ραντεβού")).toHaveCount(1);
+  await expect(page.getByText("Νέος λογαριασμός")).toHaveCount(1);
+  await page.goto(`/bookings/${b.id}`);
+  await expect(page.getByText("Νέος λογαριασμός")).toBeVisible();
+  await must(root.from("customers").update({ created_at: new Date(Date.now() - 30 * 864e5).toISOString() }).eq("id", await customerId("customer2")).select("id"));
+  await page.reload();
+  await expect(page.getByText("Νέος λογαριασμός"), "an old account without appointments: nothing").toHaveCount(0);
+  await must(root.from("customers").update({ created_at: new Date().toISOString() }).eq("id", await customerId("customer2")).select("id"));
+  // Only about the caller's own requests
+  for (const c of [await dbAs("customer"), await dbAs("pro")]) expect((await c.rpc("customer_facts", { p_booking_id: a.id })).data).toEqual([]);
+  expect((await visitor().rpc("customer_facts")).error).not.toBeNull();
+});
+
+test("Τ16 after a report of danger, deleting the account does not hide who it was; a dismissed report keeps nothing", async ({ as }) => {
+  const admin = await dbAs("admin"), number = phone(), wrong = phone();
+  const people = async (c: Signed = admin) => (await must(c.rpc("staff_danger_people"))) as { report_id: string; name: string; phone: string; email: string }[];
+  const report = async (target_id: string) => (await must(root.from("reports").insert({ target_type: "professional", target_id, reason: "danger", details: "Δοκιμή",
+    reporter_id: (await dbAs("customer2")).uid }).select("id").single())).id as string;
+  const bad = await fresh(), good = await fresh();
+  ok(await register(bad, number, "Απειλητικός"));
+  ok(await register(good, wrong, "Αθώος"));
+  const about = await report((await own(bad)).id), mistake = await report((await own(good)).id);
+  expect(await people(), "nothing while the accounts are there").toEqual([]);
+  ok(await admin.rpc("staff_set_report_status", { p_report_id: mistake, p_status: "dismissed" }));
+  ok(await bad.rpc("delete_my_account"));
+  ok(await good.rpc("delete_my_account"));
+  expect(await people()).toEqual([expect.objectContaining({ report_id: about, name: "Παύλος Απειλητικός", phone: expect.stringContaining(number.slice(-4)), email: bad.email })]);
+  for (const who of ["customer2", "pro"] as const) expect(await people(await dbAs(who)), who).toEqual([]);
+
+  const page = await as("admin");
+  await page.goto("/admin?tab=reports");
+  await expect(page.getByText("Ο λογαριασμός διαγράφηκε.")).toContainText(bad.email);
+  // Settled as true: it stays. Dismissed later: it goes, and does not come back
+  ok(await admin.rpc("staff_set_report_status", { p_report_id: about, p_status: "resolved" }));
+  expect(await people()).toHaveLength(1);
+  ok(await admin.rpc("staff_set_report_status", { p_report_id: about, p_status: "dismissed" }));
+  ok(await admin.rpc("staff_set_report_status", { p_report_id: about, p_status: "pending" }));
+  expect(await people()).toEqual([]);
+
+  // A customer: the name and phone of the booking, which a cancelled request may lose first
+  const person = await fresh();
+  const customer = (await must(root.from("customers").select("id").eq("user_id", person.uid).single())).id;
+  const job = await makeBooking("customer", "pro2", { status: "confirmed", customer_id: customer, customer_name: "Κώστας Πελάτης", customer_phone: "6900000123" });
+  ok(await (await dbAs("pro2")).rpc("report_customer", { p_booking_id: job.id, p_reason: "customer_danger", p_details: "Με απείλησε." }));
+  ok(await person.rpc("delete_my_account"));
+  expect(await people()).toEqual([expect.objectContaining({ name: "Κώστας Πελάτης", phone: "6900000123", email: person.email })]);
 });

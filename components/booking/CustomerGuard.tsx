@@ -25,8 +25,8 @@ export default function CustomerGuard({ bookingId, blocked, reported }: { bookin
   const [busy,    startTrans] = useTransition();
 
   const REASONS: [CustomerReason, string][] = [
-    ["customer_danger", say("Κινδύνεψα, ή κινδυνεύει κάποιος", "I was in danger, or somebody is")],
-    ["customer_abuse",  say("Απειλές ή προσβολές", "Threats or insults")],
+    ["customer_danger", say("Με απείλησε ή κινδύνεψα", "They threatened me, or I was in danger")],
+    ["customer_abuse",  say("Προσβολές", "Insults")],
     ["customer_fake",   say("Ψεύτικο αίτημα", "A made-up request")],
   ];
 
@@ -75,7 +75,7 @@ export default function CustomerGuard({ bookingId, blocked, reported }: { bookin
               </label>
             ))}
           </fieldset>
-          {reason === "customer_danger" && <p style={{ margin: "0 0 0.75rem", fontWeight: 600 }}>{say("Αν κινδυνεύει κάποιος τώρα, πάρε το 112.", "If anybody is in danger now, call 112.")}</p>}
+          {reason === "customer_danger" && <p style={{ margin: "0 0 0.75rem", fontWeight: 600 }}>{say("Κινδυνεύεις τώρα; Πάρε πρώτα το", "Are you in danger right now? First call")} <a href="tel:100" style={{ color: "var(--color-danger-text)" }}>100</a> {say("(αστυνομία) ή το", "(police) or")} <a href="tel:112" style={{ color: "var(--color-danger-text)" }}>112</a>.</p>}
           <label htmlFor="customer-details" style={{ display: "block", marginBottom: "0.375rem", fontWeight: 600 }}>{say("Πες μας τι ξέρεις", "Tell us what you know")}</label>
           <textarea id="customer-details" value={details} onChange={(e) => setDetails(e.target.value)} rows={4} maxLength={1000} disabled={busy}
             style={{ display: "block", width: "100%", boxSizing: "border-box", padding: "0.75rem 0.875rem", border: "1.5px solid var(--color-border)", borderRadius: "10px", backgroundColor: "var(--color-bg)", color: "var(--color-text)", font: "inherit", fontSize: "1rem", lineHeight: 1.6, resize: "vertical" }} />

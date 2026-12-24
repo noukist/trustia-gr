@@ -69,6 +69,11 @@ export async function answerObjection(caseId: string, answer: string): Promise<S
   return (await call("staff_answer_objection", { p_case_id: caseId, p_answer: answer })).failed ?? { ok: true };
 }
 
+/** No new requests until somebody decides. The profile and what is booked stay (migration 158) */
+export async function pauseRequests(caseId: string): Promise<StaffResult> {
+  return (await call("staff_pause_requests", { p_case_id: caseId })).failed ?? { ok: true };
+}
+
 /** A new name or phone that waited (migration 156) */
 export async function decideDetails(caseId: string, yes: boolean): Promise<StaffResult> {
   return (await call("staff_decide_details", { p_case_id: caseId, p_yes: yes })).failed ?? { ok: true };

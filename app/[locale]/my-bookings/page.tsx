@@ -41,7 +41,7 @@ import ServiceReminder         from "@/components/booking/ServiceReminder";
 import { SEASONS }             from "@/lib/reminders";
 import SimilarProfessionals    from "@/components/booking/SimilarProfessionals";
 import { SITE_IS_DEMO, isDemoProfessional } from "@/lib/demo";
-import { badgeOf, canReview, canSayHappened, hasStarted, isForgotten, momentLabel, type Proposal } from "@/lib/bookings";
+import { badgeOf, canReview, canSayHappened, hasStarted, hourText, isForgotten, momentLabel, priceText, totalText, type Proposal } from "@/lib/bookings";
 import { formatter } from "@/lib/format";
 
 // ── Next.js 16: params are a Promise ─────────────────────────
@@ -70,7 +70,8 @@ interface DbBooking extends Proposal {
   start_time:   string | null;
   end_time:     string | null;
   total_price:  number | null;
-  services:     Array<{ name: string; duration: number; price: number }> | null;
+  arrival_minutes: number | null;
+  services:     Array<{ name: string; duration: number; price: number | null }> | null;
   created_at:   string;
   response_deadline: string | null;
   customer_happened: boolean | null;
@@ -116,7 +117,7 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
       .from("bookings")
       .select(
         "id, professional_id, booking_date, booking_mode, status, cancelled_by, cancel_reason, description, " +
-        "category_id, start_time, end_time, total_price, services, created_at, response_deadline, customer_happened, " +
+        "category_id, start_time, end_time, arrival_minutes, total_price, services, created_at, response_deadline, customer_happened, " +
         "proposed_by, proposed_date, proposed_start, " +
         "professionals(user_id, first_name, last_name, slug, category_id, avatar_url)",
       )
@@ -277,7 +278,7 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
             const started = hasStarted(booking.booking_date, booking.start_time);
             // A "no" or no answer at all, and there is still time to ask someone else
             const neverCame    = booking.status === "no_show" && booking.cancel_reason === "professional_absent";
-            const needsAnother = !!pro && (neverCame || !started)
+            const needsAnother = (neverCame || !started)
               && (neverCame || ["declined", "expired"].includes(booking.status) || (booking.status === "cancelled" && booking.cancelled_by !== "customer"));
 
             const dateLabel = fmt.weekday(booking.booking_date);
@@ -400,7 +401,7 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
                       fontWeight: 600,
                     }}
                   >
-                    <IconText icon={Clock}>{booking.start_time.slice(0, 5)}{booking.end_time ? ` – ${booking.end_time.slice(0, 5)}` : ""}</IconText>
+                    <IconText icon={Clock}>{hourText(booking, say)}</IconText>
                   </p>
                 )}
 
@@ -424,10 +425,10 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
                         }}
                       >
                         • {svc.name} — {fmt.duration(svc.duration)}
-                        {svc.price > 0 && ` · ${fmt.price(svc.price)}`}
+                        {` · ${priceText(svc.price, say)}`}
                       </p>
                     ))}
-                    {booking.total_price != null && (
+                    {booking.services.length > 1 && (
                       <p
                         style={{
                           fontSize:   "0.85rem",
@@ -436,7 +437,7 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
                           margin:     "0.4rem 0 0",
                         }}
                       >
-                        {say("Σύνολο", "Total")}: {fmt.price(booking.total_price)}
+                        {say("Σύνολο", "Total")}: {totalText(booking.services, say)}
                       </p>
                     )}
                   </div>
@@ -463,7 +464,7 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
                 {needsAnother && (
                   <SimilarProfessionals
                     bookingId={booking.id}
-                    categoryId={booking.category_id ?? pro.category_id}
+                    categoryId={booking.category_id ?? pro?.category_id ?? null}
                     time={booking.start_time?.slice(0, 5) ?? null}
                     locale={locale}
                     dayPassed={neverCame}

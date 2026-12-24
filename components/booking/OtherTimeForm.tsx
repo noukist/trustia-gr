@@ -23,7 +23,7 @@ import { createClient } from "@/lib/supabase/client";
 
 export interface TimedBooking {
   professional_id: string; booking_mode: string;
-  booking_date: string; start_time: string | null; end_time: string | null;
+  booking_date: string; start_time: string | null; end_time: string | null; arrival_minutes: number | null;
 }
 
 export default function OtherTimeForm({ booking, side, booked, working, onSend, onBack }: {
@@ -109,7 +109,7 @@ export default function OtherTimeForm({ booking, side, booked, working, onSend, 
       )}
 
       {/* In words, because the field of the browser may show 01/02 for 1 February */}
-      {ready && <p aria-live="polite" style={{ margin: 0, fontSize: "0.9375rem", fontWeight: 700, color: "var(--color-primary-dark)" }}>{timeLabel(date, start || null, en)}</p>}
+      {ready && <p aria-live="polite" style={{ margin: 0, fontSize: "0.9375rem", fontWeight: 700, color: "var(--color-primary-dark)" }}>{timeLabel(date, start || null, en, booking.arrival_minutes)}</p>}
       <div style={{ display: "flex", flexWrap: "wrap", gap: "0.625rem" }}>
         <Button type="submit" loading={working} disabled={!ready || working}>{say("Στείλε την πρόταση", "Send the proposal")}</Button>
         <Button variant="ghost" disabled={working} onClick={onBack}>{say("Πίσω", "Back")}</Button>

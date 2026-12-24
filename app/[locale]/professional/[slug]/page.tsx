@@ -63,6 +63,7 @@ import FavoriteButton                         from "@/components/professional/Fa
 import ReportButton                            from "@/components/professional/ReportButton";
 import { AVATAR_COLORS } from "@/lib/theme";
 import { formatter } from "@/lib/format";
+import { priceText } from "@/lib/bookings";
 import Rating, { Stars } from "@/components/ui/Rating";
 
 // ── Next.js 16: params and searchParams are Promises ─────────
@@ -101,7 +102,8 @@ interface DbService {
   name_el:          string;
   name_en:          string | null;   // optional English name for bilingual display
   duration_minutes: number;
-  price:            number;
+  /** null: by agreement (migration 132) */
+  price:            number | null;
   sort_order:       number;
 }
 
@@ -490,6 +492,7 @@ export default async function ProfessionalProfilePage({
   const modeLabel = bookingLabels[pro.booking_mode] ?? pro.booking_mode;
 
   const worksToday = pro.booking_mode === "full" && (await openToday(supabase, pro.id)).has(pro.id);
+  const { data: arrival } = pro.booking_mode === "full" ? await supabase.rpc("arrival_minutes", { p_professional_id: pro.id }) : { data: null };
 
   // Is professional currently on vacation?
   const onVacation = isOnVacation(pro);
@@ -951,10 +954,10 @@ export default async function ProfessionalProfilePage({
                           fontWeight: 700,
                           color:      svc.price === 0 ? "var(--color-success-text)" : "var(--color-text)",
                           textAlign:  "right",
-                          whiteSpace: "nowrap",
+                          whiteSpace: svc.price === null ? "normal" : "nowrap",
                         }}
                       >
-                        {svc.price === 0 ? say("Δωρεάν", "Free") : fmt.price(svc.price)}
+                        {priceText(svc.price, say)}
                       </span>
                     </div>
                   ))}
@@ -1189,6 +1192,7 @@ export default async function ProfessionalProfilePage({
               bookingEnabled={pro.booking_enabled}
               proName={name}
               services={services}
+              arrival={arrival}
               again={again}
               trade={trade}
               wide
@@ -1204,6 +1208,7 @@ export default async function ProfessionalProfilePage({
             bookingEnabled={pro.booking_enabled}
             proName={name}
             services={services}
+            arrival={arrival}
             again={again}
             trade={trade}
           />

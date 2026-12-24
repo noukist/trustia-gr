@@ -31,6 +31,7 @@ import RefreshWhileWaiting from "@/components/booking/RefreshWhileWaiting";
 import ReviewButton from "@/components/booking/ReviewButton";
 import ServiceReminder from "@/components/booking/ServiceReminder";
 import Button from "@/components/ui/Button";
+import CustomerFact, { type Fact } from "@/components/booking/CustomerFact";
 import SimilarProfessionals from "@/components/booking/SimilarProfessionals";
 import { createClient } from "@/lib/supabase/server";
 import { findCategory } from "@/lib/categories";
@@ -39,6 +40,7 @@ import { SITE_IS_DEMO, isDemoProfessional } from "@/lib/demo";
 import {
   STATUS_STYLE, canReview, canSayHappened, dayLabel, greekTime, hasStarted, isForgotten, momentLabel, reasonLabel, statusLabel, declineReply,
   type BookingSide, type Proposal,
+  arrivalEnd, arrivalOver, hourText, priceText, totalText,
 } from "@/lib/bookings";
 import { SEASONS } from "@/lib/reminders";
 import type { Say } from "@/lib/say";
@@ -49,11 +51,11 @@ type PageParams = Promise<{ locale: string; id: string }>;
 interface Booking extends Proposal {
   booking_mode: string;
   id: string; customer_id: string; professional_id: string; category_id: string | null; status: string; cancelled_by: string | null;
-  booking_date: string; start_time: string | null; end_time: string | null;
+  booking_date: string; start_time: string | null; end_time: string | null; arrival_minutes: number | null;
   description: string | null; address: string | null;
   customer_name: string | null; customer_phone: string | null; customer_email: string | null;
   decline_reason: string | null; cancel_reason: string | null;
-  services: { name: string; duration: number; price: number }[] | null; total_price: number | null;
+  services: { name: string; duration: number; price: number | null }[] | null; total_price: number | null;
   created_at: string; response_deadline: string | null; repeat_of: string | null;
   customer_happened: boolean | null; professional_happened: boolean | null;
   professionals: { user_id: string | null; first_name: string; last_name: string; slug: string | null; category_id: string } | null;
@@ -134,7 +136,7 @@ export default async function BookingPage({ params }: { params: PageParams }) {
 
   const [{ data, error }, { data: customer }, categories] = await Promise.all([
     supabase.from("bookings").select(
-      "id, customer_id, professional_id, status, cancelled_by, booking_date, start_time, end_time, description, address, " +
+      "id, customer_id, professional_id, status, cancelled_by, booking_date, start_time, end_time, arrival_minutes, description, address, " +
       "customer_name, customer_phone, customer_email, decline_reason, cancel_reason, services, total_price, created_at, " +
       "category_id, response_deadline, repeat_of, booking_mode, proposed_by, proposed_date, proposed_start, customer_happened, professional_happened, " +
       "professionals(user_id, first_name, last_name, slug, category_id)",
@@ -167,7 +169,7 @@ export default async function BookingPage({ params }: { params: PageParams }) {
   // After an air conditioning or heating job: "remind me next year"
   const offersReminder = isCustomer && b.status === "completed" && !!pro && Object.hasOwn(SEASONS, trade);
 
-  const [{ data: phone }, { data: reviews }, { data: reminder }, { data: standing }] = await Promise.all([
+  const [{ data: phone }, { data: reviews }, { data: reminder }, { data: standing }, { data: fact }] = await Promise.all([
     isCustomer && b.status === "confirmed" ? supabase.rpc("booking_phone", { p_booking_id: b.id }) : { data: null },
     b.status === "completed" || b.status === "no_show" || (b.status === "confirmed" && started)
       ? supabase.from("reviews").select("id").eq("customer_id", b.customer_id).eq("professional_id", b.professional_id).is("deleted_at", null).limit(1)
@@ -177,9 +179,10 @@ export default async function BookingPage({ params }: { params: PageParams }) {
       : { data: null },
     // Has this professional stopped the requests of the customer, or reported them? (157)
     isCustomer ? { data: null } : supabase.rpc("customer_standing", { p_booking_id: b.id }).maybeSingle<{ blocked: boolean; reported: boolean }>(),
+    isCustomer ? { data: null } : supabase.rpc("customer_facts", { p_booking_id: b.id }).maybeSingle<Fact>(),
   ]);
   const reviewed = !!reviews?.length;
-  const ask      = b.status === "confirmed" && started && answered === null;
+  const ask      = b.status === "confirmed" && arrivalOver(b) && answered === null;
   const [title, text] = story(b, side, other, ask, reviewed, say, en);
   const declined = b.status === "declined";
   const reason   = declined ? null : reasonLabel(b.cancel_reason, say);
@@ -207,7 +210,8 @@ export default async function BookingPage({ params }: { params: PageParams }) {
   const stamp = (at: Date) => at.toISOString().replace(/[-:]|\.\d{3}/g, "");
   const day   = (plus: number) => new Date(new Date(`${b.booking_date}T00:00:00Z`).getTime() + plus * 86_400_000).toISOString().slice(0, 10).replace(/-/g, "");
   const from  = time ? greekTime(b.booking_date, time) : null;
-  const to    = from && (b.end_time ? greekTime(b.booking_date, b.end_time) : new Date(from.getTime() + 3_600_000));
+  const until = b.arrival_minutes && time ? arrivalEnd(time, b.arrival_minutes) : b.end_time;
+  const to    = from && (until ? greekTime(b.booking_date, until) : new Date(from.getTime() + 3_600_000));
   const google = `https://calendar.google.com/calendar/render?${new URLSearchParams({
     action: "TEMPLATE", text: `${other} (Trustia)`, dates: from && to ? `${stamp(from)}/${stamp(to)}` : `${day(0)}/${day(1)}`,
     details: `https://www.trustia.gr${en ? "/en" : ""}/bookings/${b.id}`,
@@ -335,7 +339,7 @@ export default async function BookingPage({ params }: { params: PageParams }) {
         <div>
           <h2 style={{ fontSize: "1.0625rem", fontWeight: 700, margin: 0 }}>
             {isCustomer && pro?.slug ? <Link href={`/professional/${pro.slug}`} style={link}>{other}</Link> : <IconText icon={User}>{other}</IconText>}{" "}
-            {isCustomer && <DemoLabel id={b.professional_id} />}
+            {isCustomer ? <DemoLabel id={b.professional_id} /> : <CustomerFact fact={fact} en={en} />}
           </h2>
           {category && (
             <p style={{ margin: "0.25rem 0 0", fontSize: "0.875rem", color: "var(--color-text-muted)" }}>
@@ -344,7 +348,7 @@ export default async function BookingPage({ params }: { params: PageParams }) {
           )}
         </div>
         <ModeLabel mode="date" size={16}>{dayLabel(b.booking_date, en)}</ModeLabel>
-        {time && <IconText icon={Clock}>{time}{b.end_time ? ` – ${b.end_time.slice(0, 5)}` : ""}</IconText>}
+        {time && <IconText icon={Clock}>{hourText(b, say)}</IconText>}
         {isCustomer && phone && <a href={`tel:${phone}`} style={link}><IconText icon={Phone}>{phone}</IconText></a>}
         {/* The customer's own number, while the professional may need it */}
         {isCustomer && ahead && <BookingPhone bookingId={b.id} phone={b.customer_phone} />}
@@ -360,12 +364,12 @@ export default async function BookingPage({ params }: { params: PageParams }) {
             {b.services.map((s, i) => (
               <li key={i} style={{ display: "flex", justifyContent: "space-between", gap: "0.75rem" }}>
                 <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>{s.name} <span style={{ color: "var(--color-text-muted)" }}>({fmt.duration(s.duration)})</span></span>
-                {s.price > 0 && <strong>{fmt.price(s.price)}</strong>}
+                <strong style={{ textAlign: "right" }}>{priceText(s.price, say)}</strong>
               </li>
             ))}
-            {!!b.total_price && (
+            {b.services.length > 1 && (
               <li style={{ display: "flex", justifyContent: "space-between", borderTop: "1px solid var(--color-border)", paddingTop: "0.375rem", fontWeight: 700 }}>
-                <span>{say("Σύνολο", "Total")}</span><span>{fmt.price(b.total_price)}</span>
+                <span>{say("Σύνολο", "Total")}</span><span style={{ textAlign: "right" }}>{totalText(b.services, say)}</span>
               </li>
             )}
           </ul>

@@ -16,6 +16,7 @@
 //   as on the page of each booking (bookings/[id]).
 // =============================================================
 
+import CustomerFact, { type Fact } from "@/components/booking/CustomerFact";
 import { User, Phone, Mail } from "lucide-react";
 import ObjectPicture from "@/components/three/ObjectPicture";
 import { IconText } from "@/components/ui/ServiceIcons";
@@ -26,7 +27,7 @@ import { createClient }    from "@/lib/supabase/server";
 import { mustRead } from "@/lib/supabase/must-read";
 import { Link }            from "@/i18n/navigation";
 import BookingActions      from "@/components/booking/BookingActions";
-import { badgeOf, canSayHappened, hasStarted, isForgotten, momentLabel, type Proposal } from "@/lib/bookings";
+import { badgeOf, canSayHappened, hasStarted, hourText, isForgotten, momentLabel, priceText, totalText, type Proposal } from "@/lib/bookings";
 import BookingEmailsSetting from "@/components/profile/BookingEmailsSetting";
 import { PushSetting } from "@/components/push/PushSwitch";
 import { formatter } from "@/lib/format";
@@ -39,7 +40,7 @@ interface BookingService {
   service_id?: string;
   name:        string;
   duration:    number;   // minutes
-  price:       number;
+  price:       number | null;  // null: by agreement
 }
 
 interface DbBooking extends Proposal {
@@ -49,6 +50,7 @@ interface DbBooking extends Proposal {
   end_time:        string | null;
   booking_date:   string;
   start_time:     string | null;
+  arrival_minutes: number | null;
   booking_mode:   string;
   status:         string;
   description:    string | null;
@@ -88,7 +90,7 @@ export default async function BookingsTab({
   const read = (open: boolean) => supabase
     .from("bookings")
     .select(
-      "id, professional_id, booking_date, start_time, end_time, booking_mode, status, " +
+      "id, professional_id, booking_date, start_time, end_time, arrival_minutes, booking_mode, status, " +
       "category_id, description, customer_name, customer_phone, customer_email, " +
       "total_price, services, created_at, response_deadline, professional_happened, " +
       "proposed_by, proposed_date, proposed_start",
@@ -98,7 +100,9 @@ export default async function BookingsTab({
     .order("booking_date", { ascending: false })
     .limit(open ? 500 : 50);
 
-  const [open, past] = await Promise.all([read(true), read(false)]);
+  // One fact about each customer who waits; the list works without it
+  const [open, past, facts] = await Promise.all([read(true), read(false), supabase.rpc("customer_facts")]);
+  const factOf = new Map(((facts.data ?? []) as Fact[]).map((f) => [f.booking_id, f]));
   mustRead("bookings of the professional", open.error ?? past.error); // not "no bookings yet"
 
   const rows = [...(open.data ?? []), ...(past.data ?? [])] as unknown as DbBooking[];
@@ -203,7 +207,7 @@ export default async function BookingsTab({
         // Format the booking date in the user's locale
         const dateLabel = fmt.weekday(booking.booking_date);
         // Append start time if present (strip seconds from HH:MM:SS)
-        const timeLabel = booking.start_time ? ` — ${booking.start_time.slice(0, 5)}` : "";
+        const timeLabel = booking.start_time ? ` — ${booking.arrival_minutes ? hourText(booking, say) : booking.start_time.slice(0, 5)}` : "";
 
         return (
           <div
@@ -284,6 +288,7 @@ export default async function BookingsTab({
                 {booking.customer_name && (
                   <IconText icon={User}>{booking.customer_name}</IconText>
                 )}
+                <CustomerFact fact={factOf.get(booking.id)} en={locale === "en"} />
                 {booking.customer_phone && (
                   <a
                     href={`tel:${booking.customer_phone}`}
@@ -349,7 +354,7 @@ export default async function BookingsTab({
                       </span>
                     </span>
                     <span style={{ fontWeight: 600 }}>
-                      {fmt.price(svc.price)}
+                      {priceText(svc.price, say)}
                     </span>
                   </div>
                 ))}
@@ -375,7 +380,7 @@ export default async function BookingsTab({
             )}
 
             {/* Total price (for full-calendar bookings with service catalog) */}
-            {booking.total_price !== null && booking.total_price > 0 && (
+            {booking.services && booking.services.length > 1 && (
               <p
                 style={{
                   fontSize:   "0.875rem",
@@ -384,7 +389,7 @@ export default async function BookingsTab({
                   margin:     0,
                 }}
               >
-                {t("total")}: {fmt.price(booking.total_price)}
+                {t("total")}: {totalText(booking.services, say)}
               </p>
             )}
 

@@ -31,7 +31,7 @@ test("Π45 a review with two taps, changed later; the rest stays unanswered", as
   await page.getByRole("radio", { name: "5 αστέρια" }).click();
   const ask = (name: string) => page.getByRole("group", { name });
   await ask("Κράτησε την τιμή;").getByRole("button", { name: "Ναι" }).click();
-  await ask("Ήταν στην ώρα;").getByRole("button", { name: "Όχι" }).click();
+  await ask("Ήταν στην ώρα που είπατε;").getByRole("button", { name: "Όχι" }).click();
   await ask("Θα καλούσες ξανά;").getByRole("button", { name: "Ναι" }).click();
   await ask("Θα καλούσες ξανά;").getByRole("button", { name: "Ναι" }).click(); // taken back
   await page.getByRole("button", { name: /Δημοσίευση/ }).click();
@@ -42,8 +42,8 @@ test("Π45 a review with two taps, changed later; the rest stays unanswered", as
   // Editing starts from the earlier answers
   await page.goto(`/professional/${(await pro("pro2")).slug}`);
   await page.getByRole("button", { name: /Επεξεργασία|Άλλαξε/ }).first().click();
-  await expect(ask("Ήταν στην ώρα;").getByRole("button", { name: "Όχι" })).toHaveAttribute("aria-pressed", "true");
-  await ask("Ήταν στην ώρα;").getByRole("button", { name: "Ναι" }).click();
+  await expect(ask("Ήταν στην ώρα που είπατε;").getByRole("button", { name: "Όχι" })).toHaveAttribute("aria-pressed", "true");
+  await ask("Ήταν στην ώρα που είπατε;").getByRole("button", { name: "Ναι" }).click();
   await page.getByRole("button", { name: /Ενημέρωση/ }).click();
   await expect.poll(async () => ((await saved()) as { on_time: boolean }).on_time).toBe(true);
   expect(await saved()).toMatchObject({ kept_price: true, left_clean: null });
@@ -72,7 +72,7 @@ test("Χ55 without a job there are no questions, and answers sent anyway are dro
   await page.goto(`/professional/${(await pro("pro2")).slug}`);
   await page.getByRole("button", { name: /κριτική/i }).first().click();
   await expect(page.getByRole("radio", { name: "5 αστέρια" })).toBeVisible();
-  await expect(page.getByRole("group", { name: "Ήταν στην ώρα;" })).toHaveCount(0);
+  await expect(page.getByRole("group", { name: "Ήταν στην ώρα που είπατε;" })).toHaveCount(0);
   const db = await dbAs("customer2");
   expect((await db.from("reviews").insert({ professional_id: (await pro("pro2")).id, customer_id: await customerId("customer2"), rating: 1, type: "verified", on_time: false, call_again: false })).error).toBeNull();
   const row = await must(root.from("reviews").select("id, type, on_time, call_again").single()) as { id: string };
