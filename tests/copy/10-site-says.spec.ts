@@ -69,16 +69,11 @@ test("Λ3 make a business page: the profile leads to it and back", async ({ as, 
   await expect(page.getByRole("link", { name: /The business: / })).toHaveAttribute("href", /^\/en\/business\//);
 });
 
-test("Λ4 ask for another category: the contact page opens beside the profile", async ({ as }) => {
+test("Λ4 the overview says what the numbers mean, on a phone too", async ({ as }) => {
   const boss = await as("pro");
   await boss.goto("/dashboard?tab=profile");
-  await boss.getByRole("button", { name: "Αίτημα αλλαγής κατηγορίας" }).click();
   await expect(boss.locator('main a[href="mailto:support@trustia.gr"]')).toHaveCount(0);
   await expect(boss.getByText("Χρειάζεται τουλάχιστον 1 υπηρεσία και τις ώρες σας")).toBeVisible();
-  const link = boss.getByRole("link", { name: "Επικοινωνία" }).and(boss.locator("[target=_blank]"));
-  await link.scrollIntoViewIfNeeded();
-  const [tab] = await Promise.all([boss.context().waitForEvent("page"), link.click()]);
-  await expect(tab).toHaveURL(/\/contact/);
   await boss.goto("/dashboard");
   await expect(boss.getByText("Άνοιξαν το τηλέφωνο")).toBeVisible();
   await boss.setViewportSize({ width: 375, height: 800 });

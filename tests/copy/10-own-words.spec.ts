@@ -27,7 +27,7 @@ test("Τ1 closed from the start; the admin tries it, opens it, and a visitor fin
 
   await page.goto("/");
   await field(page).fill("τρέχει νερό κάτω από τον νεροχύτη");
-  await expect(page.getByText("Δεν βρήκαμε υπηρεσία με αυτό το όνομα")).toBeVisible();
+  await expect(page.getByText("Δεν έχουμε αυτή την υπηρεσία")).toBeVisible();
   await expect(offer(page)).toHaveCount(0);
 
   await admin.getByLabel("Δοκίμασε ένα αίτημα").fill("Μυρίζει αέριο στην κουζίνα");
@@ -58,7 +58,7 @@ test("Τ2 with the keyboard; danger gets advice, nonsense gets a way out, and cl
   await expect(page.getByRole("alert").filter({ hasText: "Πρώτα η ασφάλεια" })).toContainText("199");
   await field(page).fill("ποιος κέρδισε τον αγώνα");
   await field(page).press("Enter");
-  await expect(page.getByText("Δεν βρήκαμε κάτι που ταιριάζει")).toBeVisible();
+  await expect(page.getByText("Δεν έχουμε αυτή την υπηρεσία")).toBeVisible();
 
   await admin.getByRole("button", { name: "Κλείσε το" }).click();
   await expect(admin.getByText("Κλειστό για τους επισκέπτες")).toBeVisible();

@@ -11,7 +11,7 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { locale } = await params;
   return pageMetadata({
-    locale, path: "/cookies", greekOnly: true,
+    locale, path: "/cookies",
     title: locale === "en" ? "Cookie Policy" : "Πολιτική Cookies",
     description: locale === "en"
       ? "Which cookies Trustia.gr uses, what each one does and how to delete them."
@@ -42,7 +42,7 @@ export default async function CookiesPage({
   const h2  = { fontWeight: 700, fontSize: "1.125rem", margin: "0 0 0.75rem" };
 
   return (
-    <div lang="el" style={{ maxWidth: "760px", margin: "0 auto", padding: "4rem 1.5rem" }}>
+    <div style={{ maxWidth: "760px", margin: "0 auto", padding: "4rem 1.5rem" }}>
       <p style={{ fontSize: "0.8rem", color: "var(--color-text-muted)", marginBottom: "0.5rem", textTransform: "uppercase", letterSpacing: "0.08em", fontWeight: 600 }}>
         {say("Νομικά", "Legal")}
       </p>

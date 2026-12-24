@@ -54,17 +54,14 @@ const STATIC_PATHS = [
   { path: "/help",                   priority: 0.5, changeFrequency: "monthly" as const },
   ...ARTICLES.map((a) => ({ path: `/help/${a.slug}`, priority: 0.4, changeFrequency: "monthly" as const })),
   { path: "/reviews-policy",         priority: 0.4, changeFrequency: "yearly"  as const },
-  { path: "/terms",                  priority: 0.2, changeFrequency: "yearly"  as const, greekOnly: true },
-  { path: "/privacy",                priority: 0.2, changeFrequency: "yearly"  as const, greekOnly: true },
-  { path: "/cookies",                priority: 0.2, changeFrequency: "yearly"  as const, greekOnly: true },
+  { path: "/terms",                  priority: 0.2, changeFrequency: "yearly"  as const },
+  { path: "/privacy",                priority: 0.2, changeFrequency: "yearly"  as const },
+  { path: "/cookies",                priority: 0.2, changeFrequency: "yearly"  as const },
 ];
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // ── Static entries (both locales) ─────────────────────────
-  const staticEntries = STATIC_PATHS.flatMap(({ path, priority, changeFrequency, ...page }) =>
-    "greekOnly" in page
-      ? [{ url: pageUrl("el", path), changeFrequency, priority }] // the text has no English version yet
-      : both(path, priority, changeFrequency));
+  const staticEntries = STATIC_PATHS.flatMap(({ path, priority, changeFrequency }) => both(path, priority, changeFrequency));
 
   // ── Dynamic professional profile pages ─────────────────────
   let proEntries: MetadataRoute.Sitemap = [];
