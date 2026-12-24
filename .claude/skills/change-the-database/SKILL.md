@@ -9,7 +9,7 @@ Anyone can call the database without our pages. So every rule lives in the datab
 
 ## 1. Take a number
 
-`.claude/skills/change-the-database/scripts/numbers.sh` lists the numbers taken in every open branch. Looking only at `master` has caused several renames. If you were given a range, stay in it. Never edit a migration that has run on live: write a new one.
+`.claude/skills/change-the-database/scripts/numbers.sh` lists the numbers taken in every branch. Some ranges are promised to threads that have pushed nothing yet, and git cannot show those: look for ranges such as "115-119" in `/release-plan.md` of the project memory and stay out of them, or in the one you were given. Never edit a migration that has run on live: write a new one.
 
 ## 2. Write it
 

@@ -14,4 +14,4 @@ on_master=$(git ls-tree --name-only origin/master supabase/migrations/ | xargs -
 echo "Waiting in branches, not on master:"
 echo "$taken" | grep -vF "$on_master" || echo "  none"
 last=$(echo "$taken" | grep -oE '^[0-9]{3}' | sort -n | tail -1)
-printf 'Next free number: %03d\n' $((10#$last + 1))
+printf 'Next number that no branch uses: %03d (check the promised ranges in the project memory)\n' $((10#$last + 1))

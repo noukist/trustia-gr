@@ -10,7 +10,7 @@ Needs the running copy: skill `test-on-a-copy`, `site.sh up`.
 ## 1. Let the machine look first
 
 ```bash
-node .claude/skills/review-a-page/scripts/look.mjs /services /dashboard --as visitor,pro --lang el,en
+node .claude/skills/review-a-page/scripts/look.mjs /services "/dashboard?tab=bookings" --as visitor,pro --lang el,en
 ```
 
 People: visitor, customer, customer2, pro (full calendar), pro2 (picks a date), pro3 (contact only), newcomer (an account and nothing else), admin. `--dark` when the dark theme is on the branch. It lists errors, sideways scrolling, fields without a name, small buttons, Greek left on English pages and the plural in Greek texts, and saves pictures.

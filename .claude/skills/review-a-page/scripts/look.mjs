@@ -110,14 +110,19 @@ async function look({ path, who, lang, size }) {
 await Promise.all(Array.from({ length: AT_ONCE }, async () => { for (let job; (job = jobs.shift());) await look(job); }));
 await browser.close();
 
-// One block per page. What shows on both sizes is written once.
+// What shows on both sizes is written once, and people who see the same share a block
+const blocks = new Map();
 for (const page of new Set(results.map((r) => r.page).sort())) {
   const both = results.filter((r) => r.page === page);
-  const all = [...new Set(both.flatMap((r) => r.found))];
-  console.log(`${all.length ? "✗" : "✓"} ${page}`);
-  for (const f of all) {
+  const lines = [...new Set(both.flatMap((r) => r.found))].map((f) => {
     const where = both.filter((r) => r.found.includes(f)).map((r) => r.size);
-    console.log(`    ${where.length === both.length ? "" : where.join() + ": "}${f}`);
-  }
+    return `    ${where.length === both.length ? "" : where.join() + ": "}${f}`;
+  });
+  const [, path, who, lang] = page.match(/^(.*) as (\S+) in (\S+)$/);
+  const key = [path, lang, ...lines].join("\n");
+  if (!blocks.has(key)) blocks.set(key, { path, lang, lines, who: [] });
+  blocks.get(key).who.push(who);
 }
+for (const { path, lang, lines, who } of blocks.values())
+  console.log([`${lines.length ? "✗" : "✓"} ${path} as ${who.join(", ")} in ${lang}`, ...lines].join("\n"));
 console.log(`\n${results.length} pictures in ${OUT}/, named page.person.language.size.png. The list finds only what a machine can see: look at the pictures too.`);
