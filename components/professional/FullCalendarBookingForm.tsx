@@ -736,6 +736,8 @@ function Card({
   title?:   string;
 }) {
   const tc = useTranslations("common");
+  const say = useSay();
+  const heading = title ?? say("Κράτηση", "Booking"); // after sending there is no step to name
   const box = useRef<HTMLDivElement>(null);
   useDialogFocus(box);
   useKeepFocus(box, children); // every step has other buttons
@@ -744,7 +746,7 @@ function Card({
       ref={box}
       role="dialog"
       aria-modal="true"
-      aria-label={title ?? "Κράτηση"}
+      aria-label={heading}
       onClick={(e) => e.stopPropagation()}
       style={{
         backgroundColor: "var(--color-bg-elevated)", borderRadius: "20px",
@@ -760,7 +762,7 @@ function Card({
         }}
       >
         <h2 style={{ fontWeight: 800, fontSize: "1.05rem", color: "var(--color-text)", margin: 0, letterSpacing: "-0.01em" }}>
-          {title ?? "Κράτηση"}
+          {heading}
         </h2>
         <button
           type="button"

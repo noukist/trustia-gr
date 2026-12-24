@@ -344,7 +344,7 @@ export default async function BookingPage({ params }: { params: PageParams }) {
         </section>
       )}
 
-      {offerOthers && <SimilarProfessionals bookingId={b.id} categoryId={trade || null} time={time} locale={locale} dayPassed={neverCame} />}
+      {offerOthers && <SimilarProfessionals bookingId={b.id} categoryId={trade || null} time={time} locale={locale} dayPassed={neverCame} onlyIfFound={b.status === "pending"} />}
 
       {/* ── The facts ── */}
       <section style={{ ...card, display: "flex", flexDirection: "column", gap: "0.875rem", fontSize: "0.9375rem", color: "var(--color-text)" }}>

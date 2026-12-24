@@ -106,8 +106,9 @@ export interface LocationAutocompleteProps {
   defaultValue?: string;
   /** Red border + error message below the field */
   error?:        string;
-  /** Offers "Near me" under the field, with the position of the device */
-  nearMe?:       boolean;
+  /** Offers "Near me" under the field, with the position of the device.
+   *  "keeps-place": gone from sight while something is typed, but the button below it does not move under the finger */
+  nearMe?:       boolean | "keeps-place";
   /** Only places we have an id for: our areas and the villages, never Google's */
   ownOnly?:      boolean;
   /** Extra CSS class on the root element */
@@ -597,14 +598,14 @@ export default function LocationAutocomplete({
         )}
       </div>
 
-      {nearMe && !query && (
+      {nearMe && (!query || nearMe === "keeps-place") && (
         <button
           type="button"
           onClick={findMe}
           disabled={locating}
           aria-busy={locating}
           style={{
-            display: "inline-flex", alignItems: "center", gap: "0.375rem", minHeight: "44px", padding: 0, border: 0, background: "none",
+            display: "inline-flex", visibility: query ? "hidden" : "visible", alignItems: "center", gap: "0.375rem", minHeight: "44px", padding: 0, border: 0, background: "none",
             font: "inherit", fontSize: "0.9375rem", fontWeight: 600, color: "var(--color-primary-text)", cursor: "pointer",
           }}
         >
