@@ -117,7 +117,7 @@ export default function AreasEditor({
   if (loading) {
     return (
       <div style={{ display: "flex", alignItems: "center", justifyContent: "center", padding: "3rem", color: "var(--color-text-muted)" }}>
-        <Loader2 size={24} style={{ animation: "spin 1s linear infinite", color: "var(--color-primary)" }} />
+        <Loader2 size={24} style={{ animation: "spin 1s linear infinite", color: "var(--color-primary-text)" }} />
         <style>{`@keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}`}</style>
       </div>
     );
@@ -125,9 +125,9 @@ export default function AreasEditor({
 
   if (loadFailed) {
     return (
-      <p role="alert" style={{ color: "#991B1B", fontSize: "0.9375rem" }}>
+      <p role="alert" style={{ color: "var(--color-danger-text)", fontSize: "0.9375rem" }}>
         {say("Δεν μπορέσαμε να φορτώσουμε τις περιοχές σου.", "We could not load your areas.")}{" "}
-        <button type="button" onClick={load} style={{ background: "none", border: "none", padding: 0, font: "inherit", fontWeight: 700, color: "var(--color-primary)", cursor: "pointer" }}>
+        <button type="button" onClick={load} style={{ background: "none", border: "none", padding: 0, font: "inherit", fontWeight: 700, color: "var(--color-primary-text)", cursor: "pointer" }}>
           {say("Δοκίμασε ξανά", "Try again")}
         </button>
       </p>
@@ -149,8 +149,8 @@ export default function AreasEditor({
           alignItems:      "flex-start",
         }}
       >
-        <MapPin size={16} style={{ color: "var(--color-primary)", flexShrink: 0, marginTop: "2px" }} />
-        <p style={{ fontSize: "0.8375rem", color: "var(--color-primary)", margin: 0, lineHeight: 1.5 }}>
+        <MapPin size={16} style={{ color: "var(--color-primary-text)", flexShrink: 0, marginTop: "2px" }} />
+        <p style={{ fontSize: "0.8375rem", color: "var(--color-primary-text)", margin: 0, lineHeight: 1.5 }}>
           {say("Επίλεξε τις περιοχές που εξυπηρετείς. Σε αυτή τη λίστα εμφανίζεσαι μόνο όπου επιλέγεις, ακόμα κι αν η έδρα σου είναι μακριά. Αν δεν επιλέξεις καμία, εμφανίζεσαι έως 60 χλμ. από την έδρα σου.", "Choose the areas you serve. Within this list you appear only where you choose, even if you are based far away. If you choose none, you appear up to 60 km from your base.")}
           {selected.size > 0 && (
             <strong> ({selected.size} {say("επιλεγμένες", "selected")})</strong>
@@ -168,7 +168,7 @@ export default function AreasEditor({
           <div
             key={region.id}
             style={{
-              backgroundColor: "#fff",
+              backgroundColor: "var(--color-bg-elevated)",
               border:          "1.5px solid var(--color-border)",
               borderRadius:    "14px",
               overflow:        "hidden",
@@ -200,7 +200,7 @@ export default function AreasEditor({
                   padding:         "0.3rem 0.75rem",
                   border:          `1.5px solid ${allInRegion ? "var(--color-primary)" : "var(--color-border)"}`,
                   borderRadius:    "8px",
-                  backgroundColor: allInRegion ? "var(--color-primary)" : "transparent",
+                  backgroundColor: allInRegion ? "var(--color-primary-fill)" : "transparent",
                   color:           allInRegion ? "#fff" : "var(--color-text-muted)",
                   fontSize:        "0.775rem",
                   fontWeight:      600,
@@ -237,7 +237,7 @@ export default function AreasEditor({
                             padding:         "0.3rem 0.75rem",
                             border:          `1.5px solid ${isOn ? "var(--color-primary)" : "var(--color-border)"}`,
                             borderRadius:    "99px",
-                            backgroundColor: isOn ? "var(--color-primary)" : "#fff",
+                            backgroundColor: isOn ? "var(--color-primary-fill)" : "var(--color-bg-elevated)",
                             color:           isOn ? "#fff" : "var(--color-text)",
                             fontSize:        "0.8125rem",
                             fontWeight:      isOn ? 700 : 500,
@@ -261,12 +261,12 @@ export default function AreasEditor({
 
       {/* ── Status banners ── */}
       {status === "success" && (
-        <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", padding: "0.75rem 1rem", backgroundColor: "rgba(39,174,96,0.1)", border: "1.5px solid rgba(39,174,96,0.4)", borderRadius: "10px", color: "#15803D", fontSize: "0.875rem", fontWeight: 600 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", padding: "0.75rem 1rem", backgroundColor: "var(--color-success-bg)", border: "1.5px solid var(--color-success-border)", borderRadius: "10px", color: "var(--color-success-text)", fontSize: "0.875rem", fontWeight: 600 }}>
           <Check size={16} /> {say("Αποθηκεύτηκε επιτυχώς!", "Saved!")}
         </div>
       )}
       {status === "error" && (
-        <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", padding: "0.75rem 1rem", backgroundColor: "#FEF2F2", border: "1.5px solid #FECACA", borderRadius: "10px", color: "#991B1B", fontSize: "0.875rem" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", padding: "0.75rem 1rem", backgroundColor: "var(--color-danger-bg)", border: "1.5px solid var(--color-danger-border)", borderRadius: "10px", color: "var(--color-danger-text)", fontSize: "0.875rem" }}>
           <AlertCircle size={16} /> {say("Δεν αποθηκεύτηκε. Δοκίμασε ξανά.", "Not saved. Please try again.")}
         </div>
       )}
@@ -282,7 +282,7 @@ export default function AreasEditor({
           justifyContent:  "center",
           gap:             "0.5rem",
           padding:         "0.75rem 2rem",
-          backgroundColor: "var(--color-primary)",
+          backgroundColor: "var(--color-primary-fill)",
           color:           "#fff",
           border:          "none",
           borderRadius:    "10px",

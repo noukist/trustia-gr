@@ -140,7 +140,7 @@ export default function CustomerProfileForm({
     fontSize: "0.95rem",
     fontFamily: "inherit",
     color: "var(--color-text)",
-    backgroundColor: "#ffffff",
+    backgroundColor: "var(--color-bg-elevated)",
     outline: "none",
     boxSizing: "border-box",
   };
@@ -159,7 +159,7 @@ export default function CustomerProfileForm({
     <>
     <div
       style={{
-        backgroundColor: "#ffffff",
+        backgroundColor: "var(--color-bg-elevated)",
         border: "1.5px solid var(--color-border)",
         borderRadius: "16px",
         padding: "1.5rem",
@@ -251,7 +251,7 @@ export default function CustomerProfileForm({
             style={{
               padding: "0.625rem 1.5rem",
               backgroundColor:
-                status === "saving" ? "var(--color-border)" : "var(--color-primary)",
+                status === "saving" ? "var(--color-border)" : "var(--color-primary-fill)",
               color: "#ffffff",
               border: "none",
               borderRadius: "8px",
@@ -267,12 +267,12 @@ export default function CustomerProfileForm({
 
           {/* Inline feedback */}
           {status === "saved" && (
-            <span style={{ fontSize: "0.875rem", color: "#059669", fontWeight: 600 }}>
+            <span style={{ fontSize: "0.875rem", color: "var(--color-success-text)", fontWeight: 600 }}>
               {t("saved")}
             </span>
           )}
           {status === "error" && (
-            <span style={{ fontSize: "0.875rem", color: "#DC2626", fontWeight: 600 }}>
+            <span style={{ fontSize: "0.875rem", color: "var(--color-danger-text)", fontWeight: 600 }}>
               {t("saveError")}
             </span>
           )}
@@ -285,7 +285,7 @@ export default function CustomerProfileForm({
     {!isOAuth && (
       <div
         style={{
-          backgroundColor: "#ffffff",
+          backgroundColor: "var(--color-bg-elevated)",
           border: "1.5px solid var(--color-border)",
           borderRadius: "16px",
           padding: "1.5rem",
@@ -330,12 +330,12 @@ export default function CustomerProfileForm({
             />
             {/* Validation hints shown inline below confirm field */}
             {pwStatus === "mismatch" && (
-              <p style={{ fontSize: "0.8rem", color: "#DC2626", margin: "0.375rem 0 0" }}>
+              <p style={{ fontSize: "0.8rem", color: "var(--color-danger-text)", margin: "0.375rem 0 0" }}>
                 {t("passwordMismatch")}
               </p>
             )}
             {pwStatus === "tooshort" && (
-              <p style={{ fontSize: "0.8rem", color: "#DC2626", margin: "0.375rem 0 0" }}>
+              <p style={{ fontSize: "0.8rem", color: "var(--color-danger-text)", margin: "0.375rem 0 0" }}>
                 {t("passwordTooShort")}
               </p>
             )}
@@ -359,7 +359,7 @@ export default function CustomerProfileForm({
                 backgroundColor:
                   pwStatus === "saving" || !newPassword
                     ? "var(--color-border)"
-                    : "var(--color-primary)",
+                    : "var(--color-primary-fill)",
                 color: "#ffffff",
                 border: "none",
                 borderRadius: "8px",
@@ -375,12 +375,12 @@ export default function CustomerProfileForm({
 
             {/* Inline feedback */}
             {pwStatus === "saved" && (
-              <span style={{ fontSize: "0.875rem", color: "#059669", fontWeight: 600 }}>
+              <span style={{ fontSize: "0.875rem", color: "var(--color-success-text)", fontWeight: 600 }}>
                 {t("passwordChanged")}
               </span>
             )}
             {pwStatus === "error" && (
-              <span style={{ fontSize: "0.875rem", color: "#DC2626", fontWeight: 600 }}>
+              <span style={{ fontSize: "0.875rem", color: "var(--color-danger-text)", fontWeight: 600 }}>
                 {t("passwordError")}
               </span>
             )}

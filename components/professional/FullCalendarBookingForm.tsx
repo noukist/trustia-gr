@@ -279,7 +279,7 @@ export default function FullCalendarBookingForm({
     width: "100%", padding: "0.625rem 0.875rem",
     border: "1.5px solid var(--color-border)", borderRadius: "8px",
     fontSize: "0.95rem", fontFamily: "inherit", color: "var(--color-text)",
-    backgroundColor: "#fff", outline: "none", boxSizing: "border-box",
+    backgroundColor: "var(--color-bg-elevated)", outline: "none", boxSizing: "border-box",
   };
 
   // ─────────────────────────────────────────────────────────
@@ -325,7 +325,7 @@ export default function FullCalendarBookingForm({
               <div
                 style={{
                   width:           "22px", height: "22px", borderRadius: "50%",
-                  backgroundColor: completed || active ? "var(--color-primary)" : "var(--color-border)",
+                  backgroundColor: completed || active ? "var(--color-primary-fill)" : "var(--color-border)",
                   color:           "#fff", display: "flex", alignItems: "center", justifyContent: "center",
                   fontSize:        "0.7rem", fontWeight: 700, flexShrink: 0,
                 }}
@@ -381,7 +381,7 @@ export default function FullCalendarBookingForm({
                       border:          `1.5px solid ${isChecked ? "var(--color-primary)" : "var(--color-border)"}`,
                       borderRadius:    "10px",
                       cursor:          "pointer",
-                      backgroundColor: isChecked ? "var(--color-primary-bg)" : "#fff",
+                      backgroundColor: isChecked ? "var(--color-primary-bg)" : "var(--color-bg-elevated)",
                       transition:      "border-color 0.12s, background-color 0.12s",
                     }}
                   >
@@ -399,7 +399,7 @@ export default function FullCalendarBookingForm({
                         {s.duration_minutes} {t("bookingFullMin")}
                       </p>
                     </div>
-                    <span style={{ fontWeight: 700, fontSize: "0.9rem", color: "var(--color-primary)", flexShrink: 0 }}>
+                    <span style={{ fontWeight: 700, fontSize: "0.9rem", color: "var(--color-primary-text)", flexShrink: 0 }}>
                       {s.price > 0 ? `€${Number(s.price).toFixed(2)}` : t("bookingFullFree")}
                     </span>
                   </label>
@@ -422,7 +422,7 @@ export default function FullCalendarBookingForm({
                 {t("bookingFullDuration")}: <strong style={{ color: "var(--color-text)" }}>{totalDuration} {t("bookingFullMin")}</strong>
               </span>
               <span style={{ fontSize: "0.875rem", color: "var(--color-text-muted)" }}>
-                {t("bookingFullTotal")}: <strong style={{ color: "var(--color-primary)" }}>
+                {t("bookingFullTotal")}: <strong style={{ color: "var(--color-primary-text)" }}>
                   {totalPrice > 0 ? `€${totalPrice.toFixed(2)}` : t("bookingFullFree")}
                 </strong>
               </span>
@@ -430,7 +430,7 @@ export default function FullCalendarBookingForm({
           )}
 
           {validationMsg && (
-            <p style={{ color: "#DC2626", fontSize: "0.8rem", margin: "0 0 0.75rem" }}>{validationMsg}</p>
+            <p style={{ color: "var(--color-danger-text)", fontSize: "0.8rem", margin: "0 0 0.75rem" }}>{validationMsg}</p>
           )}
 
           <button
@@ -438,7 +438,7 @@ export default function FullCalendarBookingForm({
             disabled={services.length === 0}
             style={{
               width: "100%", padding: "0.75rem",
-              backgroundColor: services.length === 0 ? "var(--color-border)" : "var(--color-primary)",
+              backgroundColor: services.length === 0 ? "var(--color-border)" : "var(--color-primary-fill)",
               color: "#fff", border: "none", borderRadius: "10px",
               fontWeight: 700, fontSize: "0.9375rem", fontFamily: "inherit",
               cursor: services.length === 0 ? "default" : "pointer",
@@ -506,7 +506,7 @@ export default function FullCalendarBookingForm({
                           padding:         "0.5rem 0.875rem",
                           border:          `1.5px solid ${isSelected ? "var(--color-primary)" : "var(--color-border)"}`,
                           borderRadius:    "8px",
-                          backgroundColor: isSelected ? "var(--color-primary)" : "#fff",
+                          backgroundColor: isSelected ? "var(--color-primary-fill)" : "var(--color-bg-elevated)",
                           color:           isSelected ? "#fff" : "var(--color-text)",
                           fontWeight:      isSelected ? 700 : 500,
                           fontSize:        "0.875rem",
@@ -525,7 +525,7 @@ export default function FullCalendarBookingForm({
           )}
 
           {validationMsg && (
-            <p style={{ color: "#DC2626", fontSize: "0.8rem", margin: "0 0 0.75rem" }}>{validationMsg}</p>
+            <p style={{ color: "var(--color-danger-text)", fontSize: "0.8rem", margin: "0 0 0.75rem" }}>{validationMsg}</p>
           )}
 
           <div style={{ display: "flex", gap: "0.75rem" }}>
@@ -535,7 +535,7 @@ export default function FullCalendarBookingForm({
               style={{
                 display: "flex", alignItems: "center", gap: "0.375rem",
                 padding: "0.75rem 1rem", border: "1.5px solid var(--color-border)",
-                borderRadius: "10px", backgroundColor: "#fff", color: "var(--color-text)",
+                borderRadius: "10px", backgroundColor: "var(--color-bg-elevated)", color: "var(--color-text)",
                 fontWeight: 600, fontSize: "0.875rem", fontFamily: "inherit", cursor: "pointer",
               }}
             >
@@ -545,7 +545,7 @@ export default function FullCalendarBookingForm({
               onClick={goToStep3}
               style={{
                 flex: 1, padding: "0.75rem",
-                backgroundColor: "var(--color-primary)",
+                backgroundColor: "var(--color-primary-fill)",
                 color: "#fff", border: "none", borderRadius: "10px",
                 fontWeight: 700, fontSize: "0.9375rem", fontFamily: "inherit", cursor: "pointer",
               }}
@@ -589,7 +589,7 @@ export default function FullCalendarBookingForm({
             <span style={{ color: "var(--color-text-muted)" }}>
               <ModeLabel mode="full" size={16}>{formattedDate} · {selectedSlot}</ModeLabel>
             </span>
-            <span style={{ fontWeight: 700, color: "var(--color-primary)" }}>
+            <span style={{ fontWeight: 700, color: "var(--color-primary-text)" }}>
               {totalPrice > 0 ? `€${totalPrice.toFixed(2)}` : t("bookingFullFree")}
             </span>
           </div>
@@ -616,7 +616,7 @@ export default function FullCalendarBookingForm({
         </div>
 
         {error && (
-          <p style={{ color: "#DC2626", fontSize: "0.875rem", margin: "0 0 0.75rem" }}>{error}</p>
+          <p style={{ color: "var(--color-danger-text)", fontSize: "0.875rem", margin: "0 0 0.75rem" }}>{error}</p>
         )}
 
         <div style={{ display: "flex", gap: "0.75rem" }}>
@@ -627,7 +627,7 @@ export default function FullCalendarBookingForm({
             style={{
               display: "flex", alignItems: "center", gap: "0.375rem",
               padding: "0.75rem 1rem", border: "1.5px solid var(--color-border)",
-              borderRadius: "10px", backgroundColor: "#fff", color: "var(--color-text)",
+              borderRadius: "10px", backgroundColor: "var(--color-bg-elevated)", color: "var(--color-text)",
               fontWeight: 600, fontSize: "0.875rem", fontFamily: "inherit",
               cursor: submitting ? "default" : "pointer",
             }}
@@ -639,7 +639,7 @@ export default function FullCalendarBookingForm({
             disabled={submitting}
             style={{
               flex: 1, padding: "0.75rem",
-              backgroundColor: submitting ? "var(--color-border)" : "var(--color-primary)",
+              backgroundColor: submitting ? "var(--color-border)" : "var(--color-primary-fill)",
               color: "#fff", border: "none", borderRadius: "10px",
               fontWeight: 700, fontSize: "0.9375rem", fontFamily: "inherit",
               cursor: submitting ? "default" : "pointer",
@@ -686,7 +686,7 @@ function Card({
     <div
       onClick={(e) => e.stopPropagation()}
       style={{
-        backgroundColor: "#fff", borderRadius: "20px",
+        backgroundColor: "var(--color-bg-elevated)", borderRadius: "20px",
         width: "min(480px, 94vw)", maxHeight: "90vh", overflowY: "auto",
         boxShadow: "0 24px 64px rgba(0,0,0,0.2)", position: "relative",
       }}
@@ -695,7 +695,7 @@ function Card({
         style={{
           display: "flex", alignItems: "center", justifyContent: "space-between",
           padding: "1.25rem 1.5rem", borderBottom: "1px solid var(--color-border)",
-          position: "sticky", top: 0, backgroundColor: "#fff", zIndex: 1,
+          position: "sticky", top: 0, backgroundColor: "var(--color-bg-elevated)", zIndex: 1,
         }}
       >
         <h2 style={{ fontWeight: 800, fontSize: "1.05rem", color: "var(--color-text)", margin: 0, letterSpacing: "-0.01em" }}>

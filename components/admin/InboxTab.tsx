@@ -72,10 +72,10 @@ export default function InboxTab({ rows, counts, total, box, page, open, entries
       <InboxRefresh />
       <style>{`
         .inbox-boxes { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0 0 1.25rem; }
-        .inbox-boxes a { padding: 0.375rem 0.875rem; border: 1.5px solid var(--color-border); border-radius: 99px; background: #fff; color: var(--color-text); font-size: 0.8125rem; font-weight: 600; text-decoration: none; }
-        .inbox-boxes a[aria-current] { background: var(--color-primary); border-color: var(--color-primary); color: #fff; }
+        .inbox-boxes a { padding: 0.375rem 0.875rem; border: 1.5px solid var(--color-border); border-radius: 99px; background: var(--color-bg-elevated); color: var(--color-text); font-size: 0.8125rem; font-weight: 600; text-decoration: none; }
+        .inbox-boxes a[aria-current] { background: var(--color-primary-fill); border-color: var(--color-primary); color: #fff; }
         .inbox-cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; align-items: start; }
-        .inbox-card { min-width: 0; background: #fff; border: 1px solid var(--color-border); border-radius: 12px; }
+        .inbox-card { min-width: 0; background: var(--color-bg-elevated); border: 1px solid var(--color-border); border-radius: 12px; }
         .inbox-list { margin: 0; padding: 0; list-style: none; border-radius: 11px; overflow: hidden; }
         .inbox-list li + li { border-top: 1px solid var(--color-border); }
         .inbox-list a { display: block; padding: 0.875rem 1.125rem; color: inherit; text-decoration: none; }
@@ -89,12 +89,12 @@ export default function InboxTab({ rows, counts, total, box, page, open, entries
         .inbox-entry[data-kind="out"]  { background: var(--color-primary-bg); }
         .inbox-entry[data-kind="note"] { background: var(--color-accent-bg); }
         .inbox-quote { margin-top: 0.75rem; font-size: 0.8125rem; }
-        .inbox-quote summary { width: fit-content; cursor: pointer; font-weight: 600; color: var(--color-primary); }
+        .inbox-quote summary { width: fit-content; cursor: pointer; font-weight: 600; color: var(--color-primary-text); }
         .inbox-quote .inbox-text { margin-top: 0.5rem; font-size: 0.8125rem; color: var(--color-text-muted); }
         .inbox-files { margin: 0.75rem 0 0; padding: 0; list-style: none; font-size: 0.875rem; line-height: 1.8; overflow-wrap: anywhere; }
-        .inbox-files a { color: var(--color-primary); font-weight: 600; }
+        .inbox-files a { color: var(--color-primary-text); font-weight: 600; }
         .inbox-files svg { display: inline; vertical-align: -2px; }
-        .inbox-back { display: inline-flex; align-items: center; gap: 0.375rem; margin: 0 0 1rem; font-size: 0.875rem; font-weight: 600; color: var(--color-primary); text-decoration: none; }
+        .inbox-back { display: inline-flex; align-items: center; gap: 0.375rem; margin: 0 0 1rem; font-size: 0.875rem; font-weight: 600; color: var(--color-primary-text); text-decoration: none; }
         .inbox-hint { display: none; padding: 3rem 1.25rem; text-align: center; }
         @media (max-width: 1023px) { .inbox-reading .inbox-side, .inbox-reading .inbox-boxes { display: none; } }
         @media (min-width: 1024px) {
@@ -174,7 +174,7 @@ export default function InboxTab({ rows, counts, total, box, page, open, entries
                   <p className="inbox-muted" style={{ fontWeight: 700 }}>Άλλα μηνύματα από το ίδιο email</p>
                   {others.map((o) => (
                     <p key={o.id} style={{ marginTop: "0.375rem", fontSize: "0.875rem" }}>
-                      <Link href={href(box, page, o.id)} style={{ color: "var(--color-primary)", fontWeight: 600 }}>{o.subject || "Χωρίς θέμα"}</Link>{" "}
+                      <Link href={href(box, page, o.id)} style={{ color: "var(--color-primary-text)", fontWeight: 600 }}>{o.subject || "Χωρίς θέμα"}</Link>{" "}
                       <span className="inbox-muted">{when(o.created_at)}, {STATUS_LABEL[o.status].toLowerCase()}</span>
                     </p>
                   ))}

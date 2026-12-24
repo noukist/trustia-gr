@@ -97,7 +97,7 @@ export default function SettingsTab({ settings: initial }: SettingsTabProps) {
       {initial.length === 0 ? (
         <div
           style={{
-            backgroundColor: "#fff",
+            backgroundColor: "var(--color-bg-elevated)",
             border:          "1.5px solid var(--color-border)",
             borderRadius:    "16px",
             padding:         "3rem",
@@ -111,7 +111,7 @@ export default function SettingsTab({ settings: initial }: SettingsTabProps) {
       ) : (
         <div
           style={{
-            backgroundColor: "#fff",
+            backgroundColor: "var(--color-bg-elevated)",
             border:          "1.5px solid var(--color-border)",
             borderRadius:    "16px",
             overflow:        "hidden",
@@ -165,7 +165,7 @@ export default function SettingsTab({ settings: initial }: SettingsTabProps) {
                         width:        "100%",
                         boxSizing:    "border-box",
                         padding:      "0.5rem 0.75rem",
-                        border:       `1.5px solid ${errors[s.key] ? "#DC2626" : "var(--color-border)"}`,
+                        border:       `1.5px solid ${errors[s.key] ? "var(--color-danger-text)" : "var(--color-border)"}`,
                         borderRadius: "8px",
                         fontFamily:   "monospace",
                         fontSize:     "0.825rem",
@@ -182,7 +182,7 @@ export default function SettingsTab({ settings: initial }: SettingsTabProps) {
                         width:        "100%",
                         boxSizing:    "border-box",
                         padding:      "0.5rem 0.75rem",
-                        border:       `1.5px solid ${errors[s.key] ? "#DC2626" : "var(--color-border)"}`,
+                        border:       `1.5px solid ${errors[s.key] ? "var(--color-danger-text)" : "var(--color-border)"}`,
                         borderRadius: "8px",
                         fontFamily:   "monospace",
                         fontSize:     "0.825rem",
@@ -191,7 +191,7 @@ export default function SettingsTab({ settings: initial }: SettingsTabProps) {
                     />
                   )}
                   {errors[s.key] && (
-                    <p style={{ margin: "0.25rem 0 0", fontSize: "0.775rem", color: "#DC2626" }}>
+                    <p style={{ margin: "0.25rem 0 0", fontSize: "0.775rem", color: "var(--color-danger-text)" }}>
                       {errors[s.key]}
                     </p>
                   )}
@@ -207,8 +207,8 @@ export default function SettingsTab({ settings: initial }: SettingsTabProps) {
                     alignItems:      "center",
                     gap:             "0.35rem",
                     padding:         "0.45rem 0.875rem",
-                    backgroundColor: saved[s.key] ? "#D1FAE5" : "var(--color-primary)",
-                    color:           saved[s.key] ? "#059669" : "#fff",
+                    backgroundColor: saved[s.key] ? "var(--color-success-bg)" : "var(--color-primary-fill)",
+                    color:           saved[s.key] ? "var(--color-success-text)" : "#fff",
                     border:          "none",
                     borderRadius:    "8px",
                     fontFamily:      "inherit",

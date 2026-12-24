@@ -34,7 +34,7 @@ export default async function HowItWorks() {
     <section
       id="how-it-works"
       style={{
-        backgroundColor: "#ffffff",
+        backgroundColor: "var(--color-bg)",
         padding: "5rem 1.5rem",
       }}
     >
@@ -73,7 +73,7 @@ export default async function HowItWorks() {
               fontWeight: 700,
               textTransform: "uppercase",
               letterSpacing: "0.1em",
-              color: "var(--color-primary)",
+              color: "var(--color-primary-text)",
               marginBottom: "0.5rem",
             }}
           >
@@ -122,7 +122,7 @@ export default async function HowItWorks() {
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
-                    color: "var(--color-primary)",
+                    color: "var(--color-primary-text)",
                   }}
                   aria-hidden="true"
                 >
@@ -139,7 +139,7 @@ export default async function HowItWorks() {
                     width: "24px",
                     height: "24px",
                     borderRadius: "50%",
-                    backgroundColor: "var(--color-primary)",
+                    backgroundColor: "var(--color-primary-fill)",
                     color: "#ffffff",
                     fontSize: "0.75rem",
                     fontWeight: 800,

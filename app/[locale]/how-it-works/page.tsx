@@ -62,8 +62,8 @@ function SectionHeading({
         <span
           style={{
             display:         "inline-block",
-            backgroundColor: light ? "rgba(255,255,255,0.15)" : "var(--color-primary-bg)",
-            color:           light ? "#fff"                  : "var(--color-primary)",
+            backgroundColor: light ? "rgba(255,255,255,0.1)" : "var(--color-primary-bg)",
+            color:           light ? "#fff"                  : "var(--color-primary-text)",
             border:          light ? "1px solid rgba(255,255,255,0.3)" : "none",
             borderRadius:    "999px",
             padding:         "0.25rem 1rem",
@@ -152,7 +152,7 @@ function StepCard({
           width:           "36px",
           height:          "36px",
           borderRadius:    "50%",
-          backgroundColor: "var(--color-primary)",
+          backgroundColor: "var(--color-primary-fill)",
           color:           "#fff",
           fontWeight:      800,
           fontSize:        "0.9rem",
@@ -203,7 +203,7 @@ function Hero() {
   return (
     <section
       style={{
-        background:  "linear-gradient(145deg, #1a5f5f 0%, var(--color-primary) 60%, #2ab8b8 100%)",
+        background:  "linear-gradient(145deg, var(--color-deep) 0%, var(--color-primary-dark) 100%)",
         padding:     "4.5rem 1.5rem 3.5rem",
         color:       "#fff",
       }}
@@ -213,7 +213,7 @@ function Hero() {
         <span
           style={{
             display:         "inline-block",
-            backgroundColor: "rgba(255,255,255,0.15)",
+            backgroundColor: "rgba(255,255,255,0.1)",
             border:          "1px solid rgba(255,255,255,0.3)",
             borderRadius:    "999px",
             padding:         "0.3rem 1rem",
@@ -236,13 +236,13 @@ function Hero() {
         >
           {t("heroTitle1")}
           <br />
-          <span style={{ color: "#D4F0F0" }}>{t("heroTitle2")}</span>
+          <span style={{ color: "color-mix(in srgb, var(--color-primary-light) 22%, white)" }}>{t("heroTitle2")}</span>
         </h1>
 
         <p
           style={{
             fontSize:   "clamp(1rem, 2.5vw, 1.1875rem)",
-            opacity:    0.92,
+            opacity:    0.95,
             lineHeight: 1.6,
             margin:     "0 0 2rem",
           }}
@@ -264,7 +264,7 @@ function Hero() {
             href="#customers"
             style={{
               padding:         "0.75rem 1.5rem",
-              backgroundColor: "rgba(255,255,255,0.15)",
+              backgroundColor: "rgba(255,255,255,0.1)",
               border:          "1.5px solid rgba(255,255,255,0.35)",
               borderRadius:    "10px",
               color:           "#fff",
@@ -316,7 +316,7 @@ function CustomerSteps() {
   return (
     <section
       id="customers"
-      style={{ padding: "5rem 1.5rem", backgroundColor: "#fff" }}
+      style={{ padding: "5rem 1.5rem", backgroundColor: "var(--color-bg)" }}
     >
       <div style={{ maxWidth: "1000px", margin: "0 auto" }}>
         <SectionHeading
@@ -352,7 +352,7 @@ function CustomerSteps() {
               alignItems:      "center",
               gap:             "0.5rem",
               padding:         "0.8125rem 1.875rem",
-              backgroundColor: "var(--color-primary)",
+              backgroundColor: "var(--color-primary-fill)",
               color:           "#fff",
               borderRadius:    "10px",
               fontWeight:      700,
@@ -450,40 +450,40 @@ function BookingModesSection() {
   // "badge" values are English code names — intentionally not translated
   const modes = [
     {
-      icon:    <Phone size={28} style={{ color: "var(--color-primary)" }} />,
+      icon:    <Phone size={28} style={{ color: "var(--color-primary-text)" }} />,
       title:   t("mode1Title"),
       badge:   "Contact Only",
       who:     t("mode1Who"),
       sees:    t("mode1Sees"),
       needs:   t("mode1Needs"),
-      color:   "#6B7280",
-      bgColor: "rgba(107,114,128,0.07)",
+      color:   "var(--color-neutral-text)",
+      bgColor: "var(--color-neutral-bg)",
     },
     {
-      icon:    <Calendar size={28} style={{ color: "#D97706" }} />,
+      icon:    <Calendar size={28} style={{ color: "var(--color-warning-text)" }} />,
       title:   t("mode2Title"),
       badge:   "Date Booking",
       who:     t("mode2Who"),
       sees:    t("mode2Sees"),
       needs:   t("mode2Needs"),
-      color:   "#D97706",
-      bgColor: "rgba(217,119,6,0.07)",
+      color:   "var(--color-warning-text)",
+      bgColor: "var(--color-warning-bg)",
     },
     {
-      icon:      <CalendarDays size={28} style={{ color: "var(--color-primary)" }} />,
+      icon:      <CalendarDays size={28} style={{ color: "var(--color-primary-text)" }} />,
       title:     t("mode3Title"),
       badge:     "Full Calendar",
       who:       t("mode3Who"),
       sees:      t("mode3Sees"),
       needs:     t("mode3Needs"),
-      color:     "var(--color-primary)",
+      color:     "var(--color-primary-text)",
       bgColor:   "var(--color-primary-bg)",
       highlight: true,
     },
   ];
 
   return (
-    <section style={{ padding: "5rem 1.5rem", backgroundColor: "#fff" }}>
+    <section style={{ padding: "5rem 1.5rem", backgroundColor: "var(--color-bg)" }}>
       <div style={{ maxWidth: "1000px", margin: "0 auto" }}>
         <SectionHeading
           label={t("modesLabel")}
@@ -502,7 +502,7 @@ function BookingModesSection() {
             <div
               key={mode.badge}
               style={{
-                backgroundColor: mode.highlight ? mode.bgColor : "#fff",
+                backgroundColor: mode.highlight ? mode.bgColor : "var(--color-bg-elevated)",
                 border:          mode.highlight
                   ? "2px solid var(--color-primary)"
                   : "1.5px solid var(--color-border)",
@@ -518,9 +518,9 @@ function BookingModesSection() {
               <span
                 style={{
                   display:         "inline-block",
-                  backgroundColor: `${mode.color}18`,
+                  backgroundColor: `color-mix(in srgb, ${mode.color} 7%, transparent)`,
                   color:           mode.color,
-                  border:          `1px solid ${mode.color}44`,
+                  border:          `1px solid color-mix(in srgb, ${mode.color} 30%, transparent)`,
                   borderRadius:    "6px",
                   padding:         "0.2rem 0.6rem",
                   fontSize:        "0.7rem",
@@ -643,7 +643,7 @@ function FAQ({ plans }: { plans: PlanOption[] }) {
             <details
               key={i}
               style={{
-                backgroundColor: "#fff",
+                backgroundColor: "var(--color-bg-elevated)",
                 border:          "1.5px solid var(--color-border)",
                 borderRadius:    "12px",
                 overflow:        "hidden",
@@ -704,7 +704,7 @@ function FAQ({ plans }: { plans: PlanOption[] }) {
 function DualCTA() {
   const t = useTranslations("howItWorks");
   return (
-    <section style={{ padding: "5rem 1.5rem", backgroundColor: "#fff" }}>
+    <section style={{ padding: "5rem 1.5rem", backgroundColor: "var(--color-bg)" }}>
       <div style={{ maxWidth: "900px", margin: "0 auto" }}>
         <h2
           style={{
@@ -770,7 +770,7 @@ function DualCTA() {
                 alignItems:      "center",
                 gap:             "0.5rem",
                 padding:         "0.8125rem 1.75rem",
-                backgroundColor: "var(--color-primary)",
+                backgroundColor: "var(--color-primary-fill)",
                 color:           "#fff",
                 borderRadius:    "10px",
                 fontWeight:      700,
@@ -791,7 +791,7 @@ function DualCTA() {
           {/* Professional CTA card */}
           <div
             style={{
-              background:    "linear-gradient(145deg, #1a5f5f 0%, var(--color-primary) 100%)",
+              background:    "linear-gradient(145deg, var(--color-deep) 0%, var(--color-primary-dark) 100%)",
               borderRadius:  "16px",
               padding:       "2rem",
               textAlign:     "center",
@@ -818,7 +818,7 @@ function DualCTA() {
               <p
                 style={{
                   fontSize:   "0.875rem",
-                  opacity:    0.9,
+                  opacity:    0.95,
                   margin:     0,
                   lineHeight: 1.5,
                 }}
@@ -846,7 +846,7 @@ function DualCTA() {
               {t("dualCtaProBtn")}
               <ArrowRight size={16} />
             </Link>
-            <p style={{ fontSize: "0.75rem", opacity: 0.8, margin: 0 }}>
+            <p style={{ fontSize: "0.75rem", opacity: 0.92, margin: 0 }}>
               {t("dualCtaProNote")}
             </p>
           </div>

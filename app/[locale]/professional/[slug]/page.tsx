@@ -51,6 +51,7 @@ import RecentlyViewedTracker                   from "@/components/professional/R
 import ReviewActions                           from "@/components/reviews/ReviewActions";
 import FavoriteButton                         from "@/components/professional/FavoriteButton";
 import ReportButton                            from "@/components/professional/ReportButton";
+import { AVATAR_COLORS } from "@/lib/theme";
 
 // ── Next.js 16: params and searchParams are Promises ─────────
 type PageParams       = Promise<{ locale: string; slug: string }>;
@@ -167,7 +168,7 @@ function Stars({ rating, size = "md" }: { rating: number; size?: "sm" | "md" | "
   const fontSize = size === "lg" ? "1.25rem" : size === "sm" ? "0.8rem" : "1rem";
   return (
     <span
-      style={{ color: "var(--color-accent)", fontSize, letterSpacing: "-1px" }}
+      style={{ color: "var(--color-accent-text)", fontSize, letterSpacing: "-1px" }}
       aria-label={`${rating} από 5 αστέρια`}
     >
       {"★".repeat(full)}
@@ -196,13 +197,7 @@ function InitialsAvatar({
   const initials = `${firstName.charAt(0)}${lastName.charAt(0)}`.toUpperCase();
 
   // Pick one of five brand-harmonious colours deterministically
-  const palette = [
-    "var(--color-primary)",          // teal
-    "var(--color-primary-dark)",                       // deep teal
-    "var(--color-accent)",                       // gold
-    "#27AE60",                       // green
-    "#8B5CF6",                       // purple
-  ];
+  const palette = AVATAR_COLORS;
   const idx = (firstName.charCodeAt(0) + lastName.charCodeAt(0)) % palette.length;
 
   return (
@@ -240,9 +235,9 @@ function ReviewTypeBadge({ type }: { type: DbReview["type"] }) {
           display:         "inline-flex",
           alignItems:      "center",
           gap:             "0.25rem",
-          backgroundColor: "rgba(39,174,96,0.1)",
-          color:           "#27AE60",
-          border:          "1px solid rgba(39,174,96,0.3)",
+          backgroundColor: "var(--color-success-bg)",
+          color:           "var(--color-success-text)",
+          border:          "1px solid var(--color-success-border)",
           borderRadius:    "6px",
           padding:         "0.15rem 0.5rem",
           fontSize:        "0.7rem",
@@ -261,7 +256,7 @@ function ReviewTypeBadge({ type }: { type: DbReview["type"] }) {
           alignItems:      "center",
           gap:             "0.25rem",
           backgroundColor: "color-mix(in srgb, var(--color-accent) 10%, transparent)",
-          color:           "var(--color-accent)",
+          color:           "var(--color-accent-text)",
           border:          "1px solid color-mix(in srgb, var(--color-accent) 30%, transparent)",
           borderRadius:    "6px",
           padding:         "0.15rem 0.5rem",
@@ -287,7 +282,7 @@ function Section({
   return (
     <section
       style={{
-        backgroundColor: "#fff",
+        backgroundColor: "var(--color-bg-elevated)",
         border:          "1.5px solid var(--color-border)",
         borderRadius:    "14px",
         padding:         "1.5rem",
@@ -614,7 +609,7 @@ export default async function ProfessionalProfilePage({
       {/* ── Topbar: Back + Share ── */}
       <div
         style={{
-          backgroundColor: "#fff",
+          backgroundColor: "var(--color-bg-elevated)",
           borderBottom:    "1px solid var(--color-border)",
           padding:         "0.75rem 1.5rem",
         }}
@@ -685,7 +680,7 @@ export default async function ProfessionalProfilePage({
         {/* ── Profile header card ── */}
         <div
           style={{
-            backgroundColor: "#fff",
+            backgroundColor: "var(--color-bg-elevated)",
             border:          "1.5px solid var(--color-border)",
             borderRadius:    "16px",
             padding:         "1.75rem",
@@ -779,7 +774,7 @@ export default async function ProfessionalProfilePage({
             {/* Their business page */}
             {businessResult.data && (
               <p style={{ margin: "0 0 0.75rem", fontSize: "0.875rem", overflowWrap: "anywhere" }}>
-                <Link href={`/business/${businessResult.data.slug}`} style={{ color: "var(--color-primary)", fontWeight: 600 }}>
+                <Link href={`/business/${businessResult.data.slug}`} style={{ color: "var(--color-primary-text)", fontWeight: 600 }}>
                   <IconText icon={Building2}>{say("Η επιχείρηση", "The business")}: {businessResult.data.business_name}</IconText>
                 </Link>
               </p>
@@ -831,13 +826,13 @@ export default async function ProfessionalProfilePage({
                     display:         "inline-flex",
                     alignItems:      "center",
                     gap:             "0.3rem",
-                    backgroundColor: "rgba(39,174,96,0.1)",
-                    border:          "1px solid rgba(39,174,96,0.3)",
+                    backgroundColor: "var(--color-success-bg)",
+                    border:          "1px solid var(--color-success-border)",
                     borderRadius:    "8px",
                     padding:         "0.25rem 0.625rem",
                     fontSize:        "0.8125rem",
                     fontWeight:      500,
-                    color:           "#27AE60",
+                    color:           "var(--color-success-text)",
                   }}
                 >
                   {t("availableToday")}
@@ -857,7 +852,7 @@ export default async function ProfessionalProfilePage({
                     padding:         "0.25rem 0.625rem",
                     fontSize:        "0.8125rem",
                     fontWeight:      500,
-                    color:           "var(--color-accent)",
+                    color:           "var(--color-accent-text)",
                   }}
                 >
                   <IconText icon={TreePalm} size={14}>{t("onVacationBadge")}</IconText>
@@ -931,7 +926,7 @@ export default async function ProfessionalProfilePage({
                       padding:         "0.375rem 0.875rem",
                       fontSize:        "0.9375rem",
                       fontWeight:      700,
-                      color:           "var(--color-primary-dark)",
+                      color:           "var(--color-primary-text)",
                     }}
                   >
                     <IconText icon={Euro}>{pro.price_text}</IconText>
@@ -1015,7 +1010,7 @@ export default async function ProfessionalProfilePage({
                         style={{
                           fontSize:   "0.9375rem",
                           fontWeight: 700,
-                          color:      svc.price === 0 ? "#27AE60" : "var(--color-text)",
+                          color:      svc.price === 0 ? "var(--color-success-text)" : "var(--color-text)",
                           textAlign:  "right",
                           whiteSpace: "nowrap",
                         }}
@@ -1119,7 +1114,7 @@ export default async function ProfessionalProfilePage({
             {/* Reviews section (PRD §38) */}
             <Section title={t("reviewsSection", { count: pro.review_count })}>
               <p style={{ margin: "0 0 1rem", fontSize: "0.8125rem" }}>
-                <Link href="/reviews-policy" style={{ color: "var(--color-primary-dark)", fontWeight: 600 }}>{say("Πώς λειτουργούν οι κριτικές;", "How do reviews work?")}</Link>
+                <Link href="/reviews-policy" style={{ color: "var(--color-primary-text)", fontWeight: 600 }}>{say("Πώς λειτουργούν οι κριτικές;", "How do reviews work?")}</Link>
               </p>
               {reviews.length === 0 ? (
                 <div style={{ textAlign: "center", padding: "1.5rem 0" }}>

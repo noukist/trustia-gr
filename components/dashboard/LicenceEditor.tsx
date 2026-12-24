@@ -87,7 +87,7 @@ export default function LicenceEditor({ professionalId, categoryId, name }: {
   return (
     <section
       id="licence"
-      style={{ backgroundColor: "#fff", border: "1.5px solid var(--color-border)", borderRadius: "14px", padding: "1.5rem", marginTop: "1.25rem" }}
+      style={{ backgroundColor: "var(--color-bg-elevated)", border: "1.5px solid var(--color-border)", borderRadius: "14px", padding: "1.5rem", marginTop: "1.25rem" }}
     >
       <h3 style={{ margin: "0 0 0.25rem", fontSize: "1rem", fontWeight: 700, color: "var(--color-text)" }}>
         {say(rule.el, rule.en)}
@@ -96,7 +96,7 @@ export default function LicenceEditor({ professionalId, categoryId, name }: {
       {state === "loading" ? (
         <p style={{ margin: 0, fontSize: "0.875rem", color: "var(--color-text-muted)" }}>{say("Φόρτωση…", "Loading…")}</p>
       ) : state === "unread" ? (
-        <p role="alert" style={{ margin: 0, fontSize: "0.875rem", color: "var(--color-danger)" }}>
+        <p role="alert" style={{ margin: 0, fontSize: "0.875rem", color: "var(--color-danger-text)" }}>
           {say("Η άδεια δεν φορτώθηκε. Ανανέωσε τη σελίδα.", "The licence was not loaded. Refresh the page.")}
         </p>
       ) : (
@@ -114,7 +114,7 @@ export default function LicenceEditor({ professionalId, categoryId, name }: {
           <Button type="submit" variant="primary" disabled={state === "saving" || !number.trim() || !issuer.trim()}>
             {state === "saving" ? say("Αποθήκευση…", "Saving…") : say("Αποθήκευση άδειας", "Save licence")}
           </Button>
-          <span role="status" style={{ marginLeft: "0.75rem", fontSize: "0.875rem", color: state === "failed" ? "var(--color-danger)" : "var(--color-primary-dark)" }}>
+          <span role="status" style={{ marginLeft: "0.75rem", fontSize: "0.875rem", color: state === "failed" ? "var(--color-danger-text)" : "var(--color-primary-text)" }}>
             {state === "saved"  && say("Αποθηκεύτηκε", "Saved")}
             {state === "failed" && say("Δεν αποθηκεύτηκε. Δοκίμασε ξανά.", "Not saved. Please try again.")}
           </span>

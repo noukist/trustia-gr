@@ -63,7 +63,7 @@ export default function SortSelect({ hasLocation }: { hasLocation: boolean }) {
           borderRadius:        "8px",
           fontSize:            "0.875rem",
           color:               "var(--color-text)",
-          backgroundColor:     "#fff",
+          backgroundColor:     "var(--color-bg-elevated)",
           cursor:              "pointer",
           outline:             "none",
           appearance:          "none",

@@ -48,13 +48,13 @@ export default async function PrivacyPage({
       >
         <div style={{ flexShrink: 0 }}><ObjectPicture name="cone" size={56} /></div>
         <div>
-          <p style={{ fontWeight: 700, color: "#92400E", margin: "0 0 0.25rem" }}>
+          <p style={{ fontWeight: 700, color: "var(--color-warning-text)", margin: "0 0 0.25rem" }}>
             Σε εξέλιξη
           </p>
-          <p style={{ fontSize: "0.875rem", color: "#92400E", margin: 0, lineHeight: 1.6 }}>
+          <p style={{ fontSize: "0.875rem", color: "var(--color-warning-text)", margin: 0, lineHeight: 1.6 }}>
             Η πλήρης Πολιτική Απορρήτου (GDPR-συμβατή) βρίσκεται σε νομική επεξεργασία.
             Για ερωτήσεις:{" "}
-            <a href="mailto:info@trustia.gr" style={{ color: "#92400E", fontWeight: 700 }}>
+            <a href="mailto:info@trustia.gr" style={{ color: "var(--color-warning-text)", fontWeight: 700 }}>
               info@trustia.gr
             </a>
           </p>
@@ -63,14 +63,14 @@ export default async function PrivacyPage({
 
       {locale === "en" && (
         <p lang="en" style={{ fontSize: "0.9375rem", color: "var(--color-text-muted)", margin: "0 0 1.5rem" }}>
-          This text is available only in Greek for now. Questions? <Link href="/contact" style={{ color: "var(--color-primary)" }}>Contact us</Link>.
+          This text is available only in Greek for now. Questions? <Link href="/contact" style={{ color: "var(--color-primary-text)" }}>Contact us</Link>.
         </p>
       )}
       <section style={{ lineHeight: 1.8, color: "var(--color-text)", fontSize: "0.9375rem" }}>
         <h2 style={{ fontWeight: 700, fontSize: "1.125rem", margin: "0 0 0.75rem" }}>1. Υπεύθυνος Επεξεργασίας</h2>
         <p style={{ marginBottom: "1.5rem" }}>
           Trustia.gr · Θεσσαλονίκη, Ελλάδα ·{" "}
-          <a href="mailto:info@trustia.gr" style={{ color: "var(--color-primary)", fontWeight: 600 }}>info@trustia.gr</a>
+          <a href="mailto:info@trustia.gr" style={{ color: "var(--color-primary-text)", fontWeight: 600 }}>info@trustia.gr</a>
         </p>
 
         <h2 style={{ fontWeight: 700, fontSize: "1.125rem", margin: "0 0 0.75rem" }}>2. Δεδομένα που Συλλέγουμε</h2>
@@ -107,12 +107,12 @@ export default async function PrivacyPage({
         <p style={{ marginBottom: "1.5rem" }}>
           Δικαίωμα πρόσβασης, διόρθωσης, διαγραφής, φορητότητας και εναντίωσης.
           Επικοινωνήστε στο{" "}
-          <a href="mailto:info@trustia.gr" style={{ color: "var(--color-primary)", fontWeight: 600 }}>info@trustia.gr</a>.
+          <a href="mailto:info@trustia.gr" style={{ color: "var(--color-primary-text)", fontWeight: 600 }}>info@trustia.gr</a>.
         </p>
       </section>
 
       <div style={{ marginTop: "2.5rem", paddingTop: "1.5rem", borderTop: "1px solid var(--color-border)" }}>
-        <Link href="/" style={{ color: "var(--color-primary)", fontWeight: 600, fontSize: "0.9rem", textDecoration: "none" }}>
+        <Link href="/" style={{ color: "var(--color-primary-text)", fontWeight: 600, fontSize: "0.9rem", textDecoration: "none" }}>
           ← Αρχική
         </Link>
       </div>

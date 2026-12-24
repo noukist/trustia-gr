@@ -33,7 +33,7 @@ export default function WhatWeChecked({ categoryId, licence }: {
     <div style={{ display: "flex", flexDirection: "column", gap: "0.875rem" }}>
       {rule && (
         <div style={{ display: "flex", gap: "0.75rem", alignItems: "flex-start" }}>
-          <Icon size={22} aria-hidden="true" style={{ flexShrink: 0, color: checked ? "var(--color-primary)" : "var(--color-text-muted)" }} />
+          <Icon size={22} aria-hidden="true" style={{ flexShrink: 0, color: checked ? "var(--color-primary-text)" : "var(--color-text-muted)" }} />
           <div>
             <p style={{ margin: 0, fontWeight: 700, color: "var(--color-text)" }}>
               {checked

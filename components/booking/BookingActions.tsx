@@ -57,10 +57,10 @@ export function ActionResult({ ok, children }: { ok: boolean; children: React.Re
       style={{
         display: "flex", gap: "0.5rem", alignItems: "flex-start", margin: 0, padding: "0.625rem 0.875rem",
         borderRadius: "10px", fontSize: "0.875rem", lineHeight: 1.5, color: "var(--color-text)",
-        backgroundColor: ok ? "var(--color-primary-bg)" : "#FEE2E2",
+        backgroundColor: ok ? "var(--color-primary-bg)" : "var(--color-danger-bg)",
       }}
     >
-      <Icon size={17} aria-hidden="true" style={{ flexShrink: 0, marginTop: "0.15rem", color: ok ? "var(--color-primary)" : "#B91C1C" }} />
+      <Icon size={17} aria-hidden="true" style={{ flexShrink: 0, marginTop: "0.15rem", color: ok ? "var(--color-primary-text)" : "var(--color-danger-text)" }} />
       <span>{children}</span>
     </p>
   );

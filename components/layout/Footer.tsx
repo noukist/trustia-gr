@@ -6,6 +6,7 @@
 // after setRequestLocale() is called in the locale layout.
 // =============================================================
 
+import ThemeSwitch from "@/components/ui/ThemeSwitch";
 import Logo from "@/components/ui/Logo";
 import React from "react";
 import { Link } from "@/i18n/navigation";
@@ -162,10 +163,13 @@ export default function Footer() {
 
       {/* ── Bottom bar ── */}
       <div style={{ borderTop: "1px solid rgba(255,255,255,0.08)", padding: "1.125rem 1.5rem" }}>
-        <div style={{ maxWidth: "1200px", margin: "0 auto", display: "flex", alignItems: "center", justifyContent: "center", flexWrap: "wrap", gap: "0.375rem", fontSize: "0.8125rem", color: "#6b7280", textAlign: "center" }}>
+        <div style={{ maxWidth: "1200px", margin: "0 auto", display: "flex", alignItems: "center", justifyContent: "center", flexWrap: "wrap", gap: "0.375rem", fontSize: "0.8125rem", color: "#9ca3af", textAlign: "center" }}>
           <span>&copy; {new Date().getFullYear()} Trustia.gr</span>
           <span aria-hidden="true" style={{ margin: "0 0.25rem" }}>·</span>
           <span>{t("madeWith")}</span>
+        </div>
+        <div style={{ display: "flex", justifyContent: "center", marginTop: "0.625rem" }}>
+          <ThemeSwitch onDark />
         </div>
       </div>
     </footer>

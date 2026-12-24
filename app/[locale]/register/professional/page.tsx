@@ -26,6 +26,7 @@
 import { useSay } from "@/lib/say";
 import { OFFERS_TEXT, latestOffersAnswer, saveOffersAnswer } from "@/lib/consent";
 import ObjectPicture from "@/components/three/ObjectPicture";
+import { sendWaitingEmails } from "@/app/actions/send-notification-emails";
 import { sendContactMessage } from "@/app/actions/send-contact-message";
 import { CATEGORY_REQUEST_SUBJECT } from "@/lib/categories";
 import { useCategories } from "@/components/CategoriesProvider";
@@ -202,11 +203,11 @@ function Step1({
                     // a light tint, so that the teal pictures stay visible
                     backgroundColor: isSelected
                       ? "var(--color-primary-bg)"
-                      : "#fff",
+                      : "var(--color-bg-elevated)",
                     borderColor: isSelected
                       ? "var(--color-primary)"
                       : "var(--color-border)",
-                    color: isSelected ? "var(--color-primary-dark)" : "var(--color-text)",
+                    color: isSelected ? "var(--color-primary-text)" : "var(--color-text)",
                   }}
                   aria-pressed={isSelected}
                 >
@@ -238,9 +239,9 @@ function Step1({
           flexDirection:   "row",
           justifyContent:  "center",
           gap:             "0.5rem",
-          backgroundColor: data.categoryId === "other" ? "var(--color-primary-bg)" : "#fff",
+          backgroundColor: data.categoryId === "other" ? "var(--color-primary-bg)" : "var(--color-bg-elevated)",
           borderColor:     data.categoryId === "other" ? "var(--color-primary)" : "var(--color-border)",
-          color:           data.categoryId === "other" ? "var(--color-primary)" : "var(--color-text-muted)",
+          color:           data.categoryId === "other" ? "var(--color-primary-text)" : "var(--color-text-muted)",
           fontWeight:      500,
           fontSize:        "0.9rem",
         }}
@@ -308,7 +309,7 @@ function Step2({
                 padding:         "1rem 1.125rem",
                 border:          `2px solid ${isSelected ? "var(--color-primary)" : "var(--color-border)"}`,
                 borderRadius:    "12px",
-                backgroundColor: isSelected ? "var(--color-primary-bg)" : "#fff",
+                backgroundColor: isSelected ? "var(--color-primary-bg)" : "var(--color-bg-elevated)",
                 cursor:          "pointer",
                 textAlign:       "left",
                 width:           "100%",
@@ -322,7 +323,7 @@ function Step2({
                   height:          "20px",
                   borderRadius:    "50%",
                   border:          `2px solid ${isSelected ? "var(--color-primary)" : "var(--color-border)"}`,
-                  backgroundColor: isSelected ? "var(--color-primary)" : "transparent",
+                  backgroundColor: isSelected ? "var(--color-primary-fill)" : "transparent",
                   flexShrink:      0,
                   display:         "flex",
                   alignItems:      "center",
@@ -401,7 +402,7 @@ function Step3({
       {/* Tier badge */}
       <p style={{ margin: "0 0 1rem", fontSize: "0.875rem", color: "var(--color-text-muted)" }}>
         {say("Κατηγορία σου:", "Your category:")}{" "}
-        <strong style={{ color: "var(--color-primary)" }}>
+        <strong style={{ color: "var(--color-primary-text)" }}>
           {say(TIER_META[tier].labelEl, TIER_META[tier].labelEn)}
         </strong>
         {" · "}
@@ -422,7 +423,7 @@ function Step3({
       {/* Free trial banner */}
       <div
         style={{
-          background:    "linear-gradient(135deg, var(--color-primary-dark), var(--color-primary))",
+          background:    "linear-gradient(135deg, var(--color-primary-dark), var(--color-primary-fill))",
           borderRadius:  "12px",
           padding:       "1rem 1.25rem",
           marginBottom:  "1.5rem",
@@ -469,8 +470,8 @@ function Step3({
                 backgroundColor: isSelected
                   ? "var(--color-primary-bg)"
                   : isAnnual
-                    ? "#FAFFFE"
-                    : "#fff",
+                    ? "color-mix(in srgb, var(--color-primary) 3%, var(--color-bg-elevated))"
+                    : "var(--color-bg-elevated)",
                 cursor:          "pointer",
                 flex:            "1 1 0",
                 minWidth:        "120px",
@@ -505,7 +506,7 @@ function Step3({
                   margin:     0,
                   fontWeight: 700,
                   fontSize:   "1rem",
-                  color:      isSelected ? "var(--color-primary)" : "var(--color-text)",
+                  color:      isSelected ? "var(--color-primary-text)" : "var(--color-text)",
                   marginTop:  isAnnual ? "0.5rem" : 0,
                 }}
               >
@@ -530,7 +531,7 @@ function Step3({
                     alignItems:      "center",
                     gap:             "0.25rem",
                     backgroundColor: "var(--color-primary-bg)",
-                    color:           "var(--color-primary-dark)",
+                    color:           "var(--color-primary-text)",
                     fontSize:        "0.7rem",
                     fontWeight:      600,
                     padding:         "0.2rem 0.5rem",
@@ -553,7 +554,7 @@ function Step3({
                     width:           "20px",
                     height:          "20px",
                     borderRadius:    "50%",
-                    backgroundColor: "var(--color-primary)",
+                    backgroundColor: "var(--color-primary-fill)",
                     display:         "flex",
                     alignItems:      "center",
                     justifyContent:  "center",
@@ -580,7 +581,7 @@ function Step3({
           textAlign: "center",
         }}
       >
-        <Star size={12} style={{ verticalAlign: "middle", marginRight: "4px", color: "var(--color-accent)" }} />
+        <Star size={12} style={{ verticalAlign: "middle", marginRight: "4px", color: "var(--color-accent-text)" }} />
         {say("Οι πρώτοι 50 επαγγελματίες κλειδώνουν αυτή την τιμή για πάντα", "The first 50 professionals keep this price for ever")}
       </p>
     </div>
@@ -686,7 +687,7 @@ function Step4({
               onChange={(e) => onChange({ licenceIssuer: e.target.value })} />
           </div>
           {licenceHalf(data) && (
-            <p style={{ margin: "0.625rem 0 0", fontSize: "0.8125rem", color: "var(--color-danger)" }}>
+            <p style={{ margin: "0.625rem 0 0", fontSize: "0.8125rem", color: "var(--color-danger-text)" }}>
               {say("Συμπλήρωσε και τα δύο, ή άφησέ τα κενά.", "Fill in both, or leave both empty.")}
             </p>
           )}
@@ -720,7 +721,7 @@ function Step4({
           style={{
             fontSize:  "0.775rem",
             color:     data.bio.length >= BIO_MAX * 0.9
-              ? "var(--color-warning)"
+              ? "var(--color-warning-text)"
               : "var(--color-text-muted)",
             textAlign: "right",
             margin:    "0.25rem 0 0",
@@ -794,7 +795,7 @@ function Step5({
             padding:         "0.625rem 0.875rem",
             backgroundColor: "var(--color-primary-bg)",
             borderRadius:    "8px",
-            color:           "var(--color-primary-dark)",
+            color:           "var(--color-primary-text)",
             fontSize:        "0.8rem",
             fontWeight:      500,
           }}
@@ -819,7 +820,7 @@ function Step5({
             {say("Συμφωνία Συνδρομής", "Subscription Agreement")}
           </Link>
           {" "}
-          <span style={{ color: "var(--color-danger)" }}>*</span>
+          <span style={{ color: "var(--color-danger-text)" }}>*</span>
         </span>
       </label>
 
@@ -844,8 +845,8 @@ function Step5({
             marginTop:    "1rem",
             padding:      "0.75rem",
             borderRadius: "8px",
-            backgroundColor: "rgba(231,76,60,0.08)",
-            color:        "var(--color-danger)",
+            backgroundColor: "var(--color-danger-bg)",
+            color:        "var(--color-danger-text)",
             fontSize:     "0.875rem",
           }}
         >
@@ -1082,6 +1083,7 @@ export default function ProfessionalRegistrationPage() {
 
       // 6. The first months are free (migration 026), so there is no payment step.
       // The plan is paid later from the dashboard.
+      void sendWaitingEmails().catch(() => {}); // the welcome that the database just wrote (043)
       router.push("/dashboard?welcome=1");
     } catch (err: unknown) {
       const message =
@@ -1131,7 +1133,7 @@ export default function ProfessionalRegistrationPage() {
               fontWeight:      700,
               letterSpacing:   "0.08em",
               textTransform:   "uppercase",
-              color:           "var(--color-primary)",
+              color:           "var(--color-primary-text)",
               marginBottom:    "0.375rem",
             }}
           >
@@ -1156,7 +1158,7 @@ export default function ProfessionalRegistrationPage() {
             style={{
               height:          "100%",
               width:           `${(step / TOTAL_STEPS) * 100}%`,
-              backgroundColor: "var(--color-primary)",
+              backgroundColor: "var(--color-primary-fill)",
               borderRadius:    "999px",
               transition:      "width 0.35s cubic-bezier(0.4, 0, 0.2, 1)",
             }}
@@ -1193,9 +1195,9 @@ export default function ProfessionalRegistrationPage() {
                     height:          "28px",
                     borderRadius:    "50%",
                     backgroundColor: isDone
-                      ? "var(--color-primary)"
+                      ? "var(--color-primary-fill)"
                       : isCurrent
-                        ? "var(--color-primary)"
+                        ? "var(--color-primary-fill)"
                         : "var(--color-border)",
                     color:           isDone || isCurrent ? "#fff" : "var(--color-text-muted)",
                     display:         "flex",
@@ -1212,7 +1214,7 @@ export default function ProfessionalRegistrationPage() {
                   style={{
                     fontSize:  "0.65rem",
                     fontWeight: isCurrent ? 600 : 400,
-                    color:     isCurrent ? "var(--color-primary)" : "var(--color-text-muted)",
+                    color:     isCurrent ? "var(--color-primary-text)" : "var(--color-text-muted)",
                     whiteSpace: "nowrap",
                   }}
                 >
@@ -1304,7 +1306,7 @@ export default function ProfessionalRegistrationPage() {
 // =============================================================
 const styles = {
   card: {
-    backgroundColor: "#fff",
+    backgroundColor: "var(--color-bg-elevated)",
     borderRadius:    "16px",
     padding:         "2rem",
     boxShadow:       "0 2px 24px rgba(0,0,0,0.07)",
@@ -1389,7 +1391,7 @@ const styles = {
   } satisfies React.CSSProperties,
 
   link: {
-    color:          "var(--color-primary)",
+    color:          "var(--color-primary-text)",
     textDecoration: "underline",
   } satisfies React.CSSProperties,
 } as const;

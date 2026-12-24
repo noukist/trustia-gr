@@ -250,7 +250,7 @@ export default function ServicesEditor({ professionalId }: ServicesEditorProps) 
     whiteSpace:  "nowrap",
   });
 
-  const actionBtn = (bg = "var(--color-primary)"): React.CSSProperties => ({
+  const actionBtn = (bg = "var(--color-primary-fill)"): React.CSSProperties => ({
     display:         "inline-flex",
     alignItems:      "center",
     gap:             "0.3rem",
@@ -324,7 +324,7 @@ export default function ServicesEditor({ professionalId }: ServicesEditorProps) 
     <div
       style={{
         marginTop:       "1.5rem",
-        backgroundColor: "#fff",
+        backgroundColor: "var(--color-bg-elevated)",
         border:          "1.5px solid var(--color-border)",
         borderRadius:    "14px",
         padding:         "1.5rem",
@@ -372,10 +372,10 @@ export default function ServicesEditor({ professionalId }: ServicesEditorProps) 
             alignItems:      "center",
             gap:             "0.5rem",
             padding:         "0.625rem 0.875rem",
-            backgroundColor: "rgba(231,76,60,0.08)",
-            border:          "1px solid rgba(231,76,60,0.3)",
+            backgroundColor: "var(--color-danger-bg)",
+            border:          "1px solid var(--color-danger-border)",
             borderRadius:    "8px",
-            color:           "#991B1B",
+            color:           "var(--color-danger-text)",
             fontSize:        "0.8125rem",
             marginBottom:    "1rem",
           }}
@@ -388,7 +388,7 @@ export default function ServicesEditor({ professionalId }: ServicesEditorProps) 
       {/* ── Loading ── */}
       {loading ? (
         <div style={{ textAlign: "center", padding: "2rem 0" }}>
-          <Loader2 size={24} style={{ color: "var(--color-primary)", animation: "spin 1s linear infinite" }} />
+          <Loader2 size={24} style={{ color: "var(--color-primary-text)", animation: "spin 1s linear infinite" }} />
         </div>
       ) : services.length === 0 && !showAdd ? (
 
@@ -520,19 +520,19 @@ export default function ServicesEditor({ professionalId }: ServicesEditorProps) 
                   alignItems:      "center",
                   justifyContent:  "space-between",
                   padding:         "0.75rem",
-                  backgroundColor: "rgba(231,76,60,0.05)",
-                  border:          "1.5px solid rgba(231,76,60,0.3)",
+                  backgroundColor: "var(--color-danger-bg)",
+                  border:          "1.5px solid var(--color-danger-border)",
                   borderRadius:    "10px",
                   marginBottom:    "0.375rem",
                   gap:             "1rem",
                   flexWrap:        "wrap",
                 }}
               >
-                <span style={{ fontSize: "0.875rem", color: "#991B1B", fontWeight: 600 }}>
+                <span style={{ fontSize: "0.875rem", color: "var(--color-danger-text)", fontWeight: 600 }}>
                   {t("services.confirmDelete")} — {svc.name_el}
                 </span>
                 <div style={{ display: "flex", gap: "0.5rem" }}>
-                  <button type="button" onClick={() => handleDelete(svc.id)} style={actionBtn("#DC2626")}>
+                  <button type="button" onClick={() => handleDelete(svc.id)} style={actionBtn("var(--color-danger-fill)")}>
                     <Trash2 size={13} />
                     {t("services.deleteBtn")}
                   </button>
@@ -575,7 +575,7 @@ export default function ServicesEditor({ professionalId }: ServicesEditorProps) 
                     style={{
                       display:      "block",
                       fontSize:     "0.72rem",
-                      color:        svc.name_en ? "var(--color-text-muted)" : "rgba(180,120,0,0.7)",
+                      color:        svc.name_en ? "var(--color-text-muted)" : "var(--color-warning-text)",
                       overflow:     "hidden",
                       textOverflow: "ellipsis",
                       whiteSpace:   "nowrap",
@@ -620,7 +620,7 @@ export default function ServicesEditor({ professionalId }: ServicesEditorProps) 
                   <button
                     type="button"
                     onClick={() => { setDeleteId(svc.id); setEditId(null); }}
-                    style={ghostBtn("#DC2626")}
+                    style={ghostBtn("var(--color-danger-text)")}
                     title={t("services.deleteBtn")}
                     aria-label={t("services.deleteBtn")}
                   >

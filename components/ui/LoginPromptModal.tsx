@@ -118,7 +118,7 @@ export default function LoginPromptModal({
         aria-labelledby="login-modal-title"
         onClick={(e) => e.stopPropagation()}
         style={{
-          backgroundColor: "#fff",
+          backgroundColor: "var(--color-bg-elevated)",
           borderRadius:    "20px",
           padding:         "2rem 1.75rem",
           maxWidth:        "400px",
@@ -155,7 +155,7 @@ export default function LoginPromptModal({
             width:           "52px",
             height:          "52px",
             borderRadius:    "14px",
-            background:      "linear-gradient(135deg, var(--color-primary), var(--color-primary-dark))",
+            background:      "linear-gradient(135deg, var(--color-primary-fill), var(--color-primary-dark))",
             display:         "flex",
             alignItems:      "center",
             justifyContent:  "center",
@@ -205,7 +205,7 @@ export default function LoginPromptModal({
               padding:         "0.8125rem",
               border:          "1.5px solid var(--color-border)",
               borderRadius:    "10px",
-              backgroundColor: "#fff",
+              backgroundColor: "var(--color-bg-elevated)",
               cursor:          loadingGoogle ? "wait" : "pointer",
               fontWeight:      600,
               fontSize:        "0.9375rem",
@@ -303,7 +303,7 @@ export default function LoginPromptModal({
               padding:         "0.8125rem",
               border:          "1.5px solid var(--color-primary)",
               borderRadius:    "10px",
-              color:           "var(--color-primary)",
+              color:           "var(--color-primary-text)",
               fontWeight:      600,
               fontSize:        "0.9375rem",
               textDecoration:  "none",
@@ -326,7 +326,7 @@ export default function LoginPromptModal({
             {t("noAccount")}{" "}
             <Link
               href={registerHref}
-              style={{ color: "var(--color-primary)", fontWeight: 600, textDecoration: "none" }}
+              style={{ color: "var(--color-primary-text)", fontWeight: 600, textDecoration: "none" }}
             >
               {t("registerFreeLink")}
             </Link>

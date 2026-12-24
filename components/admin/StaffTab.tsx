@@ -154,7 +154,7 @@ export default function StaffTab({ data, categories, me }: {
         .staff h2 { margin: 0 0 0.25rem; font-size: 1.25rem; font-weight: 800; }
         .staff h3 { margin: 0 0 0.75rem; font-size: 1rem; font-weight: 700; }
         .staff-hint { margin: 0; font-size: 0.875rem; line-height: 1.5; color: var(--color-text-muted); }
-        .staff-box { background: #fff; border: 1px solid var(--color-border); border-radius: 12px; padding: 1.25rem; margin: 0 0 1.5rem; scroll-margin-top: 80px; }
+        .staff-box { background: var(--color-bg-elevated); border: 1px solid var(--color-border); border-radius: 12px; padding: 1.25rem; margin: 0 0 1.5rem; scroll-margin-top: 80px; }
         .staff-top { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 0.75rem; }
         .staff-top h3 { margin: 0; }
         .staff-add { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto; gap: 0.75rem; align-items: end; }
@@ -163,7 +163,7 @@ export default function StaffTab({ data, categories, me }: {
         .staff-person p { margin: 0; overflow-wrap: anywhere; }
         .staff-chips { display: flex; flex-wrap: wrap; gap: 0.5rem; }
         .staff-groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 0.75rem; margin-bottom: 1.5rem; }
-        .staff-group { display: flex; flex-direction: column; gap: 0.625rem; background: #fff; border: 1px solid var(--color-border); border-radius: 12px; padding: 1rem 1.25rem; }
+        .staff-group { display: flex; flex-direction: column; gap: 0.625rem; background: var(--color-bg-elevated); border: 1px solid var(--color-border); border-radius: 12px; padding: 1rem 1.25rem; }
         .staff-group ul { margin: 0; padding-left: 1.1rem; list-style: disc; font-size: 0.875rem; line-height: 1.6; }
         .staff fieldset { border: 0; margin: 1.25rem 0 0; padding: 0; min-width: 0; }
         .staff legend { padding: 0; margin-bottom: 0.5rem; font-size: 0.875rem; font-weight: 600; }
@@ -176,7 +176,7 @@ export default function StaffTab({ data, categories, me }: {
         .staff-pick small { display: block; font-size: 0.75rem; line-height: 1.45; color: var(--color-text-muted); }
         .staff-cats { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(190px, 100%), 1fr)); gap: 0.375rem; max-height: 260px; overflow-y: auto; padding: 4px; margin-top: 0.5rem; }
         .staff-cats .staff-pick { padding: 0.5rem 0.625rem; }
-        .staff-error { margin: 1rem 0 0; font-size: 0.875rem; font-weight: 600; color: var(--color-danger); }
+        .staff-error { margin: 1rem 0 0; font-size: 0.875rem; font-weight: 600; color: var(--color-danger-text); }
         .staff-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }
       `}</style>
 

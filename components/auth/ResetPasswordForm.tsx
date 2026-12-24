@@ -100,7 +100,7 @@ export default function ResetPasswordForm() {
         style={{
           width:           "100%",
           maxWidth:        "420px",
-          backgroundColor: "#fff",
+          backgroundColor: "var(--color-bg-elevated)",
           borderRadius:    "16px",
           border:          "1.5px solid var(--color-border)",
           padding:         "2.5rem 2rem",
@@ -121,7 +121,7 @@ export default function ResetPasswordForm() {
               marginBottom:    "1rem",
             }}
           >
-            <Lock size={22} style={{ color: "var(--color-primary)" }} />
+            <Lock size={22} style={{ color: "var(--color-primary-text)" }} />
           </div>
           <h1
             style={{
@@ -141,7 +141,7 @@ export default function ResetPasswordForm() {
         {/* Success state */}
         {success ? (
           <div style={{ textAlign: "center" }}>
-            <CheckCircle2 size={48} style={{ color: "#27AE60", marginBottom: "1rem" }} />
+            <CheckCircle2 size={48} style={{ color: "var(--color-success-text)", marginBottom: "1rem" }} />
             <p
               style={{
                 fontWeight:   700,
@@ -167,7 +167,7 @@ export default function ResetPasswordForm() {
                 display:         "inline-flex",
                 alignItems:      "center",
                 padding:         "0.625rem 1.5rem",
-                backgroundColor: "var(--color-primary)",
+                backgroundColor: "var(--color-primary-fill)",
                 color:           "#fff",
                 borderRadius:    "10px",
                 fontWeight:      700,
@@ -181,7 +181,7 @@ export default function ResetPasswordForm() {
         ) : linkState === "invalid" ? (
           /* Old, used or foreign link: say so before the person types a password */
           <div role="alert" style={{ textAlign: "center" }}>
-            <AlertCircle size={40} style={{ color: "var(--color-accent)", marginBottom: "0.75rem" }} />
+            <AlertCircle size={40} style={{ color: "var(--color-accent-text)", margin: "0 auto 0.75rem" }} />
             <p style={{ fontWeight: 700, color: "var(--color-text)", margin: "0 0 0.5rem" }}>
               {t("invalidTitle")}
             </p>
@@ -193,7 +193,7 @@ export default function ResetPasswordForm() {
               style={{
                 display:         "inline-flex",
                 padding:         "0.625rem 1.5rem",
-                backgroundColor: "var(--color-primary)",
+                backgroundColor: "var(--color-primary-fill)",
                 color:           "#fff",
                 borderRadius:    "10px",
                 fontWeight:      700,
@@ -217,10 +217,10 @@ export default function ResetPasswordForm() {
                   alignItems:      "flex-start",
                   gap:             "0.5rem",
                   padding:         "0.75rem 1rem",
-                  backgroundColor: "rgba(231,76,60,0.08)",
-                  border:          "1px solid rgba(231,76,60,0.3)",
+                  backgroundColor: "var(--color-danger-bg)",
+                  border:          "1px solid var(--color-danger-border)",
                   borderRadius:    "8px",
-                  color:           "#991B1B",
+                  color:           "var(--color-danger-text)",
                   fontSize:        "0.875rem",
                 }}
               >
@@ -321,7 +321,7 @@ export default function ResetPasswordForm() {
                   style={{
                     width:        "100%",
                     padding:      "0.625rem 0.875rem 0.625rem 2.25rem",
-                    border:       `1.5px solid ${confirm && confirm !== password ? "#E74C3C" : "var(--color-border)"}`,
+                    border:       `1.5px solid ${confirm && confirm !== password ? "var(--color-danger-text)" : "var(--color-border)"}`,
                     borderRadius: "8px",
                     fontSize:     "0.9rem",
                     fontFamily:   "inherit",
@@ -332,7 +332,7 @@ export default function ResetPasswordForm() {
                 />
               </div>
               {confirm && confirm !== password && (
-                <p style={{ fontSize: "0.775rem", color: "#E74C3C", margin: 0 }}>
+                <p style={{ fontSize: "0.775rem", color: "var(--color-danger-text)", margin: 0 }}>
                   {t("mismatchInline")}
                 </p>
               )}
@@ -349,7 +349,7 @@ export default function ResetPasswordForm() {
                 gap:             "0.5rem",
                 width:           "100%",
                 padding:         "0.75rem",
-                backgroundColor: "var(--color-primary)",
+                backgroundColor: "var(--color-primary-fill)",
                 color:           "#fff",
                 border:          "none",
                 borderRadius:    "10px",
@@ -366,7 +366,7 @@ export default function ResetPasswordForm() {
             </button>
 
             <p style={{ textAlign: "center", fontSize: "0.8125rem", color: "var(--color-text-muted)", margin: 0 }}>
-              <Link href="/login" style={{ color: "var(--color-primary)", fontWeight: 600, textDecoration: "none" }}>
+              <Link href="/login" style={{ color: "var(--color-primary-text)", fontWeight: 600, textDecoration: "none" }}>
                 {t("back")}
               </Link>
             </p>

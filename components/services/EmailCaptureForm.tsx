@@ -86,10 +86,10 @@ export default function EmailCaptureForm({
           justifyContent:  "center",
           gap:             "0.5rem",
           padding:         "0.75rem 1rem",
-          backgroundColor: "rgba(39,174,96,0.1)",
-          border:          "1.5px solid rgba(39,174,96,0.3)",
+          backgroundColor: "var(--color-success-bg)",
+          border:          "1.5px solid var(--color-success-border)",
           borderRadius:    "10px",
-          color:           "#166534",
+          color:           "var(--color-success-text)",
           fontWeight:      600,
           fontSize:        "0.875rem",
         }}
@@ -119,7 +119,7 @@ export default function EmailCaptureForm({
           style={{
             flex:         "1 1 180px",
             padding:      "0.5rem 0.875rem",
-            border:       `1.5px solid ${error ? "#E74C3C" : "var(--color-border)"}`,
+            border:       `1.5px solid ${error ? "var(--color-danger-text)" : "var(--color-border)"}`,
             borderRadius: "8px",
             fontSize:     "0.875rem",
             fontFamily:   "inherit",
@@ -135,7 +135,7 @@ export default function EmailCaptureForm({
             alignItems:      "center",
             gap:             "0.375rem",
             padding:         "0.5rem 1rem",
-            backgroundColor: "var(--color-primary)",
+            backgroundColor: "var(--color-primary-fill)",
             color:           "#fff",
             border:          "none",
             borderRadius:    "8px",
@@ -156,7 +156,7 @@ export default function EmailCaptureForm({
       </div>
 
       {error && (
-        <p style={{ fontSize: "0.775rem", color: "#E74C3C", margin: 0 }}>{error}</p>
+        <p style={{ fontSize: "0.775rem", color: "var(--color-danger-text)", margin: 0 }}>{error}</p>
       )}
 
       <style>{`@keyframes spin { from{transform:rotate(0deg)} to{transform:rotate(360deg)} }`}</style>

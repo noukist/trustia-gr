@@ -95,7 +95,7 @@ export default function AdminNav({ tab, tabs, newMessages }: AdminNavProps) {
           border:          "none",
           cursor:          "pointer",
           backgroundColor: active ? "var(--color-primary-bg)" : "transparent",
-          color:           active ? "var(--color-primary)" : "var(--color-text-muted)",
+          color:           active ? "var(--color-primary-text)" : "var(--color-text-muted)",
           fontWeight:      active ? 700 : 500,
           fontSize:        "0.9rem",
           fontFamily:      "inherit",
@@ -112,7 +112,7 @@ export default function AdminNav({ tab, tabs, newMessages }: AdminNavProps) {
               top:             "20%",
               bottom:          "20%",
               width:           "3px",
-              backgroundColor: "var(--color-primary)",
+              backgroundColor: "var(--color-primary-fill)",
               borderRadius:    "0 3px 3px 0",
             }}
           />
@@ -120,7 +120,7 @@ export default function AdminNav({ tab, tabs, newMessages }: AdminNavProps) {
         <Icon size={17} />
         {item.labelEl}
         {item.id === "inbox" && newMessages > 0 && (
-          <span aria-label={`${newMessages} νέα`} style={{ marginLeft: "auto", minWidth: "1.375rem", padding: "0.0625rem 0.375rem", borderRadius: "99px", backgroundColor: "var(--color-primary)", color: "#fff", fontSize: "0.75rem", fontWeight: 700, textAlign: "center" }}>
+          <span aria-label={`${newMessages} νέα`} style={{ marginLeft: "auto", minWidth: "1.375rem", padding: "0.0625rem 0.375rem", borderRadius: "99px", backgroundColor: "var(--color-primary-fill)", color: "#fff", fontSize: "0.75rem", fontWeight: 700, textAlign: "center" }}>
             {newMessages}
           </span>
         )}
@@ -143,7 +143,7 @@ export default function AdminNav({ tab, tabs, newMessages }: AdminNavProps) {
           top:             "64px",
           height:          "calc(100vh - 64px)",
           overflowY:       "auto",
-          backgroundColor: "#fff",
+          backgroundColor: "var(--color-bg-elevated)",
           borderRight:     "1px solid var(--color-border)",
           padding:         "1.25rem 0.75rem",
           gap:             "0.25rem",
@@ -217,7 +217,7 @@ export default function AdminNav({ tab, tabs, newMessages }: AdminNavProps) {
           left:            0,
           right:           0,
           zIndex:          100,
-          backgroundColor: "#fff",
+          backgroundColor: "var(--color-bg-elevated)",
           borderTop:       "1px solid var(--color-border)",
           alignItems:      "stretch",
           height:          "58px",
@@ -243,7 +243,7 @@ export default function AdminNav({ tab, tabs, newMessages }: AdminNavProps) {
                 border:          "none",
                 cursor:          "pointer",
                 backgroundColor: "transparent",
-                color:           active ? "var(--color-primary)" : "var(--color-text-muted)",
+                color:           active ? "var(--color-primary-text)" : "var(--color-text-muted)",
                 fontFamily:      "inherit",
                 padding:         "0.25rem",
                 transition:      "color 0.12s",

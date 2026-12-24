@@ -54,9 +54,9 @@ export default function ReportButton({
           transition:      "color 0.15s, border-color 0.15s, background-color 0.15s",
         }}
         onMouseEnter={(e) => {
-          e.currentTarget.style.color           = "#DC2626";
-          e.currentTarget.style.borderColor     = "#DC2626";
-          e.currentTarget.style.backgroundColor = "rgba(220,38,38,0.06)";
+          e.currentTarget.style.color           = "var(--color-danger-text)";
+          e.currentTarget.style.borderColor     = "var(--color-danger-text)";
+          e.currentTarget.style.backgroundColor = "var(--color-danger-bg)";
         }}
         onMouseLeave={(e) => {
           e.currentTarget.style.color           = "var(--color-text-muted)";

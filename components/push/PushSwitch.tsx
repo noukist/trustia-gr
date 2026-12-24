@@ -104,7 +104,7 @@ export function PushSetting() {
       id="phone-notifications"
       style={{
         scrollMarginTop: "6rem", padding: "1rem 1.25rem", borderRadius: "14px", display: "flex", flexDirection: "column", gap: "0.625rem",
-        border: "1.5px solid var(--color-border)", backgroundColor: "var(--color-bg)",
+        border: "1.5px solid var(--color-border)", backgroundColor: "var(--color-bg-elevated)",
       }}
     >
       <label style={{ display: "flex", alignItems: "center", gap: "0.75rem", cursor: canSwitch ? "pointer" : "default" }}>

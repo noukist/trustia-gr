@@ -152,7 +152,7 @@ function Stars({ rating }: { rating: number }) {
   const empty = 5 - full - half;
   return (
     <span
-      style={{ color: "var(--color-accent)", fontSize: "0.875rem", letterSpacing: "-1px" }}
+      style={{ color: "var(--color-accent-text)", fontSize: "0.875rem", letterSpacing: "-1px" }}
       aria-label={`Βαθμολογία ${rating} από 5`}
     >
       {"★".repeat(full)}
@@ -166,9 +166,9 @@ function Stars({ rating }: { rating: number }) {
 // Labels are resolved at render time via useTranslations so they
 // switch language automatically.
 const MODE_COLOR: Record<string, string> = {
-  contact: "#6B7280",
-  date:    "var(--color-primary)",
-  full:    "#1E8449",
+  contact: "var(--color-neutral-text)",
+  date:    "var(--color-primary-text)",
+  full:    "var(--color-success-text)",
 };
 
 // ── Professional card ─────────────────────────────────────────
@@ -196,7 +196,7 @@ function ProfessionalCard({ pro }: { pro: ProfessionalWithDistance }) {
         display:         "flex",
         flexDirection:   "column",
         gap:             "0",
-        backgroundColor: "#fff",
+        backgroundColor: "var(--color-bg-elevated)",
         border:          "1.5px solid var(--color-border)",
         borderRadius:    "14px",
         overflow:        "hidden",
@@ -210,7 +210,7 @@ function ProfessionalCard({ pro }: { pro: ProfessionalWithDistance }) {
       <div
         style={{
           height:          "4px",
-          backgroundColor: "var(--color-primary)",
+          backgroundColor: "var(--color-primary-fill)",
         }}
       />
 
@@ -253,7 +253,7 @@ function ProfessionalCard({ pro }: { pro: ProfessionalWithDistance }) {
                 border:          "2px solid var(--color-border)",
               }}
             >
-              <UserCircle2 size={32} style={{ color: "var(--color-primary)" }} />
+              <UserCircle2 size={32} style={{ color: "var(--color-primary-text)" }} />
             </div>
           )}
 
@@ -302,7 +302,7 @@ function ProfessionalCard({ pro }: { pro: ProfessionalWithDistance }) {
                     style={{
                       marginLeft:      "0.25rem",
                       backgroundColor: "var(--color-primary-bg)",
-                      color:           "var(--color-primary-dark)",
+                      color:           "var(--color-primary-text)",
                       borderRadius:    "999px",
                       padding:         "0 6px",
                       whiteSpace:      "nowrap",
@@ -392,12 +392,12 @@ function ProfessionalCard({ pro }: { pro: ProfessionalWithDistance }) {
                 display:         "inline-flex",
                 alignItems:      "center",
                 gap:             "0.25rem",
-                backgroundColor: "rgba(39,174,96,0.1)",
-                border:          "1px solid rgba(39,174,96,0.3)",
+                backgroundColor: "var(--color-success-bg)",
+                border:          "1px solid var(--color-success-border)",
                 borderRadius:    "6px",
                 padding:         "0.2rem 0.5rem",
                 fontSize:        "0.75rem",
-                color:           "#1E8449",
+                color:           "var(--color-success-text)",
                 fontWeight:      500,
               }}
             >
@@ -511,7 +511,7 @@ function ZeroResults({
         {t("proRecruit", { catName: categoryName })}{" "}
         <Link
           href="/register/professional"
-          style={{ color: "var(--color-primary)", fontWeight: 600 }}
+          style={{ color: "var(--color-primary-text)", fontWeight: 600 }}
         >
           {t("proRecruitLink")}
         </Link>
@@ -603,7 +603,7 @@ function BrowseMode({ pictures }: {
                     alignItems:      "center",
                     gap:             "0.375rem",
                     padding:         "1rem 0.75rem",
-                    backgroundColor: "#fff",
+                    backgroundColor: "var(--color-bg-elevated)",
                     border:          "1.5px solid var(--color-border)",
                     borderRadius:    "12px",
                     textDecoration:  "none",
@@ -949,7 +949,7 @@ export default async function ServicesPage({
       {/* ── Page header ── */}
       <div
         style={{
-          backgroundColor: headerObject ? "var(--color-primary-bg)" : "#fff",
+          backgroundColor: headerObject ? "var(--color-primary-bg)" : "var(--color-bg-elevated)",
           borderBottom:    "1px solid var(--color-border)",
           padding:         headerObject ? "0.75rem 1.5rem" : "1.25rem 1.5rem",
         }}

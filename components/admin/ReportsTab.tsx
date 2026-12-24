@@ -47,10 +47,10 @@ const REASON_LABELS: Record<string, string> = {
 
 // ── Status badge styles ────────────────────────────────────────
 const STATUS_BADGE: Record<string, { bg: string; color: string; label: string }> = {
-  pending:   { bg: "#FEF3C7", color: "#D97706", label: "Εκκρεμεί"     },
-  reviewed:  { bg: "#DBEAFE", color: "#1D4ED8", label: "Ελέγχθηκε"   },
-  resolved:  { bg: "#D1FAE5", color: "#059669", label: "Επιλύθηκε"   },
-  dismissed: { bg: "#F3F4F6", color: "#6B7280", label: "Απορρίφθηκε" },
+  pending:   { bg: "var(--color-warning-bg)", color: "var(--color-warning-text)", label: "Εκκρεμεί"     },
+  reviewed:  { bg: "var(--color-info-bg)", color: "var(--color-info-text)", label: "Ελέγχθηκε"   },
+  resolved:  { bg: "var(--color-success-bg)", color: "var(--color-success-text)", label: "Επιλύθηκε"   },
+  dismissed: { bg: "var(--color-neutral-bg)", color: "var(--color-neutral-text)", label: "Απορρίφθηκε" },
 };
 
 // ── Component ──────────────────────────────────────────────────
@@ -110,7 +110,7 @@ export default function ReportsTab({ reports: initial }: ReportsTabProps) {
                 fontWeight:      600,
                 cursor:          "pointer",
                 fontFamily:      "inherit",
-                backgroundColor: filter === f ? "var(--color-primary)" : "#fff",
+                backgroundColor: filter === f ? "var(--color-primary-fill)" : "var(--color-bg-elevated)",
                 color:           filter === f ? "#fff" : "var(--color-text)",
                 border:          `1.5px solid ${filter === f ? "var(--color-primary)" : "var(--color-border)"}`,
               }}
@@ -121,13 +121,13 @@ export default function ReportsTab({ reports: initial }: ReportsTabProps) {
         </div>
       </div>
 
-      {error && <p role="alert" style={{ margin: "0 0 1rem", fontSize: "0.875rem", fontWeight: 600, color: "var(--color-danger)" }}>{error}</p>}
+      {error && <p role="alert" style={{ margin: "0 0 1rem", fontSize: "0.875rem", fontWeight: 600, color: "var(--color-danger-text)" }}>{error}</p>}
 
       {/* Reports list */}
       {visible.length === 0 ? (
         <div
           style={{
-            backgroundColor: "#fff",
+            backgroundColor: "var(--color-bg-elevated)",
             border:          "1.5px solid var(--color-border)",
             borderRadius:    "16px",
             padding:         "3rem",
@@ -146,7 +146,7 @@ export default function ReportsTab({ reports: initial }: ReportsTabProps) {
               <div
                 key={report.id}
                 style={{
-                  backgroundColor: "#fff",
+                  backgroundColor: "var(--color-bg-elevated)",
                   border:          "1.5px solid var(--color-border)",
                   borderRadius:    "14px",
                   padding:         "1.25rem 1.5rem",
@@ -162,14 +162,14 @@ export default function ReportsTab({ reports: initial }: ReportsTabProps) {
                     width:           "38px",
                     height:          "38px",
                     borderRadius:    "10px",
-                    backgroundColor: "#FEF2F2",
+                    backgroundColor: "var(--color-danger-bg)",
                     display:         "flex",
                     alignItems:      "center",
                     justifyContent:  "center",
                     flexShrink:      0,
                   }}
                 >
-                  <Flag size={18} style={{ color: "#DC2626" }} />
+                  <Flag size={18} style={{ color: "var(--color-danger-text)" }} />
                 </div>
 
                 {/* Content */}
@@ -201,7 +201,7 @@ export default function ReportsTab({ reports: initial }: ReportsTabProps) {
                           href={`/professional/${report.professional_slug}`}
                           target="_blank"
                           rel="noopener noreferrer"
-                          style={{ color: "var(--color-primary)", textDecoration: "none", fontWeight: 600 }}
+                          style={{ color: "var(--color-primary-text)", textDecoration: "none", fontWeight: 600 }}
                         >
                           {report.professional_name} <ExternalLink size={11} style={{ display: "inline", verticalAlign: "middle" }} />
                         </Link>
@@ -253,10 +253,10 @@ export default function ReportsTab({ reports: initial }: ReportsTabProps) {
                         alignItems:      "center",
                         gap:             "0.35rem",
                         padding:         "0.375rem 0.75rem",
-                        border:          "1.5px solid #1D4ED8",
+                        border:          "1.5px solid var(--color-info-text)",
                         borderRadius:    "8px",
                         backgroundColor: "transparent",
-                        color:           "#1D4ED8",
+                        color:           "var(--color-info-text)",
                         fontSize:        "0.8rem",
                         fontWeight:      700,
                         fontFamily:      "inherit",
@@ -276,10 +276,10 @@ export default function ReportsTab({ reports: initial }: ReportsTabProps) {
                         alignItems:      "center",
                         gap:             "0.35rem",
                         padding:         "0.375rem 0.75rem",
-                        border:          "1.5px solid #059669",
+                        border:          "1.5px solid var(--color-success-text)",
                         borderRadius:    "8px",
                         backgroundColor: "transparent",
-                        color:           "#059669",
+                        color:           "var(--color-success-text)",
                         fontSize:        "0.8rem",
                         fontWeight:      700,
                         fontFamily:      "inherit",

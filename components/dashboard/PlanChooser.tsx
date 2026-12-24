@@ -113,7 +113,7 @@ export default function PlanChooser({ tier, plans, current }: PlanChooserProps) 
           </Button>
         </div>
       )}
-      {error && <p role="alert" style={{ color: "#E74C3C", fontSize: "0.8125rem", margin: 0 }}>{error}</p>}
+      {error && <p role="alert" style={{ color: "var(--color-danger-text)", fontSize: "0.8125rem", margin: 0 }}>{error}</p>}
     </div>
   );
 }

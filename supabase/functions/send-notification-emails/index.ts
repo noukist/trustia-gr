@@ -82,6 +82,19 @@ async function bookingDetails(supabase: SupabaseClient, row: Row): Promise<Detai
   };
 }
 
+/** For the welcome of a professional: until when it is free */
+async function welcomeDetails(supabase: SupabaseClient, row: Row): Promise<Details> {
+  const { data, error } = await supabase
+    .from("subscriptions")
+    .select("ends_at, professionals!inner(user_id)")
+    .eq("professionals.user_id", row.user_id)
+    .order("ends_at", { ascending: false })
+    .limit(1)
+    .maybeSingle<{ ends_at: string | null }>();
+  if (error) console.error("[email] subscription not read:", error.message);
+  return { toProfessional: true, freeUntil: data?.ends_at };
+}
+
 /** The key, only if the call comes from the live site; otherwise null */
 async function keyFromSite(req: Request): Promise<string | null> {
   const key   = req.headers.get("x-resend-key");
@@ -138,7 +151,7 @@ async function sendOne(
     supabase.auth.admin.getUserById(row.user_id),
     supabase.from("email_unsubscribes").select("id").eq("user_id", row.user_id).limit(1),
     supabase.from("customers").select("language").eq("user_id", row.user_id).maybeSingle(),
-    bookingDetails(supabase, row),
+    row.kind === "welcome_professional" ? welcomeDetails(supabase, row) : bookingDetails(supabase, row),
   ]);
   // Unsure whether the person said no: do not send
   if (off.error) throw new Error(off.error.message);

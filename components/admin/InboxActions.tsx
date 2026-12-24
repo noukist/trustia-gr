@@ -76,7 +76,7 @@ export default function InboxActions({ message, mine }: { message: InboxMessage;
           {mode === "out" ? `Φεύγει από το info@trustia.gr προς το ${message.email}. Ο πελάτης δεν βλέπει το δικό σου όνομα ή email.` : "Τη βλέπει μόνο το προσωπικό, ποτέ ο πελάτης."}
         </p>
         <Button type="submit" loading={busy}>{mode === "out" ? "Αποστολή απάντησης" : "Αποθήκευση σημείωσης"}</Button>
-        {error && <p role="alert" style={{ marginTop: "0.75rem", fontSize: "0.875rem", fontWeight: 600, color: "var(--color-danger)" }}>{error}</p>}
+        {error && <p role="alert" style={{ marginTop: "0.75rem", fontSize: "0.875rem", fontWeight: 600, color: "var(--color-danger-text)" }}>{error}</p>}
         {done && <p role="status" style={{ marginTop: "0.75rem", fontSize: "0.875rem", lineHeight: 1.5 }}>{done}</p>}
       </form>
     </div>

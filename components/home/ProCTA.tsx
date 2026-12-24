@@ -40,7 +40,7 @@ export default async function ProCTA() {
         position: "relative",
         overflow: "hidden",
         // Slightly darker gradient than the hero for visual separation
-        background: "linear-gradient(135deg, color-mix(in srgb, var(--color-deep) 70%, black) 0%, var(--color-deep) 45%, var(--color-primary-dark) 100%)",
+        background: "linear-gradient(135deg, color-mix(in srgb, var(--color-deep) 70%, black) 0%, var(--color-deep) 45%, color-mix(in srgb, var(--color-deep) 85%, var(--color-primary-dark)) 100%)",
         padding: "5rem 1.5rem",
       }}
     >
@@ -96,7 +96,7 @@ export default async function ProCTA() {
               fontWeight: 700,
               textTransform: "uppercase",
               letterSpacing: "0.12em",
-              color: "var(--color-accent-on-dark)",
+              color: "var(--color-accent-light)",
               margin: "0 0 0.75rem",
             }}
           >
@@ -121,7 +121,7 @@ export default async function ProCTA() {
           <p
             style={{
               fontSize: "1rem",
-              color: "rgba(255,255,255,0.72)",
+              color: "rgba(255,255,255,0.85)",
               lineHeight: 1.65,
               margin: "0 0 1.75rem",
               maxWidth: "460px",
@@ -161,7 +161,7 @@ export default async function ProCTA() {
                 <Check
                   size={13}
                   strokeWidth={3}
-                  style={{ color: "var(--color-accent-on-dark)", flexShrink: 0 }}
+                  style={{ color: "var(--color-accent-light)", flexShrink: 0 }}
                 />
                 {feat}
               </li>
@@ -203,7 +203,7 @@ export default async function ProCTA() {
           <p
             style={{
               fontSize: "0.8rem",
-              color: "rgba(255,255,255,0.5)",
+              color: "rgba(255,255,255,0.78)",
               margin: 0,
               lineHeight: 1.5,
             }}
@@ -245,7 +245,7 @@ export default async function ProCTA() {
             style={{
               fontSize: "0.8rem",
               fontWeight: 700,
-              color: "rgba(255,120,120,0.9)",
+              color: "#FFD0CB",
               textTransform: "uppercase",
               letterSpacing: "0.06em",
               margin: "0 0 0.5rem",
@@ -267,7 +267,7 @@ export default async function ProCTA() {
           <p
             style={{
               fontSize: "0.8rem",
-              color: "rgba(255,255,255,0.45)",
+              color: "rgba(255,255,255,0.78)",
               margin: 0,
             }}
           >
@@ -288,7 +288,7 @@ export default async function ProCTA() {
             style={{
               fontSize: "0.875rem",
               fontWeight: 700,
-              color: "rgba(255,255,255,0.3)",
+              color: "rgba(255,255,255,0.7)",
               letterSpacing: "0.05em",
             }}
           >
@@ -301,7 +301,7 @@ export default async function ProCTA() {
           style={{
             flex: "1 1 220px",
             maxWidth: "280px",
-            backgroundColor: "rgba(255,255,255,0.13)",
+            backgroundColor: "transparent",
             border: "1.5px solid color-mix(in srgb, var(--color-accent) 60%, transparent)",
             borderRadius: "14px",
             padding: "1.25rem 1.5rem",
@@ -312,7 +312,7 @@ export default async function ProCTA() {
             style={{
               fontSize: "0.8rem",
               fontWeight: 700,
-              color: "var(--color-accent-on-dark)",
+              color: "var(--color-accent-light)",
               textTransform: "uppercase",
               letterSpacing: "0.06em",
               margin: "0 0 0.5rem",
@@ -334,7 +334,7 @@ export default async function ProCTA() {
           <p
             style={{
               fontSize: "0.8rem",
-              color: "rgba(255,255,255,0.55)",
+              color: "rgba(255,255,255,0.8)",
               margin: 0,
             }}
           >

@@ -504,7 +504,7 @@ export default function LocationAutocomplete({
             left:            0,
             right:           0,
             zIndex:          100,
-            background:      "#fff",
+            background:      "var(--color-bg-elevated)",
             border:          "1.5px solid var(--color-border)",
             borderRadius:    "12px",
             boxShadow:       "0 8px 32px rgba(0,0,0,0.12)",
@@ -546,7 +546,7 @@ export default function LocationAutocomplete({
                 <MapPin
                   size={16}
                   style={{
-                    color:      "var(--color-primary)",
+                    color:      "var(--color-primary-text)",
                     flexShrink: 0,
                     marginTop:  "2px",
                   }}

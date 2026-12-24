@@ -45,8 +45,8 @@ interface ReferralsTabProps {
 // ── Status badge ───────────────────────────────────────────────
 // The database shows other professionals only while their profile is
 // public, so anything else arrives here without a name.
-const PUBLIC = { bg: "#D1FAE5", color: "#059669", label: "Στο Trustia", en: "On Trustia" };
-const HIDDEN = { bg: "#F3F4F6", color: "#6B7280", label: "Μη δημόσιο προφίλ", en: "Profile not public" };
+const PUBLIC = { bg: "var(--color-success-bg)", color: "var(--color-success-text)", label: "Στο Trustia", en: "On Trustia" };
+const HIDDEN = { bg: "var(--color-neutral-bg)", color: "var(--color-neutral-text)", label: "Μη δημόσιο προφίλ", en: "Profile not public" };
 const isPublic = (r: ReferralRow) => r.referred?.status === "active";
 
 // ── Component ──────────────────────────────────────────────────
@@ -108,14 +108,14 @@ export default function ReferralsTab({ proId, proSlug }: ReferralsTabProps) {
     <div style={{ display: "flex", flexDirection: "column", gap: "1.5rem" }}>
       {/* Ensure the referral URL input has good contrast for placeholder + value */}
       <style>{`
-        .referral-url-input::placeholder { color: #9CA3AF; }
+        .referral-url-input::placeholder { color: var(--color-text-muted); }
         .referral-url-input:focus       { outline: 2px solid rgba(255,255,255,0.6); outline-offset: 1px; }
       `}</style>
 
       {/* ── Referral link card ── */}
       <div
         style={{
-          backgroundColor: "var(--color-primary)",
+          backgroundColor: "var(--color-primary-fill)",
           borderRadius:    "14px",
           padding:         "1.75rem",
           color:           "#fff",
@@ -127,7 +127,7 @@ export default function ReferralsTab({ proId, proSlug }: ReferralsTabProps) {
             {say("Φέρε έναν συνάδελφο", "Bring a colleague")}
           </h3>
         </div>
-        <p style={{ margin: "0 0 1.25rem", fontSize: "0.9rem", opacity: 0.88, lineHeight: 1.6 }}>
+        <p style={{ margin: "0 0 1.25rem", fontSize: "0.9rem", lineHeight: 1.6 }}>
           {say("Κάλεσε έναν επαγγελματία να εγγραφεί στο Trustia.gr χρησιμοποιώντας τον προσωπικό σου σύνδεσμο.", "Invite a professional to join Trustia.gr with your personal link.")}
         </p>
 
@@ -145,8 +145,8 @@ export default function ReferralsTab({ proId, proSlug }: ReferralsTabProps) {
                 border:          "1.5px solid rgba(255,255,255,0.25)",
                 fontSize:        "0.8375rem",
                 fontFamily:      "inherit",
-                color:           "#1F2937",
-                backgroundColor: "#fff",
+                color:           "var(--color-text)",
+                backgroundColor: "var(--color-bg-elevated)",
                 outline:         "none",
                 minWidth:        0,
               }}
@@ -159,8 +159,8 @@ export default function ReferralsTab({ proId, proSlug }: ReferralsTabProps) {
                 alignItems:      "center",
                 gap:             "0.4rem",
                 padding:         "0.6rem 1rem",
-                backgroundColor: copied ? "#D1FAE5" : "#fff",
-                color:           copied ? "#059669" : "var(--color-primary)",
+                backgroundColor: copied ? "var(--color-success-bg)" : "var(--color-bg-elevated)",
+                color:           copied ? "var(--color-success-text)" : "var(--color-primary-text)",
                 border:          "none",
                 borderRadius:    "8px",
                 fontFamily:      "inherit",
@@ -176,7 +176,7 @@ export default function ReferralsTab({ proId, proSlug }: ReferralsTabProps) {
             </button>
           </div>
         ) : (
-          <p style={{ margin: 0, fontSize: "0.875rem", opacity: 0.8 }}>
+          <p style={{ margin: 0, fontSize: "0.875rem" }}>
             {say("Ολοκλήρωσε το προφίλ σου για να αποκτήσεις σύνδεσμο παραπομπής.", "Complete your profile to get a referral link.")}
           </p>
         )}
@@ -192,12 +192,12 @@ export default function ReferralsTab({ proId, proSlug }: ReferralsTabProps) {
       >
         {[
           {
-            icon:  <Users size={18} style={{ color: "var(--color-primary)" }} />,
+            icon:  <Users size={18} style={{ color: "var(--color-primary-text)" }} />,
             value: total,
             label: say("Συνολικές Παραπομπές", "Total referrals"),
           },
           {
-            icon:  <TrendingUp size={18} style={{ color: "#059669" }} />,
+            icon:  <TrendingUp size={18} style={{ color: "var(--color-success-text)" }} />,
             value: active,
             label: say("Με δημόσιο προφίλ", "With a public profile"),
           },
@@ -205,7 +205,7 @@ export default function ReferralsTab({ proId, proSlug }: ReferralsTabProps) {
           <div
             key={label}
             style={{
-              backgroundColor: "#fff",
+              backgroundColor: "var(--color-bg-elevated)",
               border:          "1.5px solid var(--color-border)",
               borderRadius:    "14px",
               padding:         "1.125rem 1.25rem",
@@ -231,7 +231,7 @@ export default function ReferralsTab({ proId, proSlug }: ReferralsTabProps) {
         {loading ? (
           <div
             style={{
-              backgroundColor: "#fff",
+              backgroundColor: "var(--color-bg-elevated)",
               border:          "1.5px solid var(--color-border)",
               borderRadius:    "14px",
               padding:         "2.5rem",
@@ -245,7 +245,7 @@ export default function ReferralsTab({ proId, proSlug }: ReferralsTabProps) {
         ) : referrals.length === 0 ? (
           <div
             style={{
-              backgroundColor: "#fff",
+              backgroundColor: "var(--color-bg-elevated)",
               border:          "1.5px dashed var(--color-border)",
               borderRadius:    "14px",
               padding:         "2.5rem",
@@ -263,7 +263,7 @@ export default function ReferralsTab({ proId, proSlug }: ReferralsTabProps) {
         ) : (
           <div
             style={{
-              backgroundColor: "#fff",
+              backgroundColor: "var(--color-bg-elevated)",
               border:          "1.5px solid var(--color-border)",
               borderRadius:    "14px",
               overflow:        "hidden",
@@ -300,7 +300,7 @@ export default function ReferralsTab({ proId, proSlug }: ReferralsTabProps) {
                       justifyContent:  "center",
                       fontWeight:      800,
                       fontSize:        "0.8rem",
-                      color:           "var(--color-primary)",
+                      color:           "var(--color-primary-text)",
                       flexShrink:      0,
                     }}
                   >
@@ -343,7 +343,7 @@ export default function ReferralsTab({ proId, proSlug }: ReferralsTabProps) {
       {/* ── How it works ── */}
       <div
         style={{
-          backgroundColor: "#fff",
+          backgroundColor: "var(--color-bg-elevated)",
           border:          "1.5px solid var(--color-border)",
           borderRadius:    "14px",
           padding:         "1.25rem 1.5rem",

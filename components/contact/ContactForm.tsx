@@ -55,13 +55,13 @@ export default function ContactForm({ locale }: ContactFormProps) {
           alignItems:      "center",
           gap:             "1rem",
           padding:         "3rem 2rem",
-          backgroundColor: "rgba(39,174,96,0.06)",
-          border:          "1.5px solid rgba(39,174,96,0.3)",
+          backgroundColor: "var(--color-success-bg)",
+          border:          "1.5px solid var(--color-success-border)",
           borderRadius:    "16px",
           textAlign:       "center",
         }}
       >
-        <CheckCircle2 size={48} style={{ color: "#27AE60" }} />
+        <CheckCircle2 size={48} style={{ color: "var(--color-success-text)" }} />
         <h3 style={{ fontWeight: 800, fontSize: "1.125rem", color: "var(--color-text)", margin: 0 }}>
           {label("Το μήνυμά σας εστάλη!", "Message sent!")}
         </h3>
@@ -85,7 +85,7 @@ export default function ContactForm({ locale }: ContactFormProps) {
     color:        "var(--color-text)",
     outline:      "none",
     boxSizing:    "border-box",
-    backgroundColor: "#fff",
+    backgroundColor: "var(--color-bg-elevated)",
   };
 
   return (
@@ -93,7 +93,7 @@ export default function ContactForm({ locale }: ContactFormProps) {
       onSubmit={handleSubmit}
       noValidate
       style={{
-        backgroundColor: "#fff",
+        backgroundColor: "var(--color-bg-elevated)",
         border:          "1.5px solid var(--color-border)",
         borderRadius:    "16px",
         padding:         "2rem",
@@ -108,7 +108,7 @@ export default function ContactForm({ locale }: ContactFormProps) {
 
       {/* Error */}
       {error && (
-        <p role="alert" style={{ fontSize: "0.875rem", color: "#E74C3C", margin: 0, padding: "0.625rem 0.875rem", backgroundColor: "rgba(231,76,60,0.07)", borderRadius: "8px", border: "1px solid rgba(231,76,60,0.2)" }}>
+        <p role="alert" style={{ fontSize: "0.875rem", color: "var(--color-danger-text)", margin: 0, padding: "0.625rem 0.875rem", backgroundColor: "var(--color-danger-bg)", borderRadius: "8px", border: "1px solid var(--color-danger-border)" }}>
           {error}
         </p>
       )}
@@ -195,7 +195,7 @@ export default function ContactForm({ locale }: ContactFormProps) {
           justifyContent:  "center",
           gap:             "0.5rem",
           padding:         "0.875rem",
-          backgroundColor: "var(--color-primary)",
+          backgroundColor: "var(--color-primary-fill)",
           color:           "#fff",
           border:          "none",
           borderRadius:    "10px",

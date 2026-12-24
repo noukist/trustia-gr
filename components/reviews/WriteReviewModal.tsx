@@ -251,7 +251,7 @@ export default function WriteReviewModal({
           transform:       "translate(-50%, -50%)",
           zIndex:          501,
           width:           "min(480px, 92vw)",
-          backgroundColor: "#fff",
+          backgroundColor: "var(--color-bg-elevated)",
           borderRadius:    "20px",
           boxShadow:       "0 24px 64px rgba(0,0,0,0.2)",
           overflow:        "hidden",
@@ -315,8 +315,8 @@ export default function WriteReviewModal({
               fontSize:        "0.775rem",
               fontWeight:      600,
               marginBottom:    "1.25rem",
-              backgroundColor: isVerified ? "rgba(5,150,105,0.1)" : "color-mix(in srgb, var(--color-primary) 10%, transparent)",
-              color:           isVerified ? "#059669" : "var(--color-primary)",
+              backgroundColor: isVerified ? "var(--color-success-bg)" : "color-mix(in srgb, var(--color-primary) 10%, transparent)",
+              color:           isVerified ? "var(--color-success-text)" : "var(--color-primary-text)",
             }}
           >
             {isVerified ? t("verifiedBadge") : inviteCode && !existingReview ? t("invitedBadge") : t("userReviewNote")}
@@ -341,7 +341,7 @@ export default function WriteReviewModal({
               disabled={status === "saving" || status === "success"}
             />
             {validationMsg && (
-              <p style={{ color: "#DC2626", fontSize: "0.8rem", margin: "0.5rem 0 0" }}>
+              <p style={{ color: "var(--color-danger-text)", fontSize: "0.8rem", margin: "0.5rem 0 0" }}>
                 {validationMsg}
               </p>
             )}
@@ -406,7 +406,7 @@ export default function WriteReviewModal({
                 backgroundColor:
                   status === "saving" || status === "success" || rating === 0
                     ? "var(--color-border)"
-                    : "var(--color-primary)",
+                    : "var(--color-primary-fill)",
                 color:           "#fff",
                 border:          "none",
                 borderRadius:    "10px",
@@ -424,13 +424,13 @@ export default function WriteReviewModal({
             </button>
 
             {status === "success" && (
-              <span role="status" style={{ color: "#059669", fontWeight: 600, fontSize: "0.9rem", display: "inline-flex", alignItems: "center", gap: "0.5rem", flexWrap: "wrap" }}>
+              <span role="status" style={{ color: "var(--color-success-text)", fontWeight: 600, fontSize: "0.9rem", display: "inline-flex", alignItems: "center", gap: "0.5rem", flexWrap: "wrap" }}>
                 <LandingObjects name="star" count={rating} size={34} />
                 {existingReview ? t("reviewUpdated") : t("reviewPublished")}
               </span>
             )}
             {status === "error" && (
-              <span style={{ color: "#DC2626", fontWeight: 600, fontSize: "0.9rem" }}>
+              <span style={{ color: "var(--color-danger-text)", fontWeight: 600, fontSize: "0.9rem" }}>
                 {t("reviewError")}
               </span>
             )}

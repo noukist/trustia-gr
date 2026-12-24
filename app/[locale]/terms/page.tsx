@@ -48,13 +48,13 @@ export default async function TermsPage({
       >
         <div style={{ flexShrink: 0 }}><ObjectPicture name="cone" size={56} /></div>
         <div>
-          <p style={{ fontWeight: 700, color: "#92400E", margin: "0 0 0.25rem" }}>
+          <p style={{ fontWeight: 700, color: "var(--color-warning-text)", margin: "0 0 0.25rem" }}>
             Σε εξέλιξη
           </p>
-          <p style={{ fontSize: "0.875rem", color: "#92400E", margin: 0, lineHeight: 1.6 }}>
+          <p style={{ fontSize: "0.875rem", color: "var(--color-warning-text)", margin: 0, lineHeight: 1.6 }}>
             Το πλήρες κείμενο των Όρων Χρήσης βρίσκεται σε νομική επεξεργασία.
             Επικοινωνήστε μαζί μας στο{" "}
-            <a href="mailto:info@trustia.gr" style={{ color: "#92400E", fontWeight: 700 }}>
+            <a href="mailto:info@trustia.gr" style={{ color: "var(--color-warning-text)", fontWeight: 700 }}>
               info@trustia.gr
             </a>{" "}
             για οποιαδήποτε ερώτηση.
@@ -64,7 +64,7 @@ export default async function TermsPage({
 
       {locale === "en" && (
         <p lang="en" style={{ fontSize: "0.9375rem", color: "var(--color-text-muted)", margin: "0 0 1.5rem" }}>
-          This text is available only in Greek for now. Questions? <Link href="/contact" style={{ color: "var(--color-primary)" }}>Contact us</Link>.
+          This text is available only in Greek for now. Questions? <Link href="/contact" style={{ color: "var(--color-primary-text)" }}>Contact us</Link>.
         </p>
       )}
       <section style={{ lineHeight: 1.8, color: "var(--color-text)", fontSize: "0.9375rem" }}>
@@ -88,7 +88,7 @@ export default async function TermsPage({
         <h2 style={{ fontWeight: 700, fontSize: "1.125rem", margin: "0 0 0.75rem" }}>4. Επικοινωνία</h2>
         <p style={{ marginBottom: "1.5rem" }}>
           Για ερωτήσεις σχετικά με τους Όρους Χρήσης:{" "}
-          <a href="mailto:info@trustia.gr" style={{ color: "var(--color-primary)", fontWeight: 600 }}>
+          <a href="mailto:info@trustia.gr" style={{ color: "var(--color-primary-text)", fontWeight: 600 }}>
             info@trustia.gr
           </a>
         </p>
@@ -98,7 +98,7 @@ export default async function TermsPage({
         <Link
           href="/"
           style={{
-            color:          "var(--color-primary)",
+            color:          "var(--color-primary-text)",
             fontWeight:     600,
             fontSize:       "0.9rem",
             textDecoration: "none",

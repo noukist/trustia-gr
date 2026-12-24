@@ -41,11 +41,11 @@ export default function ReviewButton({
           alignItems:      "center",
           gap:             "0.3rem",
           fontSize:        "0.8rem",
-          color:           "#27AE60",
+          color:           "var(--color-success-text)",
           fontWeight:      600,
         }}
       >
-        <Star size={13} fill="#27AE60" />
+        <Star size={13} fill="currentColor" />
         {say("Η κριτική σου καταχωρήθηκε", "Your review was saved")}
       </span>
     );
@@ -62,7 +62,7 @@ export default function ReviewButton({
           gap:             "0.375rem",
           padding:         "0.4rem 0.875rem",
           backgroundColor: "var(--color-primary-bg)",
-          color:           "var(--color-primary)",
+          color:           "var(--color-primary-text)",
           border:          "1.5px solid var(--color-primary)",
           borderRadius:    "8px",
           fontSize:        "0.8rem",
@@ -72,8 +72,8 @@ export default function ReviewButton({
           transition:      "background-color 0.15s",
           whiteSpace:      "nowrap",
         }}
-        onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = "var(--color-primary)"; e.currentTarget.style.color = "#fff"; }}
-        onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = "var(--color-primary-bg)"; e.currentTarget.style.color = "var(--color-primary)"; }}
+        onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = "var(--color-primary-fill)"; e.currentTarget.style.color = "#fff"; }}
+        onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = "var(--color-primary-bg)"; e.currentTarget.style.color = "var(--color-primary-text)"; }}
       >
         <Star size={13} />
         {say("Γράψε κριτική", "Write a review")}

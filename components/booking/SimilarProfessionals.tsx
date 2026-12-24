@@ -56,11 +56,11 @@ export default async function SimilarProfessionals({ bookingId, categoryId, time
             >
               <Link href={`/professional/${pro.slug}`} style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: "0.25rem", textDecoration: "none", color: "var(--color-text)" }}>
                 <span>
-                  <strong style={{ display: "block", fontSize: "0.9rem", color: "var(--color-primary-dark)" }}>{pro.first_name} {pro.last_name}</strong>
+                  <strong style={{ display: "block", fontSize: "0.9rem", color: "var(--color-primary-text)" }}>{pro.first_name} {pro.last_name}</strong>
                   <span style={{ display: "inline-flex", alignItems: "center", gap: "0.25rem", fontSize: "0.8rem", color: "var(--color-text-muted)" }}>
                     {!!pro.review_count && (
                       <>
-                        <Star size={13} aria-hidden="true" fill="currentColor" style={{ color: "var(--color-accent)" }} />
+                        <Star size={13} aria-hidden="true" fill="currentColor" style={{ color: "var(--color-accent-text)" }} />
                         {Number(pro.rating).toFixed(1)} ·{" "}
                       </>
                     )}
@@ -69,7 +69,7 @@ export default async function SimilarProfessionals({ bookingId, categoryId, time
                   </span>
                 </span>
                 {pro.is_free && (
-                  <span style={{ padding: "0.2rem 0.625rem", borderRadius: "var(--radius-full)", backgroundColor: "var(--color-primary-bg)", color: "var(--color-primary-dark)", fontSize: "0.775rem", fontWeight: 700 }}>
+                  <span style={{ padding: "0.2rem 0.625rem", borderRadius: "var(--radius-full)", backgroundColor: "var(--color-primary-bg)", color: "var(--color-primary-text)", fontSize: "0.775rem", fontWeight: 700 }}>
                     {time ? say(`Ελεύθερη ώρα στις ${time}`, `Free at ${time}`) : say("Δουλεύει αυτή τη μέρα", "Works that day")}
                   </span>
                 )}
@@ -84,7 +84,7 @@ export default async function SimilarProfessionals({ bookingId, categoryId, time
 
       <Link
         href={`/services?category=${categoryId}`}
-        style={{ display: "inline-block", marginTop: "0.75rem", fontSize: "0.875rem", fontWeight: 600, color: "var(--color-primary)" }}
+        style={{ display: "inline-block", marginTop: "0.75rem", fontSize: "0.875rem", fontWeight: 600, color: "var(--color-primary-text)" }}
       >
         {say("Δες όλους της κατηγορίας", "See everyone in this category")}
       </Link>

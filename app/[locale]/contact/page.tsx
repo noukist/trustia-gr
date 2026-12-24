@@ -57,7 +57,7 @@ export default async function ContactPage({
         {/* Email */}
         <div
           style={{
-            backgroundColor: "#fff",
+            backgroundColor: "var(--color-bg-elevated)",
             border:          "1.5px solid var(--color-border)",
             borderRadius:    "14px",
             padding:         "1.5rem",
@@ -77,7 +77,7 @@ export default async function ContactPage({
               justifyContent:  "center",
             }}
           >
-            <Mail size={20} style={{ color: "var(--color-primary)" }} />
+            <Mail size={20} style={{ color: "var(--color-primary-text)" }} />
           </div>
           <div>
             <p style={{ fontWeight: 700, color: "var(--color-text)", margin: "0 0 0.25rem", fontSize: "0.9375rem" }}>
@@ -85,7 +85,7 @@ export default async function ContactPage({
             </p>
             <a
               href="mailto:info@trustia.gr"
-              style={{ color: "var(--color-primary)", fontWeight: 600, fontSize: "0.9rem", textDecoration: "none" }}
+              style={{ color: "var(--color-primary-text)", fontWeight: 600, fontSize: "0.9rem", textDecoration: "none" }}
             >
               info@trustia.gr
             </a>
@@ -95,7 +95,7 @@ export default async function ContactPage({
         {/* Help articles: most questions already have an answer */}
         <div
           style={{
-            backgroundColor: "#fff",
+            backgroundColor: "var(--color-bg-elevated)",
             border:          "1.5px solid var(--color-border)",
             borderRadius:    "14px",
             padding:         "1.5rem",
@@ -115,7 +115,7 @@ export default async function ContactPage({
               justifyContent:  "center",
             }}
           >
-            <LifeBuoy size={20} style={{ color: "var(--color-primary)" }} />
+            <LifeBuoy size={20} style={{ color: "var(--color-primary-text)" }} />
           </div>
           <div>
             <p style={{ fontWeight: 700, color: "var(--color-text)", margin: "0 0 0.25rem", fontSize: "0.9375rem" }}>
@@ -123,7 +123,7 @@ export default async function ContactPage({
             </p>
             <Link
               href="/help"
-              style={{ color: "var(--color-primary)", fontWeight: 600, fontSize: "0.9rem", textDecoration: "none" }}
+              style={{ color: "var(--color-primary-text)", fontWeight: 600, fontSize: "0.9rem", textDecoration: "none" }}
             >
               {say("Βρες απάντηση αμέσως", "Find an answer now")}
             </Link>
@@ -133,7 +133,7 @@ export default async function ContactPage({
         {/* Location */}
         <div
           style={{
-            backgroundColor: "#fff",
+            backgroundColor: "var(--color-bg-elevated)",
             border:          "1.5px solid var(--color-border)",
             borderRadius:    "14px",
             padding:         "1.5rem",
@@ -153,7 +153,7 @@ export default async function ContactPage({
               justifyContent:  "center",
             }}
           >
-            <MapPin size={20} style={{ color: "var(--color-primary)" }} />
+            <MapPin size={20} style={{ color: "var(--color-primary-text)" }} />
           </div>
           <div>
             <p style={{ fontWeight: 700, color: "var(--color-text)", margin: "0 0 0.25rem", fontSize: "0.9375rem" }}>
@@ -168,7 +168,7 @@ export default async function ContactPage({
         {/* Hours */}
         <div
           style={{
-            backgroundColor: "#fff",
+            backgroundColor: "var(--color-bg-elevated)",
             border:          "1.5px solid var(--color-border)",
             borderRadius:    "14px",
             padding:         "1.5rem",
@@ -188,7 +188,7 @@ export default async function ContactPage({
               justifyContent:  "center",
             }}
           >
-            <Clock size={20} style={{ color: "var(--color-primary)" }} />
+            <Clock size={20} style={{ color: "var(--color-primary-text)" }} />
           </div>
           <div>
             <p style={{ fontWeight: 700, color: "var(--color-text)", margin: "0 0 0.25rem", fontSize: "0.9375rem" }}>
@@ -205,7 +205,7 @@ export default async function ContactPage({
       <ContactForm locale={locale} />
 
       <div style={{ paddingTop: "1.5rem", borderTop: "1px solid var(--color-border)", marginTop: "1.5rem" }}>
-        <Link href="/" style={{ color: "var(--color-primary)", fontWeight: 600, fontSize: "0.9rem", textDecoration: "none" }}>
+        <Link href="/" style={{ color: "var(--color-primary-text)", fontWeight: 600, fontSize: "0.9rem", textDecoration: "none" }}>
           {say("← Αρχική", "← Home")}
         </Link>
       </div>

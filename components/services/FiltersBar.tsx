@@ -191,11 +191,11 @@ export default function FiltersBar({ hasLocation, serviceQ = "" }: FiltersBarPro
               border:          "1.5px solid var(--color-primary)",
               borderRadius:    "8px",
               fontSize:        "0.8125rem",
-              color:           "var(--color-primary-dark)",
+              color:           "var(--color-primary-text)",
               fontWeight:      500,
             }}
           >
-            <MapPin size={12} style={{ flexShrink: 0, color: "var(--color-primary)" }} />
+            <MapPin size={12} style={{ flexShrink: 0, color: "var(--color-primary-text)" }} />
             <span
               style={{
                 flex:         1,
@@ -378,7 +378,7 @@ export default function FiltersBar({ hasLocation, serviceQ = "" }: FiltersBarPro
               height:          "22px",
               borderRadius:    "999px",
               backgroundColor: currentAvail === "1"
-                ? "var(--color-primary)"
+                ? "var(--color-primary-fill)"
                 : "var(--color-border)",
               position:        "relative",
               cursor:          "pointer",
@@ -443,7 +443,7 @@ export default function FiltersBar({ hasLocation, serviceQ = "" }: FiltersBarPro
             padding:         "0.5rem 1rem",
             border:          "1.5px solid var(--color-border)",
             borderRadius:    "8px",
-            backgroundColor: "#fff",
+            backgroundColor: "var(--color-bg-elevated)",
             cursor:          "pointer",
             fontSize:        "0.875rem",
             fontWeight:      600,
@@ -455,7 +455,7 @@ export default function FiltersBar({ hasLocation, serviceQ = "" }: FiltersBarPro
           {activeCount > 0 && (
             <span
               style={{
-                backgroundColor: "var(--color-primary)",
+                backgroundColor: "var(--color-primary-fill)",
                 color:           "#fff",
                 borderRadius:    "999px",
                 padding:         "0 6px",
@@ -474,7 +474,7 @@ export default function FiltersBar({ hasLocation, serviceQ = "" }: FiltersBarPro
         <div
           className="md:hidden"
           style={{
-            backgroundColor: "#fff",
+            backgroundColor: "var(--color-bg-elevated)",
             border:          "1.5px solid var(--color-border)",
             borderRadius:    "12px",
             padding:         "1.25rem",
@@ -548,7 +548,7 @@ export default function FiltersBar({ hasLocation, serviceQ = "" }: FiltersBarPro
               <span
                 style={{
                   marginLeft:      "0.5rem",
-                  backgroundColor: "var(--color-primary)",
+                  backgroundColor: "var(--color-primary-fill)",
                   color:           "#fff",
                   borderRadius:    "999px",
                   padding:         "0 6px",
@@ -633,7 +633,7 @@ function RadioChip({
         padding:         "0.3rem 0.75rem",
         borderRadius:    "999px",
         border:          `1.5px solid ${selected ? "var(--color-primary)" : "var(--color-border)"}`,
-        backgroundColor: selected ? "var(--color-primary)" : "#fff",
+        backgroundColor: selected ? "var(--color-primary-fill)" : "var(--color-bg-elevated)",
         color:           selected ? "#fff" : "var(--color-text)",
         fontSize:        "0.8125rem",
         fontWeight:      selected ? 600 : 400,
