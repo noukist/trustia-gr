@@ -38,6 +38,8 @@ import { sendContactMessage } from "@/app/actions/send-contact-message";
 import { CATEGORY_REQUEST_SUBJECT } from "@/lib/categories";
 import { useCategories } from "@/components/CategoriesProvider";
 import MoreTrades from "@/components/professional/MoreTrades";
+import TradesPrice from "@/components/professional/TradesPrice";
+import { groupsOf, sumOf, type TierId } from "@/lib/pricing";
 import ToolboxProgress from "@/components/professional/ToolboxProgress";
 import TradePicker, { TIER_LABEL } from "@/components/professional/TradePicker";
 import { isPhoneOk } from "@/components/professional/BookingExtras";
@@ -193,6 +195,9 @@ function Step1({
   onChange: (d: Partial<WizardData>) => void;
 }) {
   const say = useSay();
+  const categories = useCategories();
+  const plan = usePlans().find((p) => p.id === data.billingPlan);
+  const priceOf = (ids: string[]) => plan ? sumOf(plan, groupsOf(categories, ids)).total : 0;
   return (
     <div>
       <h2 style={styles.stepTitle}>{say("Τι δουλειά κάνεις;", "What do you do?")}</h2>
@@ -200,6 +205,7 @@ function Step1({
       {data.categoryId && data.categoryId !== "other" && (
         <div style={{ marginBottom: "1.5rem", padding: "1rem", borderRadius: "12px", border: "1.5px solid var(--color-border)", backgroundColor: "var(--color-bg-elevated)" }}>
           <MoreTrades main={data.categoryId} extra={data.extraIds} onChange={(extraIds) => onChange({ extraIds })} />
+          {plan && <TradesPrice before={priceOf([data.categoryId])} after={priceOf([data.categoryId, ...data.extraIds])} months={plan.months} />}
         </div>
       )}
       <TradePicker
@@ -323,11 +329,12 @@ function Step2({
 // =============================================================
 function PlanStep({
   data,
-  tier,
+  tiers,
   onChange,
 }: {
   data:     WizardData;
-  tier:     Tier;
+  /** The price groups of all their trades, each once */
+  tiers:    TierId[];
   onChange: (d: Partial<WizardData>) => void;
 }) {
   const say = useSay();
@@ -341,7 +348,7 @@ function PlanStep({
       <p style={{ margin: "0 0 1rem", fontSize: "0.875rem", color: "var(--color-text-muted)" }}>
         {say("Κατηγορία σου:", "Your category:")}{" "}
         <strong style={{ color: "var(--color-primary-text)" }}>
-          {say(...TIER_LABEL[tier])}
+          {tiers.map((tier) => say(...TIER_LABEL[tier])).join(" + ")}
         </strong>
         {" · "}
         <span
@@ -387,8 +394,7 @@ function PlanStep({
         {plans.map((plan) => {
           const isSelected  = data.billingPlan === plan.id;
           const isAnnual    = plan.id === "annual";
-          const total       = plan.total[tier];
-          const perMo       = plan.perMonth[tier];
+          const { total, perMonth: perMo } = sumOf(plan, tiers);
 
           return (
             <button
@@ -709,7 +715,7 @@ function Step3({
 // =============================================================
 function Step4({
   data,
-  tier,
+  tiers,
   signedIn,
   askOffers,
   termsAccepted,
@@ -719,7 +725,8 @@ function Step4({
   onEdit,
   submitError,
 }: {
-  tier:        Tier;
+  /** The price groups of all their trades, each once */
+  tiers:       TierId[];
   signedIn:    boolean | null;
   /** News and offers: only for an account that has never answered */
   askOffers:   boolean;
@@ -783,10 +790,10 @@ function Step4({
             label={say("Μετά τη δωρεάν περίοδο", "After the free period")}
             onEdit={() => setShowPlans((now) => !now)} editLabel={showPlans ? say("Κλείσε", "Close") : say("Αλλαγή", "Change")}
           >
-            {say(plan.labelEl, `${plan.months} months`)}: {fmt(plan.total[tier])} {say("με ΦΠΑ", "VAT included")}
+            {say(plan.labelEl, `${plan.months} months`)}: {fmt(sumOf(plan, tiers).total)} {say("με ΦΠΑ", "VAT included")}
           </SummaryRow>
         )}
-        {showPlans && <div style={{ padding: "1rem 0" }}><PlanStep data={data} tier={tier} onChange={onChange} /></div>}
+        {showPlans && <div style={{ padding: "1rem 0" }}><PlanStep data={data} tiers={tiers} onChange={onChange} /></div>}
 
         {/* Trial reminder */}
         <div
@@ -1159,7 +1166,8 @@ export default function ProfessionalRegistrationPage() {
       forgetAnswers(); // the profile exists now
 
       // What else they do. A service may have closed since the answers were kept.
-      // The account exists already: if this fails, the dashboard has the same list
+      // The account exists already: if this fails, the dashboard has the same list.
+      // The price of the other groups is added here too (163)
       const extra = data.extraIds.filter((id) => categories.some((c) => c.id === id));
       if (extra.length > 0) {
         const { error: tradesError } = await supabase.rpc("set_my_trades", { p_extra: extra });
@@ -1212,9 +1220,9 @@ export default function ProfessionalRegistrationPage() {
     }
   }
 
-  // ── Derive tier from selected category ────────────────────
-  const selectedTier: Tier =
-    (categories.find((c) => c.id === data.categoryId)?.tier as Tier) ?? "trades";
+  // ── The price groups of everything they do ────────────────
+  const known         = groupsOf(categories, [data.categoryId, ...data.extraIds]);
+  const selectedTiers = known.length > 0 ? known : ["trades" as const];
 
   // ── Render: "other" thank-you screen ─────────────────────
   if (thankYou) return <ThankYouOther />;
@@ -1393,7 +1401,7 @@ export default function ProfessionalRegistrationPage() {
           {step === 2 && <Step2 data={data} onChange={update} />}
           {step === 3 && <Step3 data={data} onChange={update} askEmail={signedIn === true} errorOf={errorOf} />}
           {step === 4 && (
-            <Step4 data={data} tier={selectedTier} signedIn={signedIn} askOffers={askOffers}
+            <Step4 data={data} tiers={selectedTiers} signedIn={signedIn} askOffers={askOffers}
               termsAccepted={termsAccepted} onTerms={setTermsAccepted}
               termsError={tried && !termsAccepted ? say("Για να ολοκληρώσεις, βάλε τικ εδώ.", "To complete the registration, tick here.") : undefined}
               onChange={update} onEdit={goTo} submitError={submitError} />

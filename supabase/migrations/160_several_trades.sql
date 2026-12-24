@@ -3,8 +3,8 @@
 -- =============================================================
 -- One profile, as many trades as the person does.
 --
---   professionals.category_id    the main trade, as before: it decides the
---                                price and which staff group looks after them
+--   professionals.category_id    the main trade, as before: it decides
+--                                which staff group looks after them
 --   professionals.category_ids   every trade, the main one first. Searches
 --                                read this one. Only set_my_trades() adds to it.
 --   bookings.category_id         which trade the job was for, when we know it
@@ -13,12 +13,10 @@
 -- "When we know it": the customer came from the search of one trade, or the
 -- professional has only one. Otherwise it stays empty; nobody is asked.
 --
--- One price for all trades today. Should each price group be charged one
--- day, the groups of a person are: SELECT DISTINCT c.tier FROM categories c
--- WHERE c.id = ANY (category_ids). Nothing here has to change for that.
+-- What several trades cost: 163.
 --
 -- Needs 028, 041, 046, 065, 071, 130. If similar_professionals() is defined
--- again later (120), run this file once more after it. Safe to run twice.
+-- again later (132), run this file once more after it. Safe to run twice.
 -- =============================================================
 
 -- ── 1. The trades of a professional ───────────────────────────

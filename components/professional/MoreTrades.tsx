@@ -31,7 +31,7 @@ export default function MoreTrades({ main, extra, onChange, disabled = false }: 
         {say("Κάνεις και κάτι άλλο;", "Do you do anything else?")}
       </label>
       <p style={{ margin: "0.25rem 0 0.625rem", fontSize: "0.875rem", lineHeight: 1.5, color: "var(--color-text-muted)" }}>
-        {say("Βάλε όσα επαγγέλματα κάνεις. Θα σε βρίσκουν σε όλα, με την ίδια συνδρομή.", "Add every trade you do. People will find you in all of them, with the same subscription.")}
+        {say("Βάλε όσα επαγγέλματα κάνεις. Θα σε βρίσκουν σε όλα.", "Add every trade you do. People will find you in all of them.")}
       </p>
 
       {extra.length > 0 && (
