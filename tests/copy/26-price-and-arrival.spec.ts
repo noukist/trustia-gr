@@ -75,6 +75,16 @@ test("Σ13 hairdressers and lessons keep the exact hour, a day without an hour h
   expect((await must(root.from("bookings").select("arrival_minutes").eq("id", b.id).single())).arrival_minutes).toBeNull();
 });
 
+test("Σ14 the trade of the job decides, the choice of the professional comes first", async () => {
+  const { id } = await pro("pro"); // a plumber
+  const minutes = async (p_category_id?: string) => must(root.rpc("arrival_minutes", { p_professional_id: id, ...(p_category_id && { p_category_id }) }));
+  expect(await minutes()).toBe(120);
+  expect(await minutes("hairdresser")).toBeNull();
+  await must(root.from("professionals").update({ arrival_window: true }).eq("id", id).select("id"));
+  expect(await minutes("hairdresser")).toBe(120);
+  await must(root.from("professionals").update({ arrival_window: null }).eq("id", id).select("id"));
+});
+
 test("Χ96 nobody says 'it did not happen' while the two hours still run", async () => {
   const c = await dbAs("customer");
   const now = new Date();
