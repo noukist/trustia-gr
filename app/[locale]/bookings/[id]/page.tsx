@@ -174,10 +174,10 @@ export default async function BookingPage({ params }: { params: PageParams }) {
   const { data: areas } = isCustomer || !b.area_id ? { data: [] } : await supabase.from("professional_areas").select("area_id").eq("professional_id", b.professional_id);
   const job = jobPlaceLine(b.area_id, (areas ?? []).map((a) => a.area_id as string), locale);
 
-  const [{ data: phone }, { data: reviews }, { data: reminder }, { data: standing }, { data: fact }] = await Promise.all([
+  const [{ data: phone }, { data: written }, { data: reminder }, { data: standing }, { data: fact }] = await Promise.all([
     isCustomer && b.status === "confirmed" ? supabase.rpc("booking_phone", { p_booking_id: b.id }) : { data: null },
     b.status === "completed" || b.status === "no_show" || (b.status === "confirmed" && started)
-      ? supabase.from("reviews").select("id").eq("customer_id", b.customer_id).eq("professional_id", b.professional_id).is("deleted_at", null).limit(1)
+      ? supabase.rpc("booking_reviewed", { p_booking_id: b.id }) // a later job can have its own review (migration 141)
       : { data: null },
     offersReminder
       ? supabase.from("service_reminders").select("next_on").eq("customer_id", b.customer_id).eq("category_id", trade).maybeSingle()
@@ -186,7 +186,7 @@ export default async function BookingPage({ params }: { params: PageParams }) {
     isCustomer ? { data: null } : supabase.rpc("customer_standing", { p_booking_id: b.id }).maybeSingle<{ blocked: boolean; reported: boolean }>(),
     isCustomer ? { data: null } : supabase.rpc("customer_facts", { p_booking_id: b.id }).maybeSingle<Fact>(),
   ]);
-  const reviewed = !!reviews?.length;
+  const reviewed = written === true;
   const ask      = b.status === "confirmed" && arrivalOver(b) && answered === null;
   const [title, text] = story(b, side, other, ask, reviewed, say, en);
   const declined = b.status === "declined";

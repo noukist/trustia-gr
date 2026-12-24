@@ -377,7 +377,7 @@ test("Κ76 a month to correct a review: it says so, then it locks, and deleting 
   await must(root.from("reviews").update({ created_at: new Date(Date.now() - 31 * 864e5).toISOString() }).eq("customer_id", customer_id).select("id"));
   expect((await c.from("reviews").update({ rating: 5, created_at: new Date().toISOString() }).eq("customer_id", customer_id)).error?.message).toBe("review_locked");
   await page.reload();
-  await expect(page.getByText("Πέρασε ο χρόνος για διορθώσεις", { exact: false })).toBeVisible();
+  await expect(page.getByText("Η προηγούμενη κριτική σου δεν αλλάζει πια.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Επεξεργασία κριτικής" })).toHaveCount(0);
 
   // Deleting: asked once, can be left, and then the page says from when a new one

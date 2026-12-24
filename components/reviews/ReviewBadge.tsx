@@ -16,10 +16,12 @@ const LOOK: Record<string, { bg: string; color: string; border: string }> = {
   phone:    { bg: "var(--color-neutral-bg)", color: "var(--color-neutral-text)", border: "var(--color-border)" },
 };
 
-export default function ReviewBadge({ type, counts = true, disagrees = false }: {
+export default function ReviewBadge({ type, counts = true, older = false, disagrees = false }: {
   type: string;
   /** false: a first review of a professional who now has enough reviews from bookings */
   counts?: boolean;
+  /** The same customer has written a newer one, and only that one counts (migration 141) */
+  older?: boolean;
   /** The professional said that the booked job never happened (migration 131) */
   disagrees?: boolean;
 }) {
@@ -34,7 +36,8 @@ export default function ReviewBadge({ type, counts = true, disagrees = false }: 
       </summary>
       <p style={{ margin: "0.375rem 0 0", maxWidth: "320px", fontSize: "0.8125rem", lineHeight: 1.5, color: "var(--color-text)" }}>
         {kind.meaning}
-        {!counts && <> {say("Δεν μετράει πια στα αστέρια, γιατί υπάρχουν αρκετές νεότερες.", "It no longer counts in the stars, because there are enough newer ones.")}</>}
+        {older && <> {say("Ο ίδιος πελάτης έγραψε και νεότερη. Στα αστέρια μετράει μόνο εκείνη.", "The same customer has written a newer one. Only that one counts in the stars.")}</>}
+        {!counts && !older && <> {say("Δεν μετράει πια στα αστέρια, γιατί υπάρχουν αρκετές νεότερες.", "It no longer counts in the stars, because there are enough newer ones.")}</>}
       </p>
     </details>
   );

@@ -133,6 +133,10 @@ interface DbReview {
   /** The professional says that this job never happened (migration 131) */
   professional_disagrees: boolean;
   /** The professional's public answer (migration 036) */
+  /** false: the same customer has written a newer one (migration 141) */
+  counts: boolean;
+  /** From a booking, by somebody who had already written from another one */
+  again: boolean;
   review_replies: { text: string } | null;
 }
 
@@ -344,7 +348,7 @@ export default async function ProfessionalProfilePage({
       .from("reviews")
       .select(
         "id, rating, text, type, weight, created_at, category_id, edited_at, " +
-        "author_name, professional_disagrees, review_replies(text)",
+        "author_name, professional_disagrees, counts, again, review_replies(text)",
       )
       .eq("professional_id", pro.id)
       .eq("status", "active")
@@ -388,8 +392,11 @@ export default async function ProfessionalProfilePage({
   let reviewCompletedBookingId: string | null = null;
   let takenDown:                string | null = null;
   let reviewSawPhone = false;
-  // Until when they may correct their review, or wait after deleting it
+  // Until when they may correct their latest review, or wait after deleting one
   let reviewUntil:              string | null = null;
+  let reviewWait:               string | null = null;
+  // All of theirs, the latest first: they may write again after a month (migration 141)
+  let reviewOwn:                string[] = [];
   let reviewExisting: { id: string; rating: number; text: string | null; type: string } | null = null;
   let isFavorited = false;
   let again: AgainBooking | null = null;
@@ -436,7 +443,7 @@ export default async function ProfessionalProfilePage({
           .eq("customer_id", custRow.id)
           .eq("status", "active") // a Global admin can also read the ones that are down
           .is("deleted_at", null)
-          .maybeSingle(),
+          .order("created_at", { ascending: false }),
         supabase
           .from("favorites")
           .select("id")
@@ -454,7 +461,7 @@ export default async function ProfessionalProfilePage({
               .maybeSingle()
           : { data: null },
         supabase.rpc("my_review_down", { p_professional_id: pro.id }),
-        supabase.rpc("my_review_until", { p_professional_id: pro.id }),
+        supabase.rpc("my_review_state", { p_professional_id: pro.id }).maybeSingle<{ edit_until: string | null; wait_until: string | null }>(),
         supabase.rpc("i_saw_phone", { p_professional_id: pro.id }),
       ]);
       const reason = REVIEW_REASONS[downRes.data as ReviewReason]?.author(say);
@@ -466,9 +473,11 @@ export default async function ProfessionalProfilePage({
       }
 
       reviewCompletedBookingId = (bookingRes.data as string | null) ?? null;
-      reviewExisting = reviewRes.data ?? null;
+      reviewExisting = reviewRes.data?.[0] ?? null;
+      reviewOwn = (reviewRes.data ?? []).map((r) => r.id);
       reviewSawPhone = phoneRes.data === true;
-      reviewUntil = (untilRes.data as string | null) ?? null;
+      reviewUntil = untilRes.data?.edit_until ?? null;
+      reviewWait = untilRes.data?.wait_until ?? null;
       isFavorited = !!favoriteRes.data;
     }
   }
@@ -1062,7 +1071,7 @@ export default async function ProfessionalProfilePage({
                       sawPhone={reviewSawPhone}
                     openNow={reviewNow || inviteState === "normal"}
                     takenDown={takenDown}
-                      until={reviewUntil}
+                      until={reviewUntil} wait={reviewWait}
                   />
                 </div>
               ) : (
@@ -1114,7 +1123,8 @@ export default async function ProfessionalProfilePage({
                             {review.edited_at && ` · ${say("διορθώθηκε", "corrected")} ${fmt.long(review.edited_at)}`}
                           </p>
                         </div>
-                        <ReviewBadge disagrees={review.professional_disagrees} type={review.type} counts={review.type !== "founding" || firstOnesCount} />
+                        <ReviewBadge disagrees={review.professional_disagrees} type={review.type} counts={review.type !== "founding" || firstOnesCount} older={!review.counts} />
+                        {review.again && <span style={{ fontSize: "0.75rem", fontWeight: 600, color: "var(--color-text-muted)" }}>{say("Έκλεισε ξανά ραντεβού", "Booked again")}</span>}
                       </div>
 
                       {/* Stars */}
@@ -1144,7 +1154,7 @@ export default async function ProfessionalProfilePage({
                         </p>
                       )}
                       {/* Not under their own review: that one they can change */}
-                      {review.id !== reviewExisting?.id && (
+                      {!reviewOwn.includes(review.id) && (
                         <div style={{ marginTop: "0.375rem" }}>
                           <ReportButton professionalId={pro.id} professionalName={name} signedIn={!!user} reviewId={review.id} />
                         </div>
@@ -1165,7 +1175,7 @@ export default async function ProfessionalProfilePage({
                       sawPhone={reviewSawPhone}
                       openNow={reviewNow || inviteState === "normal"}
                       takenDown={takenDown}
-                      until={reviewUntil}
+                      until={reviewUntil} wait={reviewWait}
                     />
                   </div>
                 </div>
