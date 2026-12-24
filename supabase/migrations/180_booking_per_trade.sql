@@ -13,7 +13,7 @@
 -- and reviews do not look at the switch.
 --
 -- 1. The switch        2. No new request where it is off (also not through
--- "send to another")   3. Similar professionals (as in 133) 4. The search (as in 170)
+-- "send to another")   3. Similar professionals (as in 133 and 160) 4. The search (as in 170)
 --
 -- RELEASE: right before the merge. Between the two the older site still shows
 -- the booking button, and a request is refused with a message.
@@ -57,7 +57,7 @@ CREATE TRIGGER trg_check_trade_books BEFORE INSERT ON public.bookings
   FOR EACH ROW EXECUTE FUNCTION private.refuse_without_booking();
 
 -- ── 3. Similar professionals ──────────────────────────────────
--- Word for word as in 133, plus takes_online_booking: they are shown, with the phone only
+-- Word for word as in 133 with the changes of 160 (several trades), plus takes_online_booking: they are shown, with the phone only
 CREATE OR REPLACE FUNCTION public.similar_professionals(p_booking_id uuid)
 RETURNS TABLE (id uuid, slug text, first_name text, last_name text, avatar_url text,
                city text, rating numeric, review_count integer, distance_km integer, is_free boolean, can_send boolean)
@@ -66,7 +66,7 @@ SET search_path = public
 AS $$
   WITH asked AS (
     SELECT b.booking_date, b.start_time, b.end_time, coalesce(b.repeat_of, b.id) AS root,
-           p.id AS pro_id, p.category_id, p.city, p.lat, p.lng,
+           p.id AS pro_id, coalesce(b.category_id, p.category_id) AS category_id, p.city, p.lat, p.lng,
            (SELECT s.id FROM service_areas s WHERE s.id = b.area_id) AS job_area
     FROM bookings b
     JOIN customers c     ON c.id = b.customer_id AND c.user_id = auth.uid()
@@ -97,7 +97,7 @@ AS $$
       CASE WHEN EXISTS (SELECT 1 FROM place) AND EXISTS (SELECT 1 FROM professional_areas pa WHERE pa.professional_id = p.id)
            THEN EXISTS (SELECT 1 FROM professional_areas pa JOIN place USING (area_id) WHERE pa.professional_id = p.id) END AS serves
     FROM asked a
-    JOIN professionals p ON p.category_id = a.category_id AND p.id <> a.pro_id
+    JOIN professionals p ON a.category_id = ANY (p.category_ids) AND p.id <> a.pro_id
     WHERE p.status = 'active' AND p.profile_complete AND p.deleted_at IS NULL AND p.slug IS NOT NULL
       AND p.user_id IS DISTINCT FROM auth.uid()
       AND (p.vacation_start IS NULL OR p.vacation_end IS NULL
