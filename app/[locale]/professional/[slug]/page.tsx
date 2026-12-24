@@ -46,6 +46,7 @@ import { findCategory } from "@/lib/categories";
 import { getCategories } from "@/lib/categories-server";
 import { isDemoProfessional }                  from "@/lib/demo";
 import WhatWeChecked from "@/components/profile/WhatWeChecked";
+import CameByLink from "@/components/professional/CameByLink";
 import { licenceRule, type PublicLicence } from "@/lib/licences";
 import ActionPanel                             from "@/components/professional/ActionPanel";
 import type { AgainBooking }                   from "@/components/professional/BookingExtras";
@@ -553,6 +554,7 @@ export default async function ProfessionalProfilePage({
       )}
       {/* ── Profile view tracker (client-only, renders null) ── */}
       <ProfileViewTracker professionalId={pro.id} />
+      {user && (inviteCode || sp["from"] === "me") && <CameByLink professionalId={pro.id} />}
       {/* Track this visit in customer's recently-viewed history (skipped for non-customers) */}
       <RecentlyViewedTracker professionalId={pro.id} customerId={reviewCustomerId} />
       {/* ── Topbar: Back + Share ── */}

@@ -51,6 +51,7 @@ import PortfolioEditor from "@/components/dashboard/PortfolioEditor";
 import BookingsTab          from "@/components/dashboard/BookingsTab";
 import ProfileQr from "@/components/dashboard/ProfileQr";
 import ProfileSteps from "@/components/dashboard/ProfileSteps";
+import ListPlace from "@/components/dashboard/ListPlace";
 import { PushInvite } from "@/components/push/PushSwitch";
 import ReviewsTab           from "@/components/dashboard/ReviewsTab";
 import AvailabilityEditor   from "@/components/dashboard/AvailabilityEditor";
@@ -398,6 +399,9 @@ function OverviewTab({
 
       {/* ── What the profile still needs, then the first reviews ── */}
       <ProfileSteps pro={pro} en={en} />
+
+      {/* ── What moves them up the lists ── */}
+      {pro.profile_complete && <ListPlace en={en} />}
 
       {/* ── Quick actions ── */}
       <Card>

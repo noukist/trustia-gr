@@ -34,6 +34,7 @@ const KNOWN: Record<string, { label: string; help: string; unit?: string; min?: 
   grace_period_days:             { label: "Περιθώριο μετά τη λήξη", help: "Πόσες μέρες μένει κάποιος στην αναζήτηση αφού λήξει η συνδρομή του.", unit: "μέρες", min: 0, max: 365 },
   response_deadline_hours:       { label: "Χρόνος για απάντηση σε αίτημα", help: "Μετά το αίτημα κλείνει και ο πελάτης βλέπει άλλους.", unit: "ώρες", min: 1, max: 168 },
   new_member_every:              { label: "Θέση για νέα μέλη", help: "Κάθε πόσα αποτελέσματα μία θέση ανήκει σε κάποιον που γράφτηκε τους τελευταίους 6 μήνες και δεν έχει ακόμα κριτικές. Με 0 δεν υπάρχει τέτοια θέση. Αλλάζει στο site μέσα σε 5 λεπτά.", unit: "αποτελέσματα", min: 0, max: 24 },
+  list_push:                     { label: "Ώθηση σε ενεργούς", help: "Στη σειρά των λιστών, για κάθε σημάδι: απαντά γρήγορα, πρόσφατη κριτική από δουλειά, πλήρες προφίλ, πελάτες από το QR του. Μετράνε έως τρία. Με 0 μετράνε μόνο οι κριτικές. Αλλάζει μέσα σε μία ώρα.", unit: "εκατοστά του αστεριού", min: 0, max: 10 },
 };
 const UNUSED = new Set([
   "auto_deactivate_enabled", "auto_deactivate_days", "payment_alert_days", "max_categories_per_professional",

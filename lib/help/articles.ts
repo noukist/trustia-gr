@@ -272,7 +272,15 @@ export const ARTICLES: Article[] = [
         ["«Συνδρομή»: {grace} μέρες μετά τη λήξη, το προφίλ βγαίνει από την αναζήτηση. Δεν σβήνεται και επιστρέφει με την ανανέωση.", "“Subscription”: {grace} days after it ends, the profile leaves the search. It is not deleted, and it returns when you renew."],
       ] },
       { h: ["Εμφανίζομαι, αλλά χαμηλά", "I appear, but far down"] },
-      { p: ["Πρώτοι εμφανίζονται όσοι έχουν τις περισσότερες κριτικές. Στα νέα μέλη, που δεν έχουν ακόμα κριτικές, κρατάμε μερικές θέσεις ανάμεσά τους για τους πρώτους 6 μήνες. Καμία θέση δεν πουλιέται.", "Those with the most reviews come first. For new members, who have no reviews yet, we keep some places among them for the first 6 months. No place is for sale."] },
+      { p: ["Η σειρά βγαίνει από τα αστέρια και από το πόσες κριτικές έχεις: λίγες μετράνε λιγότερο, και όσες προέρχονται από κράτηση μετράνε περισσότερο. Στα νέα μέλη, που δεν έχουν ακόμα κριτικές, κρατάμε μερικές θέσεις ανάμεσά τους για τους πρώτους 6 μήνες. Καμία θέση δεν πουλιέται.", "The order comes from the stars and from how many reviews you have: a few count for less, and those after a booking count for more. For new members, who have no reviews yet, we keep some places among them for the first 6 months. No place is for sale."] },
+      { h: ["Απάντα γρήγορα. Ζήτα κριτική. Ανέβα στη λίστα.", "Answer fast. Ask for a review. Move up the list."] },
+      { list: [
+        ["Απαντάς μέσα σε 24 ώρες σε 8 από τα 10 αιτήματα, με τουλάχιστον 3 πελάτες σε 90 μέρες.", "You answer 8 of 10 requests within 24 hours, with at least 3 customers in 90 days."],
+        ["Έχεις κριτική των τελευταίων 90 ημερών από κράτηση ή από πρόσκλησή σου.", "You have a review of the last 90 days after a booking or from your invitation."],
+        ["Το προφίλ σου έχει φωτογραφία, περιγραφή, τιμή και μια δουλειά σου.", "Your profile has a photo, a description, a price and one of your jobs."],
+        ["Τουλάχιστον 3 άνθρωποι με λογαριασμό ήρθαν από το QR ή το link σου σε 30 μέρες.", "At least 3 people with an account came from your QR or link in 30 days."],
+      ] },
+      { p: ["Κάθε ένα σε ανεβάζει λίγο, και μετράνε έως τρία. Δεν έχει σημασία τι αστέρια έβαλαν αυτοί οι πελάτες. Δεν περνάς κάποιον που έχει καθαρά καλύτερες κριτικές.", "Each one moves you up a little, and up to three count. It does not matter how many stars these customers gave. You do not pass somebody with clearly better reviews."] },
       { p: ["Βοηθούν μια καθαρή φωτογραφία, περιγραφή, τιμές, φωτογραφίες από δουλειές και κριτικές, κυρίως οι επαληθευμένες.", "What helps: a clear photo, a description, prices, photos of your work and reviews, above all verified ones."] },
     ],
     links: [

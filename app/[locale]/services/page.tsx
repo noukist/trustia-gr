@@ -853,8 +853,8 @@ export default async function ServicesPage({
     if (sortBy === "rating") {
       query = query.order("rating",       { ascending: false });
     } else {
-      // Default: most reviewed first
-      query = query.order("review_count", { ascending: false });
+      // Our own order: fair stars and a small push for the active (migration 152)
+      query = query.order("list_score", { ascending: false }).order("review_count", { ascending: false });
     }
 
     // Read only people who can actually match: a rectangle around

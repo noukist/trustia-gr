@@ -5,7 +5,7 @@
 // danger reaches every member of staff who can act, at once.
 // =============================================================
 
-import { test, expect, root, must, cleanSlate, dbAs, visitor, pro, type Person } from "./lib";
+import { test, expect, root, must, cleanSlate, dbAs, visitor, pro, customerId, type Person } from "./lib";
 
 const clear = async () => {
   await must(root.from("notifications").delete().eq("kind", "danger_report").select("id"));
@@ -53,6 +53,20 @@ test("Ε50 a visitor reports danger: the numbers of the police first, then the a
   await expect(admin.getByRole("link", { name: "episkeptis@trustia.test" })).toBeVisible();
   await expect(admin.getByText("στην αστυνομία (100)")).toBeVisible();
   if (process.env.SHOTS) await admin.screenshot({ path: `${process.env.SHOTS}/report-admin.png` });
+});
+
+test("Ε52 danger under a review: the same numbers, the same alert", async ({ page }) => {
+  const { id, slug } = await pro("pro2");
+  await must(root.from("reviews").insert({ professional_id: id, customer_id: await customerId("customer"), rating: 1, type: "user", weight: 0.5, status: "active", text: "Ξέρω πού μένει" }).select("id"));
+  await page.goto(`/professional/${slug}`);
+  await page.locator("article", { hasText: "Ξέρω πού μένει" }).getByRole("button", { name: "Αναφορά" }).click();
+  const box = page.getByRole("dialog");
+  await expect(box.getByRole("link", { name: "112" })).toHaveCount(0);
+  await box.getByText("Κινδύνεψε ή κινδυνεύει κάποιος").click();
+  await expect(box.getByRole("link", { name: "112" })).toBeVisible();
+  await box.getByRole("button", { name: "Υποβολή αναφοράς" }).click();
+  await expect(box.getByText("Η αναφορά σου στάλθηκε")).toBeVisible();
+  expect((await alerts())[0].body).toContain("σε κριτική για");
 });
 
 test("Ε51 in English, about one's own details, without an email", async ({ page }) => {

@@ -11,6 +11,7 @@ import { Printer } from "lucide-react";
 import Button from "@/components/ui/Button";
 import ShareBox from "@/components/qr/ShareBox";
 import { useSay } from "@/lib/say";
+import { FROM_OWN_LINK } from "@/lib/own-link";
 
 export default function ProfileQr({ slug }: { slug: string }) {
   const say = useSay();
@@ -22,7 +23,7 @@ export default function ProfileQr({ slug }: { slug: string }) {
           {say("Όποιος το σκανάρει βλέπει τη δουλειά σου και κλείνει ραντεβού. Δεν λήγει, οπότε τύπωσέ το σε κάρτες.", "Whoever scans it sees your work and can book you. It never expires, so you can print it on cards.")}
         </p>
       </div>
-      <ShareBox url={`https://www.trustia.gr/professional/${slug}`} label={say("QR για το προφίλ σου", "QR for your profile")} message={say("Δες τη δουλειά μου και κλείσε ραντεβού:", "See my work and book me:")} />
+      <ShareBox url={`https://www.trustia.gr/professional/${slug}?${FROM_OWN_LINK}`} label={say("QR για το προφίλ σου", "QR for your profile")} message={say("Δες τη δουλειά μου και κλείσε ραντεβού:", "See my work and book me:")} />
       <div style={{ textAlign: "center" }}><Button href="/dashboard/card" variant="ghost" icon={Printer}>{say("Κάρτες για εκτύπωση", "Cards to print")}</Button></div>
     </section>
   );

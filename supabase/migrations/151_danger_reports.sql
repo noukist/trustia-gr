@@ -47,7 +47,7 @@ DECLARE
 BEGIN
   IF p_reason IS NULL OR p_type IS NULL OR NOT (CASE p_type
        WHEN 'professional' THEN p_reason IN ('danger', 'identity', 'fake_info', 'inappropriate', 'scam', 'spam', 'other')
-       WHEN 'review'       THEN p_reason IN ('not_customer', 'inappropriate', 'personal_info', 'spam', 'other')
+       WHEN 'review'       THEN p_reason IN ('danger', 'not_customer', 'inappropriate', 'personal_info', 'spam', 'other')
        ELSE false END) THEN
     RAISE EXCEPTION 'not_allowed' USING ERRCODE = '42501';
   END IF;
@@ -136,6 +136,7 @@ BEGIN
   SELECT s, 'Αναφορά κινδύνου',
          CASE WHEN v_hour = 10 THEN 'Έρχονται πολλές αναφορές κινδύνου μαζί, και σταματάμε για λίγο τα email. Οι επόμενες φαίνονται στο site και στο κινητό. Άνοιξε τη λίστα τώρα.'
               WHEN NEW.reason = 'customer_danger' THEN 'Ο επαγγελματίας «' || coalesce(nullif(v_name, ''), 'χωρίς όνομα') || '» έγραψε ότι κινδύνεψε από πελάτη. Δες το τώρα.'
+              WHEN NEW.target_type = 'review' THEN 'Κάποιος έγραψε ότι υπάρχει κίνδυνος, σε κριτική για «' || coalesce(nullif(v_name, ''), 'χωρίς όνομα') || '». Δες το τώρα.'
               ELSE 'Κάποιος έγραψε ότι υπάρχει κίνδυνος με το προφίλ «' || coalesce(nullif(v_name, ''), 'χωρίς όνομα') || '». Δες το τώρα.' END,
          '/admin?tab=reports', 'danger_report', CASE WHEN v_hour > 10 THEN 'skipped' ELSE 'pending' END
   FROM private.danger_staff(v_pro) s;

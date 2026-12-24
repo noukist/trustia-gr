@@ -55,11 +55,10 @@ export default function WhatWeChecked({ categoryId, licence }: {
         </div>
       )}
       <p style={{ margin: 0, fontSize: "0.8125rem", lineHeight: 1.55, color: "var(--color-text-muted)" }}>
-        {rule
-          ? say("Δεν ελέγχουμε ταυτότητα, ασφάλιση ή την ποιότητα της δουλειάς. Για αυτήν διάβασε τις κριτικές.",
-                "We do not check identity, insurance or the quality of the work. For that, read the reviews.")
-          : say("Δεν έχουμε ελέγξει έγγραφα, ταυτότητα ή ασφάλιση για αυτό το προφίλ. Για τη δουλειά διάβασε τις κριτικές.",
-                "We have not checked documents, identity or insurance for this profile. For the work, read the reviews.")}
+        {/* Beside a licence we did look at, "we check nothing" would not be true */}
+        {!checked && say("Ο καθένας γράφεται με ένα email. Δεν ελέγχουμε ποιος είναι ούτε τι ξέρει να κάνει. ",
+                         "Anybody can sign up with an email. We do not check who they are or what they can do. ")}
+        {say("Διάβασε τις κριτικές.", "Read the reviews.")}
       </p>
     </div>
   );

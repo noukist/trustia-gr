@@ -57,6 +57,7 @@ const REASONS = [
 
 // A review has its own: [stored value, Greek, English]
 const REVIEW_REASONS = [
+  ["danger",        "Κινδύνεψε ή κινδυνεύει κάποιος", "Somebody was or is in danger"],
   ["not_customer",  "Δεν έγινε ποτέ αυτή η δουλειά", "This job never happened"],
   ["inappropriate", "Προσβλητικό ή ακατάλληλο", "Offensive or inappropriate"],
   ["personal_info", "Γράφει προσωπικά στοιχεία", "It contains personal details"],

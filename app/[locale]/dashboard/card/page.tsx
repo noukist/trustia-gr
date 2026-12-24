@@ -11,6 +11,7 @@ import { redirect } from "next/navigation";
 import { setRequestLocale } from "next-intl/server";
 import Button from "@/components/ui/Button";
 import QrCode from "@/components/qr/QrCode";
+import { FROM_OWN_LINK } from "@/lib/own-link";
 import { createClient } from "@/lib/supabase/server";
 import { findCategory } from "@/lib/categories";
 import { getCategories } from "@/lib/categories-server";
@@ -62,7 +63,7 @@ export default async function CardPage({ params }: { params: Promise<{ locale: s
                 <span className="card-sheet-call">{say("Δες τη δουλειά μου, κλείσε ραντεβού, πες τη γνώμη σου.", "See my work, book me, leave a review.")}</span>
                 <span className="card-sheet-site">trustia.gr</span>
               </div>
-              <QrCode url={`https://www.trustia.gr/professional/${pro.slug}`} size="30mm" label={say("QR για το προφίλ", "QR for the profile")} />
+              <QrCode url={`https://www.trustia.gr/professional/${pro.slug}?${FROM_OWN_LINK}`} size="30mm" label={say("QR για το προφίλ", "QR for the profile")} />
             </div>
           ))}
         </div>

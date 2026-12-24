@@ -67,6 +67,8 @@ interface DbProfessional {
   city:            string | null;
   rating:          number;
   review_count:    number;
+  /** Our own order, the same as in the search (migration 152) */
+  list_score:      number;
   created_at:      string;
   price_text:      string | null;
   booking_mode:    "contact" | "date" | "full";
@@ -274,7 +276,7 @@ export default async function SeoLandingPage({ params }: { params: PageParams })
   let professionals: DbProfessional[] = [];
 
   {
-    const columns = "id, slug, first_name, last_name, avatar_url, category_id, city, rating, review_count, created_at, price_text, booking_mode, booking_enabled, vacation_start, vacation_end";
+    const columns = "id, slug, first_name, last_name, avatar_url, category_id, city, rating, review_count, list_score, created_at, price_text, booking_mode, booking_enabled, vacation_start, vacation_end";
     const chosen = () => supabase
       .from("professionals")
       .select(`${columns}, professional_areas!inner(area_id)`)
@@ -292,11 +294,11 @@ export default async function SeoLandingPage({ params }: { params: PageParams })
       .is("deleted_at", null)
       .is("professional_areas", null) // chose no areas
       .or(regionFilter(region));
-    // The best rated, and separately the new members, who would never be among the first 24
+    // The first of our own order, and separately the new members, who would never be among the first 24
     const best  = { ascending: false }, since = newSince().toISOString();
     const lists = await Promise.all([
-      chosen().order("rating", best).order("review_count", best).limit(SHOWN),
-      inRegion().order("rating", best).order("review_count", best).limit(SHOWN),
+      chosen().order("list_score", best).order("review_count", best).limit(SHOWN),
+      inRegion().order("list_score", best).order("review_count", best).limit(SHOWN),
       chosen().eq("review_count", 0).gte("created_at", since).order("created_at", best).limit(SHOWN),
       inRegion().eq("review_count", 0).gte("created_at", since).order("created_at", best).limit(SHOWN),
     ]);
@@ -312,7 +314,7 @@ export default async function SeoLandingPage({ params }: { params: PageParams })
     const people = new Map((lists.flatMap((l) => l.data ?? []) as DbProfessional[])
       .filter((p) => !gone.has(p.id) && !away(p)).map((p) => [p.id, p]));
     professionals = withNewMembers(
-      [...people.values()].sort((a, b) => b.rating - a.rating || b.review_count - a.review_count),
+      [...people.values()].sort((a, b) => b.list_score - a.list_score || b.review_count - a.review_count),
       await newMemberEvery(),
     ).slice(0, SHOWN);
   }
