@@ -1220,7 +1220,8 @@ export default function ProfessionalRegistrationPage() {
         .pro-head { display: flex; flex-direction: row-reverse; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1.25rem; }
         .pro-title { min-width: 0; }
         .pro-title p { margin: 0.5rem 0 0; font-size: var(--type-2); color: var(--color-text); }
-        .pro-box { width: 115px; height: 92px; flex-shrink: 0; }
+        /* clip: Firefox counts the toolbox at its full size, before the scale, and the page would slide sideways on a phone. Only x, because the tools fall in from above */
+        .pro-box { width: 115px; height: 92px; flex-shrink: 0; overflow-x: clip; }
         .pro-box .toolbox { margin: 0; transform: scale(0.5); transform-origin: 0 0; }
         .pro-card { padding: 2rem; }
         .pro-bar { margin: 1.5rem -2rem -2rem; padding: 0.875rem 2rem; border-radius: 0 0 var(--corner) var(--corner); }
