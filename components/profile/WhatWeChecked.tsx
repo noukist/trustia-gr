@@ -11,7 +11,6 @@
 // =============================================================
 
 import { BadgeCheck, CircleHelp, FileText } from "lucide-react";
-import { useLocale } from "next-intl";
 import { licenceRule, type PublicLicence } from "@/lib/licences";
 import { useSay } from "@/lib/say";
 import { useFormat } from "@/lib/format";
@@ -22,7 +21,6 @@ export default function WhatWeChecked({ categoryId, licence }: {
 }) {
   const say  = useSay();
   const fmt  = useFormat();
-  const en   = useLocale() === "en";
   const rule = licenceRule(categoryId);
 
   const checked = licence?.status === "verified";
