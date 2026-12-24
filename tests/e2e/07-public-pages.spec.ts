@@ -143,8 +143,8 @@ test.describe("Special pages — sitemap and robots", () => {
     expect(response?.status()).toBe(404);
 
     // Our own page, in the visitor's language: the text used to be looked for with one
-    // locator, which failed as soon as the page said both "404" and "δεν βρέθηκε".
-    await expect(page.getByRole("heading", { name: /δεν βρέθηκε/i })).toBeVisible();
+    // locator, which failed as soon as the page said it in two places.
+    await expect(page.getByRole("heading", { name: "Αυτή η σελίδα δεν υπάρχει" })).toBeVisible();
     await expect(page).not.toHaveTitle(/500|internal server error/i);
   });
 });

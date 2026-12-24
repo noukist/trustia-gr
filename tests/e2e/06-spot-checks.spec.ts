@@ -56,7 +56,7 @@ test("forgot password link opens reset panel and accepts email", async ({ page }
 
   // Fill an email and submit
   await resetInput.fill("reset@example.invalid");
-  await page.getByRole("button", { name: /αποστολή|send|αποστ|reset/i }).first().click();
+  await page.getByRole("button", { name: /στείλε μου σύνδεσμο|send/i }).first().click();
 
   // Should show a confirmation (sent message) or at minimum not crash
   await expect(page).not.toHaveTitle(/500|error/i);

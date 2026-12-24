@@ -8,15 +8,16 @@
 import { test, expect } from "./fixtures";
 import type { Page } from "@playwright/test";
 
-const background = (page: Page) => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-const WHITE = "rgb(255, 255, 255)";
+/** The shade behind the text: light on the light page, whichever tint the look of the day has */
+const isLight = (page: Page) => page.evaluate(() =>
+  getComputedStyle(document.body).backgroundColor.match(/\d+/g)!.slice(0, 3).every((part) => Number(part) > 200));
 
 test("follows the device when nothing was chosen", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "dark" });
   await page.goto("/contact");
-  expect(await background(page)).not.toBe(WHITE);
+  expect(await isLight(page)).toBe(false);
   await page.emulateMedia({ colorScheme: "light" });
-  expect(await background(page)).toBe(WHITE);
+  expect(await isLight(page)).toBe(true);
 });
 
 // One button since the three-way switch left the menu and the footer:
@@ -31,9 +32,9 @@ test("the visitor's choice wins and stays", async ({ page }) => {
     if ((await mode(page)) !== "dark") await turn(page).click();
     expect(await mode(page)).toBe("dark");
   }).toPass();
-  expect(await background(page)).not.toBe(WHITE);
+  expect(await isLight(page)).toBe(false);
   await page.reload();
-  expect(await background(page)).not.toBe(WHITE);
+  expect(await isLight(page)).toBe(false);
 });
 
 test("turning back follows the device again", async ({ page }) => {
@@ -46,7 +47,7 @@ test("turning back follows the device again", async ({ page }) => {
   await turn(page).click();
   expect(await mode(page)).toBe("auto"); // not "light": the device is light, so it leads again
   await page.emulateMedia({ colorScheme: "dark" });
-  expect(await background(page)).not.toBe(WHITE);
+  expect(await isLight(page)).toBe(false);
 });
 
 test("the footer and the menu offer no three-way choice", async ({ page }) => {
@@ -57,5 +58,5 @@ test("the footer and the menu offer no three-way choice", async ({ page }) => {
 test("paper is always light", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "dark", media: "print" });
   await page.goto("/contact");
-  expect(await background(page)).toBe(WHITE);
+  expect(await isLight(page)).toBe(true);
 });

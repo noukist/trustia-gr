@@ -42,10 +42,10 @@ test.describe("Customer booking flow", () => {
 
     // Find any booking / contact button.
     // Button text varies by professional booking_mode:
-    //   "Κράτηση" (date/calendar mode)
-    //   "Εμφάνιση τηλεφώνου" (contact-only mode)
+    //   "Ραντεβού" (date/calendar mode)
+    //   "Τηλέφωνο" (every mode)
     const bookBtn = page
-      .getByRole("button", { name: /κράτηση|εμφάν|τηλεφών|επικοινων|book|contact|phone/i })
+      .getByRole("button", { name: /κράτηση|ραντεβού|εμφάν|τηλέφων|τηλεφών|επικοινων|book|contact|phone/i })
       .first();
     await expect(bookBtn).toBeVisible({ timeout: 10_000 });
     await bookBtn.click();

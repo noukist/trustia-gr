@@ -24,7 +24,7 @@ for (const prefix of ["", "/en"]) {
 
 test("an address that is no booking gives the not-found page", async ({ page }) => {
   await page.goto("/bookings/not-a-booking");
-  await expect(page.getByRole("heading", { name: "Σελίδα δεν βρέθηκε" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Αυτή η σελίδα δεν υπάρχει" })).toBeVisible();
 });
 
 test("calendar file is closed to strangers", async ({ request }) => {
