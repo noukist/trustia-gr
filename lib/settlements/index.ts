@@ -19,6 +19,7 @@ import data from "./data.json";
 import { EVERYWHERE, findPlaces, type FoundPlace } from "@/lib/area-choice";
 import { kmBetween } from "@/lib/location";
 import { areaById, listedAreas } from "@/lib/areas";
+import { almost, matching, namesOf, otherReadings, type Names } from "@/lib/place-match";
 import { englishName } from "@/lib/places";
 import { soundWords } from "@/lib/search-words";
 
@@ -32,15 +33,23 @@ export interface Settlement {
   lng: number;
 }
 interface Known extends Settlement {
+  people: number;
+  /** Its name today, for whoever is still typing */
+  names: Names;
+  /** That name and older ones, by sound: they count only when typed in full */
   sounds: string[];
-  /** "corfu", in small letters, for the few with an English name of their own */
-  english?: string;
   whereWords: string[];
   /** The same place, by name, is in our own list: a city, a side of it or an area */
   ours: boolean;
 }
 
 const sound = (text: string) => soundWords(text).join(" ");
+
+/** What everybody says, and no official list has */
+const NICKNAMES: Record<string, string[]> = { "Ιωάννινα": ["Γιάννενα", "Γιάννινα"] };
+
+/** "Νέον Ρύσιον" and "Νέο Ρύσιο" are one name */
+const modern = (heard: string) => heard.replace(/n(?= |$)/g, "");
 
 /** The same name closer than this is the same place */
 const SAME_KM = 8;
@@ -52,14 +61,15 @@ function all(): Known[] {
   if (list) return list;
   const where = data.where.map((name) => ({ name, words: soundWords(name.replace(/^(Δήμος|Νομός) /, "")) }));
   const own = new Map<string, FoundPlace[]>();
-  for (const place of EVERYWHERE) for (const s of place.sounds) own.set(s, [...(own.get(s) ?? []), place]);
+  for (const place of EVERYWHERE) for (const s of [...place.names.sounds, ...place.names.also].map(modern)) own.set(s, [...(own.get(s) ?? []), place]);
   list = data.places.map((row) => {
-    const [id, name, at, latText, lngText, , others] = row.split("|");
+    const [id, name, at, latText, lngText, people, others] = row.split("|");
     const lat = Number(latText), lng = Number(lngText);
     return {
-      id: `gn-${id}`, name, english: englishName(name)?.toLowerCase(), where: where[Number(at)].name, whereWords: where[Number(at)].words, lat, lng,
+      id: `gn-${id}`, name, where: where[Number(at)].name, whereWords: where[Number(at)].words, lat, lng,
+      names: namesOf(name, NICKNAMES[name], where[Number(at)].words), people: Number(people),
       sounds: [name, ...(others ? others.split(",") : []), englishName(name) ?? []].flat().map(sound),
-      ours: (own.get(sound(name)) ?? []).some((p) => kmBetween(p.lat, p.lng, lat, lng) < SAME_KM),
+      ours: (own.get(modern(sound(name))) ?? []).some((p) => kmBetween(p.lat, p.lng, lat, lng) < SAME_KM),
     };
   });
   byId = new Map(list.map((s) => [s.id, s]));
@@ -85,37 +95,41 @@ export function placeById(id: string): Settlement | null {
   return area ? { id: area.id, name: area.name, where: "", lat: area.lat, lng: area.lng } : settlementById(id);
 }
 
-/** -1: the English name ("Corfu" also sounds like Κόρμπι), 0: the whole name, 1: it starts so, 2: a later word or an older name does, 3: name and municipality together, null: no */
-function rank(s: Known, typed: string, words: string[], written: string): number | null {
-  if (s.english === written) return -1;
-  const [name] = s.sounds; // the others are older names or other spellings
-  if (name === typed) return 0;
-  if (name.startsWith(typed)) return 1;
-  if (s.sounds.some((n) => n.startsWith(typed) || n.includes(` ${typed}`))) return 2;
-  if (words.length < 2) return null;
-  // "λακκιά θέρμη": the first word is the village, each other one the village or where it is
-  return s.sounds.some((n) => {
-    const own = n.split(" ");
-    return own[0].startsWith(words[0]) && words.slice(1).every((w) => own.some((o) => o.startsWith(w)) || s.whereWords.some((o) => o.startsWith(w)));
-  }) ? 3 : null;
+/** Villages and towns that fit, those that our own list already has left out. Equal ones: the most people first. */
+function findSettlements(text: string): { found: Known; rank: number }[] {
+  const now = matching(all(), text), heard = sound(text);
+  const before = heard.length < 3 ? [] : all().filter((s) => s.sounds.includes(heard) && !now.some((f) => f.found === s)).map((found) => ({ found, rank: 4 }));
+  return [...now, ...before].filter(({ found }) => !found.ours);
 }
 
-/** Villages and towns by the beginning of their name. Those that our own list already has are left out. */
-function findSettlements(text: string, max: number): Settlement[] {
-  const words = soundWords(text.replace(/δήμος|dimos|νομός|nomos/gi, " ")), typed = words.join(" "), written = text.trim().toLowerCase();
-  if (typed.length < 2) return [];
-  return all().map((s) => ({ s, rank: rank(s, typed, words, written) }))
-    .filter((f): f is { s: Known; rank: number } => f.rank !== null)
-    .sort((a, b) => a.rank - b.rank) // equal ones stay in order of size
-    .filter(({ s }) => !s.ours)
-    .slice(0, max).map(({ s }) => s);
+/** How many live in each place of our own list, so that of equal ones Περιστέρι goes before Περιστερά. Sides have no number: last. */
+let sizes: Map<string, number> | undefined;
+function sizeOf(own: FoundPlace): number {
+  if (!sizes) {
+    const byName = new Map<string, Known[]>();
+    for (const s of all()) if (s.ours) byName.set(modern(sound(s.name)), [...(byName.get(modern(sound(s.name))) ?? []), s]);
+    sizes = new Map(EVERYWHERE.map((p) => [p.id, Math.max(0, ...p.names.sounds.flatMap((n) => byName.get(modern(n)) ?? [])
+      .filter((s) => kmBetween(p.lat, p.lng, s.lat, s.lng) < SAME_KM).map((s) => s.people))]));
+  }
+  return sizes.get(own.id) ?? 0;
 }
 
-/** What to offer somebody who types where they are: our own list first, then the villages */
+/** Room kept for villages when our own list alone could fill the suggestions */
+const FOR_VILLAGES = 3;
+
+/** What to offer somebody who types where they are. As good a match in our own list goes first. */
 export function suggestPlaces(text: string, max = 8): FoundPlace[] {
-  const villages = findSettlements(text, max);
-  const own = findPlaces(text, max - Math.min(villages.length, 3)).map((p) => ({ ...p, id: `own-${p.id}` }));
-  return [...own, ...villages].slice(0, max).map(plain);
+  let villages = findSettlements(text);
+  let own = findPlaces(text).sort((a, b) => a.rank - b.rank || sizeOf(b.found) - sizeOf(a.found));
+  if (own.length === 0 && villages.length === 0) {
+    for (const reading of otherReadings(text)) if (villages.length === 0) villages = findSettlements(reading);
+  }
+  if (own.length === 0 && villages.length === 0) { // the last try: one wrong letter
+    own = almost(EVERYWHERE, text).map((found) => ({ found, rank: 0 }));
+    villages = almost(all(), text).filter((s) => !s.ours).map((found) => ({ found, rank: 1 }));
+  }
+  return [...own.slice(0, max - Math.min(villages.length, FOR_VILLAGES)).map(({ found, rank }) => ({ found: { ...found, id: `own-${found.id}` }, rank })), ...villages]
+    .slice(0, max).sort((a, b) => a.rank - b.rank).map(({ found }) => plain(found));
 }
 
 /** Every village with exactly this name ("Λιβάδι" is the name of many), the biggest first */
