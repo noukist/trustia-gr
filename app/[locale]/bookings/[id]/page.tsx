@@ -35,7 +35,7 @@ import { findCategory } from "@/lib/categories";
 import { getCategories } from "@/lib/categories-server";
 import { SITE_IS_DEMO, isDemoProfessional } from "@/lib/demo";
 import {
-  STATUS_STYLE, canSayHappened, dayLabel, greekTime, hasStarted, momentLabel, reasonLabel, statusLabel,
+  STATUS_STYLE, canSayHappened, dayLabel, greekTime, hasStarted, isForgotten, momentLabel, reasonLabel, statusLabel,
   type BookingSide, type Proposal,
 } from "@/lib/bookings";
 import { SEASONS } from "@/lib/reminders";
@@ -76,7 +76,10 @@ function story(b: Booking, side: BookingSide, other: string, ask: boolean, revie
          say(`Απάντηση έως: ${until}. Θα σε ειδοποιήσουμε, δεν χρειάζεται να κάνεις κάτι.`, `Answer by: ${until}. We will let you know, there is nothing you need to do.`)]
       : [say("Σε περιμένουν. Μπορείς;", "They are waiting for you. Can you?"),
          say(`Απάντησε έως: ${until}. Μετά το αίτημα κλείνει μόνο του.`, `Answer by: ${until}. After that the request closes by itself.`)];
-    case "confirmed": return ask
+    case "confirmed": if (ask && isForgotten(b)) return [say("Έγινε η δουλειά;", "Was the job done?"),
+        customer ? say("Πέρασαν μέρες και δεν θα σε ξαναρωτήσουμε. Αν έγινε, πες το και γράψε κριτική.", "Some days have passed and we will not ask again. If it was done, say so and write a review.")
+                 : say("Πέρασαν μέρες και δεν θα σε ξαναρωτήσουμε. Μπορείς ακόμα να απαντήσεις.", "Some days have passed and we will not ask again. You can still answer.")];
+      return ask
       ? [say("Έγινε η δουλειά;", "Was the job done?"),
          customer ? say("Πες μας, για να μπορείς να γράψεις κριτική που μετράει.", "Tell us, so that you can write a review that counts.")
                   : say("Πες μας, για να ζητήσουμε κριτική από τον πελάτη.", "Tell us, so that we ask the customer for a review.")]
@@ -99,7 +102,9 @@ function story(b: Booking, side: BookingSide, other: string, ask: boolean, revie
     case "no_show": return [say("Δεν έγινε", "It did not happen"),
       customer ? say("Αν έγινε τελικά, πες το εδώ και θα μπορείς να γράψεις κριτική.", "If it did happen, say so here and you can write a review.")
                : say("Αν ο πελάτης πει ότι έγινε, θα το κοιτάξουμε.", "If the customer says it did, we will look into it.")];
-    default: return b.cancelled_by === side
+    default: if (b.cancelled_by === "admin" && !customer) return [say("Το ραντεβού ακυρώθηκε", "The appointment was cancelled"),
+        say("Το ακύρωσε το Trustia και ο πελάτης ειδοποιήθηκε. Μην πας στο ραντεβού.", "Trustia cancelled it and told the customer. Please do not go.")];
+      return b.cancelled_by === side
       ? [say("Το ακύρωσες", "You cancelled it"), say("Η άλλη πλευρά ειδοποιήθηκε.", "We have let the other side know.")]
       : [say("Το ραντεβού ακυρώθηκε", "The appointment was cancelled"),
          customer ? say("Λυπόμαστε για την αναστάτωση.", "Sorry about the trouble.") : say("Η ώρα είναι πάλι ελεύθερη.", "The time slot is free again.")];

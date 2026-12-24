@@ -7,6 +7,7 @@
 
 "use client";
 
+import BanButton from "@/components/admin/BanButton";
 import ConfirmButton from "@/components/admin/ConfirmButton";
 import { setProfessionalStatus, verifyPayment } from "@/app/actions/staff";
 
@@ -27,9 +28,7 @@ export default function ProActions({ id, name, status, waitingPayment, canSetSta
         </ConfirmButton>
       )}
       {canSetStatus && status === "active" && (
-        <ConfirmButton key="ban" label={`Αποκλεισμός: ${name}`} question="Να κρυφτεί από το site;" yes="Ναι, απόκλεισε" action={() => setProfessionalStatus(id, "banned")}>
-          Αποκλεισμός
-        </ConfirmButton>
+        <BanButton key="ban" id={id} name={name} />
       )}
       {canSetStatus && status !== "active" && (
         <ConfirmButton key="on" label={`Ενεργοποίηση: ${name}`} action={() => setProfessionalStatus(id, "active")}>

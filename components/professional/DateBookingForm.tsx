@@ -18,6 +18,7 @@
 
 "use client";
 
+import LateHourNote from "@/components/professional/LateHourNote";
 import LandingObjects from "@/components/three/LandingObjects";
 import React, { useRef, useState }  from "react";
 import { X, CalendarDays, AlertCircle, Loader2 } from "lucide-react";
@@ -363,6 +364,8 @@ export default function DateBookingForm({
               <PhotoPicker value={newPhotos} disabled={submitting} />
 
               <PhoneField value={phone} onChange={(v) => { setPhone(v); setError(""); }} disabled={submitting} />
+
+              <LateHourNote date={date} time={null} />
 
               {/* Submit */}
               <button

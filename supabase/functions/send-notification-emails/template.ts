@@ -221,6 +221,10 @@ const PLAIN: Record<string, { picture: string; button: (say: Say) => string; /**
   time_refused:     { picture: "general",   button: (say) => say("Δες το ραντεβού", "See the appointment") },
   time_unanswered:  { picture: "general",   button: (say) => say("Δες το ραντεβού", "See the appointment") },
   time_closed:      { picture: "cancelled", button: (say) => say("Δες το αίτημα", "See the request") },
+  // Migration 131
+  disagreement:        { picture: "general",   button: (say) => say("Δες το ραντεβού", "See the appointment") },
+  disagreement_closed: { picture: "general",   button: (say) => say("Δες το ραντεβού", "See the appointment") },
+  jobs_cancelled:      { picture: "cancelled", button: (say) => say("Δες τις κρατήσεις σου", "See your bookings") },
   service_reminder: { picture: "general",   button: (say) => say("Κλείσε ραντεβού", "Book an appointment"), other: true },
   // Reviews; review_down and review_back come with migration 105
   new_review:       { picture: "review",    button: (say) => say("Δες την κριτική", "See the review"), other: true },
