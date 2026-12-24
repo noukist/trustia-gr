@@ -262,7 +262,7 @@ test("Κ72 a phone number, one message, a bad review, and a plumber who says he 
   await expect(nikos.getByText("Η απάντησή σου φαίνεται στο προφίλ σου.")).toBeVisible();
   await nikos.getByRole("button", { name: "Αναφορά" }).click();
   await nikos.locator("[role=dialog][aria-modal=true]").getByText("Δεν έγινε ποτέ αυτή η δουλειά").click();
-  await nikos.locator("[role=dialog][aria-modal=true]").getByRole("button", { name: "Υποβολή αναφοράς" }).click();
+  await nikos.locator("[role=dialog][aria-modal=true]").getByRole("button", { name: "Στείλε την αναφορά" }).click();
   await expect.poll(async () => (await must(root.from("reports").select("id"))).length).toBe(1);
 
   // Both sides stand on the profile, and staff see the same; nothing came down by itself
@@ -367,7 +367,7 @@ test("Κ76 a month to correct a review: it says so, then it locks, and deleting 
   await page.getByRole("button", { name: "Επεξεργασία κριτικής" }).click();
   const dialog = page.getByRole("dialog", { name: "Επεξεργασία κριτικής" });
   await dialog.getByRole("radio", { name: "1 αστέρι" }).click();
-  await dialog.getByRole("button", { name: "Ενημέρωση" }).click();
+  await dialog.getByRole("button", { name: /Αποθήκευσε την κριτική/ }).click();
   await expect(dialog).toHaveCount(0);
   await expect(page.getByText(/· διορθώθηκε \d+ \S+ 20\d\d/)).toBeVisible();
   await page.getByText(/· διορθώθηκε/).scrollIntoViewIfNeeded();

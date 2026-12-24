@@ -24,7 +24,7 @@ test("Χ77 many poor reviews do not come before fewer good ones, in the search a
   await must(root.from("professionals").insert([person("Πολλές", 3.1, 60, 3.17), person("Καλές", 4.9, 40, 4.8), person("Δύο", 5, 2, 4.29)]).select("id"));
   const names = async (on: Page, path: string) => {
     await on.goto(path);
-    const cards = on.getByText(new RegExp(` ${NAME}$`));
+    const cards = on.locator(".plate-name a", { hasText: NAME });
     await expect(cards).toHaveCount(3);
     return (await cards.allInnerTexts()).map((n) => n.split(" ")[0]);
   };

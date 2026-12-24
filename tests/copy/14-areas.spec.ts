@@ -91,10 +91,10 @@ test("Τ3 στο κινητό: μια ολόκληρη πλευρά με ένα 
   expect(await search("Θεσσαλονίκη"), "Ρετζίκι is in the city").toBe(true);
   // Taken out: only as somebody who goes close, never as one who comes
   expect(await search("Λιβάδι")).toBe(true);
-  await expect(page.locator(`a[href*="${slug}"]`)).toContainText("Πάει ως");
+  await expect(page.locator("article", { has: page.locator(`a[href*="${slug}"]`) })).toContainText("Πάει ως");
   await expect(page.getByRole("heading", { name: "Πηγαίνουν εδώ κοντά" })).toBeVisible();
   expect(await search("Εύοσμος"), "6 km from Ρετζίκι").toBe(true);
-  await expect(page.locator(`a[href*="${slug}"]`)).toContainText("Πάει ως: Πεύκα");
+  await expect(page.locator("article", { has: page.locator(`a[href*="${slug}"]`) })).toContainText("Πάει ως: Πεύκα");
   expect(await search("Σίνδος"), "further than the limit").toBe(false);
   expect(await listed("/electrician/tagarades")).toBe(true);
   expect(await listed("/electrician/thermi-choria")).toBe(true);

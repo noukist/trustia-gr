@@ -28,14 +28,14 @@ test("Ε50 a visitor reports danger: the numbers of the police first, then the a
   const box = page.getByRole("dialog");
   await box.getByText("Κινδύνεψε ή κινδυνεύει κάποιος").click();
   await expect(box.getByRole("link", { name: "112" })).toHaveAttribute("href", "tel:112");
-  await box.getByLabel(/Επιπλέον λεπτομέρειες/).fill("Με απείλησε μέσα στο σπίτι");
+  await box.getByLabel(/Πες μας περισσότερα/).fill("Με απείλησε μέσα στο σπίτι");
   await box.getByLabel(/Το email σου/).fill("δεν είναι email");
-  await box.getByRole("button", { name: "Υποβολή αναφοράς" }).click();
+  await box.getByRole("button", { name: "Στείλε την αναφορά" }).click();
   await expect(box.getByText("Κοίτα ξανά το email")).toBeVisible();
   await box.getByLabel(/Το email σου/).fill("Episkeptis@trustia.test");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/report-form.png` });
-  await box.getByRole("button", { name: "Υποβολή αναφοράς" }).click();
+  await box.getByRole("button", { name: "Στείλε την αναφορά" }).click();
   await expect(box.getByText("Η αναφορά σου στάλθηκε")).toBeVisible();
   await expect(box.getByText("Η αναφορά ειδοποιεί εμάς")).toBeVisible(); // the numbers stay after it is sent
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/report-sent.png` });
@@ -64,7 +64,7 @@ test("Ε52 danger under a review: the same numbers, the same alert", async ({ pa
   await expect(box.getByRole("link", { name: "112" })).toHaveCount(0);
   await box.getByText("Κινδύνεψε ή κινδυνεύει κάποιος").click();
   await expect(box.getByRole("link", { name: "112" })).toBeVisible();
-  await box.getByRole("button", { name: "Υποβολή αναφοράς" }).click();
+  await box.getByRole("button", { name: "Στείλε την αναφορά" }).click();
   await expect(box.getByText("Η αναφορά σου στάλθηκε")).toBeVisible();
   expect((await alerts())[0].body).toContain("σε κριτική για");
 });
@@ -75,7 +75,7 @@ test("Ε51 in English, about one's own details, without an email", async ({ page
   const box = page.getByRole("dialog");
   await box.getByText("These are my details").click();
   await expect(box.getByText("Is somebody in danger right now?")).toHaveCount(0);
-  await box.getByRole("button", { name: /Submit/ }).click();
+  await box.getByRole("button", { name: /Send the report/ }).click();
   await expect.poll(async () => (await must(root.from("reports").select("reason, reporter_id, reporter_email")))).toEqual([{ reason: "identity", reporter_id: null, reporter_email: null }]);
   expect(await alerts()).toEqual([]);
 });

@@ -38,7 +38,7 @@ test("Ψ1 a cleaner adds painter in the dashboard and is found as both, on one c
   expect((await trades(id)).sort()).toEqual(["electrician", "house-cleaning", "painter"]);
   for (const trade of ["painter", "house-cleaning"]) {
     await page.goto(`/services?category=${trade}`);
-    const card = page.locator(`a[href*="/professional/${slug}?trade=${trade}"]`);
+    const card = page.locator("article", { has: page.locator(`a[href*="/professional/${slug}?trade=${trade}"]`) });
     await expect(card).toHaveCount(1);
     await expect(card).toContainText("Κάνει και:");
   }

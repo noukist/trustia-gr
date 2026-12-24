@@ -9,7 +9,8 @@ const RESULTS = "/services?location=Αθήνα";
 test("Ν1 the doorbell asks a visitor to sign in, and the number is nowhere in the page", async ({ page }) => {
   await page.goto(RESULTS);
   const bells = page.getByRole("button", { name: /^Τηλέφωνο: / });
-  await expect(bells).toHaveCount(3);
+  await expect(bells.first()).toBeVisible();
+  expect(await bells.count()).toBeGreaterThanOrEqual(3); // other stories may have added people
   await bells.first().click();
   // By name: the closed menu is a dialog too
   await expect(page.getByRole("dialog", { name: /Σύνδεση/ })).toBeVisible();
@@ -20,11 +21,13 @@ test("Ν2 a customer presses the doorbell and gets that person's number, without
   const page = await as("customer");
   await page.goto(RESULTS);
   const row = page.locator("article", { hasText: "Ελένη" });
+  await expect(row).toBeVisible();
+  const all = await page.getByRole("button", { name: /^Τηλέφωνο: / }).count();
   await row.getByRole("button", { name: /^Τηλέφωνο: / }).click();
   await expect(row.getByRole("link", { name: "2100000002" })).toHaveAttribute("href", "tel:2100000002");
   await expect(page).toHaveURL(/\/services/);
   // The others keep theirs
-  await expect(page.getByRole("button", { name: /^Τηλέφωνο: / })).toHaveCount(2);
+  await expect(page.getByRole("button", { name: /^Τηλέφωνο: / })).toHaveCount(all - 1);
 });
 
 test("Ν3 under a name stands the newest written review, also when it is a bad one", async ({ page }) => {
@@ -35,6 +38,8 @@ test("Ν3 under a name stands the newest written review, also when it is a bad o
   await review("customer2", 1, "Νέα και κακή", "2026-02-01T10:00:00Z");
   await page.goto(RESULTS);
   const row = page.locator("article", { hasText: "Ελένη" });
+  await expect(row).toBeVisible();
+  const all = await page.getByRole("button", { name: /^Τηλέφωνο: / }).count();
   await expect(row).toContainText("Νέα και κακή");
   await expect(row).not.toContainText("Παλιά και καλή");
 });

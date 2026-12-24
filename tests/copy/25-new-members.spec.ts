@@ -52,7 +52,7 @@ test.describe("in the pages", () => {
 
   const names = async (page: Page, path: string) => {
     await page.goto(path);
-    const cards = page.getByText(new RegExp(` ${NAME}$`));
+    const cards = page.locator(".plate-name a", { hasText: NAME });
     await expect(cards.first()).toBeVisible();
     return (await cards.allInnerTexts()).map((name) => name.split(" ")[0]);
   };
@@ -61,7 +61,7 @@ test.describe("in the pages", () => {
   test("Χ71 the first page of the search and of the area shows the new member", async ({ page }) => {
     for (const path of [SEARCH, "/pools/kavala"]) {
       const shown = await names(page, path);
-      expect(shown, path).toHaveLength(24);
+      expect(shown, path).toHaveLength(path === SEARCH ? 12 : 24);
       expect(shown[4], path).toBe("Νέος");
       expect(shown.slice(0, 4), path).toEqual(["Γνωστός1", "Γνωστός2", "Γνωστός3", "Γνωστός4"]);
       expect(shown, path).not.toContain("Διακοπές");

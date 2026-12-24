@@ -53,12 +53,12 @@ test("Ψ2 πρώτα ο πιο κοντινός, με την απόσταση, �
   await must(root.from("professionals").update({ category_id: "electrician" }).eq("id", far.id).select("id"));
   try {
     await page.goto(inTriadi);
-    const cards = page.locator('a[href*="/professional/"]', { hasText: "Πάει ως" });
+    const cards = page.locator("article", { hasText: "Πάει ως" });
     await expect(cards).toHaveCount(2);
     const km = (await cards.allInnerTexts()).map((text) => Number(text.match(/(\d+) χλμ/)![1]));
     expect(km[0]).toBeLessThanOrEqual(km[1]);
     expect(Math.max(...km)).toBeLessThanOrEqual(10);
-    await expect(page.locator(`a[href*="${near.slug}"]`)).toContainText("Πάει ως: Θέρμη");
+    await expect(page.locator("article", { has: page.locator(`a[href*="${near.slug}"]`) })).toContainText("Πάει ως: Θέρμη");
 
     // The admin's limit
     await must(root.from("platform_settings").update({ value: 1 }).eq("key", "near_areas_km").select("key"));
@@ -71,7 +71,7 @@ test("Ψ2 πρώτα ο πιο κοντινός, με την απόσταση, �
     await choose("pro", [TRIADI.place]);
     await page.goto(inTriadi);
     await expect(page.locator('a[href*="/professional/"]').first()).toHaveAttribute("href", new RegExp(far.slug!));
-    await expect(page.locator('a[href*="/professional/"]').first()).toContainText("Έρχεται στην περιοχή σου");
+    await expect(page.locator("article").first()).toContainText("Έρχεται στην περιοχή σου");
   } finally {
     await must(root.from("professionals").update({ category_id: far.category_id }).eq("id", far.id).select("id"));
   }
@@ -82,10 +82,10 @@ test("Ψ3 περιοχή της λίστας: όσοι πάνε κοντά μπ�
   const { slug } = await pro("pro2");
   await page.goto(`/services?category=electrician&location=${encodeURIComponent("Λακκιά")}`);
   await expect(page.getByRole("heading", { name: "Πηγαίνουν εδώ κοντά" })).toBeVisible();
-  await expect(page.locator(`a[href*="${slug}"]`)).toContainText("Πάει ως: Βασιλικά");
+  await expect(page.locator("article", { has: page.locator(`a[href*="${slug}"]`) })).toContainText("Πάει ως: Βασιλικά");
   await choose("pro2", ["piraeus"]);
   await page.goto(`/services?category=electrician&location=${encodeURIComponent("Κηφισιά")}`);
-  await expect(page.locator(`a[href*="${slug}"]`, { hasText: "Πάει ως" })).toHaveCount(0);
+  await expect(page.locator("article", { has: page.locator(`a[href*="${slug}"]`), hasText: "Πάει ως" })).toHaveCount(0);
 });
 
 test("Ψ4 πολλά χωριά με το ίδιο όνομα: ρωτάμε ποιο", async ({ page }) => {
@@ -168,7 +168,7 @@ test("Ψ7 χωριό που λείπει: μετριέται χωρίς να λ�
   await expect(eleni.getByText("Αποθηκεύτηκε")).toBeVisible();
   await page.goto(inTriadi);
   await expect(page.getByText("δεν είναι ακόμα στις περιοχές")).toHaveCount(0);
-  await expect(page.locator(`a[href*="${(await pro("pro2")).slug}"]`)).toContainText("Έρχεται στην περιοχή σου");
+  await expect(page.locator("article", { has: page.locator(`a[href*="${(await pro("pro2")).slug}"]`) })).toContainText("Έρχεται στην περιοχή σου");
 
   // Somebody has chosen it, so it does not go away by accident
   await admin.reload();
