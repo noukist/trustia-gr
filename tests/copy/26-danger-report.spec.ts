@@ -10,9 +10,14 @@ import { test, expect, root, must, cleanSlate, dbAs, visitor, pro, customerId, t
 const clear = async () => {
   await must(root.from("notifications").delete().eq("kind", "danger_report").select("id"));
   await must(root.from("reports").delete().neq("reason", "").select("id"));
+  await must(root.from("push_devices").delete().like("endpoint", "%copy-danger").select("id"));
 };
 test.beforeEach(async () => { await cleanSlate(); await clear(); });
 test.afterAll(clear);
+
+// The phone is told only when there is one (migration 118)
+const phoneOf = (user_id: string) =>
+  must(root.from("push_devices").upsert({ user_id, endpoint: "https://web.push.apple.com/copy-danger", p256dh: "A".repeat(87), auth: "b".repeat(22) }, { onConflict: "endpoint" }).select("id"));
 
 const idOf = async (who: Person) => (await pro(who)).id as string;
 type Db = ReturnType<typeof visitor>;
@@ -116,6 +121,7 @@ test("Χ74 a signed-in person at their limit can still report danger, once", asy
 
 test("Χ75 after ten alerts in an hour the emails stop, the phone does not", async () => {
   const boss = (await dbAs("admin")).uid;
+  await phoneOf(boss);
   const mine = async () => (await alerts()).filter((a) => a.user_id === boss);
   await must(root.from("notifications").insert(Array.from({ length: 10 }, (_, i) => ({ user_id: boss, title: `${i}`, body: "x", link: "/admin?tab=reports", kind: "danger_report", email_status: "skipped", push_status: "skipped" }))).select("id"));
   expect(await send(visitor(), await idOf("pro"))).toBe("ok");
@@ -123,7 +129,7 @@ test("Χ75 after ten alerts in an hour the emails stop, the phone does not", asy
   expect(await send(visitor(), await idOf("pro2"))).toBe("ok");
   const last = (await mine()).at(-1)!;
   expect(last.email_status).toBe("skipped");
-  expect(last.push_status).not.toBe("skipped");
+  expect(last.push_status).toBe("pending");
 });
 
 test("Χ75β about twenty emails about danger in a day, then only the site and the phone; visitors have a limit together", async () => {
@@ -131,6 +137,7 @@ test("Χ75β about twenty emails about danger in a day, then only the site and t
   const last = async () => (await alerts()).filter((a) => a.user_id === boss).at(-1)!;
   const sent = (count: number, email_status: string) => must(root.from("notifications").insert(Array.from({ length: count }, (_, i) => (
     { user_id: boss, title: `${i}`, body: "x", link: "/admin?tab=reports", kind: "danger_report", email_status, push_status: "skipped", created_at: hours(5) }))).select("id"));
+  await phoneOf(boss);
   // Many alerts without an email do not count
   await sent(30, "skipped"); await sent(10, "sent");
   expect(await send(visitor(), await idOf("pro"))).toBe("ok");
@@ -138,7 +145,7 @@ test("Χ75β about twenty emails about danger in a day, then only the site and t
   await sent(10, "sent");
   expect(await send(visitor(), await idOf("pro2"))).toBe("ok");
   expect((await last()).email_status).toBe("skipped");
-  expect((await last()).push_status).not.toBe("skipped");
+  expect((await last()).push_status).toBe("pending");
 
   await must(root.from("reports").insert(Array.from({ length: 58 }, () => ({ target_type: "professional", target_id: crypto.randomUUID(), reason: "danger", created_at: hours(0.5) }))).select("id"));
   expect(await send(visitor(), await idOf("pro3"))).toBe("too_many_now");
