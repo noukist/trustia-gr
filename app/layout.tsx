@@ -11,11 +11,11 @@
 // =============================================================
 
 import React          from "react";
-import { headers }    from "next/headers";
+import { cookies, headers } from "next/headers";
 import { Commissioner } from "next/font/google";
 import Script         from "next/script";
 import { getThemeColors } from "@/lib/theme-server";
-import { buildTheme }     from "@/lib/theme";
+import { THEME_MODE_COOKIE, parseThemeMode, themeCss } from "@/lib/theme";
 import "./globals.css";
 
 // Commissioner has real Greek letters. DM Sans has none ("latin-ext" does not
@@ -37,16 +37,23 @@ export default async function RootLayout({
   const headersList = await headers();
   const locale = headersList.get("x-next-intl-locale") ?? "el";
 
-  // Colours chosen in the admin panel. Set on <html>, so they win over the
-  // defaults of globals.css and arrive with the first paint (no flash).
-  const themeColors = await getThemeColors();
+  // Colours chosen in the admin panel, in a light and a dark set, and which
+  // of the two this visitor wants. Both arrive with the first paint (no flash).
+  const [themeColors, cookieStore] = await Promise.all([getThemeColors(), cookies()]);
+  const mode = parseThemeMode(cookieStore.get(THEME_MODE_COOKIE)?.value);
 
   // Google Analytics — only loads when NEXT_PUBLIC_GA_ID is set.
+  // It is not set today. Before setting it: ask visitors for consent, and
+  // change the cookies page, which says that we have no statistics cookies.
   // Add G-XXXXXXXXXX to Vercel Environment Variables to activate.
   const gaId = process.env.NEXT_PUBLIC_GA_ID;
 
   return (
-    <html lang={locale} className={commissioner.variable} style={themeColors ? (buildTheme(themeColors).vars as React.CSSProperties) : undefined} data-scroll-behavior="smooth">
+    <html lang={locale} className={commissioner.variable} data-theme={mode} data-scroll-behavior="smooth">
+      <head>
+        {/* Only hex colours checked by isHexColor and our own text get in here */}
+        <style id="theme-colors" dangerouslySetInnerHTML={{ __html: themeCss(themeColors) }} />
+      </head>
       <body className={`${commissioner.className} antialiased`}>
         {children}
 

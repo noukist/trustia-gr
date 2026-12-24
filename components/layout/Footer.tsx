@@ -61,6 +61,7 @@ export default function Footer() {
       links: [
         { label: t("howItWorks"), href: "/how-it-works" },
         { label: t("services"),   href: "/services" },
+        { label: locale === "en" ? "Help" : "Βοήθεια", href: "/help" },
         { label: t("contact"),    href: "/contact" },
       ],
     },
@@ -161,10 +162,13 @@ export default function Footer() {
 
       {/* ── Bottom bar ── */}
       <div style={{ borderTop: "1px solid rgba(255,255,255,0.08)", padding: "1.125rem 1.5rem" }}>
-        <div style={{ maxWidth: "1200px", margin: "0 auto", display: "flex", alignItems: "center", justifyContent: "center", flexWrap: "wrap", gap: "0.375rem", fontSize: "0.8125rem", color: "#6b7280", textAlign: "center" }}>
+        <div style={{ maxWidth: "1200px", margin: "0 auto", display: "flex", alignItems: "center", justifyContent: "center", flexWrap: "wrap", gap: "0.375rem", fontSize: "0.8125rem", color: "#9ca3af", textAlign: "center" }}>
           <span>&copy; {new Date().getFullYear()} Trustia.gr</span>
           <span aria-hidden="true" style={{ margin: "0 0.25rem" }}>·</span>
           <span>{t("madeWith")}</span>
+          {/* The licence of the list of villages (lib/settlements) asks for its name */}
+          <span aria-hidden="true" style={{ margin: "0 0.25rem" }}>·</span>
+          <span>{t("placesFrom")} <a href="https://www.geonames.org" target="_blank" rel="noopener noreferrer" style={{ color: "inherit" }}>GeoNames</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer" style={{ color: "inherit" }}>CC BY 4.0</a>)</span>
         </div>
       </div>
     </footer>

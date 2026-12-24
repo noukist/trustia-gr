@@ -86,7 +86,7 @@ export async function POST(req: NextRequest) {
     }
 
     // ── Build the base URL from the request origin ────────────
-    const origin = req.headers.get("origin") ?? "https://trustia.gr";
+    const origin = req.headers.get("origin") ?? "https://www.trustia.gr";
     const localePrefix = locale === "en" ? "/en" : "";
 
     // ── Create Stripe Checkout Session ───────────────────────

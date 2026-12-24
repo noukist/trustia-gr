@@ -52,6 +52,7 @@ test.describe("Search and view professional", () => {
       .getByRole("button", {
         name: /εμφάν|τηλεφών|κράτ|επικοινων|αριθμ|book|contact|phone/i,
       })
+      .first() // a profile can offer both the phone and a booking
       .isVisible()
       .catch(() => false);
 
@@ -76,13 +77,13 @@ test.describe("Search and view professional", () => {
 
     // Should show a 404 page, not crash with 500.
     // next-intl may strip the /el/ prefix, so also check without it.
-    // Custom 404 renders "Σελίδα δεν βρέθηκε" with a large "404" heading.
+    // Our own page says "Αυτή η σελίδα δεν υπάρχει".
     const has404Text = await page
       .getByText(/404/i)
       .isVisible({ timeout: 8_000 })
       .catch(() => false);
     const hasNotFoundText = await page
-      .getByText(/δεν βρέθηκε|not found|Σελίδα/i)
+      .getByRole("heading", { name: "Αυτή η σελίδα δεν υπάρχει" })
       .isVisible({ timeout: 3_000 })
       .catch(() => false);
     const urlHas404 = page.url().includes("404");

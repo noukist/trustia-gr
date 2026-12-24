@@ -102,7 +102,7 @@ function SidebarItem({
         border:          "none",
         cursor:          "pointer",
         backgroundColor: active ? "var(--color-primary-bg)" : "transparent",
-        color:           active ? "var(--color-primary)" : "var(--color-text-muted)",
+        color:           active ? "var(--color-primary-text)" : "var(--color-text-muted)",
         fontWeight:      active ? 700 : 500,
         fontSize:        "0.9rem",
         fontFamily:      "inherit",
@@ -119,7 +119,7 @@ function SidebarItem({
             top:             "20%",
             bottom:          "20%",
             width:           "3px",
-            backgroundColor: "var(--color-primary)",
+            backgroundColor: "var(--color-primary-fill)",
             borderRadius:    "0 3px 3px 0",
           }}
         />
@@ -207,7 +207,7 @@ export default function DashboardNav({
         width:           "36px",
         height:          "36px",
         borderRadius:    "50%",
-        backgroundColor: "var(--color-primary)",
+        backgroundColor: "var(--color-primary-fill)",
         display:         "flex",
         alignItems:      "center",
         justifyContent:  "center",
@@ -236,7 +236,7 @@ export default function DashboardNav({
           top:             "64px",
           height:          "calc(100vh - 64px)",
           overflowY:       "auto",
-          backgroundColor: "#fff",
+          backgroundColor: "var(--color-bg-elevated)",
           borderRight:     "1px solid var(--color-border)",
           padding:         "1.25rem 0.75rem",
           gap:             "0.25rem",
@@ -312,7 +312,7 @@ export default function DashboardNav({
           left:            0,
           right:           0,
           zIndex:          100,
-          backgroundColor: "#fff",
+          backgroundColor: "var(--color-bg-elevated)",
           borderTop:       "1px solid var(--color-border)",
           alignItems:      "stretch",
           height:          "58px",
@@ -326,9 +326,11 @@ export default function DashboardNav({
             <button
               key={item.id}
               type="button"
+              aria-current={active ? "page" : undefined}
               onClick={() => navigate(item.id)}
               style={{
-                flex:            1,
+                flex:            "1 1 auto",
+                minWidth:        0,
                 display:         "flex",
                 flexDirection:   "column",
                 alignItems:      "center",
@@ -337,14 +339,14 @@ export default function DashboardNav({
                 border:          "none",
                 cursor:          "pointer",
                 backgroundColor: "transparent",
-                color:           active ? "var(--color-primary)" : "var(--color-text-muted)",
+                color:           active ? "var(--color-primary-text)" : "var(--color-text-muted)",
                 fontFamily:      "inherit",
                 padding:         "0.25rem",
                 transition:      "color 0.12s",
               }}
             >
               <Icon size={20} />
-              <span style={{ fontSize: "0.6rem", fontWeight: active ? 700 : 400, lineHeight: 1 }}>
+              <span style={{ fontSize: "0.75rem", fontWeight: active ? 700 : 400, lineHeight: 1 }}>
                 {say(item.shortEl, item.shortEn)}
               </span>
             </button>
@@ -354,9 +356,11 @@ export default function DashboardNav({
         {/* "More ⋯" button — highlighted when active tab is in overflow */}
         <button
           type="button"
+          aria-expanded={moreOpen}
           onClick={() => setMoreOpen((v) => !v)}
           style={{
-            flex:            1,
+            flex:            "1 1 auto",
+            minWidth:        0,
             display:         "flex",
             flexDirection:   "column",
             alignItems:      "center",
@@ -365,7 +369,7 @@ export default function DashboardNav({
             border:          "none",
             cursor:          "pointer",
             backgroundColor: "transparent",
-            color:           (moreOpen || activeIsOverflow) ? "var(--color-primary)" : "var(--color-text-muted)",
+            color:           (moreOpen || activeIsOverflow) ? "var(--color-primary-text)" : "var(--color-text-muted)",
             fontFamily:      "inherit",
             padding:         "0.25rem",
             transition:      "color 0.12s",
@@ -373,8 +377,9 @@ export default function DashboardNav({
           }}
         >
           <MoreHorizontal size={20} />
-          <span style={{ fontSize: "0.6rem", fontWeight: (moreOpen || activeIsOverflow) ? 700 : 400, lineHeight: 1 }}>
-            {say("Περισσότερα", "More")}
+          <span style={{ fontSize: "0.75rem", fontWeight: (moreOpen || activeIsOverflow) ? 700 : 400, lineHeight: 1 }}>
+            {/* A short word, so that all five are readable on the smallest phone */}
+            {say("Άλλα", "More")}
           </span>
           {/* Dot indicator when active tab is hidden in overflow */}
           {activeIsOverflow && !moreOpen && (
@@ -386,7 +391,7 @@ export default function DashboardNav({
                 width:           "6px",
                 height:          "6px",
                 borderRadius:    "50%",
-                backgroundColor: "var(--color-primary)",
+                backgroundColor: "var(--color-primary-fill)",
               }}
             />
           )}
@@ -419,7 +424,7 @@ export default function DashboardNav({
               left:            0,
               right:           0,
               zIndex:          100,
-              backgroundColor: "#fff",
+              backgroundColor: "var(--color-bg-elevated)",
               borderRadius:    "16px 16px 0 0",
               boxShadow:       "0 -4px 24px rgba(0,0,0,0.12)",
               padding:         "1rem 0.75rem 1.25rem",
@@ -427,13 +432,14 @@ export default function DashboardNav({
           >
             {/* Handle + close */}
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "0.75rem", padding: "0 0.25rem" }}>
-              <p style={{ margin: 0, fontSize: "0.75rem", fontWeight: 700, color: "var(--color-text-muted)", textTransform: "uppercase", letterSpacing: "0.07em" }}>
+              <p style={{ margin: 0, fontSize: "0.75rem", fontWeight: 700, color: "var(--color-text-muted)" }}>
                 {say("Περισσότερα", "More")}
               </p>
               <button
                 type="button"
                 onClick={() => setMoreOpen(false)}
-                style={{ background: "none", border: "none", cursor: "pointer", color: "var(--color-text-muted)", padding: "0.25rem" }}
+                style={{ background: "none", border: "none", cursor: "pointer", color: "var(--color-text-muted)", padding: "0.75rem", margin: "-0.75rem -0.5rem -0.75rem 0" }}
+                aria-label={say("Κλείσιμο", "Close")}
               >
                 <X size={18} />
               </button>
@@ -458,7 +464,7 @@ export default function DashboardNav({
                     border:          "none",
                     cursor:          "pointer",
                     backgroundColor: active ? "var(--color-primary-bg)" : "transparent",
-                    color:           active ? "var(--color-primary)" : "var(--color-text)",
+                    color:           active ? "var(--color-primary-text)" : "var(--color-text)",
                     fontWeight:      active ? 700 : 500,
                     fontSize:        "0.9375rem",
                     fontFamily:      "inherit",

@@ -24,7 +24,7 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Building2, CreditCard, Info, Loader2, Smartphone, Wallet } from "lucide-react";
 import Button from "@/components/ui/Button";
 import ObjectPicture from "@/components/three/ObjectPicture";
-import { euros } from "@/lib/pricing";
+import { useFormat } from "@/lib/format";
 import { useSay } from "@/lib/say";
 
 type Method = "card" | "iris" | "bank" | "paypal";
@@ -44,6 +44,7 @@ interface PaymentDemoProps {
 
 export default function PaymentDemo({ amount, planLabel, until }: PaymentDemoProps) {
   const say = useSay();
+  const { price: euro } = useFormat();
   const [method, setMethod] = useState<Method>("card");
   const [step,   setStep]   = useState<Step>("choose");
   const heading = useRef<HTMLHeadingElement>(null);
@@ -67,7 +68,7 @@ export default function PaymentDemo({ amount, planLabel, until }: PaymentDemoPro
     setStep(next);
   }
 
-  const price = euros(amount);
+  const price = euro(amount);
   const methods = [
     { id: "card"   as const, icon: CreditCard, name: say("Κάρτα", "Card"),                    note: say("Ενεργοποιείται αμέσως", "Activated at once") },
     { id: "iris"   as const, icon: Smartphone, name: "IRIS",                                  note: say("Από το κινητό σου", "From your phone") },
@@ -89,15 +90,15 @@ export default function PaymentDemo({ amount, planLabel, until }: PaymentDemoPro
       <style>{`
         .pay-demo { border: 1.5px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-bg); overflow: hidden; text-align: left; }
         .pay-note { display: flex; gap: 0.625rem; align-items: flex-start; padding: 0.75rem 1.25rem; background: var(--color-accent-bg); color: var(--color-text); font-size: 0.875rem; line-height: 1.5; }
-        .pay-note svg { flex-shrink: 0; margin-top: 0.15rem; color: var(--color-accent-dark); }
+        .pay-note svg { flex-shrink: 0; margin-top: 0.15rem; color: var(--color-accent-text); }
         .pay-body { padding: 1.25rem; min-height: 330px; display: flex; flex-direction: column; gap: 1rem; }
         .pay-body h3 { margin: 0; font-size: 1.125rem; font-weight: 700; color: var(--color-text); outline: none; }
         .pay-body p { margin: 0; font-size: 0.9375rem; line-height: 1.6; color: var(--color-text-muted); max-width: 60ch; }
         .pay-sum { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; flex-wrap: wrap; font-size: 0.9375rem; color: var(--color-text-muted); }
         .pay-sum b { font-size: 1.25rem; color: var(--color-text); font-variant-numeric: tabular-nums; }
-        .pay-methods { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.625rem; border: 0; margin: 0; padding: 0; }
+        .pay-methods { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.625rem; min-width: 0; border: 0; margin: 0; padding: 0; }
         .pay-method { position: relative; display: grid; grid-template-columns: 24px minmax(0, 1fr); column-gap: 0.75rem; align-items: center; padding: 0.875rem 1rem; border: 2px solid var(--color-border); border-radius: 12px; cursor: pointer; color: var(--color-text); }
-        .pay-method svg { color: var(--color-primary); }
+        .pay-method svg { color: var(--color-primary-text); }
         .pay-method:has(:checked) { border-color: var(--color-primary); background: var(--color-primary-bg); }
         .pay-method:has(:focus-visible) { outline: 2px solid var(--color-primary); outline-offset: 2px; }
         .pay-method input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
@@ -111,18 +112,19 @@ export default function PaymentDemo({ amount, planLabel, until }: PaymentDemoPro
         .pay-rows div { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 0.25rem 1rem; padding: 0.625rem 0; border-bottom: 1px solid var(--color-border); font-size: 0.9375rem; }
         .pay-rows dt { color: var(--color-text-muted); }
         .pay-rows dd { margin: 0; font-weight: 600; color: var(--color-text); }
-        .pay-rows .pay-active { padding: 0.125rem 0.625rem; border-radius: var(--radius-full); background: var(--color-primary-bg); color: var(--color-primary-dark); }
+        .pay-rows .pay-active { padding: 0.125rem 0.625rem; border-radius: var(--radius-full); background: var(--color-primary-bg); color: var(--color-primary-text); }
         .pay-phone { width: min(260px, 100%); padding: 1.25rem; border: 6px solid var(--color-bg-dark); border-radius: 26px; display: grid; gap: 0.375rem; justify-items: center; text-align: center; color: var(--color-text); }
-        .pay-phone svg { color: var(--color-primary); }
+        .pay-phone svg { color: var(--color-primary-text); }
         .pay-phone strong { font-size: 1.5rem; font-variant-numeric: tabular-nums; }
         .pay-phone span { font-size: 0.8125rem; color: var(--color-text-muted); }
         .pay-actions { display: flex; flex-wrap: wrap; gap: 0.625rem; margin-top: auto; }
-        .pay-mid { flex: 1; display: flex; align-items: center; justify-content: center; color: var(--color-primary); }
+        .pay-mid { flex: 1; display: flex; align-items: center; justify-content: center; color: var(--color-primary-text); }
         .pay-spin { animation: pay-spin 0.9s linear infinite; }
         .pay-done { display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 1rem; align-items: center; }
         @keyframes pay-spin { to { transform: rotate(360deg); } }
         @media (prefers-reduced-motion: reduce) { .pay-spin { animation-duration: 4s; } }
-        @media (max-width: 520px) { .pay-methods { grid-template-columns: minmax(0, 1fr); } .pay-actions > * { width: 100%; } }
+        .pay-method span { min-width: 0; overflow-wrap: anywhere; }
+        @media (max-width: 520px) { .pay-body { padding: 1rem 0.75rem; } .pay-method { padding: 0.875rem 0.75rem; column-gap: 0.5rem; } .pay-methods { grid-template-columns: minmax(0, 1fr); } .pay-actions > * { width: 100%; } }
       `}</style>
 
       {/* Stays in every step, so no screenshot of it can pass for a real payment */}
@@ -238,7 +240,7 @@ export default function PaymentDemo({ amount, planLabel, until }: PaymentDemoPro
               {until && <div><dt>{say("Θα ίσχυε έως", "Would run until")}</dt><dd>{until}</dd></div>}
               <div><dt>{say("Τρόπος", "Method")}</dt><dd>{chosen.name}</dd></div>
               <div><dt>{say("Ποσό που θα πλήρωνες", "Amount you would pay")}</dt><dd>{price}</dd></div>
-              <div><dt>{say("Χρεώθηκες", "You were charged")}</dt><dd>{euros(0)}</dd></div>
+              <div><dt>{say("Χρεώθηκες", "You were charged")}</dt><dd>{euro(0)}</dd></div>
             </dl>
             <div className="pay-actions">
               <Button variant="outline" onClick={() => go("choose")}>{say("Δοκίμασε άλλον τρόπο", "Try another method")}</Button>

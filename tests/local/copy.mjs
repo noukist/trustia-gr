@@ -34,14 +34,15 @@ export function sql(text, ...flags) {
     { input: text, encoding: "utf8", stdio: ["pipe", "pipe", "pipe"] });
 }
 
-function runFile(path) {
+export function runFile(path) {
   try { sql(readFileSync(path, "utf8")); }
   catch (e) { throw new Error(`${path}\n${e.stderr ?? e.message}`); }
 }
 
 function die(message) { console.error("\n✗ " + message); process.exit(1); }
 
-async function start() {
+/** An empty Supabase of the same version as live. Also used by tests/schema/check.mjs. Returns its addresses and keys. */
+export function emptySupabase() {
   if (spawnSync("docker", ["info"], { stdio: "ignore" }).status !== 0)
     die("Docker is not running. Open Docker Desktop, wait for it to say that it runs, and try again.");
 
@@ -52,23 +53,36 @@ async function start() {
     writeFileSync(join(templates, name), readFileSync(join(root, "supabase", "templates", name), "utf8")
       .replace(/https:\/\/www\.trustia\.gr(?=\/(en\/)?auth\/)/g, "http://localhost:3100"));
 
-  console.log("1/4 Empty database (the first time downloads about 2 GB)");
   cli("stop", "--no-backup");
   const up = cli("start", "-x", "studio,imgproxy,logflare,vector,edge-runtime,supavisor,realtime,postgres-meta");
   if (up.status !== 0) die(up.stderr || up.stdout);
   const env = Object.fromEntries(
     cli("status", "-o", "env").stdout.split("\n").map((l) => l.match(/^(\w+)="?(.*?)"?$/)).filter(Boolean).map((m) => [m[1], m[2]]));
   if (!/^http:\/\/(127\.0\.0\.1|localhost):/.test(env.API_URL ?? "")) die("The copy has no local address: " + env.API_URL);
+  return env;
+}
 
-  console.log("2/4 Tables and migrations");
-  runFile(join(here, "db", "010_live_tables.sql"));
+export function removeCopy() { cli("stop", "--no-backup"); }
+
+/**
+ * Every file that makes the database, in the order it must run.
+ * 010_live_tables.sql already holds what 001-017 and 019 did, except the three files named here.
+ */
+export function databaseFiles() {
   const migrations = join(root, "supabase", "migrations");
   const files = readdirSync(migrations).filter((f) => f.endsWith(".sql")).sort()
-    .filter((f) => /^00[79]_/.test(f) || (Number(f.slice(0, 3)) >= 18 && !f.startsWith("019_")));
-  for (const f of files) {
-    if (f.startsWith("021_")) runFile(join(here, "db", "020_seed.sql")); // the lists come before the migrations that change them
-    runFile(join(migrations, f));
-  }
+    .filter((f) => /^00[789]_/.test(f) || (Number(f.slice(0, 3)) >= 18 && !f.startsWith("019_")))
+    .map((f) => join(migrations, f));
+  const lists = files.findIndex((f) => f.includes("021_")); // the lists come before the migrations that change them
+  return [join(here, "db", "010_live_tables.sql"), ...files.slice(0, lists), join(here, "db", "020_seed.sql"), ...files.slice(lists)];
+}
+
+async function start() {
+  console.log("1/4 Empty database (the first time downloads about 2 GB)");
+  const env = emptySupabase();
+
+  console.log("2/4 Tables and migrations");
+  databaseFiles().forEach(runFile);
 
   // The clock of the bookings (031) calls www.trustia.gr through pg_net. The copy must reach nobody.
   sql("DROP EXTENSION IF EXISTS pg_net CASCADE;");
@@ -113,6 +127,6 @@ async function start() {
 const command = process.argv[2];
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (command === "start") await start();
-  else if (command === "stop") { cli("stop", "--no-backup"); console.log("✓ The copy is gone."); }
+  else if (command === "stop") { removeCopy(); console.log("✓ The copy is gone."); }
   else die("Use: node tests/local/copy.mjs start | stop");
 }

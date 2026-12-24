@@ -4,7 +4,9 @@
 // Bell icon with unread count badge + dropdown for the logged-in user.
 //
 // FLOW
-//   • Fetches the 10 most recent notifications on mount.
+//   • Fetches the 10 most recent notifications on every page, and when
+//     the person comes back to the tab.
+//   • The page of a booking shows its news, so opening it marks them read.
 //   • Shows a red badge with unread count.
 //   • Opening the dropdown marks all visible notifications as read.
 //   • Clicking a notification navigates to its `link` (locale-aware).
@@ -21,7 +23,7 @@ import { useSay, type Say } from "@/lib/say";
 import ObjectPicture from "@/components/three/ObjectPicture";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { Bell }               from "lucide-react";
-import { useRouter }          from "@/i18n/navigation";
+import { usePathname, useRouter } from "@/i18n/navigation";
 import { createClient }       from "@/lib/supabase/client";
 import type { User }          from "@supabase/supabase-js";
 
@@ -49,6 +51,7 @@ function relTime(iso: string, say: Say): string {
 function NotificationBellInner() {
   const say = useSay();
   const router         = useRouter();
+  const pathname       = usePathname();
   const containerRef   = useRef<HTMLDivElement>(null);
   const [open,          setOpen]          = useState(false);
   const [notifications, setNotifications] = useState<DbNotification[]>([]);
@@ -67,11 +70,25 @@ function NotificationBellInner() {
       .eq("user_id", session.user.id) // an admin may read everybody's
       .order("created_at", { ascending: false })
       .limit(10);
-    if (data) setNotifications(data as DbNotification[]);
+    if (data) {
+      let news = data as DbNotification[];
+      const seen = pathname.startsWith("/bookings/") ? news.filter((n) => !n.read && n.link?.endsWith(pathname)).map((n) => n.id) : [];
+      if (seen.length > 0) {
+        const { error } = await supabase.from("notifications").update({ read: true }).in("id", seen);
+        if (!error) news = news.map((n) => (seen.includes(n.id) ? { ...n, read: true } : n));
+      }
+      setNotifications(news);
+    }
     setLoading(false);
-  }, []);
+  }, [pathname]);
 
-  useEffect(() => { fetchNotifications(); }, [fetchNotifications]);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the answer comes later, from the database
+    fetchNotifications();
+    const back = () => { if (document.visibilityState === "visible") fetchNotifications(); };
+    document.addEventListener("visibilitychange", back);
+    return () => document.removeEventListener("visibilitychange", back);
+  }, [fetchNotifications]);
 
   // ── Mark all as read ──────────────────────────────────────
   async function markAllRead() {
@@ -147,7 +164,7 @@ function NotificationBellInner() {
           border:          "none",
           borderRadius:    "50%",
           cursor:          "pointer",
-          color:           open ? "var(--color-primary)" : "var(--color-text-muted)",
+          color:           open ? "var(--color-primary-text)" : "var(--color-text-muted)",
           transition:      "background-color 0.15s, color 0.15s",
         }}
         onMouseEnter={(e) => {
@@ -176,7 +193,7 @@ function NotificationBellInner() {
               minWidth:        "16px",
               height:          "16px",
               padding:         "0 3px",
-              backgroundColor: "#E74C3C",
+              backgroundColor: "var(--color-danger-fill)",
               color:           "#fff",
               borderRadius:    "99px",
               fontSize:        "0.625rem",
@@ -185,7 +202,7 @@ function NotificationBellInner() {
               alignItems:      "center",
               justifyContent:  "center",
               lineHeight:      1,
-              border:          "2px solid #fff",
+              border:          "2px solid var(--color-bg)",
               boxSizing:       "border-box",
             }}
           >
@@ -204,7 +221,7 @@ function NotificationBellInner() {
             top:             "calc(100% + 8px)",
             right:           0,
             width:           "min(320px, calc(100vw - 5.5rem))", // on a phone the menu button stands to its right
-            backgroundColor: "#fff",
+            backgroundColor: "var(--color-bg-elevated)",
             border:          "1.5px solid var(--color-border)",
             borderRadius:    "14px",
             boxShadow:       "0 8px 32px rgba(0,0,0,0.12)",
@@ -307,7 +324,7 @@ function NotificationBellInner() {
                       width:           "7px",
                       height:          "7px",
                       borderRadius:    "50%",
-                      backgroundColor: n.read ? "transparent" : "var(--color-primary)",
+                      backgroundColor: n.read ? "transparent" : "var(--color-primary-fill)",
                       flexShrink:      0,
                       marginTop:       "6px",
                     }}

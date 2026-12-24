@@ -18,21 +18,31 @@
 
 "use client";
 
+import LateHourNote from "@/components/professional/LateHourNote";
 import LandingObjects from "@/components/three/LandingObjects";
-import React, { useState }  from "react";
+import React, { useRef, useState }  from "react";
 import { X, CalendarDays, AlertCircle, Loader2 } from "lucide-react";
 import { useTranslations }   from "next-intl";
 import { sendWaitingEmails } from "@/app/actions/send-notification-emails";
 import Button from "@/components/ui/Button";
+import { useDialogFocus } from "@/hooks/useDialogFocus";
+import { useEscape } from "@/hooks/useEscape";
+import { useKeepFocus } from "@/hooks/useKeepFocus";
 import { createClient }      from "@/lib/supabase/client";
 import { useSay }            from "@/lib/say";
 import { nowInGreece }       from "@/lib/open-today";
-import { DemoBookingNote, BookingSent, refusalText, type SentBooking, PhoneField, isPhoneOk, useCustomerPhone } from "@/components/professional/BookingExtras";
+import { PhotoPicker, useNewPhotos } from "@/components/booking/PhotoPicker";
+import { addBookingPhotos } from "@/lib/booking-photos";
+import { DemoBookingNote, BookingSent, BookingTerms, refusalText, type AgainBooking, type SentBooking, NameField, isNameOk, nameError, useCustomerName, PhoneField, isPhoneOk, useCustomerPhone, phoneError, JobPlaceField, useJobPlace } from "@/components/professional/BookingExtras";
 
 // ── Props ──────────────────────────────────────────────────────
 interface DateBookingFormProps {
   professionalId: string;
   proName:        string;   // full name — "Νίκος Παπαδόπουλος"
+  /** "Book again": what the last booking had */
+  again?:         AgainBooking | null;
+  /** The trade they were searching for; the database keeps it only if it is one of the professional's */
+  trade?:         string | null;
   onClose:        () => void;
 }
 
@@ -45,18 +55,29 @@ function todayISO(): string {
 export default function DateBookingForm({
   professionalId,
   proName,
+  again,
+  trade = null,
   onClose,
 }: DateBookingFormProps) {
   const t          = useTranslations("profile");
   const firstName  = proName.split(" ")[0];
 
   const [date,        setDate]        = useState("");
-  const [description, setDescription] = useState("");
+  const [description, setDescription] = useState(again?.description ?? "");
   const [phone,       setPhone]       = useCustomerPhone();
+  const who = useCustomerName();
+  const [jobPlace, setJobPlace, searchedPlace] = useJobPlace();
   const say = useSay();
   const [submitting,  setSubmitting]  = useState(false);
   const [sent,        setSent]        = useState<SentBooking | null>(null);
+  const newPhotos = useNewPhotos();
+  const [lostPhotos, setLostPhotos] = useState(0);
   const [error,       setError]       = useState("");
+
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useDialogFocus(dialogRef);
+  useKeepFocus(dialogRef, `${submitting} ${!!sent}`);
+  useEscape(onClose);
 
   // ── Submit ─────────────────────────────────────────────────
   async function handleSubmit(e: React.FormEvent) {
@@ -73,8 +94,13 @@ export default function DateBookingForm({
       return;
     }
 
+    if (who.missing && !isNameOk(who.name)) {
+      setError(nameError(say));
+      document.getElementById("booking-name")?.focus();
+      return;
+    }
     if (!isPhoneOk(phone)) {
-      setError(say("Το τηλέφωνο δεν είναι σωστό. Διόρθωσέ το ή άφησέ το κενό.", "The phone number is not valid. Correct it or leave it empty."));
+      setError(phoneError(say));
       return;
     }
 
@@ -85,8 +111,8 @@ export default function DateBookingForm({
       // ── Step 1: Resolve the customer row ──────────────────
       // The logged-in user may have registered as a professional
       // and never created a customer row — upsert to be safe.
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) throw new Error("not authenticated");
+      const { data: { user }, error: signInError } = await supabase.auth.getUser();
+      if (!user) throw signInError ?? new Error("not authenticated");
 
       // Try to get existing customer row — also fetch display_name
       // so we can stamp the booking record for the professional's dashboard.
@@ -102,9 +128,15 @@ export default function DateBookingForm({
       if (existing) {
         customerId    = existing.id;
         customerName  = existing.display_name ?? null;
+        if (!customerName && who.name.trim()) {
+          customerName = who.name.trim();
+          // For the next booking. This one goes even if the profile did not take it
+          const { error: nameNotSaved } = await supabase.from("customers").update({ display_name: customerName }).eq("id", customerId);
+          if (nameNotSaved) console.error("[booking] name not saved:", nameNotSaved.message);
+        }
       } else {
         // Create customer row (happens when a professional books someone else's service)
-        const nameFromMeta = user.user_metadata?.full_name ?? null;
+        const nameFromMeta = user.user_metadata?.full_name ?? (who.name.trim() || null);
         const { data: created, error: createErr } = await supabase
           .from("customers")
           .insert({
@@ -126,6 +158,7 @@ export default function DateBookingForm({
         .insert({
           professional_id: professionalId,
           customer_id:     customerId,
+          category_id:     trade,
           // Stamp customer contact so the professional sees who booked
           customer_name:   customerName,
           customer_phone:  phone.trim() || null,
@@ -133,6 +166,7 @@ export default function DateBookingForm({
           booking_date:    date,
           booking_mode:    "date",
           description:     description.trim() || null,
+          area_id:         jobPlace?.id ?? null, // where the job is
           status:          "pending",
         })
         .select("id, response_deadline")
@@ -141,6 +175,9 @@ export default function DateBookingForm({
       if (bookingErr) throw bookingErr;
       // Email the professional; the booking stands even if this fails
       void sendWaitingEmails().catch(() => {});
+      // The photos need the booking's id. If they fail, the request has still been sent
+      if (newPhotos.photos.length > 0)
+        setLostPhotos(await addBookingPhotos(supabase, saved.id, newPhotos.photos.map((p) => p.blob)).catch(() => newPhotos.photos.length));
 
       setSent(saved);
     } catch (err: unknown) {
@@ -167,9 +204,13 @@ export default function DateBookingForm({
       }}
     >
       <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label={say(`Ραντεβού: ${proName}`, `Booking: ${proName}`)}
         onClick={(e) => e.stopPropagation()}
         style={{
-          backgroundColor: "#fff",
+          backgroundColor: "var(--color-bg-elevated)",
           borderRadius:    "16px",
           padding:         "2rem",
           maxWidth:        "440px",
@@ -184,7 +225,7 @@ export default function DateBookingForm({
         <button
           type="button"
           onClick={onClose}
-          aria-label="Close"
+          aria-label={say("Κλείσιμο", "Close")}
           style={{
             position:  "absolute",
             top:       "1rem",
@@ -217,7 +258,7 @@ export default function DateBookingForm({
             <p style={{ fontSize: "0.9rem", color: "var(--color-text-muted)", margin: "0 0 0.375rem", lineHeight: 1.6 }}>
               {t("bookingSuccessDesc", { firstName })}
             </p>
-            <BookingSent booking={sent} />
+            <BookingSent booking={sent} lostPhotos={lostPhotos} />
             <Button variant="ghost" fullWidth onClick={onClose}>{t("bookingFullClose")}</Button>
           </div>
         ) : (
@@ -237,7 +278,7 @@ export default function DateBookingForm({
                   marginBottom:    "0.875rem",
                 }}
               >
-                <CalendarDays size={22} style={{ color: "var(--color-primary)" }} />
+                <CalendarDays size={22} style={{ color: "var(--color-primary-text)" }} />
               </div>
               <h2
                 style={{
@@ -261,15 +302,16 @@ export default function DateBookingForm({
               {/* Error banner */}
               {error && (
                 <div
+                  role="alert"
                   style={{
                     display:         "flex",
                     alignItems:      "flex-start",
                     gap:             "0.5rem",
                     padding:         "0.75rem 1rem",
-                    backgroundColor: "rgba(231,76,60,0.08)",
-                    border:          "1px solid rgba(231,76,60,0.3)",
+                    backgroundColor: "var(--color-danger-bg)",
+                    border:          "1px solid var(--color-danger-border)",
                     borderRadius:    "8px",
-                    color:           "#991B1B",
+                    color:           "var(--color-danger-text)",
                     fontSize:        "0.875rem",
                   }}
                 >
@@ -295,7 +337,7 @@ export default function DateBookingForm({
                   required
                   style={{
                     padding:      "0.625rem 0.875rem",
-                    border:       `1.5px solid ${error && !date ? "#E74C3C" : "var(--color-border)"}`,
+                    border:       `1.5px solid ${error && !date ? "var(--color-danger-text)" : "var(--color-border)"}`,
                     borderRadius: "8px",
                     fontSize:     "0.9rem",
                     fontFamily:   "inherit",
@@ -338,7 +380,15 @@ export default function DateBookingForm({
                 />
               </div>
 
+              <JobPlaceField value={jobPlace} start={searchedPlace} onChange={setJobPlace} />
+
+              <PhotoPicker value={newPhotos} disabled={submitting} />
+
+              {who.missing && <NameField value={who.name} onChange={(v) => { who.setName(v); setError(""); }} disabled={submitting} />}
+
               <PhoneField value={phone} onChange={(v) => { setPhone(v); setError(""); }} disabled={submitting} />
+
+              <LateHourNote date={date} time={null} />
 
               {/* Submit */}
               <button
@@ -351,7 +401,7 @@ export default function DateBookingForm({
                   gap:             "0.5rem",
                   width:           "100%",
                   padding:         "0.875rem",
-                  backgroundColor: "var(--color-primary)",
+                  backgroundColor: "var(--color-primary-fill)",
                   color:           "#fff",
                   border:          "none",
                   borderRadius:    "10px",
@@ -367,6 +417,7 @@ export default function DateBookingForm({
                   : <><CalendarDays size={17} /> {t("bookingSubmit")}</>
                 }
               </button>
+              <BookingTerms />
             </form>
           </>
         )}

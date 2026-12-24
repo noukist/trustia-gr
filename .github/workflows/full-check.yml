@@ -26,7 +26,7 @@ jobs:
   check:
     name: Full check on a copy
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 50 # about 510 stories take 13 minutes; fetching the browser alone once took 13 more
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -35,6 +35,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install chromium --with-deps
+      - run: npm run check:schema # the database can be rebuilt, and is the same as live was
       - run: npm run check:all
       - name: Keep the pictures of what failed
         if: failure()

@@ -48,7 +48,7 @@ export default function ConfirmButton({ children, question, yes, action, onDone,
       ) : (
         <Button size="sm" variant={variant} loading={busy} aria-label={label} onClick={() => (question ? setAsking(true) : run())}>{children}</Button>
       )}
-      {error && <span role="alert" style={{ fontSize: "0.8125rem", fontWeight: 600, color: "var(--color-danger)" }}>{error}</span>}
+      {error && <span role="alert" style={{ fontSize: "0.8125rem", fontWeight: 600, color: "var(--color-danger-text)" }}>{error}</span>}
     </span>
   );
 }

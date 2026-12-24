@@ -42,10 +42,10 @@ test.describe("Customer booking flow", () => {
 
     // Find any booking / contact button.
     // Button text varies by professional booking_mode:
-    //   "Κράτηση" (date/calendar mode)
-    //   "Εμφάνιση τηλεφώνου" (contact-only mode)
+    //   "Ραντεβού" (date/calendar mode)
+    //   "Τηλέφωνο" (every mode)
     const bookBtn = page
-      .getByRole("button", { name: /κράτηση|εμφάν|τηλεφών|επικοινων|book|contact|phone/i })
+      .getByRole("button", { name: /κράτηση|ραντεβού|εμφάν|τηλέφων|τηλεφών|επικοινων|book|contact|phone/i })
       .first();
     await expect(bookBtn).toBeVisible({ timeout: 10_000 });
     await bookBtn.click();
@@ -61,12 +61,12 @@ test.describe("Customer booking flow", () => {
     // Three acceptable "gating" outcomes for a guest:
     //   A) Hard redirect to /login or /register
     //   B) Email input visible (embedded login form)
-    //   C) Login modal dialog ("Απαιτείται Σύνδεση")
+    //   C) Login modal dialog ("Σύνδεση ή δωρεάν εγγραφή")
     const redirected = page.url().includes("/login") || page.url().includes("/register");
-    const hasLoginForm = await page.getByLabel("Email").isVisible().catch(() => false);
+    const hasLoginForm = await page.getByLabel("Email", { exact: true }).isVisible().catch(() => false);
     // Use the exact modal heading to avoid matching the navbar "Σύνδεση" button
     const hasLoginModal = await page
-      .getByText("Απαιτείται Σύνδεση")
+      .getByText("Σύνδεση ή δωρεάν εγγραφή")
       .isVisible({ timeout: 3_000 })
       .catch(() => false);
     const hasDialog = await page.getByRole("dialog").isVisible().catch(() => false);

@@ -3,12 +3,23 @@
 -- booking_time and others), so the copy starts from this file, not from 001.
 -- Installed on live too
 CREATE EXTENSION IF NOT EXISTS pg_cron;
-CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
-CREATE EXTENSION IF NOT EXISTS pgcrypto;
-CREATE EXTENSION IF NOT EXISTS pg_trgm;
+CREATE EXTENSION IF NOT EXISTS "uuid-ossp" SCHEMA extensions;
+CREATE EXTENSION IF NOT EXISTS pgcrypto SCHEMA extensions;
+CREATE EXTENSION IF NOT EXISTS pg_trgm SCHEMA extensions;
+CREATE EXTENSION IF NOT EXISTS unaccent SCHEMA extensions;
 CREATE TYPE notification_channel AS ENUM ('inbox','email','both');
 CREATE TYPE referral_status AS ENUM ('pending','active','expired','rewarded');
 CREATE TYPE report_status AS ENUM ('pending','reviewed','resolved','dismissed');
+-- Leftovers of the first design: no column uses them
+CREATE TYPE account_type AS ENUM ('solo','business');
+CREATE TYPE billing_plan AS ENUM ('monthly','semi','annual');
+CREATE TYPE booking_mode AS ENUM ('contact','date','full');
+CREATE TYPE booking_status AS ENUM ('pending','confirmed','completed','declined','cancelled','no_show');
+CREATE TYPE email_status AS ENUM ('pending','sent','failed');
+CREATE TYPE payment_status AS ENUM ('pending','verified','failed','refunded');
+CREATE TYPE professional_status AS ENUM ('pending','active','inactive','banned');
+CREATE TYPE review_type AS ENUM ('verified','invitation','user');
+CREATE TYPE tier_type AS ENUM ('light','trades','specialists');
 
 CREATE TABLE roles (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), name text NOT NULL UNIQUE, created_by uuid, created_at timestamptz DEFAULT now());
 CREATE TABLE role_permissions (role_id uuid NOT NULL REFERENCES roles(id) ON DELETE CASCADE, permission text NOT NULL, PRIMARY KEY (role_id, permission));
@@ -31,7 +42,7 @@ CREATE TABLE platform_features (id uuid PRIMARY KEY DEFAULT uuid_generate_v4(), 
 CREATE TABLE platform_settings (key text PRIMARY KEY, value jsonb NOT NULL, description text, updated_by uuid REFERENCES auth.users(id), updated_at timestamptz NOT NULL DEFAULT now());
 CREATE TABLE portfolio_photos (id uuid PRIMARY KEY DEFAULT uuid_generate_v4(), professional_id uuid NOT NULL REFERENCES professionals(id) ON DELETE CASCADE, photo_url text NOT NULL, thumbnail_url text, caption text, is_before_after boolean NOT NULL DEFAULT false, after_photo_url text, sort_order integer NOT NULL DEFAULT 0, created_at timestamptz NOT NULL DEFAULT now(), deleted_at timestamptz);
 CREATE TABLE professional_areas (professional_id uuid NOT NULL REFERENCES professionals(id) ON DELETE CASCADE, area_id text NOT NULL, PRIMARY KEY (professional_id, area_id));
-CREATE TABLE professional_services (id uuid PRIMARY KEY DEFAULT uuid_generate_v4(), professional_id uuid NOT NULL REFERENCES professionals(id) ON DELETE CASCADE, name_el text NOT NULL, name_en text, duration_minutes integer NOT NULL DEFAULT 60, price numeric(10,2) NOT NULL DEFAULT 0, active boolean NOT NULL DEFAULT true, sort_order integer NOT NULL DEFAULT 0, created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(), deleted_at timestamptz, CONSTRAINT valid_duration CHECK (duration_minutes BETWEEN 30 AND 480 AND duration_minutes % 30 = 0));
+CREATE TABLE professional_services (id uuid PRIMARY KEY DEFAULT uuid_generate_v4(), professional_id uuid NOT NULL REFERENCES professionals(id) ON DELETE CASCADE, name_el text NOT NULL, name_en text, duration_minutes integer NOT NULL DEFAULT 60, price numeric(10,2) NOT NULL DEFAULT 0, active boolean NOT NULL DEFAULT true, sort_order integer NOT NULL DEFAULT 0, created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(), deleted_at timestamptz, CONSTRAINT valid_duration CHECK (duration_minutes >= 30 AND duration_minutes <= 480 AND duration_minutes % 30 = 0));
 CREATE TABLE subscriptions (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), professional_id uuid REFERENCES professionals(id), plan_type text CHECK (plan_type IN ('annual','semi','monthly')), tier text NOT NULL, amount_paid numeric(10,2), payment_method text CHECK (payment_method IN ('iris','bank','paypal','viva','stripe')), payment_date date, start_date date, end_date date, auto_renew boolean DEFAULT false, founding_member boolean DEFAULT false, status text DEFAULT 'active' CHECK (status IN ('active','expired','cancelled')), created_at timestamptz DEFAULT now(), payment_reference text, payment_status text DEFAULT 'pending', payment_verified_at timestamptz, payment_verified_by uuid, starts_at timestamptz DEFAULT now(), ends_at timestamptz, is_founding boolean DEFAULT false, monthly_price numeric(10,2), total_amount numeric(10,2), billing_plan text DEFAULT 'annual', account_type text DEFAULT 'solo', deleted_at timestamptz, updated_at timestamptz DEFAULT now(), stripe_session_id text, stripe_payment_intent_id text);
 CREATE TABLE invoices (id uuid PRIMARY KEY DEFAULT uuid_generate_v4(), subscription_id uuid NOT NULL REFERENCES subscriptions(id), professional_id uuid NOT NULL REFERENCES professionals(id), invoice_number text NOT NULL UNIQUE, amount numeric(10,2) NOT NULL, pdf_url text, created_at timestamptz NOT NULL DEFAULT now());
 CREATE TABLE referrals (id uuid PRIMARY KEY DEFAULT uuid_generate_v4(), referrer_id uuid NOT NULL REFERENCES professionals(id), referred_id uuid REFERENCES professionals(id), referral_code text NOT NULL UNIQUE, status referral_status NOT NULL DEFAULT 'pending', reward_amount numeric(10,2), created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now());
@@ -65,34 +76,99 @@ BEGIN
   RETURN EXISTS (SELECT 1 FROM user_roles ur JOIN roles r ON r.id = ur.role_id WHERE ur.user_id = auth.uid() AND r.name = 'admin');
 END $$;
 CREATE FUNCTION update_updated_at() RETURNS trigger LANGUAGE plpgsql SET search_path TO '' AS $$
-BEGIN NEW.updated_at = now(); RETURN NEW; END $$;
+BEGIN NEW.updated_at = now(); RETURN NEW; END; $$;
 CREATE FUNCTION set_booking_response_deadline() RETURNS trigger LANGUAGE plpgsql SET search_path TO '' AS $$
 BEGIN NEW.response_deadline := now() + INTERVAL '48 hours'; RETURN NEW; END $$;
 CREATE FUNCTION recalculate_professional_rating() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $$
-DECLARE prof_id uuid; new_rating numeric(3,2); new_count integer;
+DECLARE prof_id UUID; new_rating NUMERIC(3,2); new_count INTEGER;
 BEGIN
   prof_id := COALESCE(NEW.professional_id, OLD.professional_id);
+  -- Weighted average: verified=2.0, invitation=1.0, user=0.5
   SELECT COALESCE(ROUND(SUM(rating * weight) / NULLIF(SUM(weight), 0), 2), 0), COUNT(*) INTO new_rating, new_count
   FROM reviews WHERE professional_id = prof_id AND deleted_at IS NULL AND status = 'active';
   UPDATE professionals SET rating = new_rating, review_count = new_count WHERE id = prof_id;
   RETURN COALESCE(NEW, OLD);
-END $$;
+END; $$;
 -- search_path is one wrong name on live ("public, extensions"); it works because every name below is qualified
 CREATE FUNCTION generate_professional_slug() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public, extensions' AS $$
-DECLARE full_name text; base_slug text; final_slug text; counter integer := 0; pair text[];
+DECLARE full_name TEXT; base_slug TEXT; final_slug TEXT; counter INTEGER := 0;
 BEGIN
   full_name := lower(NEW.first_name || ' ' || NEW.last_name);
-  FOREACH pair SLICE 1 IN ARRAY ARRAY[['θ','th'],['χ','ch'],['ψ','ps']] LOOP full_name := replace(full_name, pair[1], pair[2]); END LOOP;
-  full_name := translate(full_name, 'άέήίόύώϊΐϋΰαβγδεζηικλμνξοπρσςτυφω', 'aeiioyoiiyyavgdeziiklmnxoprsstyfo');
+  full_name := replace(full_name, 'θ', 'th');
+  full_name := replace(full_name, 'χ', 'ch');
+  full_name := replace(full_name, 'ψ', 'ps');
+  full_name := replace(full_name, 'ά', 'a');
+  full_name := replace(full_name, 'έ', 'e');
+  full_name := replace(full_name, 'ή', 'i');
+  full_name := replace(full_name, 'ί', 'i');
+  full_name := replace(full_name, 'ό', 'o');
+  full_name := replace(full_name, 'ύ', 'y');
+  full_name := replace(full_name, 'ώ', 'o');
+  full_name := replace(full_name, 'ϊ', 'i');
+  full_name := replace(full_name, 'ΐ', 'i');
+  full_name := replace(full_name, 'ϋ', 'y');
+  full_name := replace(full_name, 'ΰ', 'y');
+  full_name := replace(full_name, 'α', 'a');
+  full_name := replace(full_name, 'β', 'v');
+  full_name := replace(full_name, 'γ', 'g');
+  full_name := replace(full_name, 'δ', 'd');
+  full_name := replace(full_name, 'ε', 'e');
+  full_name := replace(full_name, 'ζ', 'z');
+  full_name := replace(full_name, 'η', 'i');
+  full_name := replace(full_name, 'ι', 'i');
+  full_name := replace(full_name, 'κ', 'k');
+  full_name := replace(full_name, 'λ', 'l');
+  full_name := replace(full_name, 'μ', 'm');
+  full_name := replace(full_name, 'ν', 'n');
+  full_name := replace(full_name, 'ξ', 'x');
+  full_name := replace(full_name, 'ο', 'o');
+  full_name := replace(full_name, 'π', 'p');
+  full_name := replace(full_name, 'ρ', 'r');
+  full_name := replace(full_name, 'σ', 's');
+  full_name := replace(full_name, 'ς', 's');
+  full_name := replace(full_name, 'τ', 't');
+  full_name := replace(full_name, 'υ', 'y');
+  full_name := replace(full_name, 'φ', 'f');
+  full_name := replace(full_name, 'ω', 'o');
   base_slug := regexp_replace(full_name, '\s+', '-', 'g');
   base_slug := regexp_replace(base_slug, '[^a-z0-9-]', '', 'g');
-  base_slug := trim(both '-' from regexp_replace(base_slug, '-+', '-', 'g'));
+  base_slug := regexp_replace(base_slug, '-+', '-', 'g');
+  base_slug := trim(both '-' from base_slug);
   final_slug := base_slug;
   WHILE EXISTS (SELECT 1 FROM public.professionals WHERE slug = final_slug AND id != NEW.id) LOOP
-    counter := counter + 1; final_slug := base_slug || '-' || counter;
+    counter := counter + 1;
+    final_slug := base_slug || '-' || counter;
   END LOOP;
-  NEW.slug := final_slug; RETURN NEW;
-END $$;
+  NEW.slug := final_slug;
+  RETURN NEW;
+END; $$;
+-- Every new table of "public" gets its row rules switched on by itself, so that a forgotten one is closed, not open
+CREATE FUNCTION rls_auto_enable() RETURNS event_trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'pg_catalog' AS $$
+DECLARE
+  cmd record;
+BEGIN
+  FOR cmd IN
+    SELECT *
+    FROM pg_event_trigger_ddl_commands()
+    WHERE command_tag IN ('CREATE TABLE', 'CREATE TABLE AS', 'SELECT INTO')
+      AND object_type IN ('table','partitioned table')
+  LOOP
+     IF cmd.schema_name IS NOT NULL AND cmd.schema_name IN ('public') AND cmd.schema_name NOT IN ('pg_catalog','information_schema') AND cmd.schema_name NOT LIKE 'pg_toast%' AND cmd.schema_name NOT LIKE 'pg_temp%' THEN
+      BEGIN
+        EXECUTE format('alter table if exists %s enable row level security', cmd.object_identity);
+        RAISE LOG 'rls_auto_enable: enabled RLS on %', cmd.object_identity;
+      EXCEPTION
+        WHEN OTHERS THEN
+          RAISE LOG 'rls_auto_enable: failed to enable RLS on %', cmd.object_identity;
+      END;
+     ELSE
+        RAISE LOG 'rls_auto_enable: skip % (either system schema or not in enforced list: %.)', cmd.object_identity, cmd.schema_name;
+     END IF;
+  END LOOP;
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION rls_auto_enable() FROM PUBLIC, anon, authenticated;
+CREATE EVENT TRIGGER ensure_rls ON ddl_command_end WHEN TAG IN ('CREATE TABLE', 'CREATE TABLE AS', 'SELECT INTO') EXECUTE FUNCTION rls_auto_enable();
 -- Placeholders: migrations 023, 026 and 027 replace them
 CREATE FUNCTION generate_payment_reference() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $$ BEGIN RETURN NEW; END $$;
 CREATE FUNCTION handle_new_user() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $$ BEGIN RETURN NEW; END $$;
@@ -137,6 +213,12 @@ BEGIN
 END $$;
 CREATE POLICY announcements_read_active ON announcements FOR SELECT USING (active = true);
 CREATE POLICY audit_log_admin_read ON audit_log FOR SELECT USING (is_admin());
+-- Five rules that live has twice, under a second name. Migration 095 removes the second ones.
+CREATE POLICY select_availability ON availability_slots FOR SELECT USING (true);
+CREATE POLICY insert_own_customer ON customers FOR INSERT WITH CHECK (user_id = auth.uid());
+CREATE POLICY select_own_customer ON customers FOR SELECT USING (user_id = auth.uid());
+CREATE POLICY update_own_customer ON customers FOR UPDATE USING (user_id = auth.uid());
+CREATE POLICY select_review_photos ON review_photos FOR SELECT USING (true);
 CREATE POLICY availability_read_all ON availability_slots FOR SELECT USING (true);
 CREATE POLICY business_pages_read_all ON business_pages FOR SELECT USING (deleted_at IS NULL);
 CREATE POLICY categories_read_all ON categories FOR SELECT USING (active = true AND deleted_at IS NULL);

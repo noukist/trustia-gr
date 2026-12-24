@@ -1,0 +1,76 @@
+typed,expected,kind,set
+Αθήνα,Αθήνα,plain,practice
+Αθηνα,Αθήνα,accents,exam
+ΑΘΗΝΑ,Αθήνα,accents,practice
+Αθήνας,Αθήνα,form,exam
+Athens,Αθήνα,english,practice
+athina,Αθήνα,greeklish,exam
+Θεσσαλονικη,Θεσσαλονίκη,accents,practice
+Θεσαλονίκη,Θεσσαλονίκη,spelling,exam
+Θεσσαλονικι,Θεσσαλονίκη,spelling,practice
+thessaloniki,Θεσσαλονίκη,greeklish,exam
+thesaloniki,Θεσσαλονίκη,greeklish,practice
+thessalonikh,Θεσσαλονίκη,greeklish,exam
+Θεσσαλονίκης,Θεσσαλονίκη,form,practice
+Τουμπα,Τούμπα,accents,exam
+toumpa,Τούμπα,greeklish,practice
+toumba,Τούμπα,greeklish,exam
+Άνω Τούμπα,Τούμπα,neighbourhood,practice
+Τούμπα Θεσσαλονίκη,Τούμπα,neighbourhood,exam
+Κέντρο Θεσσαλονίκης,#kentro,neighbourhood,practice
+kalamaria,Καλαμαριά,greeklish,exam
+Καλαμαρια,Καλαμαριά,accents,practice
+Χαριλαου,Χαριλάου,accents,exam
+xarilaou,Χαριλάου,greeklish,practice
+charilaou,Χαριλάου,greeklish,exam
+evosmos,Εύοσμος,greeklish,practice
+Ευοσμο,Εύοσμος,form,exam
+eyosmos,Εύοσμος,greeklish,practice
+Πυλαια,Πυλαία,accents,exam
+pilea,Πυλαία,greeklish,practice
+glifada,Γλυφάδα,greeklish,exam
+glyfada,Γλυφάδα,greeklish,practice
+Γλιφάδα,Γλυφάδα,spelling,exam
+Μαρουσι,Μαρούσι,accents,practice
+marousi,Μαρούσι,greeklish,exam
+maroussi,Μαρούσι,english,practice
+kifisia,Κηφισιά,greeklish,exam
+Κιφησιά,Κηφισιά,spelling,practice
+Πειραια,Πειραιάς,form,exam
+peiraias,Πειραιάς,greeklish,practice
+piraeus,Πειραιάς,english,exam
+pireas,Πειραιάς,greeklish,practice
+peristeri,Περιστέρι,greeklish,exam
+exarxeia,Εξάρχεια,greeklish,practice
+exarheia,Εξάρχεια,greeklish,exam
+patra,Πάτρα,greeklish,practice
+Πάτρας,Πάτρα,form,exam
+iraklio,Ηράκλειο,greeklish,practice
+hrakleio,Ηράκλειο,greeklish,exam
+heraklion,Ηράκλειο,english,practice
+larisa,Λάρισα,greeklish,exam
+volos,Βόλος,greeklish,practice
+Βόλο,Βόλος,form,exam
+kavala,Καβάλα,greeklish,practice
+Καβαλα,Καβάλα,accents,exam
+corfu,Κέρκυρα,english,practice
+kerkira,Κέρκυρα,greeklish,exam
+Ρόδο,Ρόδος,form,practice
+xania,Χανιά,greeklish,exam
+Κορινός,nothing,other-place,practice
+Καλαμάτα,Καλαμάτα,other-place,exam
+Λονδίνο,nothing,other-place,practice
+asdfgh,nothing,other-place,exam
+Ταγαράδες,#tagarades,village,practice
+tagarades,#tagarades,greeklish,practice
+Ρετζίκι,#pefka,other-name,practice
+retziki,#pefka,greeklish,practice
+Πεύκα,#pefka,other-name,practice
+Πεύκη,#pefki,lookalike,practice
+Κάτω Σχολάρι,#kato-scholari,village,practice
+kato sxolari,#kato-scholari,greeklish,practice
+Μεσημέρι,#mesimeri,village,practice
+Μενίδι,#acharnes,other-name,practice
+Λούτσα,#artemida,other-name,practice
+Νέο Ηράκλειο,#irakleio-attikis,other-place,practice
+Αμπελόκηποι Αθήνα,#ampelokipoi-athinas,neighbourhood,practice

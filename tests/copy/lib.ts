@@ -4,6 +4,7 @@
 // Refuses anything but the copy: the addresses come from .env.copy
 // (made by tests/local/copy.mjs) and must be on this computer.
 // =============================================================
+import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test as base, expect, type Browser, type Page } from "@playwright/test";
@@ -82,6 +83,18 @@ export async function cleanSlate() {
     await must(root.from(table).delete().neq("id", all).select("id"));
 }
 
+/** The database remembers a deleted review for a while (migration 050), also from an earlier run on this copy.
+ *  The table is in a schema that the API does not publish. */
+export function forgetDeletedReviews() {
+  execFileSync("docker", ["exec", "-i", "supabase_db_trustia-copy", "psql", "-U", "postgres", "-d", "postgres", "-v", "ON_ERROR_STOP=1", "-q"],
+    { input: "DELETE FROM private.deleted_reviews;", stdio: ["pipe", "ignore", "inherit"] });
+}
+
+/** The person opened the phone number here: a review needs that, a booking or a link (migration 140) */
+export async function sawPhone(who: Person, whom: Person) {
+  await must(root.from("person_events").insert({ user_id: (await dbAs(who)).uid, type: "phone_revealed", professional_id: (await pro(whom)).id }).select("id"));
+}
+
 // ── Buttons of a booking ──────────────────────────────────────
 // Two names each: before and after the bookings page of migration 031.
 // The first name can go once 031 is on master.
@@ -95,7 +108,7 @@ async function pressWithReason(page: Page, name: RegExp) {
 }
 export const press = {
   accept:  (page: Page) => page.getByRole("button", { name: /Επιβεβαίωση|^Δέχομαι/ }).first().click(),
-  done:    (page: Page) => page.getByRole("button", { name: /Ολοκλήρωση|Ναι, έγινε/ }).first().click(),
+  done:    (page: Page) => page.getByRole("button", { name: /Ολοκλήρωση|Η δουλειά έγινε/ }).first().click(),
   decline: (page: Page) => pressWithReason(page, /Άρνηση|Δεν μπορώ/),
   cancel:  (page: Page) => pressWithReason(page, /Ακύρωση/),
 };

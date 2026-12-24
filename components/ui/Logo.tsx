@@ -14,6 +14,7 @@
 
 "use client";
 
+import { useLocale } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { DOOR_PATH, GR_PATH, HOUSE_PATH, LOGO_HOUSE_MOVE, LOGO_VIEWBOX, NAME_PATH } from "@/lib/brand";
 
@@ -39,7 +40,8 @@ export default function Logo({
   onClick,
   className,
 }: LogoProps) {
-  const letters = onDark ? "#ffffff" : "var(--color-deep)";
+  const locale  = useLocale();
+  const letters = onDark ? "#ffffff" : "var(--color-heading)";
   const brand   = onDark ? "var(--color-primary-light)" : "var(--color-primary)";
 
   const drawing = (
@@ -66,7 +68,7 @@ export default function Logo({
     return (
       <Link
         href="/"
-        aria-label="Trustia.gr — Αρχική"
+        aria-label={locale === "en" ? "trustia.gr, home" : "trustia.gr, αρχική"}
         onClick={onClick}
         className={className}
         style={{ textDecoration: "none", display: "inline-flex", alignItems: "center" }}

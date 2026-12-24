@@ -60,12 +60,78 @@ const DEFAULT_VARS: ThemeVars = {
   "--color-accent-light":   "#E8B84E",
   "--color-accent-dark":    "#B8882A",
   "--color-accent-bg":      "#FDF6E3",
-  "--color-accent-text":    "#B8882A",
+  "--color-accent-text":    "#855F0F",
+  "--color-accent-large":   "#AF8128", // accent-coloured large titles: closer to the gold itself
   "--color-accent-on-dark": "#D4A039",
   "--color-on-accent":      "#1A1A1A",
   "--color-deep":           "#0C5252",
-  "--color-bg-dark":        "#111827",
+  "--color-bg-dark":        "#093838",
+  "--color-primary-text":   "#1F7575", // the brand teal, darkened until small text reads well
+  "--color-primary-fill":   "#1F7F7F", // the same, for surfaces under white text
+  "--color-heading":        "#0C5252",
 };
+
+/** What does not depend on the palette, on a light page. Keep equal to @theme in app/globals.css */
+const LIGHT: ThemeVars = {
+  "--color-text":            "#1F2937",
+  "--color-text-muted":      "#5F6673",
+  "--color-border":          "#E5E7EB",
+  "--color-border-strong":   "#D1D5DB",
+  "--color-bg":              "#FFFFFF",
+  "--color-bg-light":        "#F9FAFB",
+  "--color-bg-elevated":     "#FFFFFF",
+  "--color-danger-text":     "#B3261E",
+  "--color-danger-bg":       "#FEF0EF",
+  "--color-danger-border":   "#F9C9C5",
+  "--color-danger-fill":     "#C93A2B",
+  "--color-success-text":    "#166534",
+  "--color-success-bg":      "#E2F6EA",
+  "--color-success-border":  "#A9DDBE",
+  "--color-success-fill":    "#1B7F43",
+  "--color-warning-text":    "#8A4B0B",
+  "--color-warning-bg":      "#FEF3D3",
+  "--color-warning-border":  "#F5CF6B",
+  "--color-warning-fill":    "#A85B08",
+  "--color-info-text":       "#1D4ED8",
+  "--color-info-bg":         "#E3EDFD",
+  "--color-info-border":     "#B5CDF8",
+  "--color-info-fill":       "#1D4ED8",
+  "--color-neutral-text":    "#565D69",
+  "--color-neutral-bg":      "#F1F3F5",
+  "--color-neutral-border":  "#D1D5DB",
+  "--color-neutral-fill":    "#565D69",
+  "--color-violet-text":     "#6D35C9",
+};
+
+/** The states on a dark page: light letters on a dim tint */
+const DARK_STATES: ThemeVars = {
+  "--color-danger-text":     "#FFA79E",
+  "--color-danger-bg":       "#3A1F1E",
+  "--color-danger-border":   "#6E3733",
+  "--color-danger-fill":     "#C93A2B",
+  "--color-success-text":    "#7FDCA4",
+  "--color-success-bg":      "#15332A",
+  "--color-success-border":  "#2B5F48",
+  "--color-success-fill":    "#1B7F43",
+  "--color-warning-text":    "#F5C778",
+  "--color-warning-bg":      "#382B14",
+  "--color-warning-border":  "#6B5223",
+  "--color-warning-fill":    "#A85B08",
+  "--color-info-text":       "#A4C4FF",
+  "--color-info-bg":         "#1D2B45",
+  "--color-info-border":     "#38507D",
+  "--color-info-fill":       "#2F5FD0",
+  "--color-neutral-text":    "#B4BFC4",
+  "--color-neutral-bg":      "#283438",
+  "--color-neutral-border":  "#46565B",
+  "--color-neutral-fill":    "#565D69",
+  "--color-violet-text":     "#C9AEFF",
+};
+
+/** Behind the initials of a person without a photo. White letters read on all of them, in both themes. */
+export const AVATAR_COLORS = [
+  "var(--color-primary-fill)", "var(--color-primary-dark)", "var(--color-warning-fill)", "var(--color-success-fill)", "#7A4FD0",
+];
 
 // ── Colour maths ─────────────────────────────────────────────
 type Lch = { l: number; c: number; h: number };
@@ -189,16 +255,79 @@ export function buildTheme(chosen: ThemeColors): { vars: ThemeVars; adjusted: (k
       "--color-accent-dark":    shade(accent, { by: onAccent === "#FFFFFF" ? -0.07 : -0.05 }),
       "--color-accent-bg":      accentBg,
       "--color-accent-text":    untilReadable(accent, accentBg, 4.5, -0.01),
+      "--color-accent-large":   untilReadable(accent, shade(primary, { l: 0.965, c: 0.14 }), 3.1, -0.01),
       "--color-accent-on-dark": untilReadable(accent, deep, 4.5, 0.01),
       "--color-on-accent":      onAccent,
       "--color-deep":           deep,
       "--color-bg-dark":        shade(deep, { by: -0.06, c: 0.8 }),
+      "--color-primary-text":   untilReadable(primary, shade(primary, { l: 0.965, c: 0.14 }), 4.8, -0.01),
+      "--color-primary-fill":   primary, // already dark enough, see above
+      "--color-heading":        deep,
     },
     adjusted: [
       ...(primary !== chosen.primary.toUpperCase() ? (["primary"] as const) : []),
       ...(deep !== chosen.deep.toUpperCase() ? (["deep"] as const) : []),
     ],
   };
+}
+
+// ── Light and dark ───────────────────────────────────────────
+
+/** What a visitor can pick. "auto" follows the device. */
+export const THEME_MODES = ["light", "dark", "auto"] as const;
+export type ThemeMode = (typeof THEME_MODES)[number];
+/** A cookie, so that the server already draws the first screen in the right one */
+export const THEME_MODE_COOKIE = "theme";
+
+export function parseThemeMode(value: unknown): ThemeMode {
+  return THEME_MODES.find((m) => m === value) ?? "auto";
+}
+
+/**
+ * The variables that change on a dark page. The brand colours themselves
+ * (primary, accent, deep) stay: the 3D objects and the logo are painted
+ * with them.
+ */
+function buildDark(light: ThemeVars): ThemeVars {
+  const { "--color-primary": primary, "--color-accent": accent, "--color-deep": deep } = light;
+  // Greys with a breath of the palette's own dark colour
+  const grey     = (l: number, c = 0.3) => shade(deep, { l, c });
+  const elevated = grey(0.275);
+  const tint     = shade(primary, { l: 0.32, c: 0.45 });
+  return {
+    "--color-bg":             grey(0.205),
+    "--color-bg-light":       grey(0.235),
+    "--color-bg-elevated":    elevated,
+    "--color-bg-dark":        grey(0.165),
+    "--color-border":         grey(0.375),
+    "--color-border-strong":  grey(0.5),
+    "--color-text":           grey(0.95, 0.12),
+    "--color-text-muted":     grey(0.765, 0.2),
+    "--color-heading":        grey(0.95, 0.35),
+    "--color-primary-bg":     tint,
+    "--color-primary-text":   untilReadable(shade(primary, { l: 0.76 }), tint, 5, 0.01),
+    "--color-accent-bg":      shade(accent, { l: 0.3, c: 0.35 }),
+    "--color-accent-text":    untilReadable(accent, elevated, 6, 0.01),
+    "--color-accent-large":   untilReadable(accent, elevated, 6, 0.01),
+    ...DARK_STATES,
+  };
+}
+
+/**
+ * The style sheet of the root layout: light, dark, and the choice between
+ * them by data-theme on <html>. Paper is always light. ".always-light" is
+ * for what must stay white on a dark page, such as the printed cards.
+ */
+export function themeCss(colors: ThemeColors | null): string {
+  const { vars } = buildTheme(colors ?? DEFAULT_COLORS);
+  const write = (v: ThemeVars) => Object.entries(v).map(([name, value]) => `${name}:${value}`).join(";");
+  const dark  = "color-scheme:dark;--shadow-sm:0 2px 8px rgba(0,0,0,.35);--shadow-card:0 4px 20px rgba(0,0,0,.4);"
+    + `--shadow-lg:0 8px 40px rgba(0,0,0,.55);${write(buildDark(vars))}`;
+  return [
+    `:root,.always-light{color-scheme:light;${write({ ...vars, ...LIGHT })}}`,
+    `@media screen{:root[data-theme="dark"]{${dark}}}`,
+    `@media screen and (prefers-color-scheme:dark){:root[data-theme="auto"]{${dark}}}`,
+  ].join("");
 }
 
 /** Reads the JSON stored in platform_settings; null when it is missing or malformed */

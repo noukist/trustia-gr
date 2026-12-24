@@ -4,7 +4,7 @@
 // "use client" — owns form state, loading, GDPR checkboxes.
 //
 // Sections:
-//   1. Logo + title
+//   1. Title (the logo is in the header)
 //   2. Google OAuth button
 //   3. Facebook OAuth button
 //   4. "ή με email" divider
@@ -30,11 +30,14 @@
 "use client";
 
 import { FACEBOOK_SIGN_IN } from "@/lib/auth/providers";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useRouter } from "@/i18n/navigation";
-import Logo from "@/components/ui/Logo";
+import { safeNextPath } from "@/lib/auth/next-path";
+import KeepEarlyTyping from "@/components/ui/KeepEarlyTyping";
+import { useNextQuery } from "@/lib/auth/use-next-query";
 import ObjectPicture from "@/components/three/ObjectPicture";
 import { useLocale, useTranslations } from "next-intl";
+import { whyFailed } from "@/lib/auth/why-failed";
 import { Mail, Lock, Eye, EyeOff, Loader2, AlertCircle, Check } from "lucide-react";
 import {
   signInWithGoogle,
@@ -43,6 +46,8 @@ import {
   getUserRole,
 } from "@/lib/auth/helpers";
 import { createClient } from "@/lib/supabase/client";
+import { OFFERS_TEXT } from "@/lib/consent";
+import OAuthTermsNote from "@/components/auth/OAuthTermsNote";
 
 // ---------------------------------------------------------------
 // Brand icon helpers (inline SVG)
@@ -89,6 +94,9 @@ export default function RegisterPage() {
   const [marketingAccepted, setMarketingAccepted] = useState(false);
 
   // Loading flags per button
+  const nextQuery = useNextQuery();
+  /** Came from the last step of the professional registration, and goes back there */
+  const forPro = decodeURIComponent(nextQuery).endsWith("/register/professional");
   const [loadingGoogle,   setLoadingGoogle]   = useState(false);
   const [loadingFacebook, setLoadingFacebook] = useState(false);
   const [loadingEmail,    setLoadingEmail]    = useState(false);
@@ -98,6 +106,9 @@ export default function RegisterPage() {
   // success = "verify" | "redirect" — drives the success card
   const [success,         setSuccess]         = useState<"verify" | "redirect" | null>(null);
   const [successEmail,    setSuccessEmail]     = useState("");
+  // The button is at the bottom of a long form and the answer is short:
+  // on a phone the person would be left looking at the footer
+  useEffect(() => { if (success) window.scrollTo({ top: 0 }); }, [success]);
 
   // ── Helpers ─────────────────────────────────────────────────
 
@@ -144,13 +155,13 @@ export default function RegisterPage() {
 
     setLoadingEmail(true);
 
-    const { data, error: signUpError } = await signUpWithEmail(email.trim(), password, marketingAccepted, locale === "en");
+    const { data, error: signUpError } = await signUpWithEmail(email.trim(), password, marketingAccepted, locale, safeNextPath(new URLSearchParams(window.location.search).get("next")));
 
     if (signUpError) {
       if (signUpError.message.toLowerCase().includes("already registered")) {
         setError(t("errors.alreadyRegistered"));
       } else {
-        setError(signUpError.message);
+        setError(t(`errors.${whyFailed(signUpError)}`));
       }
       setLoadingEmail(false);
       return;
@@ -184,11 +195,14 @@ export default function RegisterPage() {
         await supabase.from("customers").insert({
           user_id: data.user.id,
           email:   data.user.email,
-          marketing_consent: marketingAccepted,
         });
       } catch {
         // Non-fatal — record creation will be retried by /auth/callback
       }
+
+      // The page that asked for the account comes first, as in the sign-in page
+      const next = safeNextPath(new URLSearchParams(window.location.search).get("next"));
+      if (next) { window.location.assign(next); return; }
 
       const role = await getUserRole();
       router.push(role === "professional" ? "/dashboard" : "/");
@@ -210,7 +224,7 @@ export default function RegisterPage() {
     fontSize: "0.9375rem",
     color: "var(--color-text)",
     outline: "none",
-    backgroundColor: "#fff",
+    backgroundColor: "var(--color-bg-elevated)",
     boxSizing: "border-box",
     transition: "border-color 0.15s",
   };
@@ -236,7 +250,7 @@ export default function RegisterPage() {
           style={{
             width: "100%",
             maxWidth: "420px",
-            backgroundColor: "#ffffff",
+            backgroundColor: "var(--color-bg-elevated)",
             borderRadius: "20px",
             boxShadow: "0 4px 32px rgba(0,0,0,0.09)",
             padding: "2.5rem 2rem",
@@ -257,7 +271,7 @@ export default function RegisterPage() {
               margin: "0 auto 1.25rem",
             }}
           >
-            <Check size={28} style={{ color: "var(--color-primary)" }} strokeWidth={2.5} />
+            <Check size={28} style={{ color: "var(--color-primary-text)" }} strokeWidth={2.5} />
           </div>
 
           <h2
@@ -281,7 +295,7 @@ export default function RegisterPage() {
             {t("successNotArrived")}{" "}
             <button
               onClick={() => { setSuccess(null); setError(null); }}
-              style={{ background: "none", border: "none", cursor: "pointer", color: "var(--color-primary)", fontWeight: 600, padding: 0, fontSize: "inherit" }}
+              style={{ background: "none", border: "none", cursor: "pointer", color: "var(--color-primary-text)", fontWeight: 600, padding: 0, fontSize: "inherit" }}
             >
               {t("successTryAgain")}
             </button>
@@ -289,7 +303,7 @@ export default function RegisterPage() {
           </p>
 
           <Link
-            href="/login"
+            href={`/login${nextQuery}`}
             style={{
               display: "inline-flex",
               alignItems: "center",
@@ -298,7 +312,7 @@ export default function RegisterPage() {
               padding: "0.625rem 1.5rem",
               border: "1.5px solid var(--color-primary)",
               borderRadius: "8px",
-              color: "var(--color-primary)",
+              color: "var(--color-primary-text)",
               fontWeight: 600,
               fontSize: "0.9rem",
               textDecoration: "none",
@@ -316,48 +330,21 @@ export default function RegisterPage() {
     <>
       <style>{`
         .auth-input:focus { border-color: var(--color-primary) !important; }
-        .auth-social-btn:hover { background-color: #f5f5f5; }
+        .auth-social-btn:hover { background-color: var(--color-neutral-bg); }
         .auth-checkbox-label:hover { color: var(--color-text); }
         @keyframes spin { to { transform: rotate(360deg); } }
         .spin { animation: spin 0.9s linear infinite; }
       `}</style>
 
-      {/* Full-height centred wrapper — brand gradient fills the background */}
-      <div
-        style={{
-          minHeight: "calc(100vh - 64px)",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          padding: "2rem 1rem",
-          background: [
-            "radial-gradient(ellipse 70% 50% at 70% 20%, color-mix(in srgb, var(--color-primary) 10%, transparent) 0%, transparent 70%)",
-            "radial-gradient(ellipse 60% 50% at 15% 85%, color-mix(in srgb, var(--color-accent) 8%, transparent) 0%, transparent 65%)",
-            "var(--color-bg-light)",
-          ].join(", "),
-        }}
-      >
-        <div
-          style={{
-            width: "100%",
-            maxWidth: "440px",
-            backgroundColor: "#ffffff",
-            borderRadius: "20px",
-            boxShadow: "0 4px 32px rgba(0,0,0,0.09)",
-            padding: "2.5rem 2rem",
-            border: "1px solid var(--color-border)",
-          }}
-        >
-          {/* ── Logo ── */}
-          <div style={{ textAlign: "center", marginBottom: "1.75rem" }}>
-            <Logo size="lg" />
-            <div style={{ display: "flex", justifyContent: "center", marginTop: "0.75rem" }}><ObjectPicture name="home" size={88} /></div>
-            <h1 style={{ fontSize: "1.25rem", fontWeight: 700, color: "var(--color-text)", margin: "0.5rem 0 0.25rem", letterSpacing: "-0.02em" }}>
-              {t("registerTitle")}
-            </h1>
-            <p style={{ fontSize: "0.875rem", color: "var(--color-text-muted)", margin: 0 }}>
-              {t("registerSubCustomer")}
-            </p>
+      {/* One white sheet on the wall: .entry in globals.css */}
+      <div className="wall entry">
+        <div className="sheet">
+          <div className="entry-head">
+            <div>
+              <h1 className="title-section">{t("registerTitle")}</h1>
+              <p>{t(forPro ? "registerSubPro" : "registerSubCustomer")}</p>
+            </div>
+            <div style={{ flexShrink: 0 }}><ObjectPicture name="home" size={88} /></div>
           </div>
 
           {/* ── Error banner ── */}
@@ -368,13 +355,13 @@ export default function RegisterPage() {
                 display: "flex",
                 alignItems: "flex-start",
                 gap: "0.5rem",
-                backgroundColor: "#FEF2F2",
-                border: "1px solid #FECACA",
+                backgroundColor: "var(--color-danger-bg)",
+                border: "1px solid var(--color-danger-border)",
                 borderRadius: "10px",
                 padding: "0.75rem 1rem",
                 marginBottom: "1.25rem",
                 fontSize: "0.875rem",
-                color: "#B91C1C",
+                color: "var(--color-danger-text)",
               }}
             >
               <AlertCircle size={16} style={{ flexShrink: 0, marginTop: "1px" }} />
@@ -394,7 +381,7 @@ export default function RegisterPage() {
               justifyContent: "center",
               gap: "0.625rem",
               padding: "0.75rem",
-              backgroundColor: "#ffffff",
+              backgroundColor: "var(--color-bg-elevated)",
               border: "1.5px solid var(--color-border)",
               borderRadius: "10px",
               fontSize: "0.9375rem",
@@ -422,7 +409,7 @@ export default function RegisterPage() {
               justifyContent: "center",
               gap: "0.625rem",
               padding: "0.75rem",
-              backgroundColor: "#ffffff",
+              backgroundColor: "var(--color-bg-elevated)",
               border: "1.5px solid var(--color-border)",
               borderRadius: "10px",
               fontSize: "0.9375rem",
@@ -437,6 +424,7 @@ export default function RegisterPage() {
             {t("continueFacebook")}
           </button>
           )}
+          <OAuthTermsNote />
 
           {/* ── Divider ── */}
           <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", marginBottom: "1.5rem" }}>
@@ -447,6 +435,7 @@ export default function RegisterPage() {
 
           {/* ── Registration form ── */}
           <form onSubmit={handleRegister}>
+              <KeepEarlyTyping />
             {/* Email */}
             <div style={{ marginBottom: "1rem" }}>
               <label htmlFor="email" style={{ display: "block", fontSize: "0.875rem", fontWeight: 600, color: "var(--color-text)", marginBottom: "0.375rem" }}>
@@ -492,7 +481,7 @@ export default function RegisterPage() {
                   type="button"
                   aria-label={showPassword ? t("hidePassword") : t("showPassword")}
                   onClick={() => setShowPassword((v) => !v)}
-                  style={{ position: "absolute", right: "0.75rem", top: "50%", transform: "translateY(-50%)", background: "none", border: "none", cursor: "pointer", color: "var(--color-text-muted)", padding: "0.125rem" }}
+                  style={{ position: "absolute", right: "0.25rem", top: "50%", transform: "translateY(-50%)", display: "flex", background: "none", border: "none", cursor: "pointer", color: "var(--color-text-muted)", padding: "0.625rem" }}
                 >
                   {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                 </button>
@@ -521,7 +510,7 @@ export default function RegisterPage() {
                   type="button"
                   aria-label={showConfirm ? t("hideConfirm") : t("showConfirm")}
                   onClick={() => setShowConfirm((v) => !v)}
-                  style={{ position: "absolute", right: "0.75rem", top: "50%", transform: "translateY(-50%)", background: "none", border: "none", cursor: "pointer", color: "var(--color-text-muted)", padding: "0.125rem" }}
+                  style={{ position: "absolute", right: "0.25rem", top: "50%", transform: "translateY(-50%)", display: "flex", background: "none", border: "none", cursor: "pointer", color: "var(--color-text-muted)", padding: "0.625rem" }}
                 >
                   {showConfirm ? <EyeOff size={16} /> : <Eye size={16} />}
                 </button>
@@ -538,6 +527,7 @@ export default function RegisterPage() {
                   alignItems: "flex-start",
                   gap: "0.625rem",
                   cursor: "pointer",
+                  padding: "0.25rem 0", // easier to press with a thumb
                   fontSize: "0.8375rem",
                   color: "var(--color-text-muted)",
                   lineHeight: 1.5,
@@ -552,14 +542,14 @@ export default function RegisterPage() {
                 />
                 <span>
                   {t("gdprAcceptPrefix")}{" "}
-                  <Link href="/terms" style={{ color: "var(--color-primary)", fontWeight: 600 }} target="_blank">
+                  <Link href="/terms" style={{ color: "var(--color-primary-text)", fontWeight: 600 }} target="_blank">
                     {t("gdprTermsLink")}
                   </Link>{" "}
                   {t("gdprAcceptMiddle")}{" "}
-                  <Link href="/privacy" style={{ color: "var(--color-primary)", fontWeight: 600 }} target="_blank">
+                  <Link href="/privacy" style={{ color: "var(--color-primary-text)", fontWeight: 600 }} target="_blank">
                     {t("gdprPrivacyLink")}
                   </Link>
-                  . <span style={{ color: "var(--color-danger)", fontWeight: 600 }}>*</span>
+                  . <span style={{ color: "var(--color-danger-text)", fontWeight: 600 }}>*</span>
                 </span>
               </label>
 
@@ -570,6 +560,7 @@ export default function RegisterPage() {
                   alignItems: "flex-start",
                   gap: "0.625rem",
                   cursor: "pointer",
+                  padding: "0.25rem 0", // easier to press with a thumb
                   fontSize: "0.8375rem",
                   color: "var(--color-text-muted)",
                   lineHeight: 1.5,
@@ -581,7 +572,7 @@ export default function RegisterPage() {
                   onChange={(e) => setMarketingAccepted(e.target.checked)}
                   style={{ width: "16px", height: "16px", marginTop: "1px", flexShrink: 0, accentColor: "var(--color-primary)", cursor: "pointer" }}
                 />
-                <span>{t("gdprMarketing")}</span>
+                <span>{locale === "en" ? OFFERS_TEXT.en : OFFERS_TEXT.el}</span>
               </label>
             </div>
 
@@ -592,7 +583,7 @@ export default function RegisterPage() {
               style={{
                 width: "100%",
                 padding: "0.8125rem",
-                backgroundColor: "var(--color-primary)",
+                backgroundColor: "var(--color-primary-fill)",
                 color: "#ffffff",
                 border: "none",
                 borderRadius: "10px",
@@ -614,21 +605,21 @@ export default function RegisterPage() {
 
           {/* ── Footer ── */}
           <div style={{ marginTop: "1.75rem", display: "flex", flexDirection: "column", gap: "0.75rem", alignItems: "center", textAlign: "center" }}>
-            {/* Professional registration CTA */}
-            <p style={{ fontSize: "0.875rem", color: "var(--color-text-muted)", margin: 0 }}>
+            {/* Professional registration CTA. Not to someone who comes from there */}
+            {!forPro && <p style={{ fontSize: "0.875rem", color: "var(--color-text-muted)", margin: 0 }}>
               {t("proRegisterCta")}{" "}
               <Link
                 href="/register/professional"
-                style={{ color: "var(--color-accent)", fontWeight: 700, textDecoration: "none" }}
+                style={{ color: "var(--color-accent-text)", fontWeight: 700, textDecoration: "none" }}
               >
                 {t("proRegisterLink")}
               </Link>
-            </p>
+            </p>}
 
             {/* Login link */}
             <p style={{ fontSize: "0.875rem", color: "var(--color-text-muted)", margin: 0 }}>
               {t("hasAccount")}{" "}
-              <Link href="/login" style={{ color: "var(--color-primary)", fontWeight: 600, textDecoration: "none" }}>
+              <Link href={`/login${nextQuery}`} style={{ color: "var(--color-primary-text)", fontWeight: 600, textDecoration: "none" }}>
                 {t("loginLink")}
               </Link>
             </p>

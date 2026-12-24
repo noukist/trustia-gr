@@ -9,7 +9,7 @@
 //   3. Session + pro row        → render dashboard
 //
 // TABS (via ?tab= URL param)
-//   overview     (default) — stats, completion, quick actions
+//   overview     (default) — stats, what the profile still needs, quick actions
 //   profile      — placeholder
 //   bookings     — placeholder
 //   reviews      — placeholder
@@ -20,10 +20,11 @@
 //   subscriptions row (latest, for the professional)
 // =============================================================
 
+import { callName } from "@/lib/greeting";
+import { placeName } from "@/lib/places";
 import { useSay } from "@/lib/say";
 import ObjectPicture from "@/components/three/ObjectPicture";
 import CategoryLabel from "@/components/ui/CategoryLabel";
-import { IconText } from "@/components/ui/ServiceIcons";
 import React, { use }          from "react";
 import { Link }          from "@/i18n/navigation";   // locale-aware Link
 import { redirect }       from "next/navigation";     // redirect — we prefix locale manually below
@@ -31,11 +32,13 @@ import type { Metadata } from "next";
 import {
   CheckCircle2, AlertCircle, ExternalLink,
   Eye, Phone, Calendar, Star,
-  CreditCard, Clock, Building2, Trophy, Lock,
+  CreditCard, Clock, Building2, Lock,
 } from "lucide-react";
 
 import { createClient }  from "@/lib/supabase/server";
-import { PLAN_OPTIONS } from "@/lib/constants";
+import { groupsOf, toPlans, type PlanOption } from "@/lib/pricing";
+import { STORED_PLANS, type StoredPlan } from "@/lib/constants";
+import { getPlans } from "@/lib/prices-server";
 import { findCategory } from "@/lib/categories";
 import { getCategories } from "@/lib/categories-server";
 import { setRequestLocale, getTranslations } from "next-intl/server";
@@ -44,20 +47,32 @@ import DashboardNav    from "@/components/dashboard/DashboardNav";
 import Button          from "@/components/ui/Button";
 import ProfileEditor   from "@/components/dashboard/ProfileEditor";
 import ServicesEditor  from "@/components/dashboard/ServicesEditor";
+import { mustRead } from "@/lib/supabase/must-read";
 import PortfolioEditor from "@/components/dashboard/PortfolioEditor";
 import BookingsTab          from "@/components/dashboard/BookingsTab";
 import ProfileQr from "@/components/dashboard/ProfileQr";
+import ProfileSteps from "@/components/dashboard/ProfileSteps";
+import WaitingRequests from "@/components/dashboard/WaitingRequests";
+import ListPlace from "@/components/dashboard/ListPlace";
 import { PushInvite } from "@/components/push/PushSwitch";
 import ReviewsTab           from "@/components/dashboard/ReviewsTab";
 import AvailabilityEditor   from "@/components/dashboard/AvailabilityEditor";
 import BusinessPageEditor  from "@/components/dashboard/BusinessPageEditor";
+import TradesEditor, { type TradeFind } from "@/components/dashboard/TradesEditor";
 import LicenceEditor        from "@/components/dashboard/LicenceEditor";
 import ReferralsTab         from "@/components/dashboard/ReferralsTab";
 import PayNowButton         from "@/components/dashboard/PayNowButton";
 import PlanChooser          from "@/components/dashboard/PlanChooser";
+import MembershipCard       from "@/components/dashboard/MembershipCard";
+import type { Membership }  from "@/lib/member-deals";
 import PaymentDemo          from "@/components/payments/PaymentDemo";
 import { PAYMENTS_DEMO }    from "@/lib/payments";
+import EmailTrouble from "@/components/profile/EmailTrouble";
+import ProfileStanding from "@/components/dashboard/ProfileStanding";
+import EmailSettings        from "@/components/profile/EmailSettings";
 import AreasEditor          from "@/components/dashboard/AreasEditor";
+import { useFormat } from "@/lib/format";
+import DeleteAccount        from "@/components/profile/DeleteAccount";
 
 // ── Next.js 16: params/searchParams are Promises ─────────────
 type PageSearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -81,6 +96,8 @@ interface DbProfessional {
   email:           string;
   avatar_url:      string | null;
   category_id:     string;
+  /** Every trade, the main one first (migration 160) */
+  category_ids:    string[];
   tier:            "light" | "trades" | "specialists";
   city:            string | null;
   lat:             number | null;
@@ -103,14 +120,16 @@ interface DbSubscription {
   id:                  string;
   professional_id:     string;
   tier:                "light" | "trades" | "specialists";
-  billing_plan:        "monthly" | "semi" | "annual";
+  billing_plan:        StoredPlan;
   monthly_price:       number;
   total_amount:        number;
   payment_reference:   string;
   payment_status:      "pending" | "verified" | "failed" | "refunded";
-  is_founding:         boolean;
   starts_at:           string;
+  /** The end of what they have, a free place included */
   ends_at:             string;
+  /** An unpaid renewal: it has no period of its own yet */
+  is_renewal:          boolean;
 }
 
 // Bank, IRIS and PayPal details below are placeholders (an all-zero IBAN),
@@ -125,27 +144,6 @@ const RENEWAL_WINDOW_DAYS = 30;
 
 // ── Helpers ───────────────────────────────────────────────────
 
-/** Profile completion: returns 0-100 and list of missing field keys (translated at render) */
-function calcCompletion(pro: DbProfessional): {
-  percent: number;
-  missing: { field: string; labelKey: string; weight: number }[];
-} {
-  // Required fields are always filled at registration → 50% base
-  const base = 50;
-
-  // Optional fields — labelKey maps to dashboard.overview.addX translation
-  const optionals = [
-    { field: "avatar_url", labelKey: "addPhoto", weight: 20, done: !!pro.avatar_url },
-    { field: "bio",        labelKey: "addBio",   weight: 20, done: !!pro.bio && pro.bio.length > 5 },
-    { field: "price_text", labelKey: "addPrice", weight: 10, done: !!pro.price_text },
-  ];
-
-  const earnedBonus = optionals.filter((o) => o.done).reduce((s, o) => s + o.weight, 0);
-  const missing     = optionals.filter((o) => !o.done);
-
-  return { percent: base + earnedBonus, missing };
-}
-
 /** Days remaining until a date */
 function daysUntil(iso: string): number {
   return Math.max(0, Math.ceil((new Date(iso).getTime() - Date.now()) / 86_400_000));
@@ -153,7 +151,7 @@ function daysUntil(iso: string): number {
 
 /** Progress through a period: 0-100 */
 function periodProgress(startsAt: string, endsAt: string): number {
-  if (startsAt === endsAt) return 100; // a renewal that is not paid yet has no period of its own
+  if (startsAt >= endsAt) return 100; // a renewal that is not paid yet has no period of its own
   const total   = new Date(endsAt).getTime() - new Date(startsAt).getTime();
   const elapsed = Date.now()               - new Date(startsAt).getTime();
   return Math.min(100, Math.max(0, (elapsed / total) * 100));
@@ -176,9 +174,8 @@ function Card({
   return (
     <div
       style={{
-        backgroundColor: "#fff",
-        border:          "1.5px solid var(--color-border)",
-        borderRadius:    "14px",
+        backgroundColor: "var(--color-bg-elevated)",
+        borderRadius:    "var(--corner)",
         padding:         "1.5rem",
         ...style,
       }}
@@ -220,16 +217,15 @@ function StatCard({
   return (
     <div
       style={{
-        backgroundColor: "#fff",
-        border:          "1.5px solid var(--color-border)",
-        borderRadius:    "12px",
+        backgroundColor: "var(--color-bg-elevated)",
+        borderRadius:    "var(--corner)",
         padding:         "1.25rem",
         display:         "flex",
         flexDirection:   "column",
         gap:             "0.5rem",
       }}
     >
-      <Icon size={20} style={{ color: "var(--color-primary)" }} />
+      <Icon size={20} style={{ color: "var(--color-primary-text)" }} />
       <p style={{ fontSize: "1.75rem", fontWeight: 800, color: "var(--color-text)", margin: 0, lineHeight: 1 }}>
         {value}
       </p>
@@ -237,7 +233,7 @@ function StatCard({
         {label}
       </p>
       {sub && (
-        <p style={{ fontSize: "0.75rem", color: "var(--color-text-muted)", margin: 0, opacity: 0.7 }}>
+        <p style={{ fontSize: "0.75rem", color: "var(--color-text-muted)", margin: 0 }}>
           {sub}
         </p>
       )}
@@ -248,7 +244,7 @@ function StatCard({
 // ── Progress bar ──────────────────────────────────────────────
 function ProgressBar({
   value,
-  color = "var(--color-primary)",
+  color = "var(--color-primary-text)",
   height = 8,
 }: {
   value:   number;
@@ -295,9 +291,9 @@ function OverviewTab({
 }) {
   const t          = useTranslations("dashboard");
   const say        = useSay();
+  const fmt        = useFormat();
   const en         = useLocale() === "en";
   const cat        = findCategory(use(getCategories()), pro.category_id);
-  const completion = calcCompletion(pro);
   const daysLeft   = sub ? daysUntil(sub.ends_at) : null;
 
   return (
@@ -307,7 +303,7 @@ function OverviewTab({
       {showWelcome && (
         <div
           style={{
-            background:   "linear-gradient(135deg, var(--color-primary) 0%, var(--color-primary-dark) 100%)",
+            background:   "linear-gradient(135deg, var(--color-primary-fill) 0%, var(--color-primary-dark) 100%)",
             borderRadius: "14px",
             padding:      "1.5rem",
             color:        "#fff",
@@ -322,8 +318,8 @@ function OverviewTab({
         </div>
       )}
 
-      {/* ── The profile is not public: say so ── */}
-      {pro.status !== "active" && (
+      {/* ── The profile is not public yet. Stopped or waiting for a look: see ProfileStanding ── */}
+      {pro.status === "pending" && (
         <div
           style={{
             backgroundColor: "color-mix(in srgb, var(--color-accent) 10%, transparent)",
@@ -333,9 +329,7 @@ function OverviewTab({
           }}
         >
           <p style={{ fontWeight: 700, color: "var(--color-text)", margin: 0, fontSize: "0.9rem" }}>
-            {pro.status === "pending"
-              ? say("Το προφίλ σου περιμένει έγκριση. Θα εμφανιστεί στις αναζητήσεις μόλις εγκριθεί.", "Your profile is waiting for approval. It will appear in searches once it is approved.")
-              : say("Το προφίλ σου είναι ανενεργό και δεν εμφανίζεται στις αναζητήσεις. Επικοινώνησε μαζί μας.", "Your profile is inactive and does not appear in searches. Please contact us.")}
+            {say("Το προφίλ σου περιμένει έγκριση. Θα εμφανιστεί στις αναζητήσεις μόλις εγκριθεί.", "Your profile is waiting for approval. It will appear in searches once it is approved.")}
           </p>
         </div>
       )}
@@ -344,8 +338,8 @@ function OverviewTab({
       {sub && daysLeft !== null && daysLeft <= 14 && (
         <div
           style={{
-            backgroundColor: "rgba(217,119,6,0.08)",
-            border:          "1.5px solid rgba(217,119,6,0.3)",
+            backgroundColor: "var(--color-warning-bg)",
+            border:          "1.5px solid var(--color-warning-border)",
             borderRadius:    "12px",
             padding:         "1rem 1.25rem",
             display:         "flex",
@@ -353,20 +347,20 @@ function OverviewTab({
             gap:             "0.75rem",
           }}
         >
-          <AlertCircle size={20} style={{ color: "#D97706", flexShrink: 0, marginTop: "2px" }} />
+          <AlertCircle size={20} style={{ color: "var(--color-warning-text)", flexShrink: 0, marginTop: "2px" }} />
           <div>
-            <p style={{ fontWeight: 700, color: "#92400E", margin: "0 0 0.25rem", fontSize: "0.9rem" }}>
+            <p style={{ fontWeight: 700, color: "var(--color-warning-text)", margin: "0 0 0.25rem", fontSize: "0.9rem" }}>
               {daysLeft === 0
                 ? say("Η περίοδός σου έληξε.", "Your period has ended.")
                 : sub.payment_status === "verified"
-                  ? say(`Η συνδρομή σου λήγει σε ${daysLeft} ${daysLeft === 1 ? "ημέρα" : "ημέρες"}.`, `Your subscription ends in ${daysLeft} ${daysLeft === 1 ? "day" : "days"}.`)
+                  ? say("Η συνδρομή σου λήγει σε ", "Your subscription ends in ") + fmt.count(daysLeft, ["ημέρα", "ημέρες"], ["day", "days"]) + "."
                   : daysLeft === 1
                     ? t("overview.trialExpiryTomorrow")
                     : t("overview.trialExpiryDays", { days: daysLeft })}
             </p>
-            <p style={{ color: "#92400E", margin: 0, fontSize: "0.8125rem", opacity: 0.85 }}>
+            <p style={{ color: "var(--color-warning-text)", margin: 0, fontSize: "0.8125rem", opacity: 0.85 }}>
               {t("overview.trialPaymentCta")}{" "}
-              <Link href="/dashboard?tab=subscription" style={{ fontWeight: 700, color: "#92400E" }}>
+              <Link href="/dashboard?tab=subscription" style={{ fontWeight: 700, color: "var(--color-warning-text)" }}>
                 {t("overview.trialPaymentLink")}
               </Link>
             </p>
@@ -376,20 +370,16 @@ function OverviewTab({
 
       {/* ── Greeting ── */}
       <div>
-        <h1
-          style={{
-            fontSize:   "clamp(1.25rem, 3vw, 1.625rem)",
-            fontWeight: 800,
-            color:      "var(--color-text)",
-            margin:     0,
-          }}
-        >
-          {t("overview.greeting", { name: pro.first_name })}
+        <h1 className="title-page">
+          {t("overview.greeting", { name: callName(pro.first_name, en ? "en" : "el") })}
         </h1>
         <p style={{ color: "var(--color-text-muted)", margin: "0.25rem 0 0", fontSize: "0.875rem" }}>
-          <CategoryLabel id={cat?.id}>{en ? cat?.nameEn : cat?.nameEl}{pro.city ? ` · ${pro.city}` : ""}</CategoryLabel>
+          <CategoryLabel id={cat?.id}>{en ? cat?.nameEn : cat?.nameEl}{pro.city ? ` · ${placeName(pro.city, en ? "en" : "el")}` : ""}</CategoryLabel>
         </p>
       </div>
+
+      {/* ── Who waits for an answer: before any number ── */}
+      <WaitingRequests professionalId={pro.id} en={en} />
 
       {/* ── Stats grid ── */}
       <div
@@ -402,102 +392,20 @@ function OverviewTab({
         <StatCard icon={Eye}      label={t("overview.stats.views")}    value={pro.profile_views}  sub={t("overview.stats.total")} />
         <StatCard icon={Phone}    label={t("overview.stats.calls")}    value={pro.phone_reveals}  sub={t("overview.stats.total")} />
         <StatCard icon={Calendar} label={t("overview.stats.bookings")} value={bookingsCount}      sub={t("overview.stats.total")} />
-        <StatCard icon={Star}     label={t("overview.stats.rating")}   value={pro.review_count}   sub={pro.rating > 0 ? `★ ${pro.rating.toFixed(1)}` : "—"} />
+        <StatCard icon={Star}     label={t("overview.stats.rating")}   value={pro.review_count}   sub={pro.rating > 0 ? `★ ${fmt.rating(pro.rating)}` : "—"} />
       </div>
 
-      <PushInvite reason="requests" />
+      {/* Nobody can ask for a stopped profile, and its code would open an empty page */}
+      {pro.status !== "banned" && pro.status !== "inactive" && <PushInvite reason="requests" />}
 
       {/* ── The code for cards and for sending: only once the profile can be seen ── */}
-      {pro.profile_complete && pro.slug && <ProfileQr slug={pro.slug} />}
+      {pro.profile_complete && pro.slug && pro.status === "active" && <ProfileQr slug={pro.slug} />}
 
-      {/* ── Profile completion ── */}
-      <Card>
-        <CardTitle>{t("overview.completionTitle")}</CardTitle>
+      {/* ── What the profile still needs, then the first reviews ── */}
+      <ProfileSteps pro={pro} en={en} />
 
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.625rem" }}>
-          <span style={{ fontWeight: 700, fontSize: "1.5rem", color: "var(--color-text)" }}>
-            {completion.percent}%
-          </span>
-          {completion.percent === 100 ? (
-            <span
-              style={{
-                display:         "flex",
-                alignItems:      "center",
-                gap:             "0.25rem",
-                backgroundColor: "rgba(39,174,96,0.1)",
-                color:           "#27AE60",
-                borderRadius:    "6px",
-                padding:         "0.2rem 0.6rem",
-                fontSize:        "0.8rem",
-                fontWeight:      600,
-              }}
-            >
-              <CheckCircle2 size={14} />
-              {t("overview.completionFull")}
-            </span>
-          ) : (
-            <span
-              style={{
-                backgroundColor: pro.profile_complete ? "rgba(39,174,96,0.1)" : "rgba(217,119,6,0.1)",
-                color:           pro.profile_complete ? "#27AE60" : "#D97706",
-                borderRadius:    "6px",
-                padding:         "0.2rem 0.6rem",
-                fontSize:        "0.8rem",
-                fontWeight:      600,
-              }}
-            >
-              {pro.profile_complete ? t("overview.completionVisible") : t("overview.completionHidden")}
-            </span>
-          )}
-        </div>
-
-        <ProgressBar
-          value={completion.percent}
-          color={completion.percent === 100 ? "#27AE60" : "var(--color-primary)"}
-          height={10}
-        />
-
-        {/* Missing fields */}
-        {completion.missing.length > 0 && (
-          <div style={{ marginTop: "1rem" }}>
-            <p style={{ fontSize: "0.8125rem", color: "var(--color-text-muted)", marginBottom: "0.625rem" }}>
-              {t("overview.completionHint")}
-            </p>
-            <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "flex", flexDirection: "column", gap: "0.375rem" }}>
-              {completion.missing.map((m) => (
-                <li
-                  key={m.field}
-                  style={{
-                    display:    "flex",
-                    alignItems: "center",
-                    gap:        "0.5rem",
-                    fontSize:   "0.875rem",
-                    color:      "var(--color-text)",
-                  }}
-                >
-                  <span
-                    style={{
-                      width:           "20px",
-                      height:          "20px",
-                      borderRadius:    "50%",
-                      border:          "2px dashed var(--color-border)",
-                      display:         "inline-flex",
-                      alignItems:      "center",
-                      justifyContent:  "center",
-                      flexShrink:      0,
-                      fontSize:        "0.6rem",
-                      color:           "var(--color-text-muted)",
-                    }}
-                  >
-                    +{m.weight}%
-                  </span>
-                  {t(`overview.${m.labelKey}` as Parameters<typeof t>[0])}
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-      </Card>
+      {/* ── What moves them up the lists ── */}
+      {pro.profile_complete && <ListPlace en={en} />}
 
       {/* ── Quick actions ── */}
       <Card>
@@ -510,7 +418,7 @@ function OverviewTab({
               alignItems:      "center",
               gap:             "0.5rem",
               padding:         "0.625rem 1.25rem",
-              backgroundColor: "var(--color-primary)",
+              backgroundColor: "var(--color-primary-fill)",
               color:           "#fff",
               borderRadius:    "10px",
               fontWeight:      600,
@@ -556,14 +464,21 @@ function OverviewTab({
 function SubscriptionTab({
   pro,
   sub,
+  plans,
+  membership,
   payment,
 }: {
   pro: DbProfessional;
   sub: DbSubscription | null;
+  /** With the prices this professional pays */
+  plans: PlanOption[];
+  /** Null when it could not be read */
+  membership: Membership | null;
   /** ?payment= after coming back from Stripe: "success", "cancelled" or "" */
   payment: string;
 }) {
   const say = useSay();
+  const fmt = useFormat();
   const t = useTranslations("dashboard");
 
   // Build label maps from translations (inside component to access t)
@@ -572,16 +487,19 @@ function SubscriptionTab({
     trades:      t("tiers.trades"),
     specialists: t("tiers.specialists"),
   };
+  // Every price group of their trades: each is paid once (migration 163)
+  const groups = groupsOf(use(getCategories()), pro.category_ids);
+  const groupLabel = (tier: string) => [tier, ...groups.filter((g) => g !== tier)].map((g) => TIER_LABEL[g] ?? g).join(" + ");
   const PLAN_LABEL: Record<string, string> = {
     monthly: t("plans.monthly"),
     semi:    t("plans.semi"),
     annual:  t("plans.annual"),
   };
   const PAYMENT_STATUS_LABEL: Record<string, { label: string; color: string }> = {
-    pending:  { label: t("subscription.paymentPending"),  color: "#D97706" },
-    verified: { label: t("subscription.paymentVerified"), color: "#27AE60" },
-    failed:   { label: t("subscription.paymentFailed"),   color: "#E74C3C" },
-    refunded: { label: t("subscription.paymentRefunded"), color: "#6B7280" },
+    pending:  { label: t("subscription.paymentPending"),  color: "var(--color-warning-text)" },
+    verified: { label: t("subscription.paymentVerified"), color: "var(--color-success-text)" },
+    failed:   { label: t("subscription.paymentFailed"),   color: "var(--color-danger-text)" },
+    refunded: { label: t("subscription.paymentRefunded"), color: "var(--color-neutral-text)" },
   };
 
   if (!sub) {
@@ -592,7 +510,7 @@ function SubscriptionTab({
         <p style={{ color: "var(--color-text-muted)", margin: "0 0 1rem", fontSize: "0.875rem" }}>
           {say("Οι πρώτοι 6 μήνες είναι δωρεάν (12 για τους πρώτους 150). Δεν χρεώνεσαι τώρα.", "The first 6 months are free (12 for the first 150). Nothing is charged now.")}
         </p>
-        <PlanChooser tier={pro.tier} current={null} />
+        <PlanChooser plans={plans} tier={pro.tier} current={null} />
       </Card>
     );
   }
@@ -604,14 +522,14 @@ function SubscriptionTab({
   const isPaid          = sub.payment_status === "verified";
 
   const canRenew        = isPaid && daysLeft <= RENEWAL_WINDOW_DAYS;
-  // An unpaid renewal starts and ends at the end of the previous period
-  const isRenewal       = !isPaid && sub.starts_at === sub.ends_at;
-  const endDate         = new Date(sub.ends_at).toLocaleDateString(say("el-GR", "en-GB"), { day: "numeric", month: "long", year: "numeric" });
+  const isRenewal       = sub.is_renewal;
+  const isFree          = membership?.nothingToPay ?? false; // a free place with more than 30 days left
+  const endDate         = fmt.long(sub.ends_at);
 
   // Payment demo: when the subscription would end if it were paid now. As in
   // migration 023, the months go after the current end, or start today if over.
   const demoEnd = new Date(isExpired ? new Date() : sub.ends_at);
-  demoEnd.setMonth(demoEnd.getMonth() + (PLAN_OPTIONS.find((plan) => plan.id === sub.billing_plan)?.months ?? 0));
+  demoEnd.setMonth(demoEnd.getMonth() + STORED_PLANS[sub.billing_plan]);
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "1.25rem" }}>
@@ -638,8 +556,10 @@ function SubscriptionTab({
         </div>
       )}
 
-      {/* ── Plan overview card ── */}
-      <Card>
+      {membership && <MembershipCard membership={membership} />}
+
+      {/* ── Plan overview card: with a free place there is no plan ── */}
+      {!isFree && <Card>
         <CardTitle>{t("subscription.currentPlan")}</CardTitle>
 
         <div
@@ -652,17 +572,17 @@ function SubscriptionTab({
         >
           {/* Tier */}
           <div>
-            <p style={{ fontSize: "0.75rem", color: "var(--color-text-muted)", margin: "0 0 0.25rem", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.05em" }}>
+            <p style={{ fontSize: "0.75rem", color: "var(--color-text-muted)", margin: "0 0 0.25rem", fontWeight: 600 }}>
               {t("subscription.tier")}
             </p>
             <p style={{ fontWeight: 700, color: "var(--color-text)", margin: 0, fontSize: "0.9375rem" }}>
-              {TIER_LABEL[sub.tier] ?? sub.tier}
+              {groupLabel(sub.tier)}
             </p>
           </div>
 
           {/* Plan duration */}
           <div>
-            <p style={{ fontSize: "0.75rem", color: "var(--color-text-muted)", margin: "0 0 0.25rem", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.05em" }}>
+            <p style={{ fontSize: "0.75rem", color: "var(--color-text-muted)", margin: "0 0 0.25rem", fontWeight: 600 }}>
               {t("subscription.planDuration")}
             </p>
             <p style={{ fontWeight: 700, color: "var(--color-text)", margin: 0, fontSize: "0.9375rem" }}>
@@ -672,37 +592,21 @@ function SubscriptionTab({
 
           {/* Monthly price */}
           <div>
-            <p style={{ fontSize: "0.75rem", color: "var(--color-text-muted)", margin: "0 0 0.25rem", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.05em" }}>
+            <p style={{ fontSize: "0.75rem", color: "var(--color-text-muted)", margin: "0 0 0.25rem", fontWeight: 600 }}>
               {t("subscription.pricePerMonth")}
             </p>
-            <p style={{ fontWeight: 800, color: "var(--color-primary)", margin: 0, fontSize: "1.25rem" }}>
-              €{sub.monthly_price.toFixed(2)}
-              {sub.is_founding && (
-                <span
-                  style={{
-                    marginLeft:      "0.5rem",
-                    backgroundColor: "var(--color-accent)",
-                    color:           "var(--color-on-accent)",
-                    borderRadius:    "6px",
-                    padding:         "0.1rem 0.45rem",
-                    fontSize:        "0.65rem",
-                    fontWeight:      700,
-                    verticalAlign:   "middle",
-                  }}
-                >
-                  <IconText icon={Trophy} size={12}>{t("subscription.foundingBadge")}</IconText>
-                </span>
-              )}
+            <p style={{ fontWeight: 800, color: "var(--color-primary-text)", margin: 0, fontSize: "1.25rem" }}>
+              {fmt.price(sub.monthly_price)}
             </p>
           </div>
 
           {/* Total */}
           <div>
-            <p style={{ fontSize: "0.75rem", color: "var(--color-text-muted)", margin: "0 0 0.25rem", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.05em" }}>
+            <p style={{ fontSize: "0.75rem", color: "var(--color-text-muted)", margin: "0 0 0.25rem", fontWeight: 600 }}>
               {t("subscription.totalAmount")}
             </p>
             <p style={{ fontWeight: 700, color: "var(--color-text)", margin: 0, fontSize: "0.9375rem" }}>
-              €{sub.total_amount.toFixed(2)} {say("με ΦΠΑ", "VAT included")}
+              {fmt.price(sub.total_amount)} {say("με ΦΠΑ", "VAT included")}
             </p>
           </div>
         </div>
@@ -714,9 +618,9 @@ function SubscriptionTab({
               display:         "inline-flex",
               alignItems:      "center",
               gap:             "0.3rem",
-              backgroundColor: `${statusMeta.color}18`,
+              backgroundColor: `color-mix(in srgb, ${statusMeta.color} 10%, transparent)`,
               color:           statusMeta.color,
-              border:          `1px solid ${statusMeta.color}44`,
+              border:          `1px solid color-mix(in srgb, ${statusMeta.color} 30%, transparent)`,
               borderRadius:    "6px",
               padding:         "0.25rem 0.75rem",
               fontSize:        "0.8125rem",
@@ -734,43 +638,23 @@ function SubscriptionTab({
             />
             {statusMeta.label}
           </span>
-
-          {/* Founding member badge */}
-          {sub.is_founding && (
-            <span
-              style={{
-                display:         "inline-flex",
-                alignItems:      "center",
-                gap:             "0.3rem",
-                backgroundColor: "color-mix(in srgb, var(--color-accent) 10%, transparent)",
-                color:           "var(--color-accent)",
-                border:          "1px solid color-mix(in srgb, var(--color-accent) 30%, transparent)",
-                borderRadius:    "6px",
-                padding:         "0.25rem 0.75rem",
-                fontSize:        "0.8125rem",
-                fontWeight:      600,
-              }}
-            >
-              <IconText icon={Trophy}>{t("subscription.foundingMember")}</IconText>
-            </span>
-          )}
         </div>
-      </Card>
+      </Card>}
 
-      {/* ── Trial / subscription period ── */}
-      <Card>
+      {/* ── Trial / subscription period: not for a place without an end ── */}
+      {!membership?.noEnd && <Card>
         <CardTitle>
           {isPaid || isRenewal ? t("subscription.subscriptionPeriod") : t("subscription.trialPeriod")}
         </CardTitle>
 
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: "0.625rem", flexWrap: "wrap", gap: "0.5rem" }}>
           <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-            <Clock size={16} style={{ color: isExpired ? "#E74C3C" : "var(--color-primary)" }} />
+            <Clock size={16} style={{ color: isExpired ? "var(--color-danger-text)" : "var(--color-primary-text)" }} />
             <span
               style={{
                 fontWeight: 700,
                 fontSize:   "1.25rem",
-                color:      isExpired ? "#E74C3C" : "var(--color-text)",
+                color:      isExpired ? "var(--color-danger-text)" : "var(--color-text)",
               }}
             >
               {isExpired
@@ -781,23 +665,23 @@ function SubscriptionTab({
             </span>
           </div>
           <span style={{ fontSize: "0.8125rem", color: "var(--color-text-muted)" }}>
-            {t("subscription.endDate")} {new Date(sub.ends_at).toLocaleDateString(say("el-GR", "en-GB"), { day: "numeric", month: "long", year: "numeric" })}
+            {t("subscription.endDate")} {fmt.long(sub.ends_at)}
           </span>
         </div>
 
         <ProgressBar
           value={progress}
-          color={isExpired ? "#E74C3C" : daysLeft <= 14 ? "#D97706" : "var(--color-primary)"}
+          color={isExpired ? "var(--color-danger-text)" : daysLeft <= 14 ? "var(--color-warning-text)" : "var(--color-primary-text)"}
           height={12}
         />
 
         <p style={{ fontSize: "0.775rem", color: "var(--color-text-muted)", marginTop: "0.5rem" }}>
-          {t("subscription.startDate")} {new Date(sub.starts_at).toLocaleDateString(say("el-GR", "en-GB"), { day: "numeric", month: "long", year: "numeric" })}
+          {t("subscription.startDate")} {fmt.long(sub.starts_at)}
         </p>
-      </Card>
+      </Card>}
 
       {/* ── Change the plan before paying, or renew ── */}
-      {(!isPaid || canRenew) && (
+      {!isFree && (!isPaid || canRenew) && (
         <Card>
           <CardTitle>{isPaid ? say("Ανανέωση συνδρομής", "Renew your subscription") : say("Το πλάνο που θα πληρώσεις", "The plan you will pay for")}</CardTitle>
           <p style={{ color: "var(--color-text-muted)", margin: "0 0 1rem", fontSize: "0.875rem" }}>
@@ -805,7 +689,7 @@ function SubscriptionTab({
               ? say("Οι μήνες που πληρώνεις ξεκινούν σήμερα.", "The months you pay for start today.")
               : say(`Οι μήνες που πληρώνεις προστίθενται μετά τις ${endDate}. Δεν χάνεις καμία ημέρα.`, `The months you pay for are added after ${endDate}. You lose no days.`)}
           </p>
-          <PlanChooser key={sub.id + sub.billing_plan} tier={sub.tier} current={isPaid ? null : sub.billing_plan} />
+          <PlanChooser key={sub.id + sub.billing_plan} plans={plans} tier={sub.tier} current={isPaid ? null : sub.billing_plan} />
         </Card>
       )}
 
@@ -832,14 +716,14 @@ function SubscriptionTab({
           }}
         >
           <div>
-            <p style={{ fontSize: "0.7rem", color: "var(--color-primary)", margin: "0 0 0.25rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em" }}>
+            <p style={{ fontSize: "0.8125rem", color: "var(--color-primary-text)", margin: "0 0 0.25rem", fontWeight: 700 }}>
               {t("subscription.referenceCode")}
             </p>
             <p
               style={{
                 fontWeight:    800,
                 fontSize:      "clamp(1.1rem, 4vw, 1.5rem)",
-                color:         "var(--color-primary-dark)",
+                color:         "var(--color-primary-text)",
                 letterSpacing: "0.06em",
                 margin:        0,
                 fontVariantNumeric: "tabular-nums",
@@ -853,20 +737,20 @@ function SubscriptionTab({
       </Card>}
 
       {/* ── Payment methods: a demo that charges nothing (lib/payments.ts) ── */}
-      {!isPaid && PAYMENTS_DEMO && (
+      {!isFree && !isPaid && PAYMENTS_DEMO && (
         <Card>
           <CardTitle>{t("subscription.paymentMethodsTitle")}</CardTitle>
           <PaymentDemo
             key={sub.id + sub.billing_plan}
             amount={sub.total_amount}
-            planLabel={`${PLAN_LABEL[sub.billing_plan]}, ${TIER_LABEL[sub.tier]}`}
-            until={demoEnd.toLocaleDateString(say("el-GR", "en-GB"), { day: "numeric", month: "long", year: "numeric" })}
+            planLabel={`${PLAN_LABEL[sub.billing_plan]}, ${groupLabel(sub.tier)}`}
+            until={fmt.long(demoEnd)}
           />
         </Card>
       )}
 
       {/* ── Payment methods, real ── */}
-      {!isPaid && !PAYMENTS_DEMO && (
+      {!isFree && !isPaid && !PAYMENTS_DEMO && (
         <Card>
           <CardTitle>{t("subscription.paymentMethodsTitle")}</CardTitle>
 
@@ -912,7 +796,7 @@ function SubscriptionTab({
                 subscriptionId={sub.id}
                 professionalId={sub.professional_id}
                 amountEuros={sub.total_amount}
-                planLabel={`${PLAN_LABEL[sub.billing_plan]} — ${TIER_LABEL[sub.tier]}`}
+                planLabel={`${PLAN_LABEL[sub.billing_plan]} — ${groupLabel(sub.tier)}`}
               />
             </div>
 
@@ -984,7 +868,7 @@ function SubscriptionTab({
               }}
             >
               <div style={{ display: "flex", alignItems: "center", gap: "0.625rem", marginBottom: "0.875rem" }}>
-                <Building2 size={20} style={{ color: "var(--color-primary)" }} />
+                <Building2 size={20} style={{ color: "var(--color-primary-text)" }} />
                 <p style={{ fontWeight: 700, color: "var(--color-text)", margin: 0, fontSize: "0.9375rem" }}>
                   {t("subscription.bankTransferTitle")}
                 </p>
@@ -1015,7 +899,7 @@ function SubscriptionTab({
                       style={{
                         fontSize:   "0.875rem",
                         fontWeight: highlight ? 700 : 500,
-                        color:      highlight ? "var(--color-primary)" : "var(--color-text)",
+                        color:      highlight ? "var(--color-primary-text)" : "var(--color-text)",
                         textAlign:  "right",
                         fontFamily: highlight ? "monospace" : "inherit",
                       }}
@@ -1142,19 +1026,22 @@ export default async function DashboardPage({
   const supabase = await createClient();
 
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user) redirect(`/${locale}/login`);
+  // Back to the tab they asked for, e.g. from the link of an email
+  if (!user) redirect(`/${locale}/login?next=${encodeURIComponent(`${locale === "en" ? "/en" : ""}/dashboard${tab === "overview" ? "" : `?tab=${encodeURIComponent(tab)}`}`)}`);
 
   // ── Professional check ────────────────────────────────────
-  const { data: proRaw } = await supabase
+  const { data: proRaw, error: proError } = await supabase
     .from("professionals")
     .select(
       "id, slug, first_name, last_name, avatar_url, " +
-      "category_id, tier, city, lat, lng, bio, price_text, booking_mode, " +
+      "category_id, category_ids, tier, city, lat, lng, bio, price_text, booking_mode, " +
       "rating, review_count, profile_views, phone_reveals, profile_complete, status, created_at, " +
       "vacation_start, vacation_end",
     )
     .eq("user_id", user.id)
     .maybeSingle();
+
+  mustRead("own professional profile", proError);
 
   // If the user has no professional profile, redirect to home
   if (!proRaw) redirect(locale === "en" ? "/en" : "/");
@@ -1184,14 +1071,37 @@ export default async function DashboardPage({
     .from("subscriptions")
     .select(
       "id, professional_id, tier, billing_plan, monthly_price, total_amount, " +
-      "payment_reference, payment_status, is_founding, starts_at, ends_at",
+      "payment_reference, payment_status, starts_at, ends_at",
     )
     .eq("professional_id", pro.id)
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle();
 
-  const sub = subRaw as unknown as DbSubscription | null;
+  const row = subRaw as unknown as Omit<DbSubscription, "is_renewal"> | null;
+
+  // ── A free place, a discount or a kept price (migration 125) ──
+  const { data: ownTerms, error: termsError } = await supabase.rpc("my_membership");
+  if (termsError) console.error("[dashboard] membership not read:", termsError.message);
+  const membership = ownTerms as Membership | null;
+
+  const sub: DbSubscription | null = row && {
+    ...row,
+    // An unpaid renewal starts and ends at the end of the previous period
+    is_renewal: row.payment_status !== "verified" && row.starts_at === row.ends_at,
+    // "No end" is a far day here, so that nothing counts down to it
+    ends_at:    membership?.noEnd ? "9999-12-31T00:00:00Z" : membership?.coveredUntil ?? row.ends_at,
+  };
+
+  // ── What this professional pays: their own price ──
+  const { data: ownPrices, error: priceError } = await supabase.rpc("my_subscription_prices");
+  if (priceError) console.error("[dashboard] own prices not read:", priceError.message);
+  const plans = priceError ? await getPlans() : toPlans(ownPrices);
+
+  // ── How many people found them as what (only with several trades) ──
+  const { data: tradeFinds, error: findsError } = tab === "profile" && pro.category_ids.length > 1
+    ? await supabase.rpc("my_trade_finds") : { data: null, error: null };
+  if (findsError) console.error("[dashboard] trade finds:", findsError.message);
 
   // ── Derived values ────────────────────────────────────────
   const proInitials = initials(pro.first_name, pro.last_name);
@@ -1223,7 +1133,7 @@ export default async function DashboardPage({
       style={{
         display:         "flex",
         minHeight:       "calc(100vh - 64px)",  // 64px = Navbar height
-        backgroundColor: "var(--color-bg-light)",
+        backgroundColor: "var(--wall)",
       }}
     >
       {/* ── Left sidebar / mobile bottom tabs ── */}
@@ -1237,7 +1147,7 @@ export default async function DashboardPage({
       />
 
       {/* ── Main content area ── */}
-      <main
+      <div
         style={{
           flex:          1,
           minWidth:      0,
@@ -1248,6 +1158,8 @@ export default async function DashboardPage({
         }}
       >
         {/* Section heading */}
+        {/* The overview has a greeting as main heading; the other tabs get one for screen readers */}
+        {tab !== "overview" && <h1 className="sr-only">{locale === "en" ? "Dashboard" : "Πίνακας ελέγχου"}</h1>}
         <h2
           style={{
             fontSize:     "1.125rem",
@@ -1259,9 +1171,12 @@ export default async function DashboardPage({
           {TAB_TITLES[tab] ?? t("tabs.overview")}
         </h2>
 
+        <ProfileStanding />
+        <EmailTrouble userId={user.id} email={user.email ?? ""} />
+
         {/* Tab content */}
         {tab === "subscription" ? (
-          <SubscriptionTab pro={pro} sub={sub} payment={str("payment")} />
+          <SubscriptionTab pro={pro} sub={sub} plans={plans} membership={membership} payment={str("payment")} />
         ) : tab === "profile" ? (
           <>
             <ProfileEditor
@@ -1287,21 +1202,27 @@ export default async function DashboardPage({
               }}
               isOAuthAccount={isOAuthAccount}
             />
-            {/* ── Licence — only in the trades that need one ── */}
-            <LicenceEditor professionalId={pro.id} categoryId={pro.category_id} name={`${pro.first_name} ${pro.last_name}`} />
+            {/* ── The other trades; it starts again when the main one changes ── */}
+            <TradesEditor key={pro.category_id} trades={pro.category_ids} finds={(tradeFinds ?? []) as TradeFind[]} />
+            {/* ── Licence — one for each trade that needs one ── */}
+            {pro.category_ids.map((id) => (
+              <LicenceEditor key={id} professionalId={pro.id} categoryId={id} main={id === pro.category_id} name={`${pro.first_name} ${pro.last_name}`} />
+            ))}
             {/* ── Services catalog editor — shown below profile fields ── */}
             <ServicesEditor professionalId={pro.id} />
             {/* ── Portfolio photo upload — shown below services ── */}
             <PortfolioEditor professionalId={pro.id} userId={user.id} />
+            {/* ── Which emails this person gets ── */}
+            <EmailSettings userId={user.id} forProfessional />
           </>
         ) : tab === "bookings" ? (
-          <BookingsTab professionalId={pro.id} />
+          <BookingsTab professionalId={pro.id} severalTrades={pro.category_ids.length > 1} />
         ) : tab === "reviews" ? (
           <ReviewsTab professionalId={pro.id} />
         ) : tab === "availability" ? (
           <AvailabilityEditor professionalId={pro.id} />
         ) : tab === "areas" ? (
-          <AreasEditor professionalId={pro.id} />
+          <AreasEditor professionalId={pro.id} base={{ city: pro.city, lat: pro.lat, lng: pro.lng }} />
         ) : tab === "business" ? (
           <BusinessPageEditor professionalId={pro.id} userId={user.id} />
         ) : tab === "referrals" ? (
@@ -1309,7 +1230,9 @@ export default async function DashboardPage({
         ) : (
           <OverviewTab pro={pro} sub={sub} showWelcome={showWelcome} bookingsCount={bookingsCount ?? 0} />
         )}
-      </main>
+        {/* The very end of the profile tab */}
+        {tab === "profile" && <DeleteAccount forProfessional />}
+      </div>
     </div>
   );
 }

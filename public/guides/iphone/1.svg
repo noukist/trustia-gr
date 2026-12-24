@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240" font-family="-apple-system, 'Segoe UI', Roboto, Arial, sans-serif">
+<defs><clipPath id="s"><rect x="34" y="-34" width="252" height="258" rx="24"/></clipPath></defs>
+<rect width="320" height="240" fill="#eaf4f3"/><rect x="28" y="-40" width="264" height="270" rx="30" fill="#111827" />
+<g clip-path="url(#s)"><rect x="34" y="-34" width="252" height="270" rx="0" fill="#fff" /><g transform="translate(54 18) scale(0.5416666666666666)"><rect x="0" y="0" width="48" height="48" rx="11" fill="#fff" stroke="#d7dde2"/><path d="M9 25 24 12l15 13v13H9z" fill="#2A8F8F"/><path d="M20 38V28h8v10z" fill="#D4A039"/></g><rect x="90" y="27" width="74" height="9" rx="4.5" fill="#2A8F8F" /><rect x="54" y="62" width="150" height="11" rx="5.5" fill="#d7dde2" /><rect x="54" y="84" width="210" height="8" rx="4" fill="#d7dde2" /><rect x="54" y="100" width="190" height="8" rx="4" fill="#d7dde2" /><rect x="54" y="116" width="120" height="8" rx="4" fill="#d7dde2" /><rect x="46" y="166" width="38" height="38" rx="19" fill="#9aa1a9" /><rect x="236" y="166" width="38" height="38" rx="19" fill="#9aa1a9" /><rect x="90" y="166" width="140" height="38" rx="19" fill="#9aa1a9" />
+    <path d="M68 178l-7 7 7 7M104 179h15M104 185h15M104 191h9" fill="none" stroke="#fff" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M250 189v-10h10M254 183h10v10h-10z" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"/>
+    <text x="170" y="190" font-size="14" font-weight="500" fill="#fff" text-anchor="middle">trustia.gr</text><rect x="90" y="164" width="42" height="42" rx="21" fill="none" stroke="#D4A039" stroke-width="5"/></g>
+</svg>

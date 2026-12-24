@@ -6,8 +6,12 @@
 // LOGIC
 //   • existingReview → pre-fills stars + text, sends UPDATE on submit
 //   • no existingReview  → blank form, sends INSERT on submit
-//   • completedBookingId → type='verified' (weight 2.0), green note
-//   • no completedBookingId → type='user' (weight 0.5)
+//   • completedBookingId → an accepted booking whose time has come: green note
+//   • inviteCode → the link for a first review; otherwise the phone number was
+//     opened here. The database decides, and refuses the rest (migration 140)
+//
+// ONE-TAP QUESTIONS (migration 085): only when we know of a job, that is
+// for a review from a booking. The database drops the rest anyway.
 //
 // DB TRIGGER: recalculate_professional_rating() fires after INSERT
 // or UPDATE on reviews, so professionals.rating is always fresh.
@@ -22,9 +26,15 @@ import { useSay } from "@/lib/say";
 import LandingObjects from "@/components/three/LandingObjects";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { X }                  from "lucide-react";
+import { useDialogFocus } from "@/hooks/useDialogFocus";
 import { useTranslations }    from "next-intl";
 import { sendWaitingEmails } from "@/app/actions/send-notification-emails";
 import { createClient }       from "@/lib/supabase/client";
+import ReviewTrade           from "@/components/reviews/ReviewTrade";
+import OneTapQuestions        from "@/components/reviews/OneTapQuestions";
+import { FIRST_REVIEW_WORDS } from "@/lib/first-reviews";
+import { contactFirst, tooSoon, reviewKind, waitAfterDelete } from "@/lib/review-kinds";
+import { NO_ANSWERS, type Answers } from "@/lib/review-facts";
 
 // ── Types ─────────────────────────────────────────────────────
 
@@ -41,9 +51,9 @@ interface WriteReviewModalProps {
   /** customers.id of the current user — must be non-null to render */
   customerId:        string;
   existingReview:    ExistingReview | null;
-  /** If customer has a completed booking, the review becomes 'verified' */
+  /** An accepted booking whose time has come: the review becomes 'verified' */
   completedBookingId: string | null;
-  /** Invite code from ?invite= URL param — makes the review type='invitation' */
+  /** The code of a first review, for an old customer: one line instead of the four questions (migration 140) */
   inviteCode?: string | null;
   onClose:   () => void;
   onSuccess: () => void;
@@ -86,7 +96,7 @@ function StarPicker({
             border:      "none",
             padding:     "0.125rem",
             cursor:      disabled ? "default" : "pointer",
-            fontSize:    "2rem",
+            fontSize:    "min(2rem, 10vw)",
             lineHeight:  1,
             color:       star <= active ? "#F59E0B" : "var(--color-border)",
             transition:  "color 0.1s, transform 0.1s",
@@ -113,6 +123,7 @@ export default function WriteReviewModal({
   onSuccess,
 }: WriteReviewModalProps) {
   const t = useTranslations("profile");
+  const say = useSay();
 
   const [rating, setRating] = useState(existingReview?.rating ?? 0);
   const [text,   setText]   = useState(existingReview?.text ?? "");
@@ -120,8 +131,33 @@ export default function WriteReviewModal({
     "idle" | "saving" | "success" | "error"
   >("idle");
   const [validationMsg, setValidationMsg] = useState("");
+  const knownJob = existingReview ? ["verified", "invitation"].includes(existingReview.type) : !!completedBookingId;
+  // A booking says more than an invitation, so then no such line is needed
+  const oldCustomer = !!inviteCode && !completedBookingId && !existingReview;
+  /** The trade that the form shows; null = we do not know, or they chose not to show it */
+  const [trade, setTrade] = useState<string | null>(null);
+  // null = the earlier answers are not here (yet): then they are not sent, so nothing is lost
+  const [answers, setAnswers] = useState<Answers | null>(existingReview ? null : NO_ANSWERS);
+  const existingId = existingReview?.id;
+  useEffect(() => {
+    if (!existingId || !knownJob) return;
+    let open = true;
+    createClient().rpc("my_review_answers", { p_review_id: existingId }).maybeSingle<Answers>()
+      .then(({ data }) => { if (open && data) setAnswers(data); });
+    return () => { open = false; };
+  }, [existingId, knownJob]);
+
+  // "Μαρία Π.", null when the account has no name, undefined until we know
+  const [myName, setMyName] = useState<string | null | undefined>(undefined);
+  useEffect(() => {
+    if (existingId) return;
+    let open = true;
+    createClient().rpc("my_review_name").then(({ data, error }) => { if (open && !error) setMyName((data as string | null) ?? null); });
+    return () => { open = false; };
+  }, [existingId]);
 
   const dialogRef = useRef<HTMLDivElement>(null);
+  useDialogFocus(dialogRef);
 
   // ── Close on Escape ───────────────────────────────────────
   useEffect(() => {
@@ -150,17 +186,9 @@ export default function WriteReviewModal({
     setStatus("saving");
     const supabase = createClient();
 
-    // ── Determine review type + weight ──────────────────────
-    // Priority: verified (completed booking) > invitation > user
-    // The database checks and sets both again (migration 022).
-    const isVerified   = !!completedBookingId;
-    const isInvitation = !isVerified && !!inviteCode;
-    const type   = isVerified ? "verified" : isInvitation ? "invitation" : "user";
-    const weight = isVerified ? 2.0       : isInvitation ? 1.0          : 0.5;
-
     // Resolve invitation_id from the invite code (needed for FK)
     let invitationId: string | null = null;
-    if (isInvitation && inviteCode) {
+    if (oldCustomer) {
       const { data: inv } = await supabase
         .rpc("open_invitation", { p_code: inviteCode })
         .maybeSingle<{ id: string }>();
@@ -175,6 +203,7 @@ export default function WriteReviewModal({
         .from("reviews")
         .update({
           rating,
+          ...(knownJob && answers),
           text:       text.trim() || null,
           edited_at:  new Date().toISOString(),
           updated_at: new Date().toISOString(),
@@ -189,10 +218,12 @@ export default function WriteReviewModal({
           customer_id:     customerId,
           booking_id:      completedBookingId ?? null,
           invitation_id:   invitationId,
+          category_id:     trade, // as shown above the stars; empty stays empty (162)
           rating,
+          ...(knownJob && answers),
           text:            text.trim() || null,
-          type,
-          weight,
+          type:            completedBookingId ? "verified" : oldCustomer ? "founding" : "phone", // the database sets it, and the weight
+          ...(oldCustomer && { declared_text: FIRST_REVIEW_WORDS.customer.id }),
           status:          "active",
         }));
 
@@ -200,7 +231,20 @@ export default function WriteReviewModal({
       // (trg_count_invitation_use, migration 022).
     }
 
-    if (error) {
+    if (error?.message === "wait_after_delete") {
+      setValidationMsg(waitAfterDelete(say));
+      setStatus("idle");
+    } else if (error?.message === "review_locked") {
+      // The window stayed open while the last day passed
+      setValidationMsg(say("Πέρασε ο χρόνος για διορθώσεις. Η κριτική σου μένει όπως είναι.", "The time for corrections has passed. Your review stays as it is."));
+      setStatus("idle");
+    } else if (error?.message === "review_too_soon") {
+      setValidationMsg(tooSoon(say));
+      setStatus("idle");
+    } else if (error?.message === "need_contact") {
+      setValidationMsg(contactFirst(say));
+      setStatus("idle");
+    } else if (error) {
       console.error("[WriteReviewModal] error:", error.message);
       setStatus("error");
     } else {
@@ -212,7 +256,7 @@ export default function WriteReviewModal({
         onClose();
       }, 1900);
     }
-  }, [rating, text, existingReview, completedBookingId, inviteCode, professionalId, customerId, t, onSuccess, onClose]);
+  }, [rating, text, trade, answers, knownJob, existingReview, completedBookingId, inviteCode, professionalId, customerId, oldCustomer, t, say, onSuccess, onClose]);
 
   // ── Derived UI strings ─────────────────────────────────────
   const title     = existingReview ? t("editReview") : t("writeReview");
@@ -221,6 +265,7 @@ export default function WriteReviewModal({
     : existingReview ? t("updateReview") : t("publishReview");
 
   const isVerified = !!completedBookingId;
+  const blocked = status === "saving" || status === "success" || rating === 0;
 
   // ── Render ────────────────────────────────────────────────
   return (
@@ -251,10 +296,12 @@ export default function WriteReviewModal({
           transform:       "translate(-50%, -50%)",
           zIndex:          501,
           width:           "min(480px, 92vw)",
-          backgroundColor: "#fff",
+          backgroundColor: "var(--color-bg-elevated)",
           borderRadius:    "20px",
           boxShadow:       "0 24px 64px rgba(0,0,0,0.2)",
-          overflow:        "hidden",
+          maxHeight:       "94dvh", // on a small phone the window scrolls
+          overflowY:       "auto",
+          textAlign:       "left", // the button that opens it sits in centred text
         }}
       >
         {/* Header */}
@@ -315,12 +362,16 @@ export default function WriteReviewModal({
               fontSize:        "0.775rem",
               fontWeight:      600,
               marginBottom:    "1.25rem",
-              backgroundColor: isVerified ? "rgba(5,150,105,0.1)" : "color-mix(in srgb, var(--color-primary) 10%, transparent)",
-              color:           isVerified ? "#059669" : "var(--color-primary)",
+              backgroundColor: isVerified ? "var(--color-success-bg)" : "color-mix(in srgb, var(--color-primary) 10%, transparent)",
+              color:           isVerified ? "var(--color-success-text)" : "var(--color-primary-text)",
             }}
           >
-            {isVerified ? t("verifiedBadge") : inviteCode && !existingReview ? t("invitedBadge") : t("userReviewNote")}
+            {isVerified ? t("verifiedBadge") : oldCustomer ? reviewKind("founding", say)?.badge : t("userReviewNote")}
           </div>
+
+          {!existingReview && (
+            <ReviewTrade professionalId={professionalId} bookingId={completedBookingId} value={trade} onChange={setTrade} disabled={status === "saving" || status === "success"} />
+          )}
 
           {/* Star picker */}
           <div style={{ marginBottom: "1.25rem" }}>
@@ -341,11 +392,15 @@ export default function WriteReviewModal({
               disabled={status === "saving" || status === "success"}
             />
             {validationMsg && (
-              <p style={{ color: "#DC2626", fontSize: "0.8rem", margin: "0.5rem 0 0" }}>
+              <p style={{ color: "var(--color-danger-text)", fontSize: "0.8rem", margin: "0.5rem 0 0" }}>
                 {validationMsg}
               </p>
             )}
           </div>
+
+          {knownJob && answers && (
+            <OneTapQuestions value={answers} onChange={setAnswers} disabled={status === "saving" || status === "success"} />
+          )}
 
           {/* Review text */}
           <div style={{ marginBottom: "1.5rem" }}>
@@ -395,18 +450,33 @@ export default function WriteReviewModal({
             </p>
           </div>
 
+          {/* Said before sending, not after (migration 106). Older reviews keep the name they have */}
+          {!existingReview && myName !== undefined && (
+            <p style={{ margin: "0 0 1rem", fontSize: "0.8125rem", lineHeight: 1.5, color: "var(--color-text-muted)" }}>
+              {myName
+                ? <>{say("Δίπλα στην κριτική θα φαίνεται:", "Next to your review people will see:")} <b style={{ color: "var(--color-text)" }}>{myName}</b></>
+                : say("Η κριτική θα φαίνεται ως «Ανώνυμος».", "Your review will show as “Anonymous”.")}
+            </p>
+          )}
+
+          {oldCustomer && (
+            <p style={{ margin: "0 0 0.875rem", fontSize: "0.8125rem", lineHeight: 1.5, color: "var(--color-text-muted)" }}>
+              {say(FIRST_REVIEW_WORDS.customer.el, FIRST_REVIEW_WORDS.customer.en)}
+            </p>
+          )}
+
           {/* Submit row */}
           <div style={{ display: "flex", alignItems: "center", gap: "1rem" }}>
             <button
               type="button"
               onClick={handleSubmit}
-              disabled={status === "saving" || status === "success" || rating === 0}
+              disabled={blocked}
               style={{
                 padding:         "0.7rem 1.75rem",
                 backgroundColor:
-                  status === "saving" || status === "success" || rating === 0
+                  blocked
                     ? "var(--color-border)"
-                    : "var(--color-primary)",
+                    : "var(--color-primary-fill)",
                 color:           "#fff",
                 border:          "none",
                 borderRadius:    "10px",
@@ -414,7 +484,7 @@ export default function WriteReviewModal({
                 fontSize:        "0.9375rem",
                 fontFamily:      "inherit",
                 cursor:
-                  status === "saving" || status === "success" || rating === 0
+                  blocked
                     ? "default"
                     : "pointer",
                 transition:      "background-color 0.15s",
@@ -424,13 +494,13 @@ export default function WriteReviewModal({
             </button>
 
             {status === "success" && (
-              <span role="status" style={{ color: "#059669", fontWeight: 600, fontSize: "0.9rem", display: "inline-flex", alignItems: "center", gap: "0.5rem", flexWrap: "wrap" }}>
+              <span role="status" style={{ color: "var(--color-success-text)", fontWeight: 600, fontSize: "0.9rem", display: "inline-flex", alignItems: "center", gap: "0.5rem", flexWrap: "wrap" }}>
                 <LandingObjects name="star" count={rating} size={34} />
                 {existingReview ? t("reviewUpdated") : t("reviewPublished")}
               </span>
             )}
             {status === "error" && (
-              <span style={{ color: "#DC2626", fontWeight: 600, fontSize: "0.9rem" }}>
+              <span style={{ color: "var(--color-danger-text)", fontWeight: 600, fontSize: "0.9rem" }}>
                 {t("reviewError")}
               </span>
             )}

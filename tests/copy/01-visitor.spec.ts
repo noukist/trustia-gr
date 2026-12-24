@@ -47,6 +47,8 @@ test("Ε5 private pages send a visitor to sign-in", async ({ page }) => {
 });
 
 test("Ε6 the contact form reaches us", async ({ page }) => {
+  // A message of an earlier run on the same copy would count too
+  await must(root.from("contact_messages").delete().eq("email", "episkeptis@trustia.test").select("id"));
   await page.goto("/contact");
   const form = page.locator("form").filter({ has: page.locator("textarea") });
   await form.locator("input[type=text]").first().fill("Δοκιμή Επισκέπτη");

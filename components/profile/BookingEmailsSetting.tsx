@@ -7,14 +7,16 @@
 // Shown in "My bookings" (customers) and in the bookings tab of the
 // dashboard (professionals). Emails link here with #booking-emails.
 //
+// Emails about the end or the price of a subscription ignore it.
 // Off = a row in email_unsubscribes; each person can write only their own.
-// News and offers are a separate choice (customers.marketing_consent).
+// News and offers are a separate choice: OffersEmailsSetting.tsx.
 // =============================================================
 
 "use client";
 
 import { useState } from "react";
 import { Mail } from "lucide-react";
+import EmailSwitch from "@/components/profile/EmailSwitch";
 import { createClient } from "@/lib/supabase/client";
 import { useSay } from "@/lib/say";
 
@@ -47,40 +49,19 @@ export default function BookingEmailsSetting({ initialOn, forProfessional = fals
   }
 
   return (
-    <section
+    <EmailSwitch
       id="booking-emails"
-      style={{
-        scrollMarginTop: "6rem", padding: "1rem 1.25rem", borderRadius: "14px",
-        border: "1.5px solid var(--color-border)", backgroundColor: "var(--color-bg)",
-      }}
+      icon={Mail}
+      title={say("Email για τις κρατήσεις μου", "Emails about my bookings")}
+      on={on} saving={saving} failed={failed} onChange={change}
     >
-      <label style={{ display: "flex", alignItems: "center", gap: "0.75rem", cursor: "pointer" }}>
-        <Mail size={20} aria-hidden="true" style={{ color: "var(--color-primary)", flexShrink: 0 }} />
-        <span style={{ flex: 1, fontWeight: 700, fontSize: "0.9375rem", color: "var(--color-text)" }}>
-          {say("Email για τις κρατήσεις μου", "Emails about my bookings")}
-        </span>
-        <input
-          type="checkbox"
-          role="switch"
-          checked={on}
-          disabled={saving}
-          onChange={(e) => change(e.target.checked)}
-          aria-describedby="booking-emails-why"
-          style={{ width: "22px", height: "22px", accentColor: "var(--color-primary)", cursor: "pointer", flexShrink: 0 }}
-        />
-      </label>
-      <p id="booking-emails-why" aria-live="polite" style={{ margin: "0.5rem 0 0", fontSize: "0.8125rem", lineHeight: 1.55, color: "var(--color-text-muted)" }}>
-        {on
-          ? forProfessional
-            ? say("Κράτησέ το ανοιχτό: έτσι μαθαίνεις αμέσως ότι κάποιος ζήτησε ραντεβού.", "Keep it on: this is how you hear at once that someone asked for an appointment.")
-            : say("Κράτησέ το ανοιχτό: έτσι επιβεβαιώνονται οι κρατήσεις σου.", "Keep it on: this is how your bookings are confirmed.")
-          : say("Είναι κλειστό. Θα μαθαίνεις τα νέα μόνο όταν μπαίνεις στο Trustia, οπότε μπορεί να χάσεις κάποια απάντηση.", "It is off. You will only hear the news when you visit Trustia, so you may miss an answer.")}
-      </p>
-      {failed && (
-        <p role="alert" style={{ margin: "0.5rem 0 0", fontSize: "0.8125rem", color: "var(--color-danger)" }}>
-          {say("Δεν αποθηκεύτηκε. Δοκίμασε ξανά.", "Not saved. Please try again.")}
-        </p>
-      )}
-    </section>
+      {on
+        ? forProfessional
+          ? say("Κράτησέ το ανοιχτό: έτσι μαθαίνεις αμέσως ότι κάποιος ζήτησε ραντεβού.", "Keep it on: this is how you hear at once that someone asked for an appointment.")
+          : say("Κράτησέ το ανοιχτό: έτσι επιβεβαιώνονται οι κρατήσεις σου.", "Keep it on: this is how your bookings are confirmed.")
+        : say("Είναι κλειστό. Θα μαθαίνεις τα νέα μόνο όταν μπαίνεις στο Trustia, οπότε μπορεί να χάσεις κάποια απάντηση.", "It is off. You will only hear the news when you visit Trustia, so you may miss an answer.")}
+      {/* As in the email function: "always" in template.ts */}
+      {forProfessional && " " + say("Τα email για τη λήξη και την τιμή της συνδρομής σου έρχονται πάντα.", "Emails about the end and the price of your subscription always arrive.")}
+    </EmailSwitch>
   );
 }

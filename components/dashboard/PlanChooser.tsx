@@ -1,7 +1,9 @@
 // =============================================================
 // components/dashboard/PlanChooser.tsx
 // =============================================================
-// Client component — the professional picks a 3, 6 or 12-month plan.
+// Client component — the professional picks a 6 or 12-month plan.
+// The old plan of 3 months stays as it is for whoever chose it, until they
+// pick another one or renew.
 //
 // Used in the subscription tab of the dashboard:
 //   • before the first payment, to change the plan picked at sign-up
@@ -11,43 +13,55 @@
 // Nothing is charged here. The database function
 // choose_subscription_plan() (migration 023) prepares the row to pay
 // for, and the page then shows the payment button.
+//
+// The prices are the person's own (my_subscription_prices, migration 042):
+// a kept price or a discount is already in them (migration 125).
 // =============================================================
 
 "use client";
 
 import { useState }       from "react";
+import { useFormat } from "@/lib/format";
 import { useRouter }      from "next/navigation";
 import { createClient }   from "@/lib/supabase/client";
-import { PLAN_OPTIONS }   from "@/lib/constants";
+import type { PlanOption } from "@/lib/pricing";
+import type { StoredPlan } from "@/lib/constants";
 import { useSay }         from "@/lib/say";
 import Button             from "@/components/ui/Button";
 
-type PlanId = (typeof PLAN_OPTIONS)[number]["id"];
+type PlanId = PlanOption["id"];
 
 interface PlanChooserProps {
   tier:    "light" | "trades" | "specialists";
+  plans:   PlanOption[];
   /** The plan already saved, or null when a new period must be started */
-  current: PlanId | null;
+  current: StoredPlan | null;
 }
 
-export default function PlanChooser({ tier, current }: PlanChooserProps) {
+export default function PlanChooser({ tier, plans, current }: PlanChooserProps) {
   const say    = useSay();
+  const { price } = useFormat();
   const router = useRouter();
-  const [picked, setPicked] = useState<PlanId>(current ?? "annual");
+  const [picked, setPicked] = useState<PlanId>(plans.find((p) => p.id === current)?.id ?? "annual");
   const [saving, setSaving] = useState(false);
   const [error,  setError]  = useState("");
 
   async function save() {
     setSaving(true);
     setError("");
-    const plan = PLAN_OPTIONS.find((p) => p.id === picked)!;
+    const plan = plans.find((p) => p.id === picked)!;
     const { error: rpcError } = await createClient().rpc("choose_subscription_plan", {
       p_billing_plan:   picked,
       p_expected_total: plan.total[tier],
     });
     if (rpcError) {
       console.error("[PlanChooser]", rpcError.message);
-      setError(say("Το πλάνο δεν αποθηκεύτηκε. Δοκίμασε ξανά.", "The plan was not saved. Please try again."));
+      if (rpcError.message === "price_changed") {
+        setError(say("Η τιμή μόλις άλλαξε. Δες τη νέα και διάλεξε ξανά.", "The price has just changed. See the new one and choose again."));
+        router.refresh();
+      } else {
+        setError(say("Το πλάνο δεν αποθηκεύτηκε. Δοκίμασε ξανά.", "The plan was not saved. Please try again."));
+      }
     } else {
       router.refresh(); // the server page reads the new row
     }
@@ -56,12 +70,18 @@ export default function PlanChooser({ tier, current }: PlanChooserProps) {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "0.875rem" }}>
+      {current === "monthly" && (
+        <p style={{ fontSize: "0.875rem", color: "var(--color-text)", margin: 0 }}>
+          {say("Έχεις διαλέξει 3 μήνες και ισχύει κανονικά. Αν θέλεις, το αλλάζεις σε 6 ή 12. Τους 3 μήνες δεν τους δίνουμε πια, οπότε μετά δεν γυρίζεις πίσω.",
+            "You chose 3 months and that still stands. If you like, change it to 6 or 12. We no longer offer 3 months, so you cannot change back.")}
+        </p>
+      )}
       <div
         role="radiogroup"
         aria-label={say("Πλάνο συνδρομής", "Subscription plan")}
         style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))", gap: "0.625rem" }}
       >
-        {PLAN_OPTIONS.map((plan) => {
+        {plans.map((plan) => {
           const active = plan.id === picked;
           return (
             <label
@@ -85,7 +105,7 @@ export default function PlanChooser({ tier, current }: PlanChooserProps) {
                 {say(plan.labelEl, `${plan.months} months`)}
               </span>
               <span style={{ display: "block", marginTop: "0.25rem", fontSize: "0.875rem", color: "var(--color-text-muted)" }}>
-                €{plan.total[tier].toFixed(2)} (€{plan.perMonth[tier].toFixed(2)}/{say("μήνα", "month")})
+                {price(plan.total[tier])} ({price(plan.perMonth[tier])}/{say("μήνα", "month")})
               </span>
             </label>
           );
@@ -104,7 +124,7 @@ export default function PlanChooser({ tier, current }: PlanChooserProps) {
           </Button>
         </div>
       )}
-      {error && <p role="alert" style={{ color: "#E74C3C", fontSize: "0.8125rem", margin: 0 }}>{error}</p>}
+      {error && <p role="alert" style={{ color: "var(--color-danger-text)", fontSize: "0.8125rem", margin: 0 }}>{error}</p>}
     </div>
   );
 }

@@ -14,14 +14,14 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Check, Monitor, Smartphone } from "lucide-react";
+import { Check, Monitor, Moon, Smartphone } from "lucide-react";
 import Button from "@/components/ui/Button";
 import { saveTheme } from "@/app/actions/save-theme";
 import GraphicsPanel from "@/components/admin/GraphicsPanel";
 import { PALETTE_EVENT } from "@/lib/three/palette";
 import type { GraphicsSettings, Season } from "@/lib/graphics";
 import {
-  THEME_PRESETS, buildTheme, findPreset, isHexColor,
+  THEME_PRESETS, buildTheme, findPreset, isHexColor, themeCss,
   type ThemeColors,
 } from "@/lib/theme";
 
@@ -47,6 +47,7 @@ export default function AppearanceTab({ saved: initial, graphics, today, sampleS
   // What is typed in the text boxes; may be half-written, so it is kept apart from `colors`
   const [typed,  setTyped]  = useState(initial);
   const [phone,  setPhone]  = useState(false);
+  const [dark,   setDark]   = useState(false); // preview only: visitors choose for themselves
   const [page,   setPage]   = useState("/");
   const [season, setSeason] = useState(graphics.season);
   const [busy,   setBusy]   = useState(false);
@@ -62,13 +63,14 @@ export default function AppearanceTab({ saved: initial, graphics, today, sampleS
   const paint = useCallback(() => {
     const root = frame.current?.contentDocument?.documentElement;
     if (!root) return;
-    for (const [name, value] of Object.entries(buildTheme(colors).vars)) {
-      root.style.setProperty(name, value);
-    }
+    // The page's own style sheet, written again with the colours on trial
+    const sheet = root.ownerDocument.getElementById("theme-colors");
+    if (sheet) sheet.textContent = themeCss(colors);
+    root.dataset.theme = dark ? "dark" : "light";
     // The 3D drawings follow, once the colour picker rests for a moment
     clearTimeout(redraw.current);
     redraw.current = setTimeout(() => frame.current?.contentWindow?.dispatchEvent(new Event(PALETTE_EVENT)), 250);
-  }, [colors]);
+  }, [colors, dark]);
   useEffect(paint, [paint]);
   useEffect(() => () => clearTimeout(redraw.current), []);
 
@@ -111,7 +113,7 @@ export default function AppearanceTab({ saved: initial, graphics, today, sampleS
         Τρία χρώματα αλλάζουν όλο το site. Οι επισκέπτες τα βλέπουν μόνο αφού αποθηκεύσεις.
       </p>
 
-      <div className="grid gap-6 lg:grid-cols-[340px_minmax(0,1fr)]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[340px_minmax(0,1fr)]">
         {/* ── Left: choices ── */}
         <div>
           <h3 style={{ fontSize: "1rem", fontWeight: 700, margin: "0 0 0.75rem" }}>Έτοιμες παλέτες</h3>
@@ -128,7 +130,7 @@ export default function AppearanceTab({ saved: initial, graphics, today, sampleS
                     padding:         "0.5rem",
                     border:          active ? "2px solid var(--color-text)" : "2px solid var(--color-border)",
                     borderRadius:    "10px",
-                    backgroundColor: "#fff",
+                    backgroundColor: "var(--color-bg-elevated)",
                     cursor:          "pointer",
                     textAlign:       "left",
                     fontFamily:      "inherit",
@@ -157,7 +159,7 @@ export default function AppearanceTab({ saved: initial, graphics, today, sampleS
                 value={colors[key].toLowerCase()}
                 onChange={(e) => edit(key, e.target.value.toUpperCase())}
                 aria-label={`${label}: επιλογή χρώματος`}
-                style={{ width: "48px", height: "44px", padding: "2px", border: "1.5px solid var(--color-border)", borderRadius: "8px", backgroundColor: "#fff", cursor: "pointer", flexShrink: 0 }}
+                style={{ width: "48px", height: "44px", padding: "2px", border: "1.5px solid var(--color-border)", borderRadius: "8px", backgroundColor: "var(--color-bg-elevated)", cursor: "pointer", flexShrink: 0 }}
               />
               <div style={{ flex: 1, minWidth: 0 }}>
                 <p style={{ margin: 0, fontWeight: 600, fontSize: "0.875rem" }}>{label}</p>
@@ -210,7 +212,7 @@ export default function AppearanceTab({ saved: initial, graphics, today, sampleS
         <div>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "0.5rem", marginBottom: "0.75rem" }}>
             <h3 style={{ fontSize: "1rem", fontWeight: 700, margin: 0 }}>Προεπισκόπηση</h3>
-            <div role="group" aria-label="Σελίδα προεπισκόπησης" style={{ display: "flex", gap: "0.25rem", marginRight: "auto" }}>
+            <div role="group" aria-label="Σελίδα προεπισκόπησης" style={{ display: "flex", flexWrap: "wrap", gap: "0.25rem", marginRight: "auto" }}>
               {pages.map((p) => (
                 <button
                   key={p.path}
@@ -223,6 +225,14 @@ export default function AppearanceTab({ saved: initial, graphics, today, sampleS
                 </button>
               ))}
             </div>
+            <button
+              type="button"
+              aria-pressed={dark}
+              onClick={() => setDark(!dark)}
+              style={{ display: "flex", alignItems: "center", gap: "0.375rem", padding: "0.625rem 0.75rem", border: "none", borderRadius: "8px", cursor: "pointer", fontFamily: "inherit", fontSize: "0.8125rem", fontWeight: 600, backgroundColor: dark ? "var(--color-border)" : "transparent", color: "var(--color-text)" }}
+            >
+              <Moon size={16} aria-hidden="true" /> Σκούρο θέμα
+            </button>
             <div role="group" aria-label="Μέγεθος προεπισκόπησης" style={{ display: "flex", gap: "0.25rem" }}>
               {[{ on: false, label: "Υπολογιστής", Icon: Monitor }, { on: true, label: "Κινητό", Icon: Smartphone }].map(({ on, label, Icon }) => (
                 <button
@@ -243,7 +253,7 @@ export default function AppearanceTab({ saved: initial, graphics, today, sampleS
             src={page}
             title="Προεπισκόπηση του site"
             onLoad={paint}
-            style={{ display: "block", width: phone ? "390px" : "100%", maxWidth: "100%", height: "680px", margin: "0 auto", border: "1.5px solid var(--color-border)", borderRadius: "12px", backgroundColor: "#fff" }}
+            style={{ display: "block", width: phone ? "390px" : "100%", maxWidth: "100%", height: "680px", margin: "0 auto", border: "1.5px solid var(--color-border)", borderRadius: "12px", backgroundColor: "var(--color-bg)" }}
           />
         </div>
       </div>

@@ -7,18 +7,28 @@
 // =============================================================
 
 import { Suspense } from "react";
+import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
+import { jsonLdText } from "@/lib/json-ld";
+import { pageMetadata, pageUrl, SITE_URL } from "@/lib/seo";
 import { setRequestLocale } from "next-intl/server";
 import { activeSeason, isSeason } from "@/lib/graphics";
 import { getGraphics } from "@/lib/graphics-server";
+import { isTriageShown } from "@/lib/ai/settings";
+import { SITE_IS_DEMO } from "@/lib/demo";
 import EntryDoor       from "@/components/home/EntryDoor";
 import HeroSection     from "@/components/home/HeroSection";
-import BrandStatement  from "@/components/home/BrandStatement";
 import CategoryGrid    from "@/components/home/CategoryGrid";
 import OpeningHouse    from "@/components/home/OpeningHouse";
-import HowItWorks      from "@/components/home/HowItWorks";
 import CityMap         from "@/components/home/CityMap";
-import BeforeAfter     from "@/components/home/BeforeAfter";
 import ProCTA          from "@/components/home/ProCTA";
+
+export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
+  const { locale } = await params;
+  const t = await getTranslations({ locale, namespace: "home" });
+  // No title: the home page keeps the full one of the layout
+  return pageMetadata({ locale, path: "/", description: t("metaDesc") });
+}
 
 export default async function HomePage({
   params,
@@ -34,18 +44,26 @@ export default async function HomePage({
   const asked  = (await searchParams).season;
   const season = activeSeason({ ...(await getGraphics()), ...(isSeason(asked) && { season: asked }) });
 
+  // Tells search engines the name and the logo of the site
+  const siteJsonLd = {
+    "@context": "https://schema.org",
+    "@graph": [
+      { "@type": "WebSite", "@id": `${SITE_URL}/#site`, "name": "Trustia", "alternateName": "Trustia.gr", "url": pageUrl("el", "/"), "inLanguage": ["el", "en"], "publisher": { "@id": `${SITE_URL}/#org` } },
+      { "@type": "Organization", "@id": `${SITE_URL}/#org`, "name": "Trustia", "url": pageUrl("el", "/"), "logo": `${SITE_URL}/brand/apple-icon.png` },
+    ],
+  };
+
   return (
     <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdText(siteJsonLd) }} />
       <EntryDoor />
-      <HeroSection />
-      <BrandStatement />
+      <HeroSection ownWords={await isTriageShown()} />
       <CategoryGrid />
-      <OpeningHouse season={season} />
-      <HowItWorks />
+      <div className="wide-only"><OpeningHouse season={season} /></div>
       <Suspense fallback={null}>
-        <CityMap locale={locale} />
+        {/* It lists people by name, and many are made up: search engines may not quote them */}
+        <div className="wide-only" data-nosnippet={SITE_IS_DEMO || undefined}><CityMap locale={locale} /></div>
       </Suspense>
-      <BeforeAfter />
       <ProCTA />
     </>
   );

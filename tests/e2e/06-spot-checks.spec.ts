@@ -18,7 +18,7 @@ test("duplicate email shows 'already registered' error — not a success screen"
 
   // ── Step 1: First registration — should show verify screen ───
   await page.goto("/register");
-  await page.getByLabel("Email").fill(dupEmail);
+  await page.getByLabel("Email", { exact: true }).fill(dupEmail);
   await page.getByLabel("Κωδικός").fill("TestPass123!");
   await page.getByLabel("Επιβεβαίωση κωδικού").fill("TestPass123!");
   await page.getByRole("checkbox").first().check();
@@ -28,7 +28,7 @@ test("duplicate email shows 'already registered' error — not a success screen"
 
   // ── Step 2: Second registration with the SAME email ───────────
   await page.goto("/register");
-  await page.getByLabel("Email").fill(dupEmail);
+  await page.getByLabel("Email", { exact: true }).fill(dupEmail);
   await page.getByLabel("Κωδικός").fill("TestPass123!");
   await page.getByLabel("Επιβεβαίωση κωδικού").fill("TestPass123!");
   await page.getByRole("checkbox").first().check();
@@ -56,7 +56,7 @@ test("forgot password link opens reset panel and accepts email", async ({ page }
 
   // Fill an email and submit
   await resetInput.fill("reset@example.invalid");
-  await page.getByRole("button", { name: /αποστολή|send|αποστ|reset/i }).first().click();
+  await page.getByRole("button", { name: /στείλε μου σύνδεσμο|send/i }).first().click();
 
   // Should show a confirmation (sent message) or at minimum not crash
   await expect(page).not.toHaveTitle(/500|error/i);
@@ -103,7 +103,7 @@ test("full-calendar professional profile shows 3-step booking form", async ({ pa
     // A modal / form should open — either login gate or booking form
     const hasModal = await page.getByRole("dialog").isVisible({ timeout: 5_000 }).catch(() => false);
     const hasForm  = await page.locator("input[type='date']").isVisible({ timeout: 3_000 }).catch(() => false);
-    const hasLogin = await page.getByText("Απαιτείται Σύνδεση").isVisible({ timeout: 3_000 }).catch(() => false);
+    const hasLogin = await page.getByText("Σύνδεση ή δωρεάν εγγραφή").isVisible({ timeout: 3_000 }).catch(() => false);
 
     expect(hasModal || hasForm || hasLogin).toBeTruthy();
     await expect(page).not.toHaveTitle(/500|error/i);

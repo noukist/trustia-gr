@@ -21,22 +21,30 @@
 // =============================================================
 
 import CategoryLabel from "@/components/ui/CategoryLabel";
+import DemoLabel from "@/components/ui/DemoLabel";
+import Button from "@/components/ui/Button";
+import PageHead from "@/components/ui/PageHead";
 import { IconText, ModeLabel } from "@/components/ui/ServiceIcons";
 import type { Metadata }      from "next";
 import { redirect }            from "next/navigation";
+import EmailTrouble from "@/components/profile/EmailTrouble";
 import BookingEmailsSetting from "@/components/profile/BookingEmailsSetting";
 import { PushSetting } from "@/components/push/PushSwitch";
 import { setRequestLocale, getTranslations } from "next-intl/server";
-import { CalendarDays, Clock }        from "lucide-react";
+import { Clock }        from "lucide-react";
 import { Link }                from "@/i18n/navigation";
 import { createClient }        from "@/lib/supabase/server";
+import { mustRead } from "@/lib/supabase/must-read";
 import { findCategory } from "@/lib/categories";
 import { getCategories } from "@/lib/categories-server";
 import BookingActions          from "@/components/booking/BookingActions";
 import ReviewButton            from "@/components/booking/ReviewButton";
+import ServiceReminder         from "@/components/booking/ServiceReminder";
+import { reminderList }        from "@/lib/reminders";
 import SimilarProfessionals    from "@/components/booking/SimilarProfessionals";
 import { SITE_IS_DEMO, isDemoProfessional } from "@/lib/demo";
-import { STATUS_STYLE, canSayHappened, hasStarted, momentLabel, statusLabel } from "@/lib/bookings";
+import { badgeOf, canReview, canSayHappened, hasStarted, hourText, isForgotten, momentLabel, priceText, totalText, type Proposal } from "@/lib/bookings";
+import { formatter } from "@/lib/format";
 
 // ── Next.js 16: params are a Promise ─────────────────────────
 type PageParams = Promise<{ locale: string }>;
@@ -49,19 +57,25 @@ export async function generateMetadata({ params }: { params: PageParams }): Prom
 
 // ── DB row types ──────────────────────────────────────────────
 
-interface DbBooking {
+interface DbBooking extends Proposal {
   id:              string;
+  /** Empty when we do not know which of several trades it was */
+  category_id:     string | null;
   professional_id: string;
   booking_date:    string;
   booking_mode:    string;
   status:          string;
   cancelled_by:    string | null;
+  cancel_reason:   string | null;
   description:     string | null;
   // Full-calendar mode extras
   start_time:   string | null;
   end_time:     string | null;
   total_price:  number | null;
-  services:     Array<{ name: string; duration: number; price: number }> | null;
+  arrival_minutes: number | null;
+  /** The profile was stopped: only the name is known */
+  hidden?: boolean;
+  services:     Array<{ name: string; duration: number; price: number | null }> | null;
   created_at:   string;
   response_deadline: string | null;
   customer_happened: boolean | null;
@@ -79,24 +93,25 @@ interface DbBooking {
 export default async function MyBookingsPage({ params }: { params: PageParams }) {
   const { locale } = await params;
   const say = (greek: string, english: string) => (locale === "en" ? english : greek);
+  const fmt = formatter(locale === "en");
   setRequestLocale(locale);
   const categories = await getCategories();
 
   const t          = await getTranslations({ locale, namespace: "myBookings" });
   const tStatuses  = await getTranslations({ locale, namespace: "dashboard.bookings" });
   const supabase   = await createClient();
-  const dateLocale = locale === "el" ? "el-GR" : "en-GB";
 
   // ── Auth ───────────────────────────────────────────────────
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user) redirect(`/${locale}/login`);
+  if (!user) redirect(`/${locale}/login?next=${locale === "en" ? "/en" : ""}/my-bookings`);
 
   // ── Resolve customer row ───────────────────────────────────
-  const { data: customer } = await supabase
+  const { data: customer, error: customerError } = await supabase
     .from("customers")
     .select("id")
     .eq("user_id", user.id)
     .maybeSingle();
+  mustRead("customer", customerError);
 
   // ── Fetch bookings (empty array if no customer row yet) ────
   const rows: DbBooking[] = [];
@@ -105,20 +120,39 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
     const { data, error } = await supabase
       .from("bookings")
       .select(
-        "id, professional_id, booking_date, booking_mode, status, cancelled_by, description, " +
-        "start_time, end_time, total_price, services, created_at, response_deadline, customer_happened, " +
+        "id, professional_id, booking_date, booking_mode, status, cancelled_by, cancel_reason, description, " +
+        "category_id, start_time, end_time, arrival_minutes, total_price, services, created_at, response_deadline, customer_happened, " +
+        "proposed_by, proposed_date, proposed_start, " +
         "professionals(user_id, first_name, last_name, slug, category_id, avatar_url)",
       )
       .eq("customer_id", customer.id)
       .order("created_at", { ascending: false })
       .limit(100);
 
-    if (error) {
-      console.error("[my-bookings] fetch error:", error.message);
-    } else if (data) {
+    // An unread list must not look like "no bookings yet"
+    mustRead("own bookings", error);
+    if (data) {
       rows.push(...(data as unknown as DbBooking[]));
+      // A stopped profile cannot be read, but the appointment stands: only the name (migration 176)
+      if (rows.some((b) => !b.professionals)) {
+        const { data: hidden } = await supabase.rpc("my_hidden_professionals");
+        const names = new Map(((hidden ?? []) as { professional_id: string; first_name: string; last_name: string; category_id: string }[]).map((p) => [p.professional_id, p]));
+        for (const b of rows) {
+          const known = b.professionals ? null : names.get(b.professional_id);
+          if (known) { b.professionals = { ...known, user_id: null, slug: null, avatar_url: null }; b.hidden = true; }
+        }
+      }
     }
   }
+
+  // Which jobs they can still write about: not twice in a month (migration 141)
+  const { data: toReview } = customer ? await supabase.rpc("my_bookings_to_review") : { data: null };
+  const writable = new Set((toReview ?? []) as string[]);
+
+  // The yearly service reminders this customer asked for
+  const { data: reminders } = customer
+    ? await supabase.from("service_reminders").select("category_id, next_on").eq("customer_id", customer.id)
+    : { data: null };
 
   // A row means that this person switched the emails off
   const { data: emailsOff } = await supabase
@@ -126,95 +160,19 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
 
   // Sort: pending → confirmed → others (Supabase already sorts by created_at desc)
   const pending   = rows.filter((b) => b.status === "pending");
-  const confirmed = rows.filter((b) => b.status === "confirmed");
-  const others    = rows.filter((b) => !["pending","confirmed"].includes(b.status));
+  const confirmed = rows.filter((b) => b.status === "confirmed" && !isForgotten(b));
+  const others    = rows.filter((b) => isForgotten(b) || !["pending","confirmed"].includes(b.status));
   const ordered   = [...pending, ...confirmed, ...others];
 
   // ── Render ─────────────────────────────────────────────────
   return (
-    <div
-      style={{
-        maxWidth:        "720px",
-        margin:          "0 auto",
-        padding:         "2rem 1rem 4rem",
-      }}
-    >
-      {/* ── Page header ── */}
-      <div style={{ marginBottom: "1.75rem" }}>
-        <h1
-          style={{
-            fontSize:   "clamp(1.25rem, 3vw, 1.625rem)",
-            fontWeight: 800,
-            color:      "var(--color-text)",
-            margin:     "0 0 0.375rem",
-          }}
-        >
-          {t("title")}
-        </h1>
-        <p style={{ fontSize: "0.875rem", color: "var(--color-text-muted)", margin: 0 }}>
-          {t("subtitle")}
-        </p>
-      </div>
-
-      {/* ── Phone and emails on/off, at the top so that they are not lost under a long list ── */}
-      <div style={{ marginBottom: "1.25rem", display: "flex", flexDirection: "column", gap: "0.75rem" }}>
-        <PushSetting />
-        <BookingEmailsSetting initialOn={!emailsOff?.length} />
-      </div>
+    <div className="page">
+      <PageHead title={t("title")} picture="calendar">{ordered.length === 0 && t("emptyHint")}</PageHead>
+      {ordered.length > 0 && <p style={{ margin: "-0.75rem 0 0.75rem" }}><a href="#messages" className="quiet-link">{say("Ειδοποιήσεις", "Messages")}</a></p>}
 
       {/* ── Empty state ── */}
       {ordered.length === 0 ? (
-        <div
-          style={{
-            backgroundColor: "#fff",
-            border:          "1.5px solid var(--color-border)",
-            borderRadius:    "16px",
-            padding:         "3rem 2rem",
-            textAlign:       "center",
-          }}
-        >
-          <CalendarDays
-            size={44}
-            style={{ color: "var(--color-primary)", opacity: 0.4, marginBottom: "1rem" }}
-          />
-          <h2
-            style={{
-              fontSize:     "1.0625rem",
-              fontWeight:   700,
-              color:        "var(--color-text)",
-              margin:       "0 0 0.5rem",
-            }}
-          >
-            {t("empty")}
-          </h2>
-          <p
-            style={{
-              fontSize:  "0.875rem",
-              color:     "var(--color-text-muted)",
-              margin:    "0 0 1.5rem",
-              lineHeight: 1.6,
-            }}
-          >
-            {t("emptyHint")}
-          </p>
-          <Link
-            href="/services"
-            style={{
-              display:         "inline-flex",
-              alignItems:      "center",
-              gap:             "0.5rem",
-              padding:         "0.625rem 1.5rem",
-              backgroundColor: "var(--color-primary)",
-              color:           "#fff",
-              borderRadius:    "10px",
-              fontWeight:      700,
-              fontSize:        "0.9375rem",
-              textDecoration:  "none",
-            }}
-          >
-            {t("browseBtn")}
-          </Link>
-        </div>
+        <Button size="lg" href="/services">{t("browseBtn")}</Button>
       ) : (
         /* ── Booking list ── */
         <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
@@ -225,8 +183,8 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
               style={{
                 fontSize:        "0.8125rem",
                 fontWeight:      700,
-                color:           "#D97706",
-                backgroundColor: "#FEF3C7",
+                color:           "var(--color-warning-text)",
+                backgroundColor: "var(--color-warning-bg)",
                 display:         "inline-flex",
                 padding:         "0.25rem 0.875rem",
                 borderRadius:    "99px",
@@ -239,33 +197,31 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
 
           {ordered.map((booking) => {
             const pro    = booking.professionals;
-            const cat    = pro ? findCategory(categories, pro.category_id) : null;
-            const style  = STATUS_STYLE[booking.status] ?? STATUS_STYLE.pending;
-            const label  = statusLabel(booking.status, say);
+            const cat    = findCategory(categories, booking.category_id);
+            const style  = badgeOf(booking, say);
+            const label  = style.label;
             const isPending = booking.status === "pending";
             // Nobody will answer for a made-up profile, so the customer can play it
-            const canTryAnswer = SITE_IS_DEMO && isPending && !!pro && (!pro.user_id || isDemoProfessional(booking.professional_id));
+            const canTryAnswer = SITE_IS_DEMO && isPending && !!pro && !booking.hidden && (!pro.user_id || isDemoProfessional(booking.professional_id));
             const started = hasStarted(booking.booking_date, booking.start_time);
             // A "no" or no answer at all, and there is still time to ask someone else
-            const needsAnother = !!pro && !started
-              && (["declined", "expired"].includes(booking.status) || (booking.status === "cancelled" && booking.cancelled_by !== "customer"));
+            const neverCame    = booking.status === "no_show" && booking.cancel_reason === "professional_absent";
+            const needsAnother = (neverCame || !started)
+              && (neverCame || ["declined", "expired"].includes(booking.status) || (booking.status === "cancelled" && booking.cancelled_by !== "customer"));
 
-            const dateLabel = new Date(booking.booking_date).toLocaleDateString(dateLocale, {
-              weekday: "long",
-              day:     "numeric",
-              month:   "long",
-              year:    "numeric",
-            });
+            const dateLabel = fmt.weekday(booking.booking_date);
 
             return (
               <div
                 key={booking.id}
+                role="group"
+                aria-label={[pro && `${pro.first_name} ${pro.last_name}`, dateLabel].filter(Boolean).join(", ")}
                 style={{
-                  backgroundColor: "#fff",
+                  backgroundColor: "var(--color-bg-elevated)",
                   border:          isPending
-                    ? "1.5px solid #FCD34D"
-                    : "1.5px solid var(--color-border)",
-                  borderRadius:    "14px",
+                    ? "2px solid var(--color-primary)"
+                    : "none",
+                  borderRadius:    "var(--corner)",
                   padding:         "1.25rem",
                   display:         "flex",
                   flexDirection:   "column",
@@ -291,7 +247,7 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
                           style={{
                             fontWeight:     700,
                             fontSize:       "0.975rem",
-                            color:          "var(--color-primary)",
+                            color:          "var(--color-primary-text)",
                             textDecoration: "none",
                           }}
                         >
@@ -319,6 +275,7 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
                         {t("unknownPro")}
                       </span>
                     )}
+                    {pro && <>{" "}<DemoLabel id={booking.professional_id} /></>}
                     {/* Category */}
                     {cat && (
                       <p
@@ -362,8 +319,8 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
                   <ModeLabel mode="date" size={16}>{dateLabel}</ModeLabel>
                 </p>
 
-                {/* ── Time slot (full-calendar mode only) ── */}
-                {booking.booking_mode === "full" && booking.start_time && booking.end_time && (
+                {/* ── The hour, if there is one ── */}
+                {booking.start_time && (
                   <p
                     style={{
                       fontSize:  "0.875rem",
@@ -372,7 +329,7 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
                       fontWeight: 600,
                     }}
                   >
-                    <IconText icon={Clock}>{booking.start_time.slice(0, 5)} – {booking.end_time.slice(0, 5)}</IconText>
+                    <IconText icon={Clock}>{hourText(booking, say)}</IconText>
                   </p>
                 )}
 
@@ -395,20 +352,20 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
                           margin:   i === 0 ? 0 : "0.2rem 0 0",
                         }}
                       >
-                        • {svc.name} — {svc.duration} {say("λεπτά", "minutes")}
-                        {svc.price > 0 && ` · €${Number(svc.price).toFixed(2)}`}
+                        • {svc.name} — {fmt.duration(svc.duration)}
+                        {` · ${priceText(svc.price, say)}`}
                       </p>
                     ))}
-                    {booking.total_price != null && (
+                    {booking.services.length > 1 && (
                       <p
                         style={{
                           fontSize:   "0.85rem",
                           fontWeight: 700,
-                          color:      "var(--color-primary)",
+                          color:      "var(--color-primary-text)",
                           margin:     "0.4rem 0 0",
                         }}
                       >
-                        {say("Σύνολο", "Total")}: €{Number(booking.total_price).toFixed(2)}
+                        {say("Σύνολο", "Total")}: {totalText(booking.services, say)}
                       </p>
                     )}
                   </div>
@@ -435,13 +392,14 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
                 {needsAnother && (
                   <SimilarProfessionals
                     bookingId={booking.id}
-                    categoryId={pro.category_id}
+                    categoryId={booking.category_id ?? pro?.category_id ?? null}
                     time={booking.start_time?.slice(0, 5) ?? null}
                     locale={locale}
+                    dayPassed={neverCame}
                   />
                 )}
 
-                {isPending && booking.response_deadline && (
+                {isPending && !booking.proposed_by && booking.response_deadline && (
                   <p style={{ fontSize: "0.875rem", color: "var(--color-text-muted)", margin: 0 }}>
                     {say("Απάντηση έως:", "Answer by:")} {momentLabel(booking.response_deadline, locale === "en")}
                   </p>
@@ -450,23 +408,29 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
                 <BookingActions
                   bookingId={booking.id} side="customer" status={booking.status} started={started}
                   canSayDone={canSayHappened(booking.booking_date, booking.start_time)}
-                  answered={booking.customer_happened} playable={canTryAnswer}
+                  answered={booking.customer_happened} booking={booking} playable={canTryAnswer}
                 />
 
                 {/* ── Submitted on + action buttons ── */}
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "0.5rem" }}>
                   <p style={{ fontSize: "0.75rem", color: "var(--color-text-muted)", margin: 0 }}>
                     {tStatuses("submittedOn")}{" "}
-                    {new Date(booking.created_at).toLocaleDateString(dateLocale, { timeZone: "Europe/Athens" })}
+                    {fmt.short(booking.created_at)}
                   </p>
 
                   <div style={{ display: "flex", flexWrap: "wrap", gap: "0.75rem", alignItems: "center" }}>
-                    <Link href={`/bookings/${booking.id}`} style={{ fontSize: "0.875rem", fontWeight: 700, color: "var(--color-primary-dark)" }}>
+                    <Link href={`/bookings/${booking.id}`} style={{ padding: "0.375rem 0", fontSize: "0.875rem", fontWeight: 700, color: "var(--color-primary-text)" }}>
                       {say("Δες το ραντεβού", "See the appointment")}
                     </Link>
-                    {/* Review — only for completed bookings where we have a pro */}
-                    {booking.status === "completed" && pro && customer && (
+                    {!neverCame && pro?.slug && ["completed", "cancelled", "no_show", "expired"].includes(booking.status) && (
+                      <Link href={`/professional/${pro.slug}?again=${booking.id}`} style={{ fontSize: "0.875rem", fontWeight: 700, color: "var(--color-primary-dark)" }}>
+                        {say("Κλείσε ξανά", "Book again")}
+                      </Link>
+                    )}
+                    {/* Review: from the hour of the appointment on, where we have a pro */}
+                    {pro && customer && writable.has(booking.id) && canReview(booking) && (
                       <ReviewButton
+                        open={booking.status === "confirmed"}
                         bookingId={booking.id}
                         professionalId={booking.professional_id}
                         professionalName={`${pro.first_name} ${pro.last_name}`}
@@ -480,6 +444,24 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
           })}
         </div>
       )}
+
+      {/* ── Phone and emails on/off ── under the bookings, with a link to them from the top */}
+      <div id="messages" style={{ marginTop: "2.5rem", scrollMarginTop: "6rem", display: "flex", flexDirection: "column", gap: "0.75rem" }}>
+        <h2 className="title-section">{say("Ειδοποιήσεις", "Messages")}</h2>
+        <PushSetting />
+        <BookingEmailsSetting initialOn={!emailsOff?.length} />
+        {customer && (
+          <section id="service-reminders" style={{ scrollMarginTop: "6rem", padding: "1rem 1.25rem", borderRadius: "var(--corner)", backgroundColor: "var(--color-bg)" }}>
+            <h2 style={{ margin: 0, fontSize: "0.9375rem", fontWeight: 700, color: "var(--color-text)" }}>{say("Να σου θυμίζουμε το service;", "Shall we remind you of the service?")}</h2>
+            <p style={{ margin: "0.375rem 0 0.5rem", fontSize: "0.8125rem", lineHeight: 1.55, color: "var(--color-text-muted)" }}>
+              {say("Ένα μήνυμα τον χρόνο, πριν από τη σεζόν. Μόνο αν το ανοίξεις εσύ, και το κλείνεις όποτε θέλεις.", "One message a year, before the season. Only if you turn it on, and you can turn it off any time.")}
+            </p>
+            {reminderList((id) => !!findCategory(categories, id), (id) => !!reminders?.some((r) => r.category_id === id)).map((id) => (
+              <ServiceReminder key={id} categoryId={id} initialNext={reminders?.find((r) => r.category_id === id)?.next_on ?? null} />
+            ))}
+          </section>
+        )}
+      </div>
     </div>
   );
 }
