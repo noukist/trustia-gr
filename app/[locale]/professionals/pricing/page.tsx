@@ -5,7 +5,7 @@
 // one, and how the charge works. Public, linked from /professionals
 // ("See all N categories") and from the footer.
 //
-// Prices: PLAN_OPTIONS in lib/constants.ts.
+// Prices: from the database, see lib/pricing.ts.
 // =============================================================
 
 import type { Metadata } from "next";
@@ -15,9 +15,9 @@ import PlanCards from "@/components/professionals/PlanCards";
 import PaymentDemo from "@/components/payments/PaymentDemo";
 import ObjectPicture from "@/components/three/ObjectPicture";
 import PictureGroup from "@/components/three/PictureGroup";
-import { PLAN_OPTIONS } from "@/lib/constants";
 import { getCategories } from "@/lib/categories-server";
-import { TIERS, euros } from "@/lib/pricing";
+import { TIERS, annualOf, euros } from "@/lib/pricing";
+import { getPlans } from "@/lib/prices-server";
 import { PAYMENTS_DEMO } from "@/lib/payments";
 
 type Props = { params: Promise<{ locale: string }> };
@@ -40,6 +40,7 @@ export default async function PricingPage({ params }: Props) {
   setRequestLocale(locale);
   const t = await getTranslations("professionals");
   const categories = await getCategories();
+  const plans = await getPlans();
   const say = (greek: string, english: string) => (locale === "en" ? english : greek);
 
   // Answers only what the site already promises or the registration already does
@@ -89,7 +90,7 @@ export default async function PricingPage({ params }: Props) {
   ];
 
   // The payment demo needs one example: the yearly plan of the middle group
-  const example = PLAN_OPTIONS.find((plan) => plan.id === "annual")!;
+  const example = annualOf(plans);
 
   return (
     <main>
@@ -140,7 +141,7 @@ export default async function PricingPage({ params }: Props) {
           <div className="pr-wrap">
             <h2>{t(tier.label)}</h2>
             <ul className="pr-prices">
-              {PLAN_OPTIONS.map((plan) => (
+              {plans.map((plan) => (
                 <li key={plan.id}>{say(`${plan.months} μήνες`, `${plan.months} months`)}: <b>{euros(plan.total[tier.id])}</b></li>
               ))}
             </ul>

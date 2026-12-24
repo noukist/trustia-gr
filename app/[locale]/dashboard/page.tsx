@@ -35,7 +35,8 @@ import {
 } from "lucide-react";
 
 import { createClient }  from "@/lib/supabase/server";
-import { PLAN_OPTIONS } from "@/lib/constants";
+import { toPlans, type PlanOption } from "@/lib/pricing";
+import { getPlans } from "@/lib/prices-server";
 import { findCategory } from "@/lib/categories";
 import { getCategories } from "@/lib/categories-server";
 import { setRequestLocale, getTranslations } from "next-intl/server";
@@ -557,10 +558,13 @@ function OverviewTab({
 function SubscriptionTab({
   pro,
   sub,
+  plans,
   payment,
 }: {
   pro: DbProfessional;
   sub: DbSubscription | null;
+  /** With the prices this professional pays */
+  plans: PlanOption[];
   /** ?payment= after coming back from Stripe: "success", "cancelled" or "" */
   payment: string;
 }) {
@@ -593,7 +597,7 @@ function SubscriptionTab({
         <p style={{ color: "var(--color-text-muted)", margin: "0 0 1rem", fontSize: "0.875rem" }}>
           {say("Οι πρώτοι 6 μήνες είναι δωρεάν (12 για τους πρώτους 150). Δεν χρεώνεσαι τώρα.", "The first 6 months are free (12 for the first 150). Nothing is charged now.")}
         </p>
-        <PlanChooser tier={pro.tier} current={null} />
+        <PlanChooser plans={plans} tier={pro.tier} current={null} />
       </Card>
     );
   }
@@ -612,7 +616,7 @@ function SubscriptionTab({
   // Payment demo: when the subscription would end if it were paid now. As in
   // migration 023, the months go after the current end, or start today if over.
   const demoEnd = new Date(isExpired ? new Date() : sub.ends_at);
-  demoEnd.setMonth(demoEnd.getMonth() + (PLAN_OPTIONS.find((plan) => plan.id === sub.billing_plan)?.months ?? 0));
+  demoEnd.setMonth(demoEnd.getMonth() + (plans.find((plan) => plan.id === sub.billing_plan)?.months ?? 0));
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "1.25rem" }}>
@@ -806,7 +810,7 @@ function SubscriptionTab({
               ? say("Οι μήνες που πληρώνεις ξεκινούν σήμερα.", "The months you pay for start today.")
               : say(`Οι μήνες που πληρώνεις προστίθενται μετά τις ${endDate}. Δεν χάνεις καμία ημέρα.`, `The months you pay for are added after ${endDate}. You lose no days.`)}
           </p>
-          <PlanChooser key={sub.id + sub.billing_plan} tier={sub.tier} current={isPaid ? null : sub.billing_plan} />
+          <PlanChooser key={sub.id + sub.billing_plan} plans={plans} tier={sub.tier} current={isPaid ? null : sub.billing_plan} />
         </Card>
       )}
 
@@ -1194,6 +1198,11 @@ export default async function DashboardPage({
 
   const sub = subRaw as unknown as DbSubscription | null;
 
+  // ── What this professional pays (founding members: their own price) ──
+  const { data: ownPrices, error: priceError } = await supabase.rpc("my_subscription_prices");
+  if (priceError) console.error("[dashboard] own prices not read:", priceError.message);
+  const plans = priceError ? await getPlans() : toPlans(ownPrices);
+
   // ── Derived values ────────────────────────────────────────
   const proInitials = initials(pro.first_name, pro.last_name);
 
@@ -1262,7 +1271,7 @@ export default async function DashboardPage({
 
         {/* Tab content */}
         {tab === "subscription" ? (
-          <SubscriptionTab pro={pro} sub={sub} payment={str("payment")} />
+          <SubscriptionTab pro={pro} sub={sub} plans={plans} payment={str("payment")} />
         ) : tab === "profile" ? (
           <>
             <ProfileEditor

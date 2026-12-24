@@ -41,7 +41,7 @@ import {
 } from "lucide-react";
 
 import { createClient }            from "@/lib/supabase/client";
-import { PLAN_OPTIONS } from "@/lib/constants";
+import { usePlans } from "@/components/PlansProvider";
 import { LICENCE_ISSUER_MAX, LICENCE_NUMBER_MAX, licenceRule } from "@/lib/licences";
 import Button                      from "@/components/ui/Button";
 import Input                       from "@/components/ui/Input";
@@ -393,6 +393,7 @@ function Step3({
   onChange: (d: Partial<WizardData>) => void;
 }) {
   const say = useSay();
+  const plans = usePlans();
   return (
     <div>
       <h2 style={styles.stepTitle}>{say("Επίλεξε πλάνο συνδρομής", "Choose a subscription plan")}</h2>
@@ -444,7 +445,7 @@ function Step3({
 
       {/* Plan cards — horizontal scroll on mobile */}
       <div style={styles.planGrid}>
-        {PLAN_OPTIONS.map((plan) => {
+        {plans.map((plan) => {
           const isSelected  = data.billingPlan === plan.id;
           const isAnnual    = plan.id === "annual";
           const total       = plan.total[tier];
@@ -747,7 +748,7 @@ function Step5({
   const say = useSay();
   // Find the selected category and plan for the summary
   const category = useCategories().find((c) => c.id === data.categoryId);
-  const plan     = PLAN_OPTIONS.find((p) => p.id === data.billingPlan);
+  const plan     = usePlans().find((p) => p.id === data.billingPlan);
   const tier     = category?.tier ?? "trades";
   const modeMeta = BOOKING_MODES.find((m) => m.id === data.bookingMode);
 
@@ -924,11 +925,12 @@ export default function ProfessionalRegistrationPage() {
   const refSlug = searchParams.get("ref");
 
   const categories   = useCategories();
+  const plans        = usePlans();
   const [step,         setStep]         = useState(1);
   const [data,         setData]         = useState<WizardData>(() => ({
     ...INITIAL_DATA,
     // ?plan= and ?category= come from the price pages; anything unknown is ignored
-    billingPlan: PLAN_OPTIONS.find((p) => p.id === searchParams.get("plan"))?.id ?? INITIAL_DATA.billingPlan,
+    billingPlan: plans.find((p) => p.id === searchParams.get("plan"))?.id ?? INITIAL_DATA.billingPlan,
     categoryId:  categories.find((c) => c.id === searchParams.get("category"))?.id ?? INITIAL_DATA.categoryId,
   }));
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -1024,7 +1026,7 @@ export default function ProfessionalRegistrationPage() {
     try {
       const category = categories.find((c) => c.id === data.categoryId)!;
       const tier     = category.tier as Tier;
-      const plan     = PLAN_OPTIONS.find((p) => p.id === data.billingPlan)!;
+      const plan     = plans.find((p) => p.id === data.billingPlan)!;
 
       // 3. Profile, free period and referral are saved together in the
       // database (register_professional, migration 023): all or nothing,
@@ -1050,6 +1052,10 @@ export default function ProfessionalRegistrationPage() {
 
       if (regError) {
         console.error("[register] register_professional error:", regError.message);
+        if (regError.message === "price_changed") {
+          router.refresh(); // brings the new prices, what was typed stays
+          throw new Error(say("Η τιμή μόλις άλλαξε. Δες τη νέα πιο πάνω και πάτα ξανά.", "The price has just changed. See the new one above and press again."));
+        }
         // 23505 = this account already has a professional profile
         throw new Error(regError.code === "23505"
           ? say("Φαίνεται ότι έχεις ήδη λογαριασμό επαγγελματία.", "It looks like you already have a professional account.")

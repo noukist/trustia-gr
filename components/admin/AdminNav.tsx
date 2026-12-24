@@ -20,6 +20,7 @@ import {
   Settings,
   History,
   ShieldCheck,
+  Tag,
   LogOut,
 } from "lucide-react";
 import { signOut } from "@/lib/auth/helpers";
@@ -47,6 +48,7 @@ const NAV_ITEMS: NavItem[] = [
   { id: "inbox",          labelEl: "Εισερχόμενα",    shortEl: "Μηνύμ.",   icon: Inbox           },
   { id: "professionals",  labelEl: "Επαγγελματίες",  shortEl: "Επαγγ.",   icon: Users           },
   { id: "categories",     labelEl: "Κατηγορίες",     shortEl: "Κατηγ.",   icon: Shapes          },
+  { id: "prices",         labelEl: "Τιμές",          shortEl: "Τιμές",    icon: Tag             },
   { id: "reports",        labelEl: "Αναφορές",       shortEl: "Αναφορές", icon: Flag            },
   { id: "announcements",  labelEl: "Ανακοινώσεις",   shortEl: "Ανακ.",    icon: Megaphone       },
   { id: "appearance",     labelEl: "Εμφάνιση",       shortEl: "Χρώματα",  icon: Palette         },

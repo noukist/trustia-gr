@@ -17,7 +17,7 @@
 //
 // TABS (via ?tab= URL param)
 //   overview      — platform stats and the person's groups
-//   inbox         — messages of the contact form, shared (migration 029)
+//   inbox         — contact form and emails to info@, shared (029, 040)
 //   professionals — professionals table with status management
 //   categories    — service categories
 //   reports       — flagged professionals and disputed bookings
@@ -33,7 +33,7 @@ import type { Metadata }                     from "next";
 import { redirect }                          from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { createClient }                      from "@/lib/supabase/server";
-import { CATEGORY_COLUMNS, CATEGORY_REQUEST_SUBJECT, TIER_NAME, findCategory, type CategoryRow } from "@/lib/categories";
+import { CATEGORY_COLUMNS, CATEGORY_REQUEST_SUBJECT, TIER_NAME, TIER_ORDER, findCategory, type CategoryRow } from "@/lib/categories";
 import { getCategories } from "@/lib/categories-server";
 import {
   Users, BookOpen, Flag, Inbox, Star, Building2, ExternalLink, ShieldCheck
@@ -43,6 +43,8 @@ import AdminNav          from "@/components/admin/AdminNav";
 import LicenceChecks     from "@/components/admin/LicenceChecks";
 import ReportsTab        from "@/components/admin/ReportsTab";
 import AnnouncementsTab  from "@/components/admin/AnnouncementsTab";
+import PricesTab from "@/components/admin/PricesTab";
+import { PRICE_COLUMNS, toPlans, type PlanOption } from "@/lib/pricing";
 import CategoriesTab, { type CategoryRequest } from "@/components/admin/CategoriesTab";
 import AppearanceTab     from "@/components/admin/AppearanceTab";
 import { DEFAULT_COLORS } from "@/lib/theme";
@@ -55,7 +57,7 @@ import SettingsTab       from "@/components/admin/SettingsTab";
 import ProActions        from "@/components/admin/ProActions";
 import StaffTab, { type StaffOverview } from "@/components/admin/StaffTab";
 import InboxTab          from "@/components/admin/InboxTab";
-import { BOXES, INBOX_PER_PAGE, MESSAGE_COLUMNS, type Box, type InboxEntry, type InboxMessage } from "@/lib/inbox";
+import { BOXES, ENTRY_COLUMNS, INBOX_PER_PAGE, MESSAGE_COLUMNS, type Box, type InboxEntry, type InboxMessage } from "@/lib/inbox";
 import HistoryTab, { HISTORY_AREAS, HISTORY_PER_PAGE, type HistoryRow } from "@/components/admin/HistoryTab";
 import Button            from "@/components/ui/Button";
 import { getStaffAccess } from "@/lib/access/server";
@@ -261,6 +263,15 @@ export default async function AdminPage({
     for (const c of (counts.data ?? []) as { category_id: string; professionals: number }[]) prosPerCategory[c.category_id] = Number(c.professionals);
   }
 
+  // ── Prices tab data ────────────────────────────────────────
+  // Straight from the table: the cached ones may be minutes old
+  let plans: PlanOption[] | null = null;
+  if (tab === "prices") {
+    const { data, error } = await supabase.from("subscription_prices").select(PRICE_COLUMNS);
+    if (error) console.error("[admin] prices not read:", error.message);
+    else plans = toPlans(data);
+  }
+
   // ── Appearance tab data ────────────────────────────────────
   let sampleSlug: string | undefined;
   if (tab === "appearance") {
@@ -321,7 +332,7 @@ export default async function AdminPage({
       openMessage = one ?? "gone";
       if (one) {
         const [entries, others] = await Promise.all([
-          supabase.from("contact_message_entries").select("id, kind, author_name, body, created_at").eq("message_id", one.id).order("created_at"),
+          supabase.from("contact_message_entries").select(ENTRY_COLUMNS).eq("message_id", one.id).order("created_at"),
           supabase.from("contact_messages").select(MESSAGE_COLUMNS).eq("email", one.email).neq("id", one.id).order("created_at", { ascending: false }).limit(10),
         ]);
         inboxEntries  = (entries.data ?? []) as InboxEntry[];
@@ -775,6 +786,11 @@ export default async function AdminPage({
 
           {tab === "categories" && (
             <CategoriesTab rows={everyCategory.filter((c) => canIn(access, "categories.edit", c))} canAdd={canEverywhere(access, "categories.edit")} canMoveTier={access.global} counts={prosPerCategory} requests={categoryRequests} />
+          )}
+
+          {tab === "prices" && (plans
+            ? <PricesTab plans={plans} tiers={TIER_ORDER.filter((tier) => canIn(access, "prices.edit", { id: "", tier }))} />
+            : <p role="alert">Οι τιμές δεν φορτώθηκαν. Άνοιξε ξανά τη σελίδα.</p>
           )}
 
           {tab === "settings" && (

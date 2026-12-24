@@ -10,6 +10,7 @@ import Pager from "@/components/ui/Pager";
 import { Link } from "@/i18n/navigation";
 import { PERMISSIONS, groupLabel } from "@/lib/access/permissions";
 import { TIER_NAME } from "@/lib/categories";
+import { BUILT_IN_PLANS, euros } from "@/lib/pricing";
 
 type Values = Record<string, unknown>;
 export interface HistoryRow {
@@ -65,7 +66,16 @@ function show(field: string, value: unknown, categoryNames: Record<string, strin
   if (field === "licence") return LICENCE_WORDS[String(value)] ?? String(value);
   if (field === "tier") return TIER_NAME[value as keyof typeof TIER_NAME] ?? String(value);
   if (["status", "payment_status", "active"].includes(field)) return WORDS[String(value)] ?? String(value);
+  if (field === "total") return euros(Number(value));
   return String(value);
+}
+
+/** Prices are stored as "trades annual" */
+function labelText(row: HistoryRow): string | undefined {
+  const label = row.details?.label;
+  if (!label || !row.action.startsWith("price.")) return label;
+  const [tier, plan] = label.split(" ");
+  return `${TIER_NAME[tier as keyof typeof TIER_NAME] ?? tier}, ${BUILT_IN_PLANS.find((p) => p.id === plan)?.labelEl ?? plan}`;
 }
 
 export default function HistoryTab({ rows, area, page, categoryNames }: { rows: HistoryRow[]; area: string | null; page: number; categoryNames: Record<string, string> }) {
@@ -105,7 +115,7 @@ export default function HistoryTab({ rows, area, page, categoryNames }: { rows: 
               .filter((f) => JSON.stringify(before?.[f]) !== JSON.stringify(after?.[f]));
             return (
               <li key={r.id}>
-                <p><b>{ACTIONS[r.action] ?? r.action}{r.details?.label && ":"}</b> {r.details?.label}</p>
+                <p><b>{ACTIONS[r.action] ?? r.action}{r.details?.label && ":"}</b> {labelText(r)}</p>
                 {fields.map((f) => (
                   <p key={f}>
                     {FIELDS[f] ?? f}: {before && after ? <>{show(f, before[f], categoryNames)} <span aria-label="έγινε">→</span> {show(f, after[f], categoryNames)}</> : show(f, (after ?? before)?.[f], categoryNames)}
