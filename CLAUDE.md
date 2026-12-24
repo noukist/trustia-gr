@@ -21,6 +21,7 @@ Customers use the platform for free.
 - `lib/supabase/client.ts` (browser), `lib/supabase/server.ts` (server) — Supabase clients
 - `lib/supabase/must-read.ts` — Call it after every read that decides what a page is; otherwise a failed read looks like "not found"
 - `app/globals.css` — Brand colors as CSS variables (--color-primary: #2A8F8F, --color-accent: #D4A039)
+- `docs/architecture.md` — The umbrella: the parts, four rules, where something new goes. Read it before adding a table
 - `supabase/README.md` — How the database is built, and compared with live (`npm run check:schema`). Migrations 001-017 are history: do not read the schema from them
 - `components/layout/` — Navbar, Footer, AnnouncementBar (shared across all pages)
 - `components/home/` — Homepage section components

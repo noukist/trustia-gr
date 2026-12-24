@@ -4,18 +4,19 @@ Written 24 December 2026, after a review of the whole code. **After the dark the
 the same files. Each step is 10-15 minutes, changes nothing that a visitor sees, and ends with `npm run check:all`.
 
 ## Worth doing, in this order
-1. **Search by service name asks for everyone.** `services/page.tsx` reads every matching service, then every
-   professional, and shows 24. With 10,000 professionals: about 30 requests and 1 MB (compressed) per search, measured on a copy. Supabase's free 5 GB
-   a month would last about 5,000 such searches. Steps: a database function that takes the filters and returns one
-   page and the total; the page uses it for the name search; then for the rest.
-2. **"Open today" is read for the whole country** on every search (`lib/open-today.ts`). Ask only for the people shown,
-   except when the filter "today" is on.
+1. **Search by service name asks for everyone.** Written, waiting: migration 097 answers in the database, and the change of
+   `services/page.tsx` is tested on top of PR 53 (118 of 118 stories). Name search on a copy with 10,000 professionals:
+   from 262 to 136 thousandths of a second, and one page of people travels instead of all. It also finds more: the old way
+   stopped reading at 10,000 services without a word. Goes in after PR 53.
+2. **"Open today" is read for the whole country** on every search (`lib/open-today.ts`). Solved by the same change as 1.
 3. **Prices are read out of free text** (`parsePrice`). Sorting by price is a guess when someone writes "20-50€ + ΦΠΑ".
    Steps: a number column filled from the text; the form asks for the number; sort in the database.
 4. **The three largest pages**: professional registration (1,392 lines), dashboard (1,315), profile (1,238).
    One step of the form, or one section, per file. Start with registration: it is where a mistake costs a person.
 5. **The stars are written four times** (search, profile, city page, reviews tab). One `components/ui/Stars.tsx`.
 6. **Leftovers in `lib/constants.ts`**: DEMO_PROFESSIONALS and DEMO_REVIEWS, about 260 lines that nothing uses.
+
+7. **Facts that live in two places.** The table in `docs/architecture.md`, one row per step, from the top.
 
 ## The admin and the dashboard, measured with 10,000 professionals, 52,000 bookings and 8,000 messages
 Migration 096 and the bookings tab fixed the worst. What is left, slowest first (times on a copy, after 096):
