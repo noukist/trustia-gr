@@ -55,7 +55,7 @@
     "mapText": "Every light is a city with professionals. Choose yours.",
     "mapCount": "{city}: {count, plural, one {# professional} other {# professionals}}",
     "mapGo": "See all profiles",
-    "roomNote": "The picture is an example made on a computer.",
+    "roomNote": "An example, drawn and painted by a computer program.",
     "roomAlt": "The same room, from fallen plaster to a furnished living room",
     "roomSlider": "Stage of the renovation",
     "roomPlay": "Watch the renovation from start to finish",

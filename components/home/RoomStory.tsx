@@ -9,7 +9,9 @@
 // visitor. With reduced motion it does not play by itself, and with
 // data saver or without WebGL the pictures simply change.
 //
-// Pictures: public/img/room/ (computer renders; the text says so).
+// The ruin is a charcoal drawing; what nobody has worked on yet stays
+// a drawing, and every trade brings its own colour.
+// Pictures: public/img/room/ (painted by a program; the text says so).
 // =============================================================
 
 "use client";
@@ -24,12 +26,19 @@ import type { createRoom } from "@/lib/room-stages";
 /** The category behind each stage; the first one is the room as it was found */
 const STAGES = [null, "plastering", "painter", "flooring", "interior-designer", "electrician"] as const;
 const LAST = STAGES.length - 1;
-/** Seconds for the whole story */
-const LENGTH = 13;
+/** How long each stage takes to paint, in seconds. The colour going up on the wall is the best part, so it gets the most */
+const SECONDS = [2.6, 4.6, 2.8, 3.6, 2.4];
+const LENGTH  = SECONDS.reduce((a, b) => a + b, 0);
 
 const picture = (i: number, small: boolean) => `/img/room/stage-${i}${small ? "-small" : ""}.webp`;
-/** Work slows down as a stage is finished, so each one can be seen */
-const pace = (p: number) => { const k = Math.min(LAST - 1, Math.floor(p)); const f = p - k; return k + (f < 0.8 ? f / 0.8 : 1); };
+/** Progress (0…5) after so many seconds of the story; it rests a moment on every finished stage */
+const pace = (seconds: number) => {
+  let k = 0;
+  while (k < LAST - 1 && seconds >= SECONDS[k]) seconds -= SECONDS[k++];
+  return k + Math.min(1, seconds / (SECONDS[k] * 0.85));
+};
+/** The other way round: the second of the story where this progress is reached */
+const secondOf = (p: number) => SECONDS.reduce((sum, s, k) => sum + s * Math.max(0, Math.min(1, p - k)) * (p - k < 1 ? 0.85 : 1), 0);
 
 export default function RoomStory() {
   const t = useTranslations("home");
@@ -60,14 +69,14 @@ export default function RoomStory() {
     cancelAnimationFrame(raf.current);
     const from = to === LAST && at.current >= LAST ? 0 : at.current;
     const whole = seconds === LENGTH;
-    const time = whole ? (LENGTH * (LAST - from)) / LAST : seconds;
+    const begin = secondOf(from);
+    const time = whole ? LENGTH - begin : seconds;
     let start = 0;
     setPlaying(whole);
     const step = (now: number) => {
       start ||= now;
       const f = Math.min(1, (now - start) / 1000 / time);
-      const p = from + (to - from) * (whole ? f : f * f * (3 - 2 * f));
-      show(whole ? pace(p) : p);
+      show(whole ? pace(begin + f * time) : from + (to - from) * f * f * (3 - 2 * f));
       if (f < 1) raf.current = requestAnimationFrame(step);
       else setPlaying(false);
     };
