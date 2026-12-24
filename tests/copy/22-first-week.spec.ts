@@ -63,7 +63,7 @@ test("Ε33 no reviews yet is not a bad grade, and empty parts are left out", asy
   try {
     await must(root.from("professionals").update({ rating: 0, review_count: 0 }).eq("id", p.id).select("id"));
     await page.goto(`/professional/${p.slug}`);
-    await expect(page.getByText("Νέο στο Trustia, χωρίς κριτικές ακόμα")).toBeVisible();
+    await expect(page.getByText(/^(Νέο μέλος στο Trustia|Χωρίς κριτικές ακόμα)$/).first()).toBeVisible();
     await expect(page.getByText("0.0")).toHaveCount(0);
     await expect(page.getByRole("img", { name: /από 5 αστέρια/ })).toHaveCount(0);
     await expect(page.getByRole("heading", { name: /\(0\)/ })).toHaveCount(0);

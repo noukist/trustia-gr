@@ -19,6 +19,7 @@ import { answerObjection, decideDetails, setProfessionalStatus, type StaffResult
 import BanButton from "@/components/admin/BanButton";
 import ConfirmButton from "@/components/admin/ConfirmButton";
 import Button from "@/components/ui/Button";
+import { formatter } from "@/lib/format";
 import { STOP_REASONS, isStopReason } from "@/lib/stop-reasons";
 
 export interface ProfileCase {
@@ -32,7 +33,8 @@ export interface ProfileCase {
   details: { was?: "stopped" | "left"; rating?: number; reviews?: number; left_at?: string; why?: string; name?: string; phone?: string; phone_too?: boolean; customers?: number; days?: number };
 }
 
-const when = (date: string) => new Date(date).toLocaleDateString("el-GR", { timeZone: "Europe/Athens", day: "numeric", month: "long", year: "numeric" });
+const fmt = formatter(false); // the admin is in Greek
+const when = fmt.long;
 const line: React.CSSProperties = { margin: "0 0 0.5rem", lineHeight: 1.55 };
 const quote: React.CSSProperties = { ...line, padding: "0.5rem 0.75rem", borderLeft: "3px solid var(--color-border)", borderRadius: "6px", backgroundColor: "var(--color-bg-light)", whiteSpace: "pre-line" };
 
@@ -49,7 +51,7 @@ function Facts({ c }: { c: ProfileCase }) {
     ? <a href={`/professional/${c.other_slug}`} target="_blank" rel="noopener noreferrer" style={{ color: "var(--color-primary-text)", fontWeight: 600 }}>{c.other_name} <ExternalLink size={12} aria-hidden="true" style={{ display: "inline", verticalAlign: "middle" }} /></a>
     : <b>{c.other_name}</b>);
   if (c.kind === "returning") return c.details.was === "left"
-    ? <p style={line}>Διέγραψε προφίλ με μέσο όρο <b>{Number(c.details.rating).toLocaleString("el-GR", { maximumFractionDigits: 1 })}</b> από {c.details.reviews} {c.details.reviews === 1 ? "κριτική" : "κριτικές"} ({c.details.left_at && when(c.details.left_at)}) και ξαναγράφτηκε με το ίδιο email ή τηλέφωνο. Μπορεί να επιστρέψει, αποφασίζεις αν θα το γράφει το προφίλ.</p>
+    ? <p style={line}>Διέγραψε προφίλ με μέσο όρο <b>{fmt.rating(Number(c.details.rating))}</b> από {c.details.reviews} {c.details.reviews === 1 ? "κριτική" : "κριτικές"} ({c.details.left_at && when(c.details.left_at)}) και ξαναγράφτηκε με το ίδιο email ή τηλέφωνο. Μπορεί να επιστρέψει, αποφασίζεις αν θα το γράφει το προφίλ.</p>
     : <p style={line}>Έχει ίδιο email ή τηλέφωνο με προφίλ που έχουμε κρύψει: {other}.</p>;
   if (c.kind === "same_phone") return <p style={line}>Το τηλέφωνο το έχει ήδη: {other}. Μπορεί να είναι συνεργάτες ή το ίδιο πρόσωπο, μπορεί και ένας από τους δύο να έβαλε ξένο αριθμό.</p>;
   if (c.kind === "many_disagreements") return (
