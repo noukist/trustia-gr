@@ -72,7 +72,10 @@ test("Λ4 one open report for each profile", async () => {
 test("Λ5 'notify me' only for a category that exists, ten a day for one address", async () => {
   const email = `limit-${Date.now()}@example.com`;
   const ask = (category_id: string, location: string) => visitor().from("notification_requests").insert({ email, category_id, location });
-  expect((await ask("no-such-thing", "Αθήνα")).error?.message).toBe("unknown_category");
+  const refusal = (await ask("no-such-thing", "Αθήνα")).error;
+  // Migration 071 closes the table to visitors: its own stories (12-notify-me) cover the new way in
+  test.skip(refusal?.code === "42501", "the table is closed: 071 is here");
+  expect(refusal?.message).toBe("unknown_category");
   expect(await accepted(12, (i) => ask("plumber", `Πόλη ${i}`))).toBe(10);
   await must(root.from("notification_requests").delete().eq("email", email).select("id"));
 });
@@ -105,6 +108,14 @@ test("Λ7 a new account brings a picture from Google, not from anywhere, and a p
     expect(row.display_name).toBe("Win www. shop. example x");
     await root.auth.admin.deleteUser(data.user!.id);
   }
+  // An address is not a name, so nobody reads its pieces under a review
+  const c = await dbAs("customer"), id = await customerId("customer");
+  const { display_name: before } = await must(root.from("customers").select("display_name").eq("id", id).single());
+  for (const address of ["maria@example.com", "www.shop.example"]) {
+    const row = await must(c.from("customers").update({ display_name: address }).eq("id", id).select("display_name").single());
+    expect(row.display_name, address).toBeNull();
+  }
+  await must(root.from("customers").update({ display_name: before }).eq("id", id).select("id"));
 });
 
 test("Λ8 the list of files is only for their owner, and has an end", async () => {

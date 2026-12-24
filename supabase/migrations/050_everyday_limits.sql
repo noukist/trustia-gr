@@ -49,7 +49,10 @@ BEGIN
     NEW.first_name := private.plain_name(NEW.first_name);
     NEW.last_name  := private.plain_name(NEW.last_name);
   ELSIF TG_TABLE_NAME = 'customers' THEN
-    NEW.display_name := private.plain_name(NEW.display_name);
+    -- An email or web address is no name: none is better than its pieces,
+    -- which would then stand under a review. The pages say "Ανώνυμος"
+    NEW.display_name := CASE WHEN NEW.display_name ~* '@|^\s*(https?:|www\.)' THEN NULL
+                             ELSE private.plain_name(NEW.display_name) END;
   ELSE
     NEW.customer_name := private.plain_name(NEW.customer_name);
   END IF;
@@ -163,8 +166,15 @@ END;
 $$;
 REVOKE EXECUTE ON FUNCTION private.limit_reports() FROM PUBLIC, anon, authenticated;
 DROP TRIGGER IF EXISTS trg_limit_reports ON public.reports;
-CREATE TRIGGER trg_limit_reports BEFORE INSERT ON public.reports
-  FOR EACH ROW WHEN (current_user IN ('anon', 'authenticated')) EXECUTE FUNCTION private.limit_reports();
+-- 086_report_a_review.sql has a guard of its own with the same limits, and
+-- drops this one. If 086 ran first, this one is not needed at all
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid = 'public.reports'::regclass AND tgname = 'trg_guard_report') THEN
+    CREATE TRIGGER trg_limit_reports BEFORE INSERT ON public.reports
+      FOR EACH ROW WHEN (current_user IN ('anon', 'authenticated')) EXECUTE FUNCTION private.limit_reports();
+  END IF;
+END $$;
 
 -- ── 5. "Notify me when there is somebody" ────────────────────
 CREATE OR REPLACE FUNCTION private.limit_notification_requests()
