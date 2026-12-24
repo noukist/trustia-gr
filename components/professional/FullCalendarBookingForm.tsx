@@ -184,8 +184,8 @@ export default function FullCalendarBookingForm({
       const supabase = createClient();
 
       // Auth check
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) throw new Error("not authenticated");
+      const { data: { user }, error: signInError } = await supabase.auth.getUser();
+      if (!user) throw signInError ?? new Error("not authenticated");
 
       // Resolve / create customer row.
       // Also fetch display_name so we can stamp the booking
@@ -627,7 +627,7 @@ export default function FullCalendarBookingForm({
         </div>
 
         {error && (
-          <p style={{ color: "var(--color-danger-text)", fontSize: "0.875rem", margin: "0 0 0.75rem" }}>{error}</p>
+          <p role="alert" style={{ color: "var(--color-danger-text)", fontSize: "0.875rem", margin: "0 0 0.75rem" }}>{error}</p>
         )}
 
         <div style={{ display: "flex", gap: "0.75rem" }}>

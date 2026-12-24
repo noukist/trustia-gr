@@ -93,3 +93,15 @@ test("Κ6 διπλάσια γράμματα στο κινητό", async ({ page 
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), { message: path }).toBeLessThanOrEqual(0);
   }
 });
+
+test("Κ7 the header fits every width, signed out and signed in", async ({ page, as }) => {
+  for (const visitor of [page, await as("pro")]) {
+    await visitor.goto("/professionals");
+    await visitor.waitForTimeout(500); // the bell and the name arrive after the page
+    for (const width of [320, 390, 640, 767, 768, 800, 840, 1023, 1024, 1060, 1100, 1280]) {
+      await visitor.setViewportSize({ width, height: 700 });
+      const over = await visitor.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      expect(over, `${width}px`).toBeLessThanOrEqual(0);
+    }
+  }
+});

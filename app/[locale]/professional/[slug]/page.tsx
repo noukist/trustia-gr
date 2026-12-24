@@ -32,7 +32,7 @@ import React                  from "react";
 import { Link }               from "@/i18n/navigation";  // locale-aware Link
 import { notFound, redirect }           from "next/navigation";
 import type { Metadata }      from "next";
-import { openToday } from "@/lib/open-today";
+import { isOnVacation, openToday } from "@/lib/open-today";
 import ObjectPicture from "@/components/three/ObjectPicture";
 import BeforeAfterSlider from "@/components/ui/BeforeAfterSlider";
 import { ArrowLeft, Building2, MapPin, Link2, TreePalm, Euro } from "lucide-react";
@@ -556,11 +556,7 @@ export default async function ProfessionalProfilePage({
   const worksToday = pro.booking_mode === "full" && (await openToday(supabase, pro.id)).has(pro.id);
 
   // Is professional currently on vacation?
-  const today    = new Date();
-  const onVacation =
-    pro.vacation_start && pro.vacation_end
-      ? today >= new Date(pro.vacation_start) && today <= new Date(pro.vacation_end)
-      : false;
+  const onVacation = isOnVacation(pro);
 
   // ── 5. Build JSON-LD structured data ────────────────────
   // Schema.org LocalBusiness / Person markup for rich search results.
