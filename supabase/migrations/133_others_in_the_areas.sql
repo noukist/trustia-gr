@@ -1,5 +1,5 @@
 -- =============================================================
--- 132_others_in_the_areas.sql: "others nearby" follow the chosen areas
+-- 133_others_in_the_areas.sql: "others nearby" follow the chosen areas
 -- =============================================================
 -- Needs 120 (service_areas, areas_near) and 121 (bookings.area_id is a
 -- place). Runs after 130, which writes the same function, and before 160,
