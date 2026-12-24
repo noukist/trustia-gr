@@ -9,6 +9,7 @@
 // =============================================================
 
 import type { CSSProperties, ReactNode } from "react";
+import { formatter } from "@/lib/format";
 import { Link } from "@/i18n/navigation";
 
 interface Steps {
@@ -108,7 +109,7 @@ export default function StatsTab({ data, choice, categoryNames, coverage }: {
   const replied  = now.accepted + now.declined;
   const due      = replied + now.expired; // those still waiting or taken back say nothing about the professional
   const nothing  = steps.every((s) => s.n === 0) && members.customers + members.professionals === 0;
-  const since    = data.counting_since ? new Date(`${data.counting_since}T12:00:00`).toLocaleDateString("el-GR") : null;
+  const since    = data.counting_since ? formatter(false).short(data.counting_since) : null;
 
   return (
     <div>

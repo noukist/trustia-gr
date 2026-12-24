@@ -27,6 +27,7 @@ import { useSay } from "@/lib/say";
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { nowInGreece } from "@/lib/open-today";
 import { createClient } from "@/lib/supabase/client";
+import { useFormat } from "@/lib/format";
 import { Plus, Check, AlertCircle, Loader2, X } from "lucide-react";
 
 // ── Day definitions (Mon-first order) ─────────────────────────
@@ -82,6 +83,7 @@ export default function AvailabilityEditor({
   professionalId: string;
 }) {
   const say = useSay();
+  const fmt = useFormat();
   // ── State ───────────────────────────────────────────────────
   const [schedule, setSchedule] = useState<WeekSchedule>(() => {
     const s: WeekSchedule = {};
@@ -296,7 +298,6 @@ export default function AvailabilityEditor({
     setTimeout(() => setStatus("idle"), 3500);
   }
 
-  const dayOff = (date: string) => new Date(date + "T12:00:00").toLocaleDateString(say("el-GR", "en-GB"), { day: "2-digit", month: "short", year: "numeric" });
 
   // ── Loading skeleton ─────────────────────────────────────────
   if (loading) {
@@ -682,11 +683,11 @@ export default function AvailabilityEditor({
                       fontWeight:      500,
                     }}
                   >
-                    {dayOff(b.date)}
+                    {fmt.weekday(b.date)}
                     <button
                       type="button"
                       onClick={() => removeBlockedDate(b.tempId)}
-                      aria-label={say(`Αφαίρεση: ${dayOff(b.date)}`, `Remove: ${dayOff(b.date)}`)}
+                      aria-label={say(`Αφαίρεση: ${fmt.weekday(b.date)}`, `Remove: ${fmt.weekday(b.date)}`)}
                       style={{
                         background: "none",
                         border:     "none",

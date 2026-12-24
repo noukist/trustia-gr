@@ -16,7 +16,8 @@ import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import { savePrices, type Totals } from "@/app/actions/save-prices";
 import { TIER_NAME, type Tier } from "@/lib/categories";
-import { euros, savedPercent, type PlanOption } from "@/lib/pricing";
+import { formatter } from "@/lib/format";
+import { savedPercent, type PlanOption } from "@/lib/pricing";
 
 /** "12,5" → 12.5. null when it is not an amount with up to two decimals. */
 function amount(text: string): number | null {
@@ -24,7 +25,9 @@ function amount(text: string): number | null {
   return /^\d{1,4}(\.\d{1,2})?$/.test(clean) ? Number(clean) : null;
 }
 /** 59.9 → "59,90", as people type it here */
-const written = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2).replace(".", ","));
+const { price } = formatter(false);
+/** The text of a field, without the sign */
+const written = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2).replace(".", ",")); // by hand: no dot for thousands in a field
 const totalsOf = (plans: PlanOption[], tier: Tier) => Object.fromEntries(plans.map((p) => [p.id, p.total[tier]])) as Totals;
 
 export default function PricesTab({ plans, tiers }: { plans: PlanOption[]; tiers: Tier[] }) {
@@ -87,7 +90,7 @@ function TierPrices({ plans, tier, saved: justSaved, onSaved }: { plans: PlanOpt
   function look(e: React.FormEvent) {
     e.preventDefault();
     if (plans.some((p) => { const n = next[p.id]; return n === null || n < 1 || n > 2000; })) {
-      setError("Γράψε ποσά από €1 έως €2.000, με έως δύο δεκαδικά."); return;
+      setError("Γράψε ποσά από 1 € έως 2.000 €, με έως δύο δεκαδικά."); return;
     }
     if (plans.some((p, i) => i > 0 && next[p.id]! / p.months > next[plans[i - 1].id]! / plans[i - 1].months)) {
       setError("Το μεγαλύτερο πλάνο δεν μπορεί να κοστίζει περισσότερο τον μήνα από το μικρότερο."); return;
@@ -116,7 +119,7 @@ function TierPrices({ plans, tier, saved: justSaved, onSaved }: { plans: PlanOpt
             <div key={p.id}>
               <Input id={`price-${tier}-${p.id}`} label={`${p.labelEl} (€)`} inputMode="decimal" autoComplete="off" maxLength={7} disabled={check} value={text[p.id]}
                 onChange={(e) => { setText({ ...text, [p.id]: e.target.value }); setError(null); onSaved(null); }} />
-              <small>{n ? `${euros(Math.round((n / p.months) * 100) / 100)} τον μήνα${saved > 0 ? `, ${saved}% φθηνότερα` : ""}` : ""}</small>
+              <small>{n ? `${price(Math.round((n / p.months) * 100) / 100)} τον μήνα${saved > 0 ? `, ${saved}% φθηνότερα` : ""}` : ""}</small>
             </div>
           );
         })}
@@ -128,7 +131,7 @@ function TierPrices({ plans, tier, saved: justSaved, onSaved }: { plans: PlanOpt
 
       {check ? (
         <div className="prices-check" role="group" aria-label="Επιβεβαίωση νέων τιμών">
-          {changed.map((p) => <p key={p.id}>{p.labelEl}: από <b>{euros(now[p.id])}</b> σε <b>{euros(next[p.id]!)}</b></p>)}
+          {changed.map((p) => <p key={p.id}>{p.labelEl}: από <b>{price(now[p.id])}</b> σε <b>{price(next[p.id]!)}</b></p>)}
           <div className="prices-actions">
             <Button onClick={save} loading={busy}>Ναι, άλλαξε τις τιμές</Button>
             <Button variant="ghost" disabled={busy} onClick={() => setCheck(false)}>Πίσω</Button>

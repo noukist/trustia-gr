@@ -19,6 +19,7 @@
 "use client";
 
 import { useState }       from "react";
+import { useFormat } from "@/lib/format";
 import { useRouter }      from "next/navigation";
 import { createClient }   from "@/lib/supabase/client";
 import type { PlanOption } from "@/lib/pricing";
@@ -36,6 +37,7 @@ interface PlanChooserProps {
 
 export default function PlanChooser({ tier, plans, current }: PlanChooserProps) {
   const say    = useSay();
+  const { price } = useFormat();
   const router = useRouter();
   const [picked, setPicked] = useState<PlanId>(current ?? "annual");
   const [saving, setSaving] = useState(false);
@@ -94,7 +96,7 @@ export default function PlanChooser({ tier, plans, current }: PlanChooserProps) 
                 {say(plan.labelEl, `${plan.months} months`)}
               </span>
               <span style={{ display: "block", marginTop: "0.25rem", fontSize: "0.875rem", color: "var(--color-text-muted)" }}>
-                €{plan.total[tier].toFixed(2)} (€{plan.perMonth[tier].toFixed(2)}/{say("μήνα", "month")})
+                {price(plan.total[tier])} ({price(plan.perMonth[tier])}/{say("μήνα", "month")})
               </span>
             </label>
           );

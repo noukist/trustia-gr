@@ -22,7 +22,8 @@ import { PICTURES } from "@/lib/categoryPictures";
 import MissingServices, { type MissingServiceRow } from "@/components/admin/MissingServices";
 import { normalize } from "@/lib/location";
 import { usePlans } from "@/components/PlansProvider";
-import { annualOf, euros } from "@/lib/pricing";
+import { annualOf } from "@/lib/pricing";
+import { formatter } from "@/lib/format";
 
 export interface CategoryRequest {
   id:         string;
@@ -151,7 +152,7 @@ export default function CategoriesTab({ rows: initial, counts, requests, missing
                 {TIER_ORDER.map((tier) => (
                   <label key={tier} className="cats-tier">
                     <input type="radio" name="tier" checked={draft.tier === tier} disabled={!!draft.id && !canMoveTier} onChange={() => edit({ tier })} />
-                    <span>{TIER_NAME[tier]}<small>{euros(yearly.perMonth[tier])} τον μήνα στο ετήσιο</small></span>
+                    <span>{TIER_NAME[tier]}<small>{formatter(false).price(yearly.perMonth[tier])} τον μήνα στο ετήσιο</small></span>
                   </label>
                 ))}
               </div>
@@ -206,7 +207,7 @@ export default function CategoriesTab({ rows: initial, counts, requests, missing
             <h3>Δεν βρήκαν την κατηγορία τους</h3>
             {requests.map((r) => (
               <div key={r.id} style={{ borderTop: "1px solid var(--color-border)", padding: "0.75rem 0" }}>
-                <p className="cats-hint">{r.name}, {new Date(r.created_at).toLocaleDateString("el-GR", { timeZone: "Europe/Athens" })}</p>
+                <p className="cats-hint">{r.name}, {formatter(false).short(r.created_at)}</p>
                 <p style={{ margin: "0.25rem 0 0", fontSize: "0.9375rem", whiteSpace: "pre-line", overflowWrap: "anywhere" }}>{r.message}</p>
               </div>
             ))}

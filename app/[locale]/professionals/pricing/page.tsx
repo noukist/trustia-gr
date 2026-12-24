@@ -17,7 +17,8 @@ import PaymentDemo from "@/components/payments/PaymentDemo";
 import ObjectPicture from "@/components/three/ObjectPicture";
 import PictureGroup from "@/components/three/PictureGroup";
 import { getCategories } from "@/lib/categories-server";
-import { TIERS, annualOf, euros } from "@/lib/pricing";
+import { formatter } from "@/lib/format";
+import { TIERS, annualOf } from "@/lib/pricing";
 import { getPlans } from "@/lib/prices-server";
 import { PAYMENTS_DEMO } from "@/lib/payments";
 
@@ -42,6 +43,7 @@ export default async function PricingPage({ params }: Props) {
   const t = await getTranslations("professionals");
   const categories = await getCategories();
   const plans = await getPlans();
+  const { price } = formatter(locale === "en");
   const say = (greek: string, english: string) => (locale === "en" ? english : greek);
 
   // Answers only what the site already promises or the registration already does
@@ -144,7 +146,7 @@ export default async function PricingPage({ params }: Props) {
             <h2>{t(tier.label)}</h2>
             <ul className="pr-prices">
               {plans.map((plan) => (
-                <li key={plan.id}>{say(`${plan.months} μήνες`, `${plan.months} months`)}: <b>{euros(plan.total[tier.id])}</b></li>
+                <li key={plan.id}>{say(`${plan.months} μήνες`, `${plan.months} months`)}: <b>{price(plan.total[tier.id])}</b></li>
               ))}
             </ul>
             <ul className="pr-cats">

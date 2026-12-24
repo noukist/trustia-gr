@@ -234,6 +234,8 @@ const PLAIN: Record<string, { picture: string; button: (say: Say) => string; /**
   jobs_cancelled:      { picture: "cancelled", button: (say) => say("Δες τις κρατήσεις σου", "See your bookings") },
   service_reminder: { picture: "general",   button: (say) => say("Κλείσε ραντεβού", "Book an appointment"), other: true },
   // Reviews; review_down and review_back come with migration 105
+  // To staff (migration 151)
+  danger_report:    { picture: "general",   button: (say) => say("Δες την αναφορά", "See the report"), other: true },
   new_review:       { picture: "review",    button: (say) => say("Δες την κριτική", "See the review"), other: true },
   // Once, some days after looking at a phone number (migration 140). No question in it
   phone_review:     { picture: "review",    button: (say) => say("Γράψε κριτική", "Write a review"), other: true },

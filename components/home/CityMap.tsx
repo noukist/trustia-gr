@@ -35,6 +35,7 @@ export default async function CityMap({ locale }: { locale: string }) {
       .eq("status",           "active")
       .eq("profile_complete", true)
       .is("deleted_at",       null)
+      .order("list_score",    { ascending: false })
       .order("review_count",  { ascending: false })
       .order("id")
       .range(from, to)),

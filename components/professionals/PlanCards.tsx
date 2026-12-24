@@ -18,11 +18,13 @@ import { useSay } from "@/lib/say";
 import { useCategories } from "@/components/CategoriesProvider";
 import ObjectPicture from "@/components/three/ObjectPicture";
 import { usePlans } from "@/components/PlansProvider";
-import { TIERS, euros, savedPercent, type PlanOption } from "@/lib/pricing";
+import { useFormat } from "@/lib/format";
+import { TIERS, savedPercent, type PlanOption } from "@/lib/pricing";
 
 export default function PlanCards() {
   const t   = useTranslations("professionals");
   const say = useSay();
+  const { price } = useFormat();
   const categories = useCategories();
   const count = (tier: string) => categories.filter((c) => c.tier === tier).length;
   const [chosen, setChosen] = useState<PlanOption["id"]>("annual"); // same default as the registration
@@ -70,9 +72,9 @@ export default function PlanCards() {
 
           {/* The price of the chosen period */}
           <div aria-live="polite">
-            <p className="plan-price">{euros(plan.perMonth[tier.id])} <span>{t("pricingPerMonth")}</span></p>
+            <p className="plan-price">{price(plan.perMonth[tier.id])} <span>{t("pricingPerMonth")}</span></p>
             <p className="plan-small">
-              {say(`${euros(plan.total[tier.id])} συνολικά για ${plan.months} μήνες, με ΦΠΑ`, `${euros(plan.total[tier.id])} in total for ${plan.months} months, VAT included`)}
+              {say(`${price(plan.total[tier.id])} συνολικά για ${plan.months} μήνες, με ΦΠΑ`, `${price(plan.total[tier.id])} in total for ${plan.months} months, VAT included`)}
             </p>
           </div>
 
@@ -85,7 +87,7 @@ export default function PlanCards() {
                   <input type="radio" name={`plan-${tier.id}`} value={option.id} checked={option.id === chosen} onChange={() => setChosen(option.id)} />
                   {say(`${option.months} μήνες`, `${option.months} months`)}
                   {saved > 0 && <span className="plan-save">−{saved}%</span>}
-                  <b>{euros(option.total[tier.id])}</b>
+                  <b>{price(option.total[tier.id])}</b>
                 </label>
               );
             })}

@@ -10,6 +10,7 @@
 "use client";
 
 import { useSay } from "@/lib/say";
+import { useFormat } from "@/lib/format";
 import { useState }    from "react";
 import { CreditCard, Loader2 } from "lucide-react";
 import { useLocale }   from "next-intl";
@@ -28,6 +29,7 @@ export default function PayNowButton({
   planLabel,
 }: PayNowButtonProps) {
   const say = useSay();
+  const { price } = useFormat();
   const locale   = useLocale();
   const [loading, setLoading] = useState(false);
   const [error,   setError]   = useState("");
@@ -98,7 +100,7 @@ export default function PayNowButton({
         )}
         {loading
           ? say("Μετάβαση στην πληρωμή…", "Opening the payment page…")
-          : say(`Πλήρωσε €${amountEuros.toFixed(2)} με κάρτα`, `Pay €${amountEuros.toFixed(2)} by card`)}
+          : say(`Πλήρωσε ${price(amountEuros)} με κάρτα`, `Pay ${price(amountEuros)} by card`)}
       </button>
 
       {error && (

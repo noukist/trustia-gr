@@ -10,6 +10,7 @@
 // =============================================================
 
 import type { CSSProperties } from "react";
+import { formatter } from "@/lib/format";
 import { Link } from "@/i18n/navigation";
 
 export interface Coverage {
@@ -46,7 +47,7 @@ export function coverageChoice(sp: Record<string, string | string[] | undefined>
   };
 }
 
-const people = (k: number) => (k >= 1000 ? `${(k / 1000).toFixed(1).replace(".", ",")} εκατ.` : `${k} χιλ.`);
+const people = (k: number) => (k >= 1000 ? `${formatter(false).rating(k / 1000)} εκατ.` : `${k} χιλ.`);
 
 const CARD: CSSProperties = { background: "var(--color-bg-elevated)", border: "1px solid var(--color-border)", borderRadius: "12px" };
 const H3: CSSProperties = { margin: "0 0 0.75rem", fontSize: "1.0625rem", fontWeight: 700 };

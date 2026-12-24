@@ -29,12 +29,13 @@
 
 "use client";
 
-import { useSay, type Say } from "@/lib/say";
+import { useSay } from "@/lib/say";
 import ObjectPicture from "@/components/three/ObjectPicture";
 import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { Plus, Pencil, Trash2, Check, X, Loader2, AlertCircle } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { createClient }    from "@/lib/supabase/client";
+import { useFormat } from "@/lib/format";
 
 // ── Types ──────────────────────────────────────────────────────
 interface Service {
@@ -66,26 +67,12 @@ const inputStyle: React.CSSProperties = {
   boxSizing:    "border-box",
 };
 
-// ── Format a duration in minutes to a locale-friendly label ───
-function formatDuration(minutes: number, say: Say): string {
-  if (minutes < 60) return say(`${minutes} λ.`, `${minutes} min`);
-  const h = Math.floor(minutes / 60);
-  const m = minutes % 60;
-  if (m === 0) return h === 1 ? say("1 ώρα", "1 hour") : say(`${h} ώρες`, `${h} hours`);
-  return say(`${h}:${String(m).padStart(2, "0")} ώρα`, `${h} h ${m} min`);
-}
-
-// ── Format a price: null or 0 shows freeLabel ────────────────
-function formatPrice(price: number | null, freeLabel: string): string {
-  if (price === null || price === 0) return freeLabel;
-  return `€${price.toFixed(2)}`;
-}
-
 // =============================================================
 // MAIN COMPONENT
 // =============================================================
 export default function ServicesEditor({ professionalId }: ServicesEditorProps) {
   const say = useSay();
+  const fmt = useFormat();
   const t        = useTranslations("dashboard");
   const supabase = useMemo(() => createClient(), []);
 
@@ -464,7 +451,7 @@ export default function ServicesEditor({ professionalId }: ServicesEditorProps) 
                         style={inputStyle}
                       >
                         {DURATION_OPTIONS.map((d) => (
-                          <option key={d} value={d}>{formatDuration(d, say)}</option>
+                          <option key={d} value={d}>{fmt.duration(d)}</option>
                         ))}
                       </select>
                     </div>
@@ -591,7 +578,7 @@ export default function ServicesEditor({ professionalId }: ServicesEditorProps) 
 
                 {/* Duration */}
                 <span style={{ fontSize: "0.8125rem", color: "var(--color-text-muted)", textAlign: "center" }}>
-                  {formatDuration(svc.duration_minutes, say)}
+                  {fmt.duration(svc.duration_minutes)}
                 </span>
 
                 {/* Price */}
@@ -603,7 +590,7 @@ export default function ServicesEditor({ professionalId }: ServicesEditorProps) 
                     textAlign:  "right",
                   }}
                 >
-                  {formatPrice(svc.price, t("services.free"))}
+                  {svc.price ? fmt.price(svc.price) : t("services.free")}
                 </span>
 
                 {/* Actions */}
@@ -664,7 +651,7 @@ export default function ServicesEditor({ professionalId }: ServicesEditorProps) 
                   style={inputStyle}
                 >
                   {DURATION_OPTIONS.map((d) => (
-                    <option key={d} value={d}>{formatDuration(d, say)}</option>
+                    <option key={d} value={d}>{fmt.duration(d)}</option>
                   ))}
                 </select>
               </div>

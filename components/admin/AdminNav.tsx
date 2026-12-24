@@ -236,9 +236,10 @@ export default function AdminNav({ tab, tabs, newMessages }: AdminNavProps) {
               key={item.id}
               ref={active ? showActive : undefined}
               type="button"
+              aria-current={active ? "page" : undefined}
               onClick={() => navigate(item.id)}
               style={{
-                flex:            "1 0 60px",
+                flex:            "1 0 72px",
                 display:         "flex",
                 flexDirection:   "column",
                 alignItems:      "center",
@@ -254,7 +255,7 @@ export default function AdminNav({ tab, tabs, newMessages }: AdminNavProps) {
               }}
             >
               <Icon size={20} />
-              <span style={{ fontSize: "0.6rem", fontWeight: active ? 700 : 400, lineHeight: 1 }}>
+              <span style={{ fontSize: "0.75rem", fontWeight: active ? 700 : 400, lineHeight: 1 }}>
                 {item.shortEl}
               </span>
             </button>

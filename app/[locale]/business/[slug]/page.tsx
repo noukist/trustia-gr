@@ -23,7 +23,8 @@ import { createClient }                         from "@/lib/supabase/server";
 import { mustRead } from "@/lib/supabase/must-read";
 import { findCategory } from "@/lib/categories";
 import { getCategories } from "@/lib/categories-server";
-import { MapPin, Star, ArrowLeft, Users }       from "lucide-react";
+import Rating from "@/components/ui/Rating";
+import { MapPin, ArrowLeft, Users }       from "lucide-react";
 
 type PageParams = Promise<{ locale: string; slug: string }>;
 
@@ -70,6 +71,7 @@ interface DbBusinessPage {
     city:         string | null;
     rating:       number;
     review_count: number;
+    created_at:   string;
   };
 }
 
@@ -105,7 +107,7 @@ export default async function BusinessPage({ params }: { params: PageParams }) {
       "id, business_name, slug, about, cover_url, logo_url, " +
       "professional:professional_id(" +
         "id, slug, first_name, last_name, avatar_url, " +
-        "category_id, city, rating, review_count" +
+        "category_id, city, rating, review_count, created_at" +
       ")",
     )
     .eq("slug", slug)
@@ -246,15 +248,8 @@ export default async function BusinessPage({ params }: { params: PageParams }) {
                   </span>
                 </>
               )}
-              {pro.rating > 0 && (
-                <>
-                  <span style={{ color: "var(--color-border)" }}>·</span>
-                  <span style={{ display: "flex", alignItems: "center", gap: "0.25rem", fontSize: "0.875rem", color: "var(--color-text-muted)" }}>
-                    <Star size={13} fill="#F59E0B" style={{ color: "#F59E0B" }} />
-                    {pro.rating.toFixed(1)} ({pro.review_count})
-                  </span>
-                </>
-              )}
+              <span style={{ color: "var(--color-border)" }}>·</span>
+              <Rating rating={pro.rating} count={pro.review_count} joined={pro.created_at} look="line" />
             </div>
           </div>
 

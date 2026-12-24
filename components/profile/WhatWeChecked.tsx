@@ -13,9 +13,9 @@
 // =============================================================
 
 import { BadgeCheck, CircleHelp, FileText } from "lucide-react";
-import { useLocale } from "next-intl";
 import { licenceRule, type PublicLicence } from "@/lib/licences";
 import { useSay } from "@/lib/say";
+import { useFormat } from "@/lib/format";
 
 interface CheckedTrade { id: string; name: string; licence: PublicLicence | null }
 
@@ -27,11 +27,10 @@ export default function WhatWeChecked({ trades }: { trades: CheckedTrade[] }) {
     <div style={{ display: "flex", flexDirection: "column", gap: "0.875rem" }}>
       {needed.map((t) => <LicenceLine key={t.id} trade={t} named={trades.length > 1} />)}
       <p style={{ margin: 0, fontSize: "0.8125rem", lineHeight: 1.55, color: "var(--color-text-muted)" }}>
-        {needed.length > 0
-          ? say("Δεν ελέγχουμε ταυτότητα, ασφάλιση ή την ποιότητα της δουλειάς. Για αυτήν διάβασε τις κριτικές.",
-                "We do not check identity, insurance or the quality of the work. For that, read the reviews.")
-          : say("Δεν έχουμε ελέγξει έγγραφα, ταυτότητα ή ασφάλιση για αυτό το προφίλ. Για τη δουλειά διάβασε τις κριτικές.",
-                "We have not checked documents, identity or insurance for this profile. For the work, read the reviews.")}
+        {/* Beside a licence we did look at, "we check nothing" would not be true */}
+        {!needed.some((t) => t.licence?.status === "verified") && say("Ο καθένας γράφεται με ένα email. Δεν ελέγχουμε ποιος είναι ούτε τι ξέρει να κάνει. ",
+                         "Anybody can sign up with an email. We do not check who they are or what they can do. ")}
+        {say("Διάβασε τις κριτικές.", "Read the reviews.")}
       </p>
     </div>
   );
@@ -39,7 +38,7 @@ export default function WhatWeChecked({ trades }: { trades: CheckedTrade[] }) {
 
 function LicenceLine({ trade, named }: { trade: CheckedTrade; /** Say which trade it is about */ named: boolean }) {
   const say  = useSay();
-  const en   = useLocale() === "en";
+  const fmt  = useFormat();
   const rule = licenceRule(trade.id);
   if (!rule) return null;
 
@@ -47,7 +46,7 @@ function LicenceLine({ trade, named }: { trade: CheckedTrade; /** Say which trad
   const checked = licence?.status === "verified";
   const Icon    = checked ? BadgeCheck : licence ? FileText : CircleHelp;
   const date    = licence?.checked_at
-    ? new Date(licence.checked_at).toLocaleDateString(en ? "en-GB" : "el-GR", { day: "numeric", month: "long", year: "numeric" })
+    ? fmt.long(licence.checked_at)
     : "";
 
   return (
@@ -57,7 +56,7 @@ function LicenceLine({ trade, named }: { trade: CheckedTrade; /** Say which trad
         <p style={{ margin: 0, fontWeight: 700, color: "var(--color-text)" }}>
           {named && `${trade.name}: `}
           {checked
-            ? say("Η άδεια ελέγχθηκε", "Licence checked")
+            ? say("Επιβεβαιώσαμε ότι έχει άδεια", "We confirmed that there is a licence")
             : licence
               ? say("Δήλωσε άδεια, δεν την έχουμε ελέγξει", "Licence declared, not checked by us")
               : say("Δεν υπάρχει δηλωμένη άδεια", "No licence declared")}
@@ -66,7 +65,7 @@ function LicenceLine({ trade, named }: { trade: CheckedTrade; /** Say which trad
           {!licence && say("Γι' αυτή τη δουλειά χρειάζεται: ", "This work needs: ")}
           {say(rule.el, rule.en)}.{" "}
           {checked
-            ? say(`Την ελέγξαμε στις ${date}.`, `We checked it on ${date}.`)
+            ? say(`Το είδαμε στις ${date}. Δεν ελέγξαμε τίποτα άλλο.`, `We looked at it on ${date}. We checked nothing else.`)
             : say("Ζήτησε να τη δεις πριν ξεκινήσει η δουλειά.", "Ask to see it before the work starts.")}
         </p>
       </div>

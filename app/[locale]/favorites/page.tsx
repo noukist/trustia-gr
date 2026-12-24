@@ -28,7 +28,8 @@ import { revalidatePath }                    from "next/cache";
 import { createClient }                      from "@/lib/supabase/server";
 import { findCategory } from "@/lib/categories";
 import { getCategories } from "@/lib/categories-server";
-import { Heart, Star, MapPin, X, Clock }     from "lucide-react";
+import Rating from "@/components/ui/Rating";
+import { Heart, MapPin, X, Clock }     from "lucide-react";
 
 // ── Metadata ─────────────────────────────────────────────────
 export async function generateMetadata({ params }: { params: PageParams }): Promise<Metadata> {
@@ -66,6 +67,7 @@ interface FavoriteRow {
     city:         string | null;
     rating:       number;
     review_count: number;
+    created_at:   string;
   };
 }
 
@@ -83,6 +85,7 @@ interface RecentlyViewedRow {
     city:         string | null;
     rating:       number;
     review_count: number;
+    created_at:   string;
   };
 }
 
@@ -131,7 +134,7 @@ export default async function FavoritesPage({
           "id, created_at, " +
           "professionals!favorites_professional_id_fkey(" +
             "id, slug, first_name, last_name, avatar_url, " +
-            "category_id, city, rating, review_count" +
+            "category_id, city, rating, review_count, created_at" +
           ")",
         )
         .eq("customer_id", customer.id)
@@ -144,7 +147,7 @@ export default async function FavoritesPage({
           "id, viewed_at, " +
           "professionals!recently_viewed_professional_id_fkey(" +
             "id, slug, first_name, last_name, avatar_url, " +
-            "category_id, city, rating, review_count" +
+            "category_id, city, rating, review_count, created_at" +
           ")",
         )
         .eq("customer_id", customer.id)
@@ -393,22 +396,7 @@ export default async function FavoritesPage({
                           gap:        "0.5rem",
                         }}
                       >
-                        {/* Star rating */}
-                        <div style={{ display: "flex", alignItems: "center", gap: "0.25rem" }}>
-                          <Star
-                            size={13}
-                            fill={pro.rating > 0 ? "#F59E0B" : "none"}
-                            style={{ color: pro.rating > 0 ? "#F59E0B" : "var(--color-border)" }}
-                          />
-                          <span style={{ fontSize: "0.8rem", fontWeight: 600, color: "var(--color-text)" }}>
-                            {pro.rating > 0 ? pro.rating.toFixed(1) : "—"}
-                          </span>
-                          {pro.review_count > 0 && (
-                            <span style={{ fontSize: "0.75rem", color: "var(--color-text-muted)" }}>
-                              ({pro.review_count})
-                            </span>
-                          )}
-                        </div>
+                        <Rating rating={pro.rating} count={pro.review_count} joined={pro.created_at} look="line" />
 
                         {/* City */}
                         {pro.city && (
@@ -563,15 +551,8 @@ export default async function FavoritesPage({
                           <CategoryLabel id={cat?.id}>{catName}</CategoryLabel>
                         </p>
                         {/* Rating */}
-                        <div style={{ display: "flex", alignItems: "center", gap: "0.2rem" }}>
-                          <Star
-                            size={11}
-                            fill={pro.rating > 0 ? "#F59E0B" : "none"}
-                            style={{ color: pro.rating > 0 ? "#F59E0B" : "var(--color-border)" }}
-                          />
-                          <span style={{ fontSize: "0.75rem", fontWeight: 600, color: "var(--color-text)" }}>
-                            {pro.rating > 0 ? pro.rating.toFixed(1) : "—"}
-                          </span>
+                        <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "0.2rem" }}>
+                          <Rating rating={pro.rating} count={pro.review_count} joined={pro.created_at} look="line" />
                           {pro.city && (
                             <>
                               <span style={{ color: "var(--color-border)", fontSize: "0.7rem" }}>·</span>

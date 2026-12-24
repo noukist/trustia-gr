@@ -9,6 +9,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { formatter } from "@/lib/format";
 import { hideMissingService } from "@/app/actions/staff";
 import { useKeepFocus } from "@/hooks/useKeepFocus";
 import Button from "@/components/ui/Button";
@@ -47,7 +48,7 @@ export default function MissingServices({ rows: initial, onCreate }: { rows: Mis
         <div key={r.key} style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "0.5rem 1rem", borderTop: "1px solid var(--color-border)", marginTop: "0.75rem", paddingTop: "0.75rem", opacity: r.hidden ? 0.65 : 1 }}>
           <div style={{ flex: "1 1 180px", minWidth: 0 }}>
             <p style={{ margin: 0, fontSize: "0.9375rem", fontWeight: 600, overflowWrap: "anywhere" }}>{r.name}</p>
-            <p className="cats-hint">{r.times === 1 ? "1 φορά" : `${r.times} φορές`}, τελευταία {new Date(r.last_at).toLocaleDateString("el-GR", { timeZone: "Europe/Athens" })}</p>
+            <p className="cats-hint">{r.times === 1 ? "1 φορά" : `${r.times} φορές`}, τελευταία {formatter(false).short(r.last_at)}</p>
           </div>
           <Button size="sm" onClick={() => onCreate(r.name)}>Φτιάξε κατηγορία</Button>
           <Button size="sm" variant="ghost" loading={busy === r.key} onClick={() => void hide(r)}>{r.hidden ? "Δείξε ξανά" : "Κρύψε"}</Button>

@@ -21,6 +21,7 @@ import { addMember, cancelInvitation, deleteGroup, removeMember, saveGroup, type
 import { PERMISSIONS, groupLabel, type Grant, type PermissionId } from "@/lib/access/permissions";
 import { normalize } from "@/lib/location";
 import { TIER_NAME, TIER_ORDER } from "@/lib/categories";
+import { formatter } from "@/lib/format";
 
 export interface StaffGroup { id: string; name: string; description: string; isSystem: boolean; grants: Grant[] }
 export interface StaffMember { userId: string; email: string; name: string | null; groupIds: string[] }
@@ -238,7 +239,7 @@ export default function StaffTab({ data, categories, me }: {
               <p>
                 <b style={{ fontSize: "0.9375rem" }}>{i.email}</b>
                 <span className="staff-hint" style={{ display: "block" }}>
-                  {labelOf(i.groupId)}, {over ? "έληξε. Πρόσθεσέ το ξανά για νέα πρόσκληση" : `ισχύει έως ${new Date(i.expiresAt).toLocaleDateString("el-GR", { timeZone: "Europe/Athens" })}`}
+                  {labelOf(i.groupId)}, {over ? "έληξε. Πρόσθεσέ το ξανά για νέα πρόσκληση" : `ισχύει έως ${formatter(false).short(i.expiresAt)}`}
                 </span>
               </p>
               <ConfirmButton label={`Ακύρωσε την πρόσκληση για το ${i.email}`} action={() => cancelInvitation(i.id)}>Ακύρωση</ConfirmButton>

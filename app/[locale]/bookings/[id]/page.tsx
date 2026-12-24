@@ -41,6 +41,7 @@ import {
 } from "@/lib/bookings";
 import { SEASONS } from "@/lib/reminders";
 import type { Say } from "@/lib/say";
+import { formatter } from "@/lib/format";
 
 type PageParams = Promise<{ locale: string; id: string }>;
 
@@ -118,6 +119,7 @@ export default async function BookingPage({ params }: { params: PageParams }) {
   const { locale, id } = await params;
   setRequestLocale(locale);
   const en  = locale === "en";
+  const fmt = formatter(en);
   const say: Say = (greek, english) => (en ? english : greek);
   // An address that is no booking id would be an error in the database
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
@@ -350,13 +352,13 @@ export default async function BookingPage({ params }: { params: PageParams }) {
           <ul style={{ listStyle: "none", margin: 0, padding: "0.75rem 0.875rem", borderRadius: "10px", backgroundColor: "var(--color-bg-light)", display: "flex", flexDirection: "column", gap: "0.375rem" }}>
             {b.services.map((s, i) => (
               <li key={i} style={{ display: "flex", justifyContent: "space-between", gap: "0.75rem" }}>
-                <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>{s.name} <span style={{ color: "var(--color-text-muted)" }}>({s.duration} {say("λεπτά", "minutes")})</span></span>
-                {s.price > 0 && <strong>€{Number(s.price).toFixed(2)}</strong>}
+                <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>{s.name} <span style={{ color: "var(--color-text-muted)" }}>({fmt.duration(s.duration)})</span></span>
+                {s.price > 0 && <strong>{fmt.price(s.price)}</strong>}
               </li>
             ))}
             {!!b.total_price && (
               <li style={{ display: "flex", justifyContent: "space-between", borderTop: "1px solid var(--color-border)", paddingTop: "0.375rem", fontWeight: 700 }}>
-                <span>{say("Σύνολο", "Total")}</span><span>€{Number(b.total_price).toFixed(2)}</span>
+                <span>{say("Σύνολο", "Total")}</span><span>{fmt.price(b.total_price)}</span>
               </li>
             )}
           </ul>

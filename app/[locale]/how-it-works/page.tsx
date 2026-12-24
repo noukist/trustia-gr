@@ -27,7 +27,8 @@ import { useTranslations } from "next-intl";
 import { getCategories } from "@/lib/categories-server";
 import { ArrowRight, Phone, Calendar, CalendarDays, User, Wrench } from "lucide-react";
 import { setRequestLocale, getTranslations } from "next-intl/server";
-import { annualOf, euros, type PlanOption } from "@/lib/pricing";
+import { useFormat } from "@/lib/format";
+import { annualOf, type PlanOption } from "@/lib/pricing";
 import { getPlans } from "@/lib/prices-server";
 import { Link } from "@/i18n/navigation";
 
@@ -615,12 +616,13 @@ function BookingModesSection() {
 // as a Server Component. Answers expand on click without hydration.
 // =============================================================
 function FAQ({ plans }: { plans: PlanOption[] }) {
+  const { price } = useFormat();
   const t = useTranslations("howItWorks");
 
   // Build FAQ items from message keys
   const items = [
     { q: t("faq1Q"), a: t("faq1A") },
-    { q: t("faq2Q"), a: t("faq2A", { price: euros(Math.min(...Object.values(annualOf(plans).perMonth))) }) },
+    { q: t("faq2Q"), a: t("faq2A", { price: price(Math.min(...Object.values(annualOf(plans).perMonth))) }) },
     { q: t("faq3Q"), a: t("faq3A") },
     { q: t("faq4Q"), a: t("faq4A") },
     { q: t("faq5Q"), a: t("faq5A") },

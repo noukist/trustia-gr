@@ -71,6 +71,7 @@ import CoverageTab, { COVERAGE_ROWS, coverageChoice, type Coverage } from "@/com
 import Button            from "@/components/ui/Button";
 import { getStaffAccess } from "@/lib/access/server";
 import { can, canEverywhere, canIn, canOpen, groupLabel, isAdminTab, openTabs, type AdminTab } from "@/lib/access/permissions";
+import { formatter } from "@/lib/format";
 
 export const metadata: Metadata = {
   title: "Admin",
@@ -581,7 +582,7 @@ export default async function AdminPage({
                           {sbadge.label}
                         </span>
                         <span style={{ fontSize: "0.775rem", color: "var(--color-text-muted)" }}>
-                          {sub ? TIER_NAME[sub.tier as keyof typeof TIER_NAME] ?? sub.tier : "—"} · {new Date(pro.created_at).toLocaleDateString("el-GR")}
+                          {sub ? TIER_NAME[sub.tier as keyof typeof TIER_NAME] ?? sub.tier : "—"} · {formatter(false).short(pro.created_at)}
                         </span>
                       </div>
                     );
@@ -784,13 +785,13 @@ export default async function AdminPage({
                               {/* Rating — hidden on mobile */}
                               <td className="hidden md:table-cell" style={{ padding: "0.875rem", color: "var(--color-text-muted)", fontSize: "0.8rem", whiteSpace: "nowrap" }}>
                                 {pro.review_count > 0
-                                  ? `★ ${pro.rating.toFixed(1)} (${pro.review_count})`
+                                  ? `★ ${formatter(false).rating(pro.rating)} (${pro.review_count})`
                                   : "—"}
                               </td>
 
                               {/* Date — hidden on mobile */}
                               <td className="hidden md:table-cell" style={{ padding: "0.875rem", color: "var(--color-text-muted)", fontSize: "0.775rem", whiteSpace: "nowrap" }}>
-                                {new Date(pro.created_at).toLocaleDateString("el-GR")}
+                                {formatter(false).short(pro.created_at)}
                               </td>
 
                               {/* Actions — always visible */}

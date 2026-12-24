@@ -37,7 +37,8 @@ export default function ShareButton({ proName, categoryEl }: ShareButtonProps) {
   }, []);
 
   // ── Helpers ───────────────────────────────────────────────
-  const url  = typeof window !== "undefined" ? window.location.href : "";
+  // Without what follows the "?": an invitation or the mark of the own link is not the visitor's to pass on
+  const url  = typeof window !== "undefined" ? window.location.origin + window.location.pathname : "";
   const text = `${proName} — ${categoryEl} | Trustia.gr`;
 
   async function copyLink() {

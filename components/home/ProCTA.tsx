@@ -16,17 +16,19 @@
 //   Section 3   — Feature entitlements (vacation, portfolio, invitations)
 // =============================================================
 
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import { ArrowRight, Check } from "lucide-react";
 import Button from "@/components/ui/Button";
-import { annualOf, euros } from "@/lib/pricing";
+import { formatter } from "@/lib/format";
+import { annualOf } from "@/lib/pricing";
 import { getPlans } from "@/lib/prices-server";
 
 export default async function ProCTA() {
   const t = await getTranslations("home");
   // Per month on the annual plan, cheapest and dearest price group
   const monthly = Object.values(annualOf(await getPlans()).perMonth);
-  const from = euros(Math.min(...monthly)), to = euros(Math.max(...monthly));
+  const { price } = formatter((await getLocale()) === "en");
+  const from = price(Math.min(...monthly)), to = price(Math.max(...monthly));
 
   const FEATURES = [
     t("proFeat1"),

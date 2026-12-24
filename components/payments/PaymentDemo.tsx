@@ -24,7 +24,7 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Building2, CreditCard, Info, Loader2, Smartphone, Wallet } from "lucide-react";
 import Button from "@/components/ui/Button";
 import ObjectPicture from "@/components/three/ObjectPicture";
-import { euros } from "@/lib/pricing";
+import { useFormat } from "@/lib/format";
 import { useSay } from "@/lib/say";
 
 type Method = "card" | "iris" | "bank" | "paypal";
@@ -44,6 +44,7 @@ interface PaymentDemoProps {
 
 export default function PaymentDemo({ amount, planLabel, until }: PaymentDemoProps) {
   const say = useSay();
+  const { price: euro } = useFormat();
   const [method, setMethod] = useState<Method>("card");
   const [step,   setStep]   = useState<Step>("choose");
   const heading = useRef<HTMLHeadingElement>(null);
@@ -67,7 +68,7 @@ export default function PaymentDemo({ amount, planLabel, until }: PaymentDemoPro
     setStep(next);
   }
 
-  const price = euros(amount);
+  const price = euro(amount);
   const methods = [
     { id: "card"   as const, icon: CreditCard, name: say("Κάρτα", "Card"),                    note: say("Ενεργοποιείται αμέσως", "Activated at once") },
     { id: "iris"   as const, icon: Smartphone, name: "IRIS",                                  note: say("Από το κινητό σου", "From your phone") },
@@ -239,7 +240,7 @@ export default function PaymentDemo({ amount, planLabel, until }: PaymentDemoPro
               {until && <div><dt>{say("Θα ίσχυε έως", "Would run until")}</dt><dd>{until}</dd></div>}
               <div><dt>{say("Τρόπος", "Method")}</dt><dd>{chosen.name}</dd></div>
               <div><dt>{say("Ποσό που θα πλήρωνες", "Amount you would pay")}</dt><dd>{price}</dd></div>
-              <div><dt>{say("Χρεώθηκες", "You were charged")}</dt><dd>{euros(0)}</dd></div>
+              <div><dt>{say("Χρεώθηκες", "You were charged")}</dt><dd>{euro(0)}</dd></div>
             </dl>
             <div className="pay-actions">
               <Button variant="outline" onClick={() => go("choose")}>{say("Δοκίμασε άλλον τρόπο", "Try another method")}</Button>

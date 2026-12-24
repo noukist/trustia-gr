@@ -25,7 +25,8 @@ import { use } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Check, X, ArrowRight } from "lucide-react";
 import { setRequestLocale, getTranslations } from "next-intl/server";
-import { annualOf, euros, type PlanOption } from "@/lib/pricing";
+import { useFormat } from "@/lib/format";
+import { annualOf, type PlanOption } from "@/lib/pricing";
 import { getPlans } from "@/lib/prices-server";
 import { Link } from "@/i18n/navigation";
 
@@ -301,6 +302,7 @@ function Hero() {
 // 2. COMPARISON TABLE
 // =============================================================
 function ComparisonSection({ plans }: { plans: PlanOption[] }) {
+  const { price } = useFormat();
   const locale = useLocale();
   const t = useTranslations("professionals");
 
@@ -310,8 +312,8 @@ function ComparisonSection({ plans }: { plans: PlanOption[] }) {
   const rows = [
     { label: t("compRow1Label"), them: t("compRow1Them"), us: t("compRow1Us") },
     { label: t("compRow2Label"), them: t("compRow2Them"), us: t("compRow2Us") },
-    { label: t("compRow3Label"), them: t("compRow3Them"), us: t("compRow3Us", { price: euros(light) }) },
-    { label: t("compRow4Label"), them: t("compRow4Them"), us: t("compRow4Us", { price: euros(trades) }) },
+    { label: t("compRow3Label"), them: t("compRow3Them"), us: t("compRow3Us", { price: price(light) }) },
+    { label: t("compRow4Label"), them: t("compRow4Them"), us: t("compRow4Us", { price: price(trades) }) },
   ];
 
   const headerCell: React.CSSProperties = {

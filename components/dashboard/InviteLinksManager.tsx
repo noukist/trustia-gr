@@ -20,6 +20,7 @@ import ShareBox from "@/components/qr/ShareBox";
 import { ActionResult } from "@/components/booking/BookingActions";
 import { createClient } from "@/lib/supabase/client";
 import { useSay } from "@/lib/say";
+import { useFormat } from "@/lib/format";
 
 interface Invite {
   id: string; code: string; note: string | null;
@@ -35,6 +36,7 @@ function randomCode(length = 12): string {
 
 export default function InviteLinksManager({ professionalId }: { professionalId: string }) {
   const say = useSay();
+  const fmt = useFormat();
   const [invites, setInvites] = useState<Invite[] | null>(null);
   const [note,    setNote]    = useState("");
   const [working, setWorking] = useState("");            // "new", or the id being cancelled
@@ -116,7 +118,7 @@ export default function InviteLinksManager({ professionalId }: { professionalId:
                   <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>
                     <strong style={{ display: "block", fontSize: "0.9375rem", color: "var(--color-text)" }}>{invite.note || say("Πελάτης", "Customer")}</strong>
                     <span style={{ fontSize: "0.8125rem", color: "var(--color-text-muted)" }}>
-                      {new Date(invite.created_at).toLocaleDateString(say("el-GR", "en-GB"), { timeZone: "Europe/Athens" })} ·{" "}
+                      {fmt.short(invite.created_at)} ·{" "}
                       {used ? say("έγραψε κριτική", "wrote a review") : expired ? say("έληξε", "ended") : say("περιμένει", "waiting")}
                     </span>
                   </span>

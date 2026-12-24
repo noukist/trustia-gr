@@ -31,6 +31,7 @@
 
 import { useSay } from "@/lib/say";
 import { OFFERS_TEXT, PRO_TERMS_TEXT, acceptProTerms, latestOffersAnswer, saveOffersAnswer } from "@/lib/consent";
+import { useFormat } from "@/lib/format";
 import ObjectPicture from "@/components/three/ObjectPicture";
 import { sendWaitingEmails } from "@/app/actions/send-notification-emails";
 import { sendContactMessage } from "@/app/actions/send-contact-message";
@@ -171,10 +172,6 @@ function problemsOf(step: number, d: WizardData): Problem[] {
     if (licenceHalf(d))      list.push(["licence", "Συμπλήρωσε και τα δύο στοιχεία της άδειας, ή άφησέ τα κενά.", "Fill in both parts of the licence, or leave both empty."]);
   }
   return list;
-}
-// ── Format price helper ────────────────────────────────────────
-function fmt(n: number) {
-  return Number.isInteger(n) ? `€${n}` : `€${n.toFixed(2)}`;
 }
 
 // =============================================================
@@ -329,6 +326,7 @@ function PlanStep({
   onChange: (d: Partial<WizardData>) => void;
 }) {
   const say = useSay();
+  const { price: fmt } = useFormat();
   const plans = usePlans();
   return (
     <div>
@@ -553,7 +551,7 @@ function Step3({
     <div>
       <h2 style={styles.stepTitle}>{say("Στοιχεία προφίλ", "Profile details")}</h2>
       <p style={styles.stepSubtitle}>
-        {say("Αυτά θα εμφανίζονται στο προφίλ σου για τους πελάτες.", "Customers will see these on your profile.")}
+        {say("Αυτά θα εμφανίζονται στο προφίλ σου για τους πελάτες. Δεν ελέγχουμε ποιος είσαι ούτε τι ξέρεις να κάνεις, και το προφίλ το λέει.", "Customers will see these on your profile. We do not check who you are or what you can do, and the profile says so.")}
       </p>
 
       {/* Name row */}
@@ -644,7 +642,7 @@ function Step3({
       <div style={{ marginTop: "0.875rem" }}>
         <Input
           label={say("Τιμή (προαιρετικό)", "Price (optional)")}
-          placeholder={say("Από €30/ώρα", "From €30/hour")}
+          placeholder={say("Από 30 €/ώρα", "From €30/hour")}
           value={data.priceText}
           onChange={(e) => onChange({ priceText: e.target.value })}
         />
@@ -711,6 +709,7 @@ function Step4({
   submitError: string | null;
 }) {
   const say = useSay();
+  const { price: fmt } = useFormat();
   // Find the selected category and plan for the summary
   const categories = useCategories();
   const category = categories.find((c) => c.id === data.categoryId);

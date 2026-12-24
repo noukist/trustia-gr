@@ -32,7 +32,7 @@ import { ModeLabel } from "@/components/ui/ServiceIcons";
 import React, { use } from "react";
 import { Link }  from "@/i18n/navigation";     // locale-aware Link (auto-prepends /en/ etc.)
 import type { Metadata } from "next";
-import { UserCircle2, Star, MapPin, Phone, Calendar, CalendarDays, ThumbsUp } from "lucide-react";
+import { UserCircle2, MapPin, Phone, Calendar, CalendarDays, ThumbsUp } from "lucide-react";
 import { FACTS_EMBED, strongestFact, type ReviewFacts } from "@/lib/review-facts";
 import { setRequestLocale, getTranslations } from "next-intl/server";
 import { useTranslations, useLocale } from "next-intl"; // useLocale for cat name locale-switch
@@ -63,6 +63,9 @@ import PictureGroup      from "@/components/three/PictureGroup";
 import ObjectPicture     from "@/components/three/ObjectPicture";
 import { getGraphics }   from "@/lib/graphics-server";
 import EmailCaptureForm  from "@/components/services/EmailCaptureForm";
+import { useFormat } from "@/lib/format";
+import Rating from "@/components/ui/Rating";
+import { newMemberEvery, withNewMembers } from "@/lib/new-members";
 import MissingService    from "@/components/services/MissingService";
 
 // ── Types ──────────────────────────────────────────────────────
@@ -83,6 +86,7 @@ interface DbProfessional {
   lng:          number | null;
   rating:       number;
   review_count: number;
+  created_at:   string;
   review_facts?: ReviewFacts | null;
   price_text:   string | null;
   booking_mode: "contact" | "date" | "full";
@@ -108,6 +112,8 @@ interface ProfessionalWithDistance extends DbProfessional {
 
 /** Cards per page of results */
 const PER_PAGE = 24;
+/** How far "nearby" reaches when a search finds nobody */
+const NEARBY_KM = 200;
 /** More ids than this make the address of a database request too long */
 const MAX_IDS_IN_URL = 150;
 
@@ -187,25 +193,6 @@ function parsePrice(text: string | null): number | null {
   return match ? parseFloat(match[0]) : null;
 }
 
-// ── Star display ──────────────────────────────────────────────
-/** Renders a rating as filled / empty Unicode stars */
-function Stars({ locale, rating }: { locale: string; rating: number }) {
-  const full  = Math.floor(rating);
-  const half  = rating - full >= 0.4 ? 1 : 0;
-  const empty = 5 - full - half;
-  return (
-    <span
-      style={{ color: "var(--color-accent-text)", fontSize: "0.875rem", letterSpacing: "-1px" }}
-      role="img"
-      aria-label={locale === "en" ? `${rating} out of 5 stars` : `${rating} από 5 αστέρια`}
-    >
-      {"★".repeat(full)}
-      {half ? "½" : ""}
-      {"☆".repeat(empty)}
-    </span>
-  );
-}
-
 // ── Booking mode badge ────────────────────────────────────────
 // Labels are resolved at render time via useTranslations so they
 // switch language automatically.
@@ -219,6 +206,7 @@ const MODE_COLOR: Record<string, string> = {
 function ProfessionalCard({ pro }: { pro: ProfessionalWithDistance }) {
   const t        = useTranslations("services");
   const locale   = useLocale();
+  const fmt      = useFormat();
   const name     = `${pro.first_name} ${pro.last_name}`;
   const cat      = findCategory(use(getCategories()), pro.foundAs ?? pro.category_id);
   // One line of what customers answered, only if most said yes
@@ -362,9 +350,7 @@ function ProfessionalCard({ pro }: { pro: ProfessionalWithDistance }) {
                   >
                     {pro.comesHere
                       ? t("comesHere")
-                      : pro.distanceKm < 1
-                        ? "<1 km"
-                        : `${Math.round(pro.distanceKm)} km`}
+                      : fmt.distance(pro.distanceKm)}
                   </span>
                 )}
               </p>
@@ -381,28 +367,7 @@ function ProfessionalCard({ pro }: { pro: ProfessionalWithDistance }) {
             marginBottom:   "0.875rem",
           }}
         >
-          {/* Empty stars and 0.0 read as a bad grade, not as no grade yet */}
-          {pro.review_count === 0 ? (
-            <span style={{ fontSize: "0.8125rem", fontWeight: 600, color: "var(--color-text-muted)" }}>
-              {locale === "en" ? "New on Trustia" : "Νέο στο Trustia"}
-            </span>
-          ) : (
-            <>
-              <Stars locale={locale} rating={pro.rating} />
-              <span
-                style={{
-                  fontSize:   "0.8125rem",
-                  fontWeight: 600,
-                  color:      "var(--color-text)",
-                }}
-              >
-                {pro.rating.toFixed(1)}
-              </span>
-              <span style={{ fontSize: "0.775rem", color: "var(--color-text-muted)" }}>
-                ({pro.review_count} {t("reviews")})
-              </span>
-            </>
-          )}
+          <Rating rating={pro.rating} count={pro.review_count} joined={pro.created_at} />
         </div>
         {fact && (
           <p style={{ display: "flex", alignItems: "center", gap: "0.375rem", margin: "-0.375rem 0 0.875rem", fontSize: "0.8125rem", color: "var(--color-text)" }}>
@@ -846,7 +811,7 @@ export default async function ServicesPage({
       .from("professionals")
       .select(
         "id, slug, first_name, last_name, avatar_url, category_id, category_ids, tier, city, lat, lng, " +
-        "rating, review_count, price_text, booking_mode, booking_enabled, " + `${FACTS_EMBED}, ` +
+        "rating, review_count, created_at, price_text, booking_mode, booking_enabled, " + `${FACTS_EMBED}, ` +
         "vacation_start, vacation_end, professional_areas(area_id)",
       )
       .eq("status",           "active")
@@ -895,8 +860,8 @@ export default async function ServicesPage({
     if (sortBy === "rating") {
       query = query.order("rating",       { ascending: false });
     } else {
-      // Default: most reviewed first
-      query = query.order("review_count", { ascending: false });
+      // Our own order: fair stars and a small push for the active (migration 152)
+      query = query.order("list_score", { ascending: false }).order("review_count", { ascending: false });
     }
 
     // Read only people who can actually match: a rectangle around
@@ -980,6 +945,11 @@ export default async function ServicesPage({
     );
   }
 
+  // ── A place for new members (lib/new-members.ts) ─────────
+  // Only in our own order, not in one that the visitor asked for
+  const ownOrder = sortBy !== "price" && sortBy !== "rating" && !(sortBy === "nearest" && hasLocation);
+  if (ownOrder) results = withNewMembers(results, await newMemberEvery());
+
   const pages = Math.ceil(results.length / PER_PAGE);
   const page  = currentPage(str("page"), pages);
   const shown = results.slice((page - 1) * PER_PAGE, page * PER_PAGE);
@@ -1004,25 +974,23 @@ export default async function ServicesPage({
   let nearbyPros: ProfessionalWithDistance[] = [];
 
   if (results.length === 0 && categoryId && hasLocation) {
-    let nearbyQuery = supabase
+    // Everybody in the rectangle around the place: a limit would cut off those without reviews
+    const box = boundingBox(userLat!, userLng!, NEARBY_KM);
+    const { data: nearby } = await fetchAll((from, to) => supabase
       .from("professionals")
       .select(
         "id, slug, first_name, last_name, avatar_url, category_id, category_ids, tier, city, lat, lng, " +
-        "rating, review_count, price_text, booking_mode, booking_enabled, " + `${FACTS_EMBED}, ` +
+        "rating, review_count, created_at, price_text, booking_mode, booking_enabled, " + `${FACTS_EMBED}, ` +
         "vacation_start, vacation_end",
       )
       .eq("status",           "active")
       .eq("profile_complete", true)
       .is("deleted_at",       null)
       .contains("category_ids", [categoryId])
-      .order("review_count",  { ascending: false })
-      .limit(100); // sorted by distance below; the page shows the closest 6
-
-    if (expiredProIds.length > 0 && expiredProIds.length <= MAX_IDS_IN_URL) {
-      nearbyQuery = nearbyQuery.not("id", "in", `(${expiredProIds.join(",")})`);
-    }
-
-    const { data: nearby } = await nearbyQuery;
+      .gte("lat", box.minLat).lte("lat", box.maxLat)
+      .gte("lng", box.minLng).lte("lng", box.maxLng)
+      .order("id")
+      .range(from, to));
 
     nearbyPros = ((nearby ?? []) as unknown as DbProfessional[])
       .filter((pro) => !isOnVacation(pro, today))
@@ -1037,7 +1005,7 @@ export default async function ServicesPage({
         openToday:   isOpen(pro),
       }))
       // Unknown distance is not "nearby"
-      .filter((p) => p.distanceKm !== null && p.distanceKm <= 200 && !expiredProIds.includes(p.id))
+      .filter((p) => p.distanceKm !== null && p.distanceKm <= NEARBY_KM && !expiredProIds.includes(p.id))
       .sort((a, b) => (a.distanceKm ?? Infinity) - (b.distanceKm ?? Infinity));
   }
 

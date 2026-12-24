@@ -10,7 +10,8 @@ import Pager from "@/components/ui/Pager";
 import { Link } from "@/i18n/navigation";
 import { PERMISSIONS, groupLabel } from "@/lib/access/permissions";
 import { TIER_NAME } from "@/lib/categories";
-import { BUILT_IN_PLANS, euros } from "@/lib/pricing";
+import { formatter } from "@/lib/format";
+import { BUILT_IN_PLANS } from "@/lib/pricing";
 import { REVIEW_REASONS, type ReviewReason } from "@/lib/review-reasons";
 
 type Values = Record<string, unknown>;
@@ -70,7 +71,7 @@ function show(field: string, value: unknown, categoryNames: Record<string, strin
   if (field === "licence") return LICENCE_WORDS[String(value)] ?? String(value);
   if (field === "tier") return TIER_NAME[value as keyof typeof TIER_NAME] ?? String(value);
   if (["status", "payment_status", "active"].includes(field)) return WORDS[String(value)] ?? String(value);
-  if (field === "total") return euros(Number(value));
+  if (field === "total") return formatter(false).price(Number(value));
   return String(value);
 }
 
@@ -126,7 +127,7 @@ export default function HistoryTab({ rows, area, page, categoryNames }: { rows: 
                   </p>
                 ))}
                 <p className="history-muted">
-                  {r.actor ?? "Σύστημα"}{r.actor_groups && ` (${r.actor_groups.split(", ").map(groupLabel).join(", ")})`}, {new Date(r.created_at).toLocaleString("el-GR", { timeZone: "Europe/Athens", dateStyle: "short", timeStyle: "short" })}
+                  {r.actor ?? "Σύστημα"}{r.actor_groups && ` (${r.actor_groups.split(", ").map(groupLabel).join(", ")})`}, {formatter(false).moment(r.created_at)}
                 </p>
               </li>
             );

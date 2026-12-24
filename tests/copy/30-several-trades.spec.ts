@@ -90,7 +90,7 @@ test("Ψ3 the search follows to the phone number, and the review says it by itse
   await form.getByRole("radio", { name: "5 αστέρια" }).click();
   await form.getByRole("button", { name: /Δημοσίευση/ }).click();
   await expect.poll(async () => (await must(root.from("reviews").select("type, category_id").eq("professional_id", id))))
-    .toEqual([{ type: "user", category_id: "painter" }]); // a phone number seen is not a verified job
+    .toEqual([{ type: "phone", category_id: "painter" }]); // a phone number seen is not a verified job
   await maria.goto(`/professional/${slug}`);
   await expect(maria.locator("article", { hasText: "για: Ελαιοχρωματιστής" })).toHaveCount(1);
 });

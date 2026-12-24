@@ -34,6 +34,7 @@ import { Link, usePathname }           from "@/i18n/navigation";
 import { X, Mail, LogIn, Loader2 }              from "lucide-react";
 import { useDialogFocus } from "@/hooks/useDialogFocus";
 import { useTranslations }             from "next-intl";
+import { hereForLogin } from "@/lib/own-link";
 import { signInWithGoogle, signInWithFacebook } from "@/lib/auth/helpers";
 
 // ── Props ──────────────────────────────────────────────────────
@@ -96,10 +97,8 @@ export default function LoginPromptModal({
   }
 
   // ── /login URL with ?next= so the user returns here after login ──
-  // With what they were searching for (?trade=, lib/trades.ts). It opens on a press, so there is a window
-  const back         = encodeURIComponent(pathname + (typeof window === "undefined" ? "" : window.location.search));
-  const loginHref    = `/login?next=${back}`;
-  const registerHref = `/register?next=${back}`;
+  const loginHref    = `/login?next=${encodeURIComponent(hereForLogin(pathname))}`;
+  const registerHref = `/register?next=${encodeURIComponent(hereForLogin(pathname))}`;
 
   return (
     /* ── Backdrop ── */

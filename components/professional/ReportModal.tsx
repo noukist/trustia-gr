@@ -3,11 +3,13 @@
 // =============================================================
 // Modal for reporting a professional, or one review, to the platform admins.
 //
-// The reports table uses target_type = 'professional' with the
-// professional's UUID as target_id. reporter_id is auth.users.id
-// (NOT customers.id — matching the FK in the schema).
+// Anybody can report, also without an account (Regulation 2022/2065,
+// article 16). The only way in is submit_report() of migration 151, which
+// writes down who is signed in and keeps the limits.
 //
 // REASON OPTIONS (PRD §42)
+//   danger      — Somebody is or was in danger: tells the staff at once
+//   identity    — Somebody uses my name or phone
 //   fake_info   — Fake or misleading information
 //   inappropriate — Inappropriate content / behaviour
 //   scam        — Scam or fraud
@@ -15,9 +17,6 @@
 //   other       — Other
 //
 // A review (reviewId) uses target_type = 'review' and its own reasons.
-//
-// RLS: reports_insert_any allows any authenticated user to insert.
-// LIMITS (migration 086): one open report per target, 10 in 24 hours.
 //
 // CLOSES on backdrop click or Escape key.
 // =============================================================
@@ -31,14 +30,15 @@ import { useDialogFocus } from "@/hooks/useDialogFocus";
 import { useTranslations }                  from "next-intl";
 import { createClient }                     from "@/lib/supabase/client";
 import { useSay }                           from "@/lib/say";
+import { sendWaitingEmails }                from "@/app/actions/send-notification-emails";
 
 // ── Types ─────────────────────────────────────────────────────
 
 interface ReportModalProps {
   professionalId:   string;
   professionalName: string;
-  /** auth.users.id — required to insert a report */
-  userId:           string;
+  /** A visitor may leave an email for our answer */
+  signedIn:         boolean;
   /** When given, the report is about this review and not about the profile */
   reviewId?:        string;
   onClose:          () => void;
@@ -46,6 +46,8 @@ interface ReportModalProps {
 
 // Available report reasons — keys map to i18n strings
 const REASONS = [
+  "danger",
+  "identity",
   "fake_info",
   "inappropriate",
   "scam",
@@ -55,6 +57,7 @@ const REASONS = [
 
 // A review has its own: [stored value, Greek, English]
 const REVIEW_REASONS = [
+  ["danger",        "Κινδύνεψε ή κινδυνεύει κάποιος", "Somebody was or is in danger"],
   ["not_customer",  "Δεν έγινε ποτέ αυτή η δουλειά", "This job never happened"],
   ["inappropriate", "Προσβλητικό ή ακατάλληλο", "Offensive or inappropriate"],
   ["personal_info", "Γράφει προσωπικά στοιχεία", "It contains personal details"],
@@ -64,12 +67,28 @@ const REVIEW_REASONS = [
 
 type ReasonKey = (typeof REASONS)[number] | (typeof REVIEW_REASONS)[number][0];
 
+/** We are not an emergency service, and say so before anything else */
+function EmergencyNumbers() {
+  const say = useSay();
+  return (
+    <p role="note" style={{
+      margin: "0.75rem 0 0", padding: "0.75rem 0.875rem", borderRadius: "10px", textAlign: "left", fontSize: "0.875rem", lineHeight: 1.55,
+      backgroundColor: "var(--color-danger-bg)", color: "var(--color-text)",
+    }}>
+      {say("Κινδυνεύει κάποιος τώρα; Πάρε πρώτα το", "Is somebody in danger right now? First call")}{" "}
+      <a href="tel:100" style={{ color: "var(--color-danger-text)", fontWeight: 700 }}>100</a>{" "}{say("(αστυνομία) ή το", "(police) or")}{" "}
+      <a href="tel:112" style={{ color: "var(--color-danger-text)", fontWeight: 700 }}>112</a>.{" "}
+      {say("Η αναφορά ειδοποιεί εμάς, όχι την αστυνομία.", "This report tells us, not the police.")}
+    </p>
+  );
+}
+
 // ── Component ─────────────────────────────────────────────────
 
 export default function ReportModal({
   professionalId,
   professionalName,
-  userId,
+  signedIn,
   reviewId,
   onClose,
 }: ReportModalProps) {
@@ -83,6 +102,7 @@ export default function ReportModal({
 
   const [reason,  setReason]  = useState<ReasonKey | "">("");
   const [details, setDetails] = useState("");
+  const [email,   setEmail]   = useState("");
   const [status,  setStatus]  = useState<"idle" | "saving" | "success" | "error">("idle");
   const [validationMsg, setValidationMsg] = useState("");
 
@@ -113,37 +133,38 @@ export default function ReportModal({
       return;
     }
 
+    if (email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      setStatus("error");
+      setRefusal(say("Κοίτα ξανά το email, ή άφησέ το κενό.", "Check the email again, or leave it empty."));
+      return;
+    }
+
     setStatus("saving");
     const supabase = createClient();
 
-    const { error } = await supabase.from("reports").insert({
-      reporter_id:  userId,
-      target_type:  reviewId ? "review" : "professional",
-      target_id:    reviewId ?? professionalId,
-      reason,
-      details:      details.trim() || null,
-      status:       "pending",
+    const { error } = await supabase.rpc("submit_report", {
+      p_type:    reviewId ? "review" : "professional",
+      p_id:      reviewId ?? professionalId,
+      p_reason:  reason,
+      p_details: details.trim() || null,
+      p_email:   email.trim() || null,
     });
 
-    if (error?.message === "already_reported" || error?.message === "too_many_today") {
-      // The limits of migration 050
-      setValidationMsg(error.message === "already_reported"
-        ? say("Μας το έχεις ήδη αναφέρει και το εξετάζουμε.", "You have already reported this and we are looking into it.")
-        : say("Έστειλες πολλές αναφορές σήμερα. Δοκίμασε ξανά αύριο.", "You have sent many reports today. Try again tomorrow."));
-      setStatus("idle");
-    } else if (error) {
+    if (error) {
       console.error("[ReportModal]", error.message);
       setRefusal(
         error.message === "already_reported" ? say("Το έχεις ήδη αναφέρει. Θα το κοιτάξουμε.", "You have already reported this. We will look into it.")
         : error.message === "too_many" ? say("Έστειλες πολλές αναφορές σήμερα. Δοκίμασε ξανά αύριο.", "You sent many reports today. Try again tomorrow.")
+        : error.message === "too_many_now" ? say("Λαμβάνουμε πολλές αναφορές αυτή τη στιγμή. Δοκίμασε ξανά σε λίγο.", "We are receiving many reports right now. Try again in a while.")
         : "");
       setStatus("error");
     } else {
       setStatus("success");
-      // Auto-close after brief success flash
-      setTimeout(onClose, 1800);
+      if (reason === "danger") sendWaitingEmails().catch(() => {}); // else the clock sends it, up to a minute later
+      // Who is in danger reads the numbers for as long as they want
+      else setTimeout(onClose, 4000);
     }
-  }, [reason, details, professionalId, reviewId, userId, t, say, onClose]);
+  }, [reason, details, email, professionalId, reviewId, t, say, onClose]);
 
   // ── Render ────────────────────────────────────────────────
   return (
@@ -243,6 +264,7 @@ export default function ReportModal({
                   ? say("Θα την κοιτάξει άνθρωπος. Μέχρι τότε η κριτική μένει στη θέση της.", "A person will look into it. Until then the review stays where it is.")
                   : t("successHint")}
               </p>
+              {reason === "danger" && <EmergencyNumbers />}
             </div>
           ) : (
             <>
@@ -291,6 +313,8 @@ export default function ReportModal({
                     </label>
                   ))}
                 </div>
+
+                {reason === "danger" && <EmergencyNumbers />}
 
                 {validationMsg && (
                   <p style={{ color: "var(--color-danger-text)", fontSize: "0.8rem", margin: "0.5rem 0 0" }}>
@@ -349,6 +373,28 @@ export default function ReportModal({
                   {details.length} / 500
                 </p>
               </div>
+
+              {/* Only for visitors: we know how to find the others */}
+              {!signedIn && (
+                <div style={{ marginBottom: "1.5rem" }}>
+                  <label htmlFor="report-email" style={{ display: "block", fontWeight: 600, fontSize: "0.875rem", color: "var(--color-text)", marginBottom: "0.5rem" }}>
+                    {say("Το email σου", "Your email")}
+                    <span style={{ fontWeight: 400, color: "var(--color-text-muted)", marginLeft: "0.25rem" }}>({t("optional")})</span>
+                  </label>
+                  <input
+                    id="report-email" type="email" autoComplete="email" maxLength={254}
+                    value={email} onChange={(e) => setEmail(e.target.value)} disabled={status === "saving"}
+                    aria-describedby="report-email-hint"
+                    style={{
+                      width: "100%", padding: "0.75rem", border: "1.5px solid var(--color-border)", borderRadius: "10px", fontSize: "1rem",
+                      fontFamily: "inherit", color: "var(--color-text)", backgroundColor: "var(--color-bg-elevated)", boxSizing: "border-box",
+                    }}
+                  />
+                  <p id="report-email-hint" style={{ fontSize: "0.8rem", color: "var(--color-text-muted)", margin: "0.35rem 0 0", lineHeight: 1.5 }}>
+                    {say("Μόνο για να σου απαντήσουμε. Ο επαγγελματίας δεν μαθαίνει ποιος έκανε την αναφορά.", "Only so that we can answer you. The professional does not learn who reported them.")}
+                  </p>
+                </div>
+              )}
 
               {/* Submit */}
               <div style={{ display: "flex", alignItems: "center", gap: "1rem" }}>

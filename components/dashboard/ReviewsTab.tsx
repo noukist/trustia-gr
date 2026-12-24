@@ -29,6 +29,7 @@ import { getLocale, getTranslations } from "next-intl/server";
 import InviteLinksManager             from "@/components/dashboard/InviteLinksManager";
 import FirstReviews                    from "@/components/dashboard/FirstReviews";
 import ReviewReply                    from "@/components/dashboard/ReviewReply";
+import { formatter } from "@/lib/format";
 
 // ── DB row type ───────────────────────────────────────────────
 
@@ -91,10 +92,7 @@ export default async function ReviewsTab({ professionalId }: { professionalId: s
   const t        = await getTranslations({ locale, namespace: "dashboard.reviews" });
   const supabase = await createClient();
 
-  // Date locale for Intl.DateTimeFormat
-  const dateLocale = locale === "el" ? "el-GR" : "en-GB";
-
-  const userId = (await supabase.auth.getUser()).data.user?.id ?? null; // reports carry the name of who wrote them
+  const fmt      = formatter(locale === "en");
 
   // The totals of the one-tap questions, as on the public profile
   const { data: facts } = await supabase
@@ -203,12 +201,12 @@ export default async function ReviewsTab({ professionalId }: { professionalId: s
               lineHeight: 1,
             }}
           >
-            {simpleAvg.toFixed(1)}
+            {fmt.rating(simpleAvg)}
           </p>
           <Stars
             rating={Math.round(simpleAvg)}
             size="1.1rem"
-            ariaLabel={t("starsAriaLabel", { rating: simpleAvg.toFixed(1) })}
+            ariaLabel={t("starsAriaLabel", { rating: fmt.rating(simpleAvg) })}
           />
           <p
             style={{
@@ -280,7 +278,7 @@ export default async function ReviewsTab({ professionalId }: { professionalId: s
               {t("weightedScore")}
             </p>
             <p style={{ margin: 0, fontSize: "1.1rem", fontWeight: 800, color: "var(--color-primary-text)" }}>
-              {weightedAvg.toFixed(1)}
+              {fmt.rating(weightedAvg)}
             </p>
           </div>
         )}
@@ -348,7 +346,7 @@ export default async function ReviewsTab({ professionalId }: { professionalId: s
 
                 {/* Date */}
                 <span style={{ fontSize: "0.775rem", color: "var(--color-text-muted)" }}>
-                  {new Date(review.created_at).toLocaleDateString(dateLocale, { timeZone: "Europe/Athens" })}
+                  {fmt.short(review.created_at)}
                 </span>
               </div>
             </div>
@@ -373,7 +371,7 @@ export default async function ReviewsTab({ professionalId }: { professionalId: s
             )}
 
             <ReviewReply reviewId={review.id} initial={review.review_replies?.text ?? null} />
-            <div><ReportButton professionalId={professionalId} professionalName={locale === "en" ? "In your profile" : "Στο προφίλ σου"} userId={userId} reviewId={review.id} /></div>
+            <div><ReportButton professionalId={professionalId} professionalName={locale === "en" ? "In your profile" : "Στο προφίλ σου"} signedIn reviewId={review.id} /></div>
           </div>
         );
       })}

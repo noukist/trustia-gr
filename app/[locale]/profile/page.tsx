@@ -27,6 +27,7 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import { createClient }                      from "@/lib/supabase/server";
 import EmailSettings from "@/components/profile/EmailSettings";
 import CustomerProfileForm                   from "@/components/profile/CustomerProfileForm";
+import { formatter } from "@/lib/format";
 import { CalendarDays }                      from "lucide-react";
 import DeleteAccount                         from "@/components/profile/DeleteAccount";
 
@@ -108,10 +109,8 @@ export default async function ProfilePage({
 
   // Member since date — use customer row date, fall back to auth user date
   const memberSinceISO = customer?.created_at ?? user.created_at;
-  const memberSinceLabel = new Date(memberSinceISO).toLocaleDateString(
-    locale === "en" ? "en-GB" : "el-GR",
-    { day: "numeric", month: "long", year: "numeric" },
-  );
+  const fmt = formatter(locale === "en");
+  const memberSinceLabel = fmt.long(memberSinceISO);
 
   // ── Render ────────────────────────────────────────────────────
 

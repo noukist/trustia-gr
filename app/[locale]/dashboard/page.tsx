@@ -52,6 +52,7 @@ import BookingsTab          from "@/components/dashboard/BookingsTab";
 import ProfileQr from "@/components/dashboard/ProfileQr";
 import ProfileSteps from "@/components/dashboard/ProfileSteps";
 import WaitingRequests from "@/components/dashboard/WaitingRequests";
+import ListPlace from "@/components/dashboard/ListPlace";
 import { PushInvite } from "@/components/push/PushSwitch";
 import ReviewsTab           from "@/components/dashboard/ReviewsTab";
 import AvailabilityEditor   from "@/components/dashboard/AvailabilityEditor";
@@ -66,6 +67,7 @@ import { PAYMENTS_DEMO }    from "@/lib/payments";
 import EmailTrouble from "@/components/profile/EmailTrouble";
 import EmailSettings        from "@/components/profile/EmailSettings";
 import AreasEditor          from "@/components/dashboard/AreasEditor";
+import { useFormat } from "@/lib/format";
 import DeleteAccount        from "@/components/profile/DeleteAccount";
 
 // ── Next.js 16: params/searchParams are Promises ─────────────
@@ -285,6 +287,7 @@ function OverviewTab({
 }) {
   const t          = useTranslations("dashboard");
   const say        = useSay();
+  const fmt        = useFormat();
   const en         = useLocale() === "en";
   const cat        = findCategory(use(getCategories()), pro.category_id);
   const daysLeft   = sub ? daysUntil(sub.ends_at) : null;
@@ -348,7 +351,7 @@ function OverviewTab({
               {daysLeft === 0
                 ? say("Η περίοδός σου έληξε.", "Your period has ended.")
                 : sub.payment_status === "verified"
-                  ? say(`Η συνδρομή σου λήγει σε ${daysLeft} ${daysLeft === 1 ? "ημέρα" : "ημέρες"}.`, `Your subscription ends in ${daysLeft} ${daysLeft === 1 ? "day" : "days"}.`)
+                  ? say("Η συνδρομή σου λήγει σε ", "Your subscription ends in ") + fmt.count(daysLeft, ["ημέρα", "ημέρες"], ["day", "days"]) + "."
                   : daysLeft === 1
                     ? t("overview.trialExpiryTomorrow")
                     : t("overview.trialExpiryDays", { days: daysLeft })}
@@ -394,7 +397,7 @@ function OverviewTab({
         <StatCard icon={Eye}      label={t("overview.stats.views")}    value={pro.profile_views}  sub={t("overview.stats.total")} />
         <StatCard icon={Phone}    label={t("overview.stats.calls")}    value={pro.phone_reveals}  sub={t("overview.stats.total")} />
         <StatCard icon={Calendar} label={t("overview.stats.bookings")} value={bookingsCount}      sub={t("overview.stats.total")} />
-        <StatCard icon={Star}     label={t("overview.stats.rating")}   value={pro.review_count}   sub={pro.rating > 0 ? `★ ${pro.rating.toFixed(1)}` : "—"} />
+        <StatCard icon={Star}     label={t("overview.stats.rating")}   value={pro.review_count}   sub={pro.rating > 0 ? `★ ${fmt.rating(pro.rating)}` : "—"} />
       </div>
 
       <PushInvite reason="requests" />
@@ -404,6 +407,9 @@ function OverviewTab({
 
       {/* ── What the profile still needs, then the first reviews ── */}
       <ProfileSteps pro={pro} en={en} />
+
+      {/* ── What moves them up the lists ── */}
+      {pro.profile_complete && <ListPlace en={en} />}
 
       {/* ── Quick actions ── */}
       <Card>
@@ -473,6 +479,7 @@ function SubscriptionTab({
   payment: string;
 }) {
   const say = useSay();
+  const fmt = useFormat();
   const t = useTranslations("dashboard");
 
   // Build label maps from translations (inside component to access t)
@@ -515,7 +522,7 @@ function SubscriptionTab({
   const canRenew        = isPaid && daysLeft <= RENEWAL_WINDOW_DAYS;
   // An unpaid renewal starts and ends at the end of the previous period
   const isRenewal       = !isPaid && sub.starts_at === sub.ends_at;
-  const endDate         = new Date(sub.ends_at).toLocaleDateString(say("el-GR", "en-GB"), { day: "numeric", month: "long", year: "numeric" });
+  const endDate         = fmt.long(sub.ends_at);
 
   // Payment demo: when the subscription would end if it were paid now. As in
   // migration 023, the months go after the current end, or start today if over.
@@ -585,7 +592,7 @@ function SubscriptionTab({
               {t("subscription.pricePerMonth")}
             </p>
             <p style={{ fontWeight: 800, color: "var(--color-primary-text)", margin: 0, fontSize: "1.25rem" }}>
-              €{sub.monthly_price.toFixed(2)}
+              {fmt.price(sub.monthly_price)}
               {sub.is_founding && (
                 <span
                   style={{
@@ -611,7 +618,7 @@ function SubscriptionTab({
               {t("subscription.totalAmount")}
             </p>
             <p style={{ fontWeight: 700, color: "var(--color-text)", margin: 0, fontSize: "0.9375rem" }}>
-              €{sub.total_amount.toFixed(2)} {say("με ΦΠΑ", "VAT included")}
+              {fmt.price(sub.total_amount)} {say("με ΦΠΑ", "VAT included")}
             </p>
           </div>
         </div>
@@ -690,7 +697,7 @@ function SubscriptionTab({
             </span>
           </div>
           <span style={{ fontSize: "0.8125rem", color: "var(--color-text-muted)" }}>
-            {t("subscription.endDate")} {new Date(sub.ends_at).toLocaleDateString(say("el-GR", "en-GB"), { day: "numeric", month: "long", year: "numeric" })}
+            {t("subscription.endDate")} {fmt.long(sub.ends_at)}
           </span>
         </div>
 
@@ -701,7 +708,7 @@ function SubscriptionTab({
         />
 
         <p style={{ fontSize: "0.775rem", color: "var(--color-text-muted)", marginTop: "0.5rem" }}>
-          {t("subscription.startDate")} {new Date(sub.starts_at).toLocaleDateString(say("el-GR", "en-GB"), { day: "numeric", month: "long", year: "numeric" })}
+          {t("subscription.startDate")} {fmt.long(sub.starts_at)}
         </p>
       </Card>
 
@@ -769,7 +776,7 @@ function SubscriptionTab({
             key={sub.id + sub.billing_plan}
             amount={sub.total_amount}
             planLabel={`${PLAN_LABEL[sub.billing_plan]}, ${TIER_LABEL[sub.tier]}`}
-            until={demoEnd.toLocaleDateString(say("el-GR", "en-GB"), { day: "numeric", month: "long", year: "numeric" })}
+            until={fmt.long(demoEnd)}
           />
         </Card>
       )}

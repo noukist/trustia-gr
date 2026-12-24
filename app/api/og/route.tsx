@@ -34,7 +34,7 @@ export async function GET(req: NextRequest) {
 
   const en    = searchParams.get("locale") === "en";
   const title = en ? "Find the right expert. You be the judge." : "Βρες τον σωστό ειδικό. Κρίνε τον εσύ.";
-  const sub   = en ? "Trusted professionals across Greece" : "Αξιόπιστοι επαγγελματίες σε όλη την Ελλάδα";
+  const sub   = en ? "Professionals across Greece" : "Επαγγελματίες σε όλη την Ελλάδα";
 
   const fonts = await Promise.all(FONTS.map(async ({ weight, url }, i) => ({
     // Two names per weight: a letter missing in the first is looked for in the second

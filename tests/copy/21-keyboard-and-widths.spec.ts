@@ -128,6 +128,7 @@ test("Κ23 the keyboard keeps its place", async ({ as }) => {
   await must(root.from("reports").insert({ reporter_id: user_id, target_type: "review", target_id: review.id, reason: "spam", status: "pending" }).select("id"));
   const admin = await as("admin");
   await admin.goto("/admin?tab=reports");
+  await admin.bringToFront(); // a window behind another one is "inactive", whatever has the focus in it
   const form = admin.getByRole("group", { name: "Γιατί κατεβαίνει;" });
   await enter(admin, admin.getByRole("button", { name: "Κατέβασε την κριτική" }), form);
   await expect(form.getByRole("radio", { checked: true })).toBeFocused();

@@ -1,8 +1,8 @@
 // =============================================================
 // lib/pricing.ts
 // =============================================================
-// What the price pages share: the three price groups, the plans and how
-// prices are written. The prices live in the database table
+// What the price pages share: the three price groups and the plans.
+// How a price is written is in lib/format.ts. The prices live in the database table
 // subscription_prices and change in the admin tab "Τιμές". PLAN_OPTIONS
 // in constants.ts stands in when the database cannot be reached.
 //
@@ -44,11 +44,6 @@ export const TIERS = [
   { id: "trades",      picture: "plumber",    label: "tierTradesLabel",      examples: "tierTradesExamples",      popular: true  },
   { id: "specialists", picture: "renovation", label: "tierSpecialistsLabel", examples: "tierSpecialistsExamples", popular: false },
 ] as const satisfies readonly { id: TierId; picture: string; label: string; examples: string; popular: boolean }[];
-
-/** 12 → "€12", 12.5 → "€12.50" */
-export function euros(amount: number): string {
-  return `€${Number.isInteger(amount) ? amount : amount.toFixed(2)}`;
-}
 
 /** How much cheaper a month is than with the shortest period, in whole % */
 export function savedPercent(plans: PlanOption[], plan: PlanOption, tier: TierId): number {

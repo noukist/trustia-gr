@@ -87,7 +87,7 @@ test("Κ27 the working hours", async ({ as }) => {
     await main.getByLabel("Μέρα που δεν δουλεύεις").fill(day(20));
     await main.getByRole("button", { name: "Προσθήκη", exact: true }).focus();
     await page.keyboard.press("Enter");
-    const dayOff = main.getByRole("button", { name: new RegExp(`^Αφαίρεση: \\d.*${day(20).slice(0, 4)}`) });
+    const dayOff = main.getByRole("button", { name: new RegExp(`^Αφαίρεση: .*${day(20).slice(0, 4)}`) });
     await expect(dayOff).toHaveCount(1);
     await dayOff.focus();
     await page.keyboard.press("Enter");

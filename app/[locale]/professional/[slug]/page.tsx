@@ -48,6 +48,7 @@ import { tradeOf } from "@/lib/trades";
 import { getCategories } from "@/lib/categories-server";
 import { isDemoProfessional }                  from "@/lib/demo";
 import WhatWeChecked from "@/components/profile/WhatWeChecked";
+import CameByLink from "@/components/professional/CameByLink";
 import { licenceRule, type PublicLicence } from "@/lib/licences";
 import ActionPanel                             from "@/components/professional/ActionPanel";
 import type { AgainBooking }                   from "@/components/professional/BookingExtras";
@@ -61,6 +62,8 @@ import { FACTS_EMBED, type ReviewFacts as Facts } from "@/lib/review-facts";
 import FavoriteButton                         from "@/components/professional/FavoriteButton";
 import ReportButton                            from "@/components/professional/ReportButton";
 import { AVATAR_COLORS } from "@/lib/theme";
+import { formatter } from "@/lib/format";
+import Rating, { Stars } from "@/components/ui/Rating";
 
 // ── Next.js 16: params and searchParams are Promises ─────────
 type PageParams       = Promise<{ locale: string; slug: string }>;
@@ -126,69 +129,6 @@ interface DbReview {
   professional_disagrees: boolean;
   /** The professional's public answer (migration 036) */
   review_replies: { text: string } | null;
-}
-
-// ── Helper functions ──────────────────────────────────────────
-
-/** Convert minutes to a locale-aware duration string */
-function formatDuration(minutes: number, locale: string): string {
-  if (locale === "en") {
-    if (minutes < 60) return `${minutes} min`;
-    const h = Math.floor(minutes / 60);
-    const m = minutes % 60;
-    if (m === 0) return h === 1 ? "1 hour" : `${h} hours`;
-    return `${h}h ${m}m`;
-  }
-  if (minutes < 60) return `${minutes} λεπτά`;
-  const h = Math.floor(minutes / 60);
-  const m = minutes % 60;
-  if (m === 0) return h === 1 ? "1 ώρα" : `${h} ώρες`;
-  return `${h} ώρ. ${m} λεπτ.`;
-}
-
-/** Format a price number — €0 → "Free" (EN) or "Δωρεάν" (EL) */
-function formatPrice(price: number, locale: string): string {
-  if (price === 0) return locale === "en" ? "Free" : "Δωρεάν";
-  return `€${price % 1 === 0 ? price : price.toFixed(2)}`;
-}
-
-/** Relative date formatted for the active locale */
-function relativeDate(iso: string, locale: string): string {
-  const diff   = Date.now() - new Date(iso).getTime();
-  const days   = Math.floor(diff / 86_400_000);
-  const months = Math.floor(days / 30);
-  const years  = Math.floor(months / 12);
-  if (locale === "en") {
-    if (days  === 0) return "Today";
-    if (days  === 1) return "Yesterday";
-    if (days  < 30)  return `${days} days ago`;
-    if (months < 12) return months === 1 ? "1 month ago" : `${months} months ago`;
-    return years === 1 ? "1 year ago" : `${years} years ago`;
-  }
-  if (days  === 0) return "Σήμερα";
-  if (days  === 1) return "Χθες";
-  if (days  < 30)  return `${days} μέρες πριν`;
-  if (months < 12) return months === 1 ? "1 μήνα πριν" : `${months} μήνες πριν`;
-  return years === 1 ? "1 χρόνο πριν" : `${years} χρόνια πριν`;
-}
-
-// ── Rating stars ──────────────────────────────────────────────
-function Stars({ locale, rating, size = "md" }: { locale: string; rating: number; size?: "sm" | "md" | "lg" }) {
-  const full  = Math.floor(rating);
-  const half  = rating - full >= 0.4 ? 1 : 0;
-  const empty = 5 - full - half;
-  const fontSize = size === "lg" ? "1.25rem" : size === "sm" ? "0.8rem" : "1rem";
-  return (
-    <span
-      style={{ color: "var(--color-accent-text)", fontSize, letterSpacing: "-1px" }}
-      role="img"
-      aria-label={locale === "en" ? `${rating} out of 5 stars` : `${rating} από 5 αστέρια`}
-    >
-      {"★".repeat(full)}
-      {half ? "½" : ""}
-      {"☆".repeat(empty)}
-    </span>
-  );
 }
 
 // ── Initials avatar ───────────────────────────────────────────
@@ -311,7 +251,7 @@ export async function generateMetadata({
     title:       `${name} — ${catName}`,   // layout adds "| Trustia.gr"
     // Without reviews there is no rating to show: "0.0 (0 reviews)" keeps people away
     description: data.review_count > 0
-      ? t("metaDesc", { name, catName, city: placeName(data.city ?? "Ελλάδα", locale), rating: data.rating.toFixed(1), reviewCount: data.review_count })
+      ? t("metaDesc", { name, catName, city: placeName(data.city ?? "Ελλάδα", locale), rating: formatter(locale === "en").rating(data.rating), reviewCount: data.review_count })
       : t("metaDescNew", { name, catName, city: placeName(data.city ?? "Ελλάδα", locale) }),
     ogType:      "profile",
     // Made-up test profiles stay out of search engines
@@ -425,6 +365,7 @@ export default async function ProfessionalProfilePage({
 
   const services  = (servicesResult.data  ?? []) as unknown as DbService[];
   const say = (greek: string, english: string) => (locale === "en" ? english : greek);
+  const fmt = formatter(locale === "en");
   // Before/after pairs first: they say the most about the work
   const portfolio = ((portfolioResult.data ?? []) as unknown as DbPortfolioPhoto[])
     .sort((a, b) => Number(b.is_before_after) - Number(a.is_before_after) || a.sort_order - b.sort_order);
@@ -600,6 +541,7 @@ export default async function ProfessionalProfilePage({
       )}
       {/* ── Profile view tracker (client-only, renders null) ── */}
       <ProfileViewTracker professionalId={pro.id} />
+      {user && (inviteCode || sp["from"] === "me") && <CameByLink professionalId={pro.id} />}
       {/* Track this visit in customer's recently-viewed history (skipped for non-customers) */}
       <RecentlyViewedTracker professionalId={pro.id} customerId={reviewCustomerId} />
       {/* ── Topbar: Back + Share ── */}
@@ -650,11 +592,11 @@ export default async function ProfessionalProfilePage({
               proName={name}
               categoryEl={catDispName}
             />
-            {/* Report button — hidden for anonymous visitors (userId null) */}
+            {/* Report button, also for visitors without an account */}
             <ReportButton
               professionalId={pro.id}
               professionalName={name}
-              userId={user?.id ?? null}
+              signedIn={!!user}
             />
           </div>
         </div>
@@ -788,22 +730,7 @@ export default async function ProfessionalProfilePage({
                 marginBottom: "0.875rem",
               }}
             >
-              {/* Empty stars and 0.0 read as a bad grade, not as no grade yet */}
-              {pro.review_count === 0 ? (
-                <span style={{ fontSize: "0.875rem", fontWeight: 600, color: "var(--color-text-muted)" }}>
-                  {say("Νέο στο Trustia, χωρίς κριτικές ακόμα", "New on Trustia, no reviews yet")}
-                </span>
-              ) : (
-                <>
-                  <Stars locale={locale} rating={pro.rating} size="lg" />
-                  <span style={{ fontWeight: 700, fontSize: "1.125rem", color: "var(--color-text)" }}>
-                    {pro.rating.toFixed(1)}
-                  </span>
-                  <span style={{ fontSize: "0.875rem", color: "var(--color-text-muted)" }}>
-                    {t("ratingCount", { count: pro.review_count })}
-                  </span>
-                </>
-              )}
+              <Rating rating={pro.rating} count={pro.review_count} joined={pro.created_at} look="large" />
             </div>
 
             {/* Badges */}
@@ -866,11 +793,7 @@ export default async function ProfessionalProfilePage({
                   {pro.vacation_end && (
                     <>
                       {" · "}
-                      {t("onVacationUntil")}{" "}
-                      {new Date(pro.vacation_end).toLocaleDateString(
-                        locale === "en" ? "en-GB" : "el-GR",
-                        { day: "numeric", month: "short" },
-                      )}
+                      {t("onVacationUntil")} {fmt.weekday(pro.vacation_end)}
                     </>
                   )}
                 </span>
@@ -884,11 +807,7 @@ export default async function ProfessionalProfilePage({
                   alignSelf: "center",
                 }}
               >
-                {t("memberSince")}{" "}
-                {new Date(pro.created_at).toLocaleDateString(
-                  locale === "en" ? "en-US" : "el-GR",
-                  { month: "long", year: "numeric" },
-                )}
+                {t("memberSince")} {fmt.since(pro.created_at)}
               </span>
             </div>
           </div>
@@ -961,7 +880,7 @@ export default async function ProfessionalProfilePage({
                       .svc-head { display: none !important; }
                       .svc-row { grid-template-columns: minmax(0, 1fr) auto; gap: 0.25rem 0.5rem; }
                       .svc-row > :first-child { grid-column: 1 / -1; }
-                      .svc-row > :nth-child(2) { text-align: left !important; }
+                      .svc-row > :nth-child(2) { text-align: left !important; white-space: normal !important; }
                     }
                   `}</style>
                   {/* Table header */}
@@ -1014,7 +933,7 @@ export default async function ProfessionalProfilePage({
                           whiteSpace: "nowrap",
                         }}
                       >
-                        {formatDuration(svc.duration_minutes, locale)}
+                        {fmt.duration(svc.duration_minutes)}
                       </span>
                       <span
                         style={{
@@ -1025,7 +944,7 @@ export default async function ProfessionalProfilePage({
                           whiteSpace: "nowrap",
                         }}
                       >
-                        {formatPrice(svc.price, locale)}
+                        {svc.price === 0 ? say("Δωρεάν", "Free") : fmt.price(svc.price)}
                       </span>
                     </div>
                   ))}
@@ -1175,7 +1094,7 @@ export default async function ProfessionalProfilePage({
                               margin:    "0.15rem 0 0",
                             }}
                           >
-                            {relativeDate(review.created_at, locale)}
+                            {fmt.ago(review.created_at)}
                             {/* With one trade it says nothing new */}
                             {pro.category_ids.length > 1 && review.category_id && ` · ${say("για", "for")}: ${tradeName(review.category_id)}`}
                           </p>
@@ -1185,7 +1104,7 @@ export default async function ProfessionalProfilePage({
 
                       {/* Stars */}
                       <div style={{ marginBottom: review.text ? "0.5rem" : 0 }}>
-                        <Stars locale={locale} rating={review.rating} size="sm" />
+                        <Stars rating={review.rating} size="0.8rem" />
                       </div>
 
                       {/* Review text */}
@@ -1210,9 +1129,9 @@ export default async function ProfessionalProfilePage({
                         </p>
                       )}
                       {/* Not under their own review: that one they can change */}
-                      {user && review.id !== reviewExisting?.id && (
+                      {review.id !== reviewExisting?.id && (
                         <div style={{ marginTop: "0.375rem" }}>
-                          <ReportButton professionalId={pro.id} professionalName={name} userId={user.id} reviewId={review.id} />
+                          <ReportButton professionalId={pro.id} professionalName={name} signedIn={!!user} reviewId={review.id} />
                         </div>
                       )}
                     </article>

@@ -34,7 +34,7 @@ import { ModeLabel } from "@/components/ui/ServiceIcons";
 import React, { use }                            from "react";
 import { notFound }                     from "next/navigation";
 import type { Metadata }                from "next";
-import { MapPin, Star, UserCircle2, ArrowRight } from "lucide-react";
+import { MapPin, UserCircle2, ArrowRight } from "lucide-react";
 import { setRequestLocale, getTranslations } from "next-intl/server";
 import { useTranslations, useLocale }   from "next-intl";
 import { Link }                         from "@/i18n/navigation";
@@ -51,6 +51,9 @@ import Button                           from "@/components/ui/Button";
 import { isDemoProfessional, NOT_DEMO_FILTER } from "@/lib/demo";
 import CategoryObject                   from "@/components/three/CategoryObject";
 import { getGraphics }                  from "@/lib/graphics-server";
+import { formatter } from "@/lib/format";
+import Rating from "@/components/ui/Rating";
+import { newMemberEvery, newSince, withNewMembers } from "@/lib/new-members";
 
 // ── Next.js 16: params are a Promise ─────────────────────────
 type PageParams = Promise<{ locale: string; category: string; area: string }>;
@@ -68,9 +71,14 @@ interface DbProfessional {
   city:            string | null;
   rating:          number;
   review_count:    number;
+  /** Our own order, the same as in the search (migration 152) */
+  list_score:      number;
+  created_at:      string;
   price_text:      string | null;
   booking_mode:    "contact" | "date" | "full";
   booking_enabled: boolean;
+  vacation_start:  string | null;
+  vacation_end:    string | null;
 }
 
 // ── Helpers ────────────────────────────────────────────────────
@@ -96,24 +104,6 @@ async function countRealPros(categoryId: string, place: Place): Promise<number> 
   // Without an answer the page would tell Google not to list it
   mustRead("real professionals of the place", chosen.error ?? inRegion.error);
   return (chosen.count ?? 0) + (inRegion.count ?? 0);
-}
-
-// ── Star display ──────────────────────────────────────────────
-function Stars({ locale, rating }: { locale: string; rating: number }) {
-  const full  = Math.floor(rating);
-  const half  = rating - full >= 0.4 ? 1 : 0;
-  const empty = 5 - full - half;
-  return (
-    <span
-      style={{ color: "var(--color-accent-text)", fontSize: "0.875rem", letterSpacing: "-1px" }}
-      role="img"
-      aria-label={locale === "en" ? `${rating} out of 5 stars` : `${rating} από 5 αστέρια`}
-    >
-      {"★".repeat(full)}
-      {half ? "½" : ""}
-      {"☆".repeat(empty)}
-    </span>
-  );
 }
 
 // ── Professional card (same style as /services) ───────────────
@@ -195,13 +185,7 @@ function ProfessionalCard({ pro, trade }: { pro: DbProfessional; /** The one thi
 
         {/* Rating row */}
         <div style={{ display: "flex", alignItems: "center", gap: "0.4rem", marginBottom: "0.875rem" }}>
-          <Stars locale={locale} rating={pro.rating} />
-          <span style={{ fontSize: "0.8125rem", fontWeight: 600, color: "var(--color-text)" }}>
-            {pro.rating.toFixed(1)}
-          </span>
-          <span style={{ fontSize: "0.775rem", color: "var(--color-text-muted)" }}>
-            ({pro.review_count} {en ? (pro.review_count === 1 ? "review" : "reviews") : (pro.review_count === 1 ? "κριτική" : "κριτικές")})
-          </span>
+          <Rating rating={pro.rating} count={pro.review_count} joined={pro.created_at} />
         </div>
 
         {/* Badges */}
@@ -264,6 +248,9 @@ export async function generateStaticParams() {
     CITY_PLACES.map((place) => ({ locale, category: cat.id, area: place.id }))));
 }
 
+/** Cards on one page. The rest are one click away in the search */
+const SHOWN = 24;
+
 // ── Page component ─────────────────────────────────────────────
 export default async function SeoLandingPage({ params }: { params: PageParams }) {
   const { locale, category: categoryId, area: areaId } = await params;
@@ -294,37 +281,47 @@ export default async function SeoLandingPage({ params }: { params: PageParams })
   let professionals: DbProfessional[] = [];
 
   {
-    const columns = "id, slug, first_name, last_name, avatar_url, category_id, category_ids, city, rating, review_count, price_text, booking_mode, booking_enabled";
-    const [chosen, inRegion] = await Promise.all([
-      supabase
-        .from("professionals")
-        .select(`${columns}, professional_areas!inner(area_id)`)
-        .in("professional_areas.area_id", placeAreaIds(place))
-        .contains("category_ids", [categoryId])
-        .eq("status", "active")
-        .eq("profile_complete", true)
-        .is("deleted_at", null)
-        .order("rating", { ascending: false })
-        .order("review_count", { ascending: false })
-        .limit(24),
-      supabase
-        .from("professionals")
-        .select(`${columns}, professional_areas(area_id)`)
-        .contains("category_ids", [categoryId])
-        .eq("status", "active")
-        .eq("profile_complete", true)
-        .is("deleted_at", null)
-        .is("professional_areas", null) // chose no areas
-        .or(regionFilter(region))
-        .order("rating", { ascending: false })
-        .order("review_count", { ascending: false })
-        .limit(24),
+    const columns = "id, slug, first_name, last_name, avatar_url, category_id, category_ids, city, rating, review_count, list_score, created_at, price_text, booking_mode, booking_enabled, vacation_start, vacation_end";
+    const chosen = () => supabase
+      .from("professionals")
+      .select(`${columns}, professional_areas!inner(area_id)`)
+      .in("professional_areas.area_id", placeAreaIds(place))
+      .contains("category_ids", [categoryId])
+      .eq("status", "active")
+      .eq("profile_complete", true)
+      .is("deleted_at", null);
+    const inRegion = () => supabase
+      .from("professionals")
+      .select(`${columns}, professional_areas(area_id)`)
+      .contains("category_ids", [categoryId])
+      .eq("status", "active")
+      .eq("profile_complete", true)
+      .is("deleted_at", null)
+      .is("professional_areas", null) // chose no areas
+      .or(regionFilter(region));
+    // The first of our own order, and separately the new members, who would never be among the first 24
+    const best  = { ascending: false }, since = newSince().toISOString();
+    const lists = await Promise.all([
+      chosen().order("list_score", best).order("review_count", best).limit(SHOWN),
+      inRegion().order("list_score", best).order("review_count", best).limit(SHOWN),
+      chosen().eq("review_count", 0).gte("created_at", since).order("created_at", best).limit(SHOWN),
+      inRegion().eq("review_count", 0).gte("created_at", since).order("created_at", best).limit(SHOWN),
     ]);
-    mustRead("professionals of the place", chosen.error ?? inRegion.error);
+    mustRead("professionals of the place", lists.find((l) => l.error)?.error ?? null);
 
-    professionals = ([...(chosen.data ?? []), ...(inRegion.data ?? [])] as DbProfessional[])
-      .sort((a, b) => b.rating - a.rating || b.review_count - a.review_count)
-      .slice(0, 24);
+    // As in the search: not those on vacation, nor those whose subscription has ended
+    const { data: ended } = await supabase.rpc("expired_professional_ids");
+    const gone = new Set((ended ?? []) as string[]);
+    const now  = new Date();
+    const away = (p: DbProfessional) =>
+      !!p.vacation_start && !!p.vacation_end && now >= new Date(p.vacation_start) && now <= new Date(p.vacation_end);
+
+    const people = new Map((lists.flatMap((l) => l.data ?? []) as DbProfessional[])
+      .filter((p) => !gone.has(p.id) && !away(p)).map((p) => [p.id, p]));
+    professionals = withNewMembers(
+      [...people.values()].sort((a, b) => b.list_score - a.list_score || b.review_count - a.review_count),
+      await newMemberEvery(),
+    ).slice(0, SHOWN);
   }
 
   // ── Sibling areas (for "Other areas" section) ─────────────
@@ -500,9 +497,7 @@ export default async function SeoLandingPage({ params }: { params: PageParams })
             }}
           >
             {professionals.length > 0
-              ? isEn
-                ? `${professionals.length} professional${professionals.length !== 1 ? "s" : ""} found`
-                : `${professionals.length} επαγγελματίες βρέθηκαν`
+              ? formatter(isEn).count(professionals.length, ["επαγγελματίας", "επαγγελματίες"], ["professional", "professionals"])
               : isEn
                 ? "No professionals registered yet in this area."
                 : "Δεν υπάρχουν εγγεγραμμένοι επαγγελματίες ακόμα."
