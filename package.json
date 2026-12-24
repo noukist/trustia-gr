@@ -7,6 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "check:brands": "node scripts/check-brands.mjs",
     "check:all": "node tests/local/check-all.mjs",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",

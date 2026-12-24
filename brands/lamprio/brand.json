@@ -1,0 +1,18 @@
+{
+  "_": "A made-up second brand: beauty. It proves that the site can carry another name. The .example addresses belong to nobody.",
+  "id": "lamprio",
+  "name": "Lamprio",
+  "siteName": "Lamprio",
+  "domain": "lamprio.example",
+  "email": { "info": "hello@lamprio.example", "support": "help@lamprio.example" },
+  "company": "Lamprio (demo)",
+  "place": { "el": "Αθήνα, Ελλάδα", "en": "Athens, Greece" },
+  "social": {
+    "instagram": "https://instagram.com/lamprio.example",
+    "facebook": "https://facebook.com/lamprio.example",
+    "tiktok": "https://tiktok.com/@lamprio.example"
+  },
+  "paypal": "",
+  "supabase": "",
+  "vercel": { "team": "", "project": "" }
+}

@@ -34,6 +34,7 @@ jobs:
           node-version: "22"
           cache: npm
       - run: npm ci
+      - run: npm run check:brands
       - run: npx playwright install chromium --with-deps
       - run: npm run check:all
       - name: Keep the pictures of what failed
