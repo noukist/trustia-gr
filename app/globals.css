@@ -308,10 +308,11 @@ body {
 /* ── One-line footer under working pages (components/layout/FooterByPage.tsx) ──
    On a phone the dashboard has fixed tabs at the bottom (66px), so there the
    line keeps clear of them (.above-tabs). */
-.short-footer { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.375rem 1.25rem; padding: 1.25rem 1rem; border-top: 1px solid var(--color-border); background-color: var(--color-bg); color: var(--color-text-muted); font-size: 0.8125rem; }
-.short-footer a { color: var(--color-text-muted); text-decoration: underline; text-underline-offset: 2px; }
+.short-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 1.25rem; padding: 0.5rem 1rem; border-top: 1px solid var(--color-border); background-color: var(--color-bg); color: var(--color-text-muted); font-size: 0.8125rem; }
+/* 44px tall: small words, but a thumb must still hit them */
+.short-footer a { display: inline-flex; align-items: center; min-height: 44px; color: var(--color-text-muted); text-decoration: underline; text-underline-offset: 2px; }
 .short-footer a:hover { color: var(--color-text); }
-@media (max-width: 767px) { .short-footer.above-tabs { padding-bottom: calc(1.25rem + 66px + env(safe-area-inset-bottom)); } }
+@media (max-width: 767px) { .short-footer.above-tabs { padding-bottom: calc(0.5rem + 66px + env(safe-area-inset-bottom)); } }
 
 /* -------------------------------------------------------------
    PRINTED CARDS — app/[locale]/dashboard/card
