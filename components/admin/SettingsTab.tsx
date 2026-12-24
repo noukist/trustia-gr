@@ -75,13 +75,23 @@ export default function SettingsTab({ settings: all }: SettingsTabProps) {
   async function saveKey(key: string, originalValue: unknown) {
     const draft = getDraft(key, originalValue);
 
-    // Parse the draft back to JSON value
-    let parsedValue: unknown;
-    try {
-      parsedValue = JSON.parse(draft);
-    } catch {
-      // If not valid JSON, treat as raw string
-      parsedValue = draft;
+    // A setting keeps its kind. The database counts with the numbers, so a word
+    // in the free months would stop every new registration.
+    const text = draft.trim();
+    let parsedValue: unknown = draft;
+    let wrong = "";
+    if (typeof originalValue === "number") {
+      parsedValue = Number(text);
+      if (!/^\d+(\.\d+)?$/.test(text)) wrong = "Γράψε έναν αριθμό, από 0 και πάνω.";
+    } else if (typeof originalValue === "boolean") {
+      parsedValue = text === "true";
+      if (text !== "true" && text !== "false") wrong = "Γράψε true για ναι ή false για όχι.";
+    } else if (typeof originalValue !== "string") {
+      try { parsedValue = JSON.parse(draft); } catch { wrong = "Δεν είναι σωστό JSON."; }
+    }
+    if (wrong) {
+      setErrors((prev) => ({ ...prev, [key]: `${wrong} Δεν αποθηκεύτηκε.` }));
+      return;
     }
 
     // The database reads these as whole numbers: anything else would break registration or bookings

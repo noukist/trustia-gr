@@ -38,8 +38,8 @@ test("Χ43 no page writes a price or a date by hand", () => {
   for (const folder of ["app", "components"]) {
     for (const file of readdirSync(folder, { recursive: true, encoding: "utf8" }).filter((name) => name.endsWith(".tsx"))) {
       readFileSync(join(folder, file), "utf8").split("\n").forEach((line, i) => {
-        // Numbers for search engines keep their dot
-        if (/toLocale(Date|Time)?String\(|toFixed\(|€\$?\{/.test(line) && !line.includes("ratingValue")) byHand.push(`${folder}/${file}:${i + 1}`);
+        // Numbers for search engines keep their dot. "by hand:" gives the reason for an exception
+        if (/toLocale(Date|Time)?String\(|toFixed\(|€\$?\{/.test(line) && !/ratingValue|\/\/ by hand: /.test(line)) byHand.push(`${folder}/${file}:${i + 1}`);
       });
     }
   }

@@ -104,7 +104,7 @@ test("Ζ23 answers older than a day are forgotten", async ({ page }) => {
 const HOUR = 3_600_000;
 const kept = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem("trustia_registration") ?? "null"));
 const put  = (page: Page, hours: number, owner: string | null = null) => page.evaluate(([savedAt, owner]) => localStorage.setItem("trustia_registration",
-  JSON.stringify({ data: { firstName: "Σάκης", lastName: "Μπογιατζής", phone: "2100000024", categoryId: "painter", billingPlan: "house-cleaning" }, step: 4, ref: null, owner, savedAt })), [Date.now() - hours * 3_600_000, owner] as const);
+  JSON.stringify({ data: { firstName: "Σάκης", lastName: "Μπογιατζής", phone: "2100000024", categoryId: "painter", billingPlan: "annual" }, step: 4, ref: null, owner, savedAt })), [Date.now() - hours * 3_600_000, owner] as const);
 
 test("Ζ24 the day starts at the last answer, and any page deletes older ones", async ({ page }) => {
   await page.goto("/contact");

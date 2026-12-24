@@ -15,6 +15,7 @@
 import { useEffect, useState } from "react";
 import { Info } from "lucide-react";
 import { useLocale } from "next-intl";
+import { ActionResult } from "@/components/booking/BookingActions";
 import Button from "@/components/ui/Button";
 import { PushInvite } from "@/components/push/PushSwitch";
 import { momentLabel } from "@/lib/bookings";
@@ -37,7 +38,7 @@ export function DemoBookingNote() {
     >
       <Info size={17} aria-hidden="true" style={{ flexShrink: 0, marginTop: "0.1rem", color: "var(--color-accent-text)" }} />
       <span>
-        <strong>{say("Είμαστε ακόμα σε demo, σύντομα κοντά σας!", "We are still a demo, coming soon!")}</strong>{" "}
+        <strong>{say("Είμαστε ακόμα σε demo, σύντομα κοντά σας!", "We are still a demo. The real thing is coming soon!")}</strong>{" "}
         {say("Μπορείς να δοκιμάσεις την κράτηση, αλλά δεν είναι πραγματικό ραντεβού.", "You can try the booking, but it is not a real appointment.")}
       </span>
     </p>
@@ -109,17 +110,23 @@ export function refusalText(err: unknown, say: Say): string | null {
     case "not_bookable":  return say("Αυτή τη στιγμή δεν δέχεται κρατήσεις από εδώ. Δοκίμασε με τηλέφωνο.", "Bookings are not open here right now. Try by phone.");
     case "past_time":     return say("Αυτή η ώρα πέρασε. Διάλεξε άλλη.", "This time has passed. Please choose another one.");
     case "too_far":       return say("Διάλεξε ημερομηνία μέσα στον επόμενο χρόνο.", "Choose a date within the next year.");
-    case "outside_hours": return say("Δεν δουλεύει εκείνη την ώρα. Διάλεξε άλλη.", "Not open at that time. Please choose another one.");
+    case "outside_hours": return say("Δεν δουλεύει εκείνη την ώρα. Διάλεξε άλλη.", "Not available at that time. Please choose another one.");
     case "price_changed": return say("Οι υπηρεσίες ή οι τιμές άλλαξαν μόλις τώρα. Ανανέωσε τη σελίδα για να δεις τις σωστές.", "The services or prices have just changed. Reload the page to see the right ones.");
     case "too_long":      return say("Το κείμενο είναι πολύ μεγάλο. Γράψε το πιο σύντομα.", "The text is too long. Please shorten it.");
+    // The limits of migration 050
+    case "too_many_open":  return say("Έχεις ήδη τρία αιτήματα εδώ που περιμένουν απάντηση. Περίμενε να απαντηθούν ή ακύρωσε ένα από τις κρατήσεις σου.", "You already have three requests waiting for an answer here. Wait for an answer, or cancel one in your bookings.");
+    case "too_many_today": return say("Έστειλες πολλά αιτήματα σήμερα. Δοκίμασε ξανά αύριο ή πάρε τηλέφωνο.", "You have sent many requests today. Try again tomorrow, or call.");
     default:              return null;
   }
 }
 
+/** "Book again": what the forms copy from the last booking with this professional */
+export interface AgainBooking { description: string; serviceIds: string[] }
+
 /** What the booking forms keep of the request they have just saved */
 export interface SentBooking { id: string; response_deadline: string | null }
 
-export function BookingSent({ booking }: { booking: SentBooking }) {
+export function BookingSent({ booking, lostPhotos = 0 }: { booking: SentBooking; lostPhotos?: number }) {
   const say = useSay();
   const en  = useLocale() === "en";
   return (
@@ -129,6 +136,13 @@ export function BookingSent({ booking }: { booking: SentBooking }) {
         {!SITE_IS_DEMO && booking.response_deadline && <>{say("Απάντηση έως:", "Answer by:")} {momentLabel(booking.response_deadline, en)}. </>}
         {say("Θα σε ειδοποιήσουμε εδώ και με email.", "We will let you know here and by email.")}
       </p>
+      {lostPhotos > 0 && (
+        <div style={{ marginBottom: "1rem", textAlign: "left" }}>
+          <ActionResult ok={false}>
+            {say("Το αίτημα στάλθηκε, αλλά κάποια φωτογραφία δεν ανέβηκε. Πρόσθεσέ την από το κουμπί εδώ κάτω.", "The request was sent, but a photo was not uploaded. Add it with the button below.")}
+          </ActionResult>
+        </div>
+      )}
       <div style={{ marginBottom: "0.625rem" }}>
         <Button href={`/bookings/${booking.id}`} fullWidth>{say("Παρακολούθησε το αίτημα", "Follow the request")}</Button>
       </div>

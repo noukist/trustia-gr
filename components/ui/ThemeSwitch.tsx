@@ -36,7 +36,7 @@ function subscribe(run: () => void) {
 const OPTIONS = [
   { mode: "light", Icon: Sun,     el: "Φωτεινό",         en: "Light" },
   { mode: "dark",  Icon: Moon,    el: "Σκούρο",          en: "Dark" },
-  { mode: "auto",  Icon: Monitor, el: "Όπως η συσκευή",  en: "Like the device" },
+  { mode: "auto",  Icon: Monitor, el: "Όπως η συσκευή",  en: "Same as device" },
 ] as const;
 
 /** `onDark`: on the footer, which is dark in both themes */
@@ -65,7 +65,7 @@ export function ThemeButton() {
     setMode(isDark ? "light" : "dark");
   }
 
-  const label = en ? "Turn to light or dark" : "Αλλαγή σε φωτεινό ή σκούρο";
+  const label = en ? "Switch between light and dark" : "Αλλαγή σε φωτεινό ή σκούρο";
   return (
     <button type="button" className="theme-button" onClick={turn} aria-label={label} title={label}>
       <Moon size={18} className="theme-moon" aria-hidden="true" />

@@ -19,9 +19,10 @@ import ObjectPicture from "@/components/three/ObjectPicture";
 import { saveCategory, type CategoryInput } from "@/app/actions/save-category";
 import { TIER_NAME, TIER_ORDER, categoryId, pictureOf, type CategoryRow, type Tier } from "@/lib/categories";
 import { PICTURES } from "@/lib/categoryPictures";
-import { PLAN_OPTIONS } from "@/lib/constants";
+import MissingServices, { type MissingServiceRow } from "@/components/admin/MissingServices";
 import { normalize } from "@/lib/location";
-import { euros } from "@/lib/pricing";
+import { usePlans } from "@/components/PlansProvider";
+import { annualOf } from "@/lib/pricing";
 import { formatter } from "@/lib/format";
 
 export interface CategoryRequest {
@@ -31,20 +32,22 @@ export interface CategoryRequest {
   created_at: string;
 }
 
-const yearly = PLAN_OPTIONS.find((p) => p.id === "annual")!;
 const EMPTY: CategoryInput = { nameEl: "", nameEn: "", tier: "trades", picture: "", active: true };
 
-export default function CategoriesTab({ rows: initial, counts, requests, canAdd, canMoveTier }: {
+export default function CategoriesTab({ rows: initial, counts, requests, missing, canAdd, canMoveTier }: {
   /** Every category this person may change, switched off ones too */
   rows:     CategoryRow[];
   /** Professionals per category id */
   counts:   Record<string, number>;
   requests: CategoryRequest[];
+  /** What visitors did not find */
+  missing:  MissingServiceRow[];
   /** A new category needs the right in all categories */
   canAdd:      boolean;
   /** The price group decides the price: Global admin only */
   canMoveTier: boolean;
 }) {
+  const yearly = annualOf(usePlans());
   const [rows,   setRows]   = useState(initial);
   const [draft,  setDraft]  = useState<CategoryInput | null>(null);
   const [find,   setFind]   = useState("");
@@ -149,7 +152,7 @@ export default function CategoriesTab({ rows: initial, counts, requests, canAdd,
                 {TIER_ORDER.map((tier) => (
                   <label key={tier} className="cats-tier">
                     <input type="radio" name="tier" checked={draft.tier === tier} disabled={!!draft.id && !canMoveTier} onChange={() => edit({ tier })} />
-                    <span>{TIER_NAME[tier]}<small>{euros(yearly.perMonth[tier])} τον μήνα στο ετήσιο</small></span>
+                    <span>{TIER_NAME[tier]}<small>{formatter(false).price(yearly.perMonth[tier])} τον μήνα στο ετήσιο</small></span>
                   </label>
                 ))}
               </div>
@@ -194,6 +197,9 @@ export default function CategoriesTab({ rows: initial, counts, requests, canAdd,
             </div>
           </form>
         )}
+
+        {/* ── From the field under the list of services ── */}
+        {canAdd && <MissingServices rows={missing} onCreate={(nameEl) => open({ ...EMPTY, nameEl })} />}
 
         {/* ── Requests from the registration ── */}
         {requests.length > 0 && (

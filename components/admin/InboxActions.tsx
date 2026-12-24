@@ -2,30 +2,23 @@
 // components/admin/InboxActions.tsx
 // =============================================================
 // The buttons and the text box under an open message of the inbox.
-//
-// The site cannot receive email yet, so an answer leaves from the
-// person's own mailbox: the text is saved here, for the colleagues, and
-// opens ready in their email program. When info@ and support@ work, only
-// send() below changes.
+// An answer leaves as an email from info@trustia.gr.
 // =============================================================
 
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { claimMessage, releaseMessage, setMessageClosed, writeEntry } from "@/app/actions/inbox";
+import { answerCustomer, claimMessage, releaseMessage, sendAnswer, setMessageClosed, writeNote } from "@/app/actions/inbox";
 import ConfirmButton from "@/components/admin/ConfirmButton";
 import Button from "@/components/ui/Button";
 import type { InboxMessage } from "@/lib/inbox";
-
-/** Longer links are cut or ignored by some email programs. A Greek letter counts as 6. */
-const MAX_LINK = 1800;
 
 export default function InboxActions({ message, mine }: { message: InboxMessage; mine: boolean }) {
   const [kind,  setKind]  = useState<"out" | "note">("out");
   const [text,  setText]  = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [done,  setDone]  = useState<{ text: string; link?: string } | null>(null);
+  const [done,  setDone]  = useState<string | null>(null);
   const [busy,  startTrans] = useTransition();
 
   const { id } = message;
@@ -41,23 +34,12 @@ export default function InboxActions({ message, mine }: { message: InboxMessage;
     setError(null);
     setDone(null);
     startTrans(async () => {
-      const result = await writeEntry(id, mode, body).catch(() => ({ ok: false as const, message: "Δεν αποθηκεύτηκε. Δοκίμασε ξανά." }));
-      if (!result.ok) { setError(result.message); return; }
-      setText("");
-      if (mode === "note") { setDone({ text: "Η σημείωση αποθηκεύτηκε." }); return; }
-
-      const start = `mailto:${encodeURIComponent(message.email)}?subject=${encodeURIComponent(`Re: ${message.subject || "Trustia.gr"}`)}`;
-      const full  = `${start}&body=${encodeURIComponent(body)}`;
-      const fits  = full.length <= MAX_LINK;
-      const copied = await navigator.clipboard.writeText(body).then(() => true, () => false);
-      const link  = fits ? full : start;
-      setDone({
-        link,
-        text: fits ? "Αποθηκεύτηκε και άνοιξε στο email σου. Πάτα εκεί αποστολή."
-          : copied ? "Αποθηκεύτηκε. Το κείμενο είναι μεγάλο, οπότε το αντέγραψα: κάνε επικόλληση στο email που άνοιξε και πάτα αποστολή."
-          : "Αποθηκεύτηκε. Το κείμενο είναι μεγάλο: αντέγραψέ το από πάνω στο email που άνοιξε και πάτα αποστολή.",
-      });
-      window.location.href = link;
+      const result = await (mode === "note" ? writeNote(id, body) : answerCustomer(id, body))
+        .catch(() => ({ ok: false as const, message: "Η σύνδεση κόπηκε. Δες αν το κείμενο φαίνεται πιο πάνω πριν το ξαναστείλεις." }));
+      // Saved but not sent: it stands above with its own button, so not here a second time
+      if (result.ok || ("saved" in result && result.saved)) setText("");
+      if (result.ok) setDone(mode === "note" ? "Η σημείωση αποθηκεύτηκε." : `Στάλθηκε στο ${message.email}.`);
+      else setError(result.message);
     });
   }
 
@@ -91,18 +73,19 @@ export default function InboxActions({ message, mine }: { message: InboxMessage;
           style={{ display: "block", width: "100%", padding: "0.75rem 0.875rem", border: "1.5px solid var(--color-border)", borderRadius: "10px", font: "inherit", fontSize: "1rem", lineHeight: 1.6, resize: "vertical" }}
         />
         <p className="inbox-muted" style={{ margin: "0.5rem 0 0.875rem" }}>
-          {mode === "out" ? "Φεύγει από το δικό σου email, και ο πελάτης βλέπει τη διεύθυνσή σου." : "Τη βλέπει μόνο το προσωπικό, ποτέ ο πελάτης."}
+          {mode === "out" ? `Φεύγει από το info@trustia.gr προς το ${message.email}. Ο πελάτης δεν βλέπει το δικό σου όνομα ή email.` : "Τη βλέπει μόνο το προσωπικό, ποτέ ο πελάτης."}
         </p>
-        <Button type="submit" loading={busy}>{mode === "out" ? "Αποθήκευση και άνοιγμα στο email μου" : "Αποθήκευση σημείωσης"}</Button>
+        <Button type="submit" loading={busy}>{mode === "out" ? "Αποστολή απάντησης" : "Αποθήκευση σημείωσης"}</Button>
         {error && <p role="alert" style={{ marginTop: "0.75rem", fontSize: "0.875rem", fontWeight: 600, color: "var(--color-danger-text)" }}>{error}</p>}
-        {done && (
-          <p role="status" style={{ marginTop: "0.75rem", fontSize: "0.875rem", lineHeight: 1.5 }}>
-            {done.text} {done.link && <a href={done.link} style={{ color: "var(--color-primary-text)", fontWeight: 600 }}>Δεν άνοιξε; Πάτα εδώ.</a>}
-          </p>
-        )}
+        {done && <p role="status" style={{ marginTop: "0.75rem", fontSize: "0.875rem", lineHeight: 1.5 }}>{done}</p>}
       </form>
     </div>
   );
+}
+
+/** Under an answer that did not leave */
+export function SendAgain({ entry }: { entry: string }) {
+  return <ConfirmButton action={() => sendAnswer(entry)}>Στείλε ξανά</ConfirmButton>;
 }
 
 /** Looks for new messages every minute while the page is in view. A text being written stays. */

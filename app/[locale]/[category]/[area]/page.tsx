@@ -24,7 +24,9 @@
 //   6. Schema.org JSON-LD
 // =============================================================
 
+import { placeName } from "@/lib/places";
 import { jsonLdText } from "@/lib/json-ld";
+import { pageMetadata, pageUrl } from "@/lib/seo";
 import ObjectPicture from "@/components/three/ObjectPicture";
 import CategoryLabel from "@/components/ui/CategoryLabel";
 import DemoLabel from "@/components/ui/DemoLabel";
@@ -38,6 +40,7 @@ import { useTranslations, useLocale }   from "next-intl";
 import { Link }                         from "@/i18n/navigation";
 
 import { createClient }                 from "@/lib/supabase/server";
+import { mustRead } from "@/lib/supabase/must-read";
 import { findCategory } from "@/lib/categories";
 import { getCategories } from "@/lib/categories-server";
 import type { Category }                from "@/lib/constants";
@@ -89,6 +92,8 @@ async function countRealPros(categoryId: string, place: Place): Promise<number> 
     real("id, professional_areas!inner(area_id)").in("professional_areas.area_id", placeAreaIds(place)),
     real("id, professional_areas(area_id)").is("professional_areas", null).or(regionFilter(place.region)),
   ]);
+  // Without an answer the page would tell Google not to list it
+  mustRead("real professionals of the place", chosen.error ?? inRegion.error);
   return (chosen.count ?? 0) + (inRegion.count ?? 0);
 }
 
@@ -125,7 +130,8 @@ function ProfessionalCard({ pro }: { pro: DbProfessional }) {
       {/* Top accent strip */}
       <div style={{ height: "4px", backgroundColor: "var(--color-primary-fill)" }} />
 
-      <div style={{ padding: "1.125rem" }}>
+      {/* Search engines may not quote made-up people */}
+      <div data-nosnippet={isDemoProfessional(pro.id) || undefined} style={{ padding: "1.125rem" }}>
         {/* Avatar + name row */}
         <div style={{ display: "flex", alignItems: "flex-start", gap: "0.875rem", marginBottom: "0.875rem" }}>
           {pro.avatar_url ? (
@@ -161,7 +167,7 @@ function ProfessionalCard({ pro }: { pro: DbProfessional }) {
             {pro.city && (
               <p style={{ display: "flex", alignItems: "center", gap: "0.2rem", margin: "0.2rem 0 0", fontSize: "0.775rem", color: "var(--color-text-muted)" }}>
                 <MapPin size={11} />
-                {pro.city}
+                {placeName(pro.city, locale)}
               </p>
             )}
           </div>
@@ -221,26 +227,8 @@ export async function generateMetadata({ params }: { params: PageParams }): Prom
     ? `${catName} in ${areaName}: compare professionals by customer reviews, call or book online on Trustia.gr. No commission.`
     : `${catName}, ${areaName}: σύγκρινε επαγγελματίες από τις κριτικές πελατών, κάλεσε ή κλείσε ραντεβού στο Trustia.gr. Μηδέν προμήθεια.`;
 
-  return {
-    title,
-    description,
-    openGraph: {
-      title:       `${title} | Trustia.gr`,  // OG needs the full title with site name
-      description,
-      type:        "website",
-      locale:      locale === "en" ? "en_US" : "el_GR",
-    },
-    // Visitors can open every page; search engines list only the useful ones
-    ...(listed ? {} : { robots: { index: false, follow: true } }),
-    alternates: {
-      // Each language is its own page, so each names itself
-      canonical: `https://trustia.gr/${locale === "en" ? "en/" : ""}${categoryId}/${areaId}`,
-      languages: {
-        "el": `https://trustia.gr/${categoryId}/${areaId}`,
-        "en": `https://trustia.gr/en/${categoryId}/${areaId}`,
-      },
-    },
-  };
+  // Visitors can open every page; search engines list only the useful ones
+  return pageMetadata({ locale, path: `/${categoryId}/${areaId}`, title, description, index: listed });
 }
 
 // ── Static params — the city pages; any other place is made on demand ─
@@ -269,7 +257,7 @@ export default async function SeoLandingPage({ params }: { params: PageParams })
   const areaName    = isEn ? place.nameEn : place.nameEl;
   const regionName  = isEn ? region.nameEn : region.name;
   // "Καλαμαριά, Θεσσαλονίκη", but only "Καβάλα" for the city itself
-  const placeName   = place.isCity ? areaName : `${areaName}, ${regionName}`;
+  const fullPlace   = place.isCity ? areaName : `${areaName}, ${regionName}`;
 
   // ── DB: fetch professionals for this category + region ──────
   const supabase = await createClient();
@@ -306,7 +294,7 @@ export default async function SeoLandingPage({ params }: { params: PageParams })
         .order("review_count", { ascending: false })
         .limit(24),
     ]);
-    for (const { error } of [chosen, inRegion]) if (error) console.error("[SeoLandingPage] Supabase error:", error.message);
+    mustRead("professionals of the place", chosen.error ?? inRegion.error);
 
     professionals = ([...(chosen.data ?? []), ...(inRegion.data ?? [])] as DbProfessional[])
       .sort((a, b) => b.rating - a.rating || b.review_count - a.review_count)
@@ -330,9 +318,9 @@ export default async function SeoLandingPage({ params }: { params: PageParams })
     "@type": "ItemList",
     "name": `${catName} – ${areaName}`,
     "description": isEn
-      ? `${catName} professionals in ${placeName}`
-      : `Επαγγελματίες: ${catName}, ${placeName}`,
-    "url": `https://trustia.gr/${isEn ? "en/" : ""}${categoryId}/${areaId}`,
+      ? `${catName} in ${fullPlace}: professionals`
+      : `Επαγγελματίες: ${catName}, ${fullPlace}`,
+    "url": pageUrl(locale, `/${categoryId}/${areaId}`),
     "numberOfItems": listedPros.length,
     "itemListElement": listedPros.slice(0, 10).map((pro, idx) => ({
       "@type": "ListItem",
@@ -340,10 +328,10 @@ export default async function SeoLandingPage({ params }: { params: PageParams })
       "item": {
         "@type": "LocalBusiness",
         "name": `${pro.first_name} ${pro.last_name}`,
-        "url": pro.slug ? `https://trustia.gr/professional/${pro.slug}` : "https://trustia.gr",
+        "url": pageUrl(locale, pro.slug ? `/professional/${pro.slug}` : "/"),
         "address": {
           "@type": "PostalAddress",
-          "addressLocality": pro.city ?? regionName,
+          "addressLocality": pro.city ? placeName(pro.city, locale) : regionName,
           "addressCountry": "GR",
         },
         ...(pro.rating > 0 && {
@@ -364,10 +352,10 @@ export default async function SeoLandingPage({ params }: { params: PageParams })
     "@context": "https://schema.org",
     "@type": "BreadcrumbList",
     "itemListElement": [
-      { "@type": "ListItem", "position": 1, "name": isEn ? "Home" : "Αρχική",       "item": `https://trustia.gr${isEn ? "/en" : ""}` },
-      { "@type": "ListItem", "position": 2, "name": isEn ? "Services" : "Υπηρεσίες", "item": `https://trustia.gr${isEn ? "/en" : ""}/services` },
-      { "@type": "ListItem", "position": 3, "name": catName,                          "item": `https://trustia.gr${isEn ? "/en" : ""}/services?category=${categoryId}` },
-      { "@type": "ListItem", "position": 4, "name": areaName,                         "item": `https://trustia.gr${isEn ? "/en" : ""}/${categoryId}/${areaId}` },
+      { "@type": "ListItem", "position": 1, "name": isEn ? "Home" : "Αρχική",       "item": pageUrl(locale, "/") },
+      { "@type": "ListItem", "position": 2, "name": isEn ? "Services" : "Υπηρεσίες", "item": pageUrl(locale, "/services") },
+      { "@type": "ListItem", "position": 3, "name": catName,                          "item": pageUrl(locale, `/services?category=${categoryId}`) },
+      { "@type": "ListItem", "position": 4, "name": areaName,                         "item": pageUrl(locale, `/${categoryId}/${areaId}`) },
     ],
   };
 
@@ -472,8 +460,8 @@ export default async function SeoLandingPage({ params }: { params: PageParams })
             }}
           >
             {isEn
-              ? `${catName} professionals in and around ${placeName}. Read customer reviews, call or book directly. Zero commission.`
-              : `Επαγγελματίες στην περιοχή: ${placeName}. Διάβασε κριτικές πελατών, κάλεσε ή κλείσε ραντεβού απευθείας. Μηδέν προμήθεια.`
+              ? `Professionals in and around ${fullPlace}. Read customer reviews, call or book directly. Zero commission.`
+              : `Επαγγελματίες στην περιοχή: ${fullPlace}. Διάβασε κριτικές πελατών, κάλεσε ή κλείσε ραντεβού απευθείας. Μηδέν προμήθεια.`
             }
           </p>
 
@@ -529,7 +517,7 @@ export default async function SeoLandingPage({ params }: { params: PageParams })
               }}
             >
               {isEn
-                ? `No ${catName} professionals in ${areaName} yet`
+                ? `${catName}: nobody in ${areaName} yet`
                 : `Δεν υπάρχουν ακόμα επαγγελματίες: ${catName}, ${areaName}`
               }
             </h2>
@@ -581,7 +569,7 @@ export default async function SeoLandingPage({ params }: { params: PageParams })
                 marginBottom: "0.875rem",
               }}
             >
-              {isEn ? `Why book ${catName.toLowerCase()} on Trustia?` : "Γιατί να ψάξεις στο Trustia;"}
+              {isEn ? "Why look on Trustia?" : "Γιατί να ψάξεις στο Trustia;"}
             </h2>
             <ul
               style={{
@@ -631,7 +619,7 @@ export default async function SeoLandingPage({ params }: { params: PageParams })
               }}
             >
               {isEn
-                ? `Are you a ${catName.toLowerCase()} professional?`
+                ? `${catName}: is this what you do?`
                 : `Είσαι επαγγελματίας ${catName.toLowerCase()};`
               }
             </h2>
@@ -770,7 +758,7 @@ export default async function SeoLandingPage({ params }: { params: PageParams })
             }}
           >
             {isEn
-              ? `Trustia.gr connects customers with professionals across Greece. This page shows ${catName} for ${areaName} and nearby areas.`
+              ? `Trustia.gr connects customers with professionals across Greece. This page lists professionals (${catName}) for ${areaName} and nearby areas.`
               : `Το Trustia.gr συνδέει πελάτες με επαγγελματίες σε όλη την Ελλάδα. Εδώ βλέπεις την κατηγορία ${catName} για ${areaName} και τις γύρω περιοχές.`
             }
           </p>

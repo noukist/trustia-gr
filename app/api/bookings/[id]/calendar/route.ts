@@ -14,7 +14,7 @@ import { createClient } from "@/lib/supabase/server";
 import { greekTime } from "@/lib/bookings";
 
 interface Row {
-  booking_date: string; start_time: string | null; end_time: string | null; address: string | null;
+  time_changes: number; booking_date: string; start_time: string | null; end_time: string | null; address: string | null;
   customer_name: string | null; customers: { user_id: string } | null;
   professionals: { user_id: string | null; first_name: string; last_name: string } | null;
 }
@@ -48,7 +48,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 
   const { data } = await supabase
     .from("bookings")
-    .select("booking_date, start_time, end_time, address, customer_name, customers(user_id), professionals(user_id, first_name, last_name)")
+    .select("time_changes, booking_date, start_time, end_time, address, customer_name, customers(user_id), professionals(user_id, first_name, last_name)")
     .eq("id", id).eq("status", "confirmed").maybeSingle();
   const b = data as unknown as Row | null;
   // The customer's own row is readable to the customer, so it tells the side
@@ -76,6 +76,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Trustia//Bookings//EL", "CALSCALE:GREGORIAN", "METHOD:PUBLISH",
     "BEGIN:VEVENT",
     `UID:${id}@trustia.gr`, // the same file twice gives one event, not two
+    `SEQUENCE:${b.time_changes}`, // a higher number replaces the older time
     `DTSTAMP:${stamp(new Date())}`,
     ...when,
     `SUMMARY:${plain(`${other} (Trustia)`)}`,

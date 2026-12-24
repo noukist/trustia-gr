@@ -23,7 +23,8 @@
 import React, { useState } from "react";
 import { useRouter, usePathname } from "@/i18n/navigation";
 import { useSearchParams }        from "next/navigation";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import { placeName } from "@/lib/places";
 import { SlidersHorizontal, X, RotateCcw, Search, MapPin } from "lucide-react";
 import { ANY_DISTANCE, DEFAULT_RADIUS_KM } from "@/lib/location";
 import LocationAutocomplete, { type LocationResult } from "@/components/ui/LocationAutocomplete";
@@ -39,6 +40,7 @@ interface FiltersBarProps {
 
 // ── Component ──────────────────────────────────────────────────
 export default function FiltersBar({ hasLocation, serviceQ = "" }: FiltersBarProps) {
+  const locale      = useLocale();
   const t           = useTranslations("services");
   const fmt         = useFormat();
   const router      = useRouter();
@@ -207,7 +209,7 @@ export default function FiltersBar({ hasLocation, serviceQ = "" }: FiltersBarPro
                 minWidth:     0,
               }}
             >
-              {currentLocation}
+              {placeName(currentLocation, locale)}
             </span>
             <button
               type="button"
@@ -368,9 +370,11 @@ export default function FiltersBar({ hasLocation, serviceQ = "" }: FiltersBarPro
           }}
         >
           {/* Toggle switch */}
-          <span
+          <button
+            type="button"
             role="switch"
             aria-checked={currentAvail === "1"}
+            aria-label={t("filterAvailable")}
             onClick={() =>
               setFilter("available", currentAvail === "1" ? "" : "1")
             }
@@ -386,6 +390,8 @@ export default function FiltersBar({ hasLocation, serviceQ = "" }: FiltersBarPro
               cursor:          "pointer",
               transition:      "background-color 0.2s",
               flexShrink:      0,
+              border:          "none",
+              padding:         0,
             }}
           >
             <span
@@ -401,7 +407,7 @@ export default function FiltersBar({ hasLocation, serviceQ = "" }: FiltersBarPro
                 boxShadow:       "0 1px 3px rgba(0,0,0,0.2)",
               }}
             />
-          </span>
+          </button>
           {t("filterAvailable")}
         </label>
       </FilterGroup>

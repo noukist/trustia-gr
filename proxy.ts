@@ -45,7 +45,8 @@ export async function proxy(request: NextRequest) {
   // Supabase auth cookies (refreshed tokens) onto it so they reach
   // the browser.
   supabaseResponse.cookies.getAll().forEach((cookie) => {
-    intlResponse.cookies.set(cookie.name, cookie.value);
+    // The whole cookie: with only name and value it would lose its lifetime and SameSite
+    intlResponse.cookies.set(cookie);
   });
 
   return intlResponse;

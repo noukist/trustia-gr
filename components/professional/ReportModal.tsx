@@ -1,7 +1,7 @@
 // =============================================================
 // components/professional/ReportModal.tsx
 // =============================================================
-// Modal for reporting a professional to the platform admins.
+// Modal for reporting a professional, or one review, to the platform admins.
 //
 // The reports table uses target_type = 'professional' with the
 // professional's UUID as target_id. reporter_id is auth.users.id
@@ -14,7 +14,10 @@
 //   spam        — Spam
 //   other       — Other
 //
+// A review (reviewId) uses target_type = 'review' and its own reasons.
+//
 // RLS: reports_insert_any allows any authenticated user to insert.
+// LIMITS (migration 086): one open report per target, 10 in 24 hours.
 //
 // CLOSES on backdrop click or Escape key.
 // =============================================================
@@ -22,10 +25,12 @@
 "use client";
 
 import ObjectPicture from "@/components/three/ObjectPicture";
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { X, Flag }                          from "lucide-react";
+import { useDialogFocus } from "@/hooks/useDialogFocus";
 import { useTranslations }                  from "next-intl";
 import { createClient }                     from "@/lib/supabase/client";
+import { useSay }                           from "@/lib/say";
 
 // ── Types ─────────────────────────────────────────────────────
 
@@ -34,6 +39,8 @@ interface ReportModalProps {
   professionalName: string;
   /** auth.users.id — required to insert a report */
   userId:           string;
+  /** When given, the report is about this review and not about the profile */
+  reviewId?:        string;
   onClose:          () => void;
 }
 
@@ -46,7 +53,16 @@ const REASONS = [
   "other",
 ] as const;
 
-type ReasonKey = (typeof REASONS)[number];
+// A review has its own: [stored value, Greek, English]
+const REVIEW_REASONS = [
+  ["not_customer",  "Δεν έγινε ποτέ αυτή η δουλειά", "This job never happened"],
+  ["inappropriate", "Προσβλητικό ή ακατάλληλο", "Offensive or inappropriate"],
+  ["personal_info", "Γράφει προσωπικά στοιχεία", "It contains personal details"],
+  ["spam",          "Διαφήμιση ή spam", "Advertising or spam"],
+  ["other",         "Άλλο", "Something else"],
+] as const;
+
+type ReasonKey = (typeof REASONS)[number] | (typeof REVIEW_REASONS)[number][0];
 
 // ── Component ─────────────────────────────────────────────────
 
@@ -54,14 +70,24 @@ export default function ReportModal({
   professionalId,
   professionalName,
   userId,
+  reviewId,
   onClose,
 }: ReportModalProps) {
   const t = useTranslations("report");
+  const say = useSay();
+  const title = reviewId ? say("Αναφορά κριτικής", "Report a review") : t("title");
+  const reasons: { key: ReasonKey; label: string }[] = reviewId
+    ? REVIEW_REASONS.map(([key, greek, english]) => ({ key, label: say(greek, english) }))
+    : REASONS.map((key) => ({ key, label: t(`reason_${key}`) }));
+  const [refusal, setRefusal] = useState("");
 
   const [reason,  setReason]  = useState<ReasonKey | "">("");
   const [details, setDetails] = useState("");
   const [status,  setStatus]  = useState<"idle" | "saving" | "success" | "error">("idle");
   const [validationMsg, setValidationMsg] = useState("");
+
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useDialogFocus(dialogRef);
 
   // ── Close on Escape ───────────────────────────────────────
   useEffect(() => {
@@ -92,22 +118,32 @@ export default function ReportModal({
 
     const { error } = await supabase.from("reports").insert({
       reporter_id:  userId,
-      target_type:  "professional",
-      target_id:    professionalId,
+      target_type:  reviewId ? "review" : "professional",
+      target_id:    reviewId ?? professionalId,
       reason,
       details:      details.trim() || null,
       status:       "pending",
     });
 
-    if (error) {
+    if (error?.message === "already_reported" || error?.message === "too_many_today") {
+      // The limits of migration 050
+      setValidationMsg(error.message === "already_reported"
+        ? say("Μας το έχεις ήδη αναφέρει και το εξετάζουμε.", "You have already reported this and we are looking into it.")
+        : say("Έστειλες πολλές αναφορές σήμερα. Δοκίμασε ξανά αύριο.", "You have sent many reports today. Try again tomorrow."));
+      setStatus("idle");
+    } else if (error) {
       console.error("[ReportModal]", error.message);
+      setRefusal(
+        error.message === "already_reported" ? say("Το έχεις ήδη αναφέρει. Θα το κοιτάξουμε.", "You have already reported this. We will look into it.")
+        : error.message === "too_many" ? say("Έστειλες πολλές αναφορές σήμερα. Δοκίμασε ξανά αύριο.", "You sent many reports today. Try again tomorrow.")
+        : "");
       setStatus("error");
     } else {
       setStatus("success");
       // Auto-close after brief success flash
       setTimeout(onClose, 1800);
     }
-  }, [reason, details, professionalId, userId, t, onClose]);
+  }, [reason, details, professionalId, reviewId, userId, t, say, onClose]);
 
   // ── Render ────────────────────────────────────────────────
   return (
@@ -127,9 +163,10 @@ export default function ReportModal({
 
       {/* Dialog */}
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
-        aria-label={t("title")}
+        aria-label={title}
         style={{
           position:        "fixed",
           top:             "50%",
@@ -140,7 +177,8 @@ export default function ReportModal({
           backgroundColor: "var(--color-bg-elevated)",
           borderRadius:    "20px",
           boxShadow:       "0 24px 64px rgba(0,0,0,0.2)",
-          overflow:        "hidden",
+          maxHeight:       "94dvh", // on a small phone the window scrolls
+          overflowY:       "auto",
         }}
       >
         {/* Header */}
@@ -165,7 +203,7 @@ export default function ReportModal({
                   letterSpacing: "-0.01em",
                 }}
               >
-                {t("title")}
+                {title}
               </h2>
               <p style={{ fontSize: "0.8rem", color: "var(--color-text-muted)", margin: 0 }}>
                 {professionalName}
@@ -201,7 +239,9 @@ export default function ReportModal({
                 {t("successTitle")}
               </p>
               <p style={{ fontSize: "0.875rem", color: "var(--color-text-muted)", lineHeight: 1.6, margin: 0 }}>
-                {t("successHint")}
+                {reviewId
+                  ? say("Θα την κοιτάξει άνθρωπος. Μέχρι τότε η κριτική μένει στη θέση της.", "A person will look into it. Until then the review stays where it is.")
+                  : t("successHint")}
               </p>
             </div>
           ) : (
@@ -221,7 +261,7 @@ export default function ReportModal({
                 </label>
 
                 <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
-                  {REASONS.map((r) => (
+                  {reasons.map(({ key: r, label }) => (
                     <label
                       key={r}
                       style={{
@@ -247,7 +287,7 @@ export default function ReportModal({
                         onChange={() => setReason(r)}
                         style={{ accentColor: "var(--color-primary)" }}
                       />
-                      {t(`reason_${r}`)}
+                      {label}
                     </label>
                   ))}
                 </div>
@@ -335,7 +375,7 @@ export default function ReportModal({
 
                 {status === "error" && (
                   <span style={{ color: "var(--color-danger-text)", fontWeight: 600, fontSize: "0.875rem" }}>
-                    {t("error")}
+                    {refusal || t("error")}
                   </span>
                 )}
               </div>

@@ -15,12 +15,17 @@
 // =============================================================
 
 import ObjectPicture from "@/components/three/ObjectPicture";
+import type { Metadata }                      from "next";
 import { redirect }                          from "next/navigation";
 import { setRequestLocale, getTranslations } from "next-intl/server";
 import { createClient }                      from "@/lib/supabase/server";
+import { mustRead } from "@/lib/supabase/must-read";
 import { Link }                              from "@/i18n/navigation";
 
 type PageParams = Promise<{ locale: string; code: string }>;
+
+// Personal links have no place in search engines
+export const metadata: Metadata = { robots: { index: false, follow: false } };
 
 export default async function InvitePage({ params }: { params: PageParams }) {
   const { locale, code } = await params;
@@ -32,14 +37,15 @@ export default async function InvitePage({ params }: { params: PageParams }) {
   // ── 1. Check the code ────────────────────────────────────────
   // No row when it is unknown, used up or expired. The table itself is
   // closed to visitors, or anyone could list all codes (migration 033).
-  const { data: inv } = await supabase
+  const { data: inv, error: invError } = await supabase
     .rpc("open_invitation", { p_code: code })
     .maybeSingle<{ id: string; professional_id: string }>();
+  mustRead("invitation", invError);
 
   // ── 2. Not valid ─────────────────────────────────────────────
   if (!inv) {
     return (
-      <main
+      <div
         style={{
           minHeight:       "calc(100vh - 72px)",
           display:         "flex",
@@ -98,7 +104,7 @@ export default async function InvitePage({ params }: { params: PageParams }) {
             {t("goHome")}
           </Link>
         </div>
-      </main>
+      </div>
     );
   }
 

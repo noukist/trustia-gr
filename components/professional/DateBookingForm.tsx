@@ -19,20 +19,27 @@
 "use client";
 
 import LandingObjects from "@/components/three/LandingObjects";
-import React, { useState }  from "react";
+import React, { useRef, useState }  from "react";
 import { X, CalendarDays, AlertCircle, Loader2 } from "lucide-react";
 import { useTranslations }   from "next-intl";
 import { sendWaitingEmails } from "@/app/actions/send-notification-emails";
 import Button from "@/components/ui/Button";
+import { useDialogFocus } from "@/hooks/useDialogFocus";
+import { useEscape } from "@/hooks/useEscape";
+import { useKeepFocus } from "@/hooks/useKeepFocus";
 import { createClient }      from "@/lib/supabase/client";
 import { useSay }            from "@/lib/say";
 import { nowInGreece }       from "@/lib/open-today";
-import { DemoBookingNote, BookingSent, refusalText, type SentBooking, PhoneField, isPhoneOk, useCustomerPhone } from "@/components/professional/BookingExtras";
+import { PhotoPicker, useNewPhotos } from "@/components/booking/PhotoPicker";
+import { addBookingPhotos } from "@/lib/booking-photos";
+import { DemoBookingNote, BookingSent, refusalText, type AgainBooking, type SentBooking, PhoneField, isPhoneOk, useCustomerPhone } from "@/components/professional/BookingExtras";
 
 // ── Props ──────────────────────────────────────────────────────
 interface DateBookingFormProps {
   professionalId: string;
   proName:        string;   // full name — "Νίκος Παπαδόπουλος"
+  /** "Book again": what the last booking had */
+  again?:         AgainBooking | null;
   onClose:        () => void;
 }
 
@@ -45,18 +52,26 @@ function todayISO(): string {
 export default function DateBookingForm({
   professionalId,
   proName,
+  again,
   onClose,
 }: DateBookingFormProps) {
   const t          = useTranslations("profile");
   const firstName  = proName.split(" ")[0];
 
   const [date,        setDate]        = useState("");
-  const [description, setDescription] = useState("");
+  const [description, setDescription] = useState(again?.description ?? "");
   const [phone,       setPhone]       = useCustomerPhone();
   const say = useSay();
   const [submitting,  setSubmitting]  = useState(false);
   const [sent,        setSent]        = useState<SentBooking | null>(null);
+  const newPhotos = useNewPhotos();
+  const [lostPhotos, setLostPhotos] = useState(0);
   const [error,       setError]       = useState("");
+
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useDialogFocus(dialogRef);
+  useKeepFocus(dialogRef, `${submitting} ${!!sent}`);
+  useEscape(onClose);
 
   // ── Submit ─────────────────────────────────────────────────
   async function handleSubmit(e: React.FormEvent) {
@@ -141,6 +156,9 @@ export default function DateBookingForm({
       if (bookingErr) throw bookingErr;
       // Email the professional; the booking stands even if this fails
       void sendWaitingEmails().catch(() => {});
+      // The photos need the booking's id. If they fail, the request has still been sent
+      if (newPhotos.photos.length > 0)
+        setLostPhotos(await addBookingPhotos(supabase, saved.id, newPhotos.photos.map((p) => p.blob)).catch(() => newPhotos.photos.length));
 
       setSent(saved);
     } catch (err: unknown) {
@@ -167,6 +185,10 @@ export default function DateBookingForm({
       }}
     >
       <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label={say(`Ραντεβού: ${proName}`, `Booking: ${proName}`)}
         onClick={(e) => e.stopPropagation()}
         style={{
           backgroundColor: "var(--color-bg-elevated)",
@@ -184,7 +206,7 @@ export default function DateBookingForm({
         <button
           type="button"
           onClick={onClose}
-          aria-label="Close"
+          aria-label={say("Κλείσιμο", "Close")}
           style={{
             position:  "absolute",
             top:       "1rem",
@@ -217,7 +239,7 @@ export default function DateBookingForm({
             <p style={{ fontSize: "0.9rem", color: "var(--color-text-muted)", margin: "0 0 0.375rem", lineHeight: 1.6 }}>
               {t("bookingSuccessDesc", { firstName })}
             </p>
-            <BookingSent booking={sent} />
+            <BookingSent booking={sent} lostPhotos={lostPhotos} />
             <Button variant="ghost" fullWidth onClick={onClose}>{t("bookingFullClose")}</Button>
           </div>
         ) : (
@@ -337,6 +359,8 @@ export default function DateBookingForm({
                   }}
                 />
               </div>
+
+              <PhotoPicker value={newPhotos} disabled={submitting} />
 
               <PhoneField value={phone} onChange={(v) => { setPhone(v); setError(""); }} disabled={submitting} />
 

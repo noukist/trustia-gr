@@ -98,15 +98,20 @@ export default function AvailabilityEditor({
   const [saving,   setSaving]   = useState(false);
   const [status,   setStatus]   = useState<"idle" | "success" | "error">("idle");
   const [errMsg,   setErrMsg]   = useState("");
+  const [loadFailed, setLoadFailed] = useState(false);
 
   // ── Load existing slots from DB ──────────────────────────────
   const load = useCallback(async () => {
     setLoading(true);
     const supabase = createClient();
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from("availability_slots")
       .select("id, day_of_week, start_time, end_time, is_blocked, blocked_date")
       .eq("professional_id", professionalId);
+
+    // Without this, a load that failed looked like a week with every day
+    // closed, and pressing save then made it true
+    setLoadFailed(Boolean(error));
 
     // Rebuild week schedule
     const newSched: WeekSchedule = {};
@@ -212,20 +217,30 @@ export default function AvailabilityEditor({
     setStatus("idle");
     setErrMsg("");
 
-    const supabase = createClient();
-
-    // Step 1: delete all existing rows
-    const { error: delErr } = await supabase
-      .from("availability_slots")
-      .delete()
-      .eq("professional_id", professionalId);
-
-    if (delErr) {
-      setErrMsg(delErr.message);
+    // Hours that end before they start were left out without a word
+    const wrong = DAYS.find((d) => schedule[d.id].enabled
+      && schedule[d.id].windows.some((w) => !w.start || !w.end || w.start >= w.end));
+    if (wrong) {
+      setErrMsg(say(`Διόρθωσε τις ώρες για ${wrong.label}. Δεν αποθηκεύτηκε τίποτα.`, `Correct the hours of ${wrong.en}. Nothing was saved.`));
       setStatus("error");
       setSaving(false);
       return;
     }
+
+    const supabase = createClient();
+    const failed = (error: { message: string }) => {
+      console.error("[AvailabilityEditor] save:", error.message);
+      setErrMsg(say("Δεν αποθηκεύτηκε. Δοκίμασε ξανά.", "Not saved. Please try again."));
+      setStatus("error");
+      setSaving(false);
+    };
+
+    // Step 1: which rows the new ones will replace
+    const { data: old, error: readErr } = await supabase
+      .from("availability_slots")
+      .select("id")
+      .eq("professional_id", professionalId);
+    if (readErr) return failed(readErr);
 
     // Step 2: build insert payload
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -235,7 +250,6 @@ export default function AvailabilityEditor({
       const day = schedule[d.id];
       if (!day.enabled) continue;
       for (const w of day.windows) {
-        if (!w.start || !w.end || w.start >= w.end) continue; // skip invalid
         rows.push({
           professional_id: professionalId,
           day_of_week:     d.id,
@@ -257,17 +271,20 @@ export default function AvailabilityEditor({
       });
     }
 
+    // Step 3: the new rows first, then the old ones go. If the internet drops
+    // in between, no hours are lost: the next save puts it right.
     if (rows.length > 0) {
       const { error: insErr } = await supabase
         .from("availability_slots")
         .insert(rows);
-
-      if (insErr) {
-        setErrMsg(insErr.message);
-        setStatus("error");
-        setSaving(false);
-        return;
-      }
+      if (insErr) return failed(insErr);
+    }
+    if (old.length > 0) {
+      const { error: delErr } = await supabase
+        .from("availability_slots")
+        .delete()
+        .in("id", old.map((row) => row.id));
+      if (delErr) return failed(delErr);
     }
 
     setStatus("success");
@@ -296,6 +313,17 @@ export default function AvailabilityEditor({
   }
 
   // ── Render ───────────────────────────────────────────────────
+  if (loadFailed) {
+    return (
+      <p role="alert" style={{ color: "var(--color-danger)", fontSize: "0.9375rem" }}>
+        {say("Δεν μπορέσαμε να φορτώσουμε το πρόγραμμά σου.", "We could not load your schedule.")}{" "}
+        <button type="button" onClick={load} style={{ background: "none", border: "none", padding: 0, font: "inherit", fontWeight: 700, color: "var(--color-primary)", cursor: "pointer" }}>
+          {say("Δοκίμασε ξανά", "Try again")}
+        </button>
+      </p>
+    );
+  }
+
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "1.5rem", maxWidth: "680px" }}>
 
@@ -446,6 +474,7 @@ export default function AvailabilityEditor({
                         {/* Start time */}
                         <input
                           type="time"
+                          aria-label={`${say(day.label, day.en)}, ${say("από", "from")}`}
                           value={w.start}
                           onChange={e =>
                             updateWindow(day.id, w.tempId, "start", e.target.value)
@@ -463,6 +492,7 @@ export default function AvailabilityEditor({
                         {/* End time */}
                         <input
                           type="time"
+                          aria-label={`${say(day.label, day.en)}, ${say("έως", "until")}`}
                           value={w.end}
                           onChange={e =>
                             updateWindow(day.id, w.tempId, "end", e.target.value)
@@ -578,6 +608,7 @@ export default function AvailabilityEditor({
           >
             <input
               type="date"
+              aria-label={say("Ημέρα που δεν δουλεύεις", "Day you are not working")}
               value={newDate}
               min={todayISO()}
               onChange={e => setNewDate(e.target.value)}

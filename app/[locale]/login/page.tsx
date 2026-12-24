@@ -29,6 +29,7 @@ import { useNextQuery } from "@/lib/auth/use-next-query";
 import Logo from "@/components/ui/Logo";
 import ObjectPicture from "@/components/three/ObjectPicture";
 import { useTranslations } from "next-intl";
+import OAuthTermsNote from "@/components/auth/OAuthTermsNote";
 import { Mail, Lock, Eye, EyeOff, Loader2, AlertCircle } from "lucide-react";
 import {
   signInWithGoogle,
@@ -326,6 +327,7 @@ export default function LoginPage() {
             {t("continueFacebook")}
           </button>
           )}
+          <OAuthTermsNote />
 
           {/* ── Divider ── */}
           <div

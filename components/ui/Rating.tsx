@@ -16,6 +16,8 @@ import { useFormat } from "@/lib/format";
 import { useSay } from "@/lib/say";
 
 const NEW_FOR_DAYS = 183;
+export const isNewMember = (joined: string): boolean =>
+  Date.now() - new Date(joined).getTime() < NEW_FOR_DAYS * 86_400_000;
 
 export function Stars({ rating, size = "0.875rem" }: { rating: number; size?: string }) {
   const say  = useSay();
@@ -46,7 +48,7 @@ export default function Rating({ rating, count, joined, look = "card" }: {
   const small = look === "large" ? "0.875rem" : "0.775rem";
 
   if (!count || !rating) {
-    const isNew = !!joined && Date.now() - new Date(joined).getTime() < NEW_FOR_DAYS * 86_400_000;
+    const isNew = !!joined && isNewMember(joined);
     return (
       <span style={{ ...row, fontSize: look === "large" ? "0.9375rem" : small, fontWeight: 600, color: isNew ? "var(--color-primary-text)" : "var(--color-text-muted)" }}>
         {isNew && <Sprout size={look === "large" ? 18 : 14} aria-hidden="true" />}

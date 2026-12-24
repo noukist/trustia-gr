@@ -45,6 +45,8 @@ import {
   getUserRole,
 } from "@/lib/auth/helpers";
 import { createClient } from "@/lib/supabase/client";
+import { OFFERS_TEXT } from "@/lib/consent";
+import OAuthTermsNote from "@/components/auth/OAuthTermsNote";
 
 // ---------------------------------------------------------------
 // Brand icon helpers (inline SVG)
@@ -147,7 +149,7 @@ export default function RegisterPage() {
 
     setLoadingEmail(true);
 
-    const { data, error: signUpError } = await signUpWithEmail(email.trim(), password, marketingAccepted, locale === "en");
+    const { data, error: signUpError } = await signUpWithEmail(email.trim(), password, marketingAccepted, locale);
 
     if (signUpError) {
       if (signUpError.message.toLowerCase().includes("already registered")) {
@@ -187,7 +189,6 @@ export default function RegisterPage() {
         await supabase.from("customers").insert({
           user_id: data.user.id,
           email:   data.user.email,
-          marketing_consent: marketingAccepted,
         });
       } catch {
         // Non-fatal — record creation will be retried by /auth/callback
@@ -444,6 +445,7 @@ export default function RegisterPage() {
             {t("continueFacebook")}
           </button>
           )}
+          <OAuthTermsNote />
 
           {/* ── Divider ── */}
           <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", marginBottom: "1.5rem" }}>
@@ -590,7 +592,7 @@ export default function RegisterPage() {
                   onChange={(e) => setMarketingAccepted(e.target.checked)}
                   style={{ width: "16px", height: "16px", marginTop: "1px", flexShrink: 0, accentColor: "var(--color-primary)", cursor: "pointer" }}
                 />
-                <span>{t("gdprMarketing")}</span>
+                <span>{locale === "en" ? OFFERS_TEXT.en : OFFERS_TEXT.el}</span>
               </label>
             </div>
 

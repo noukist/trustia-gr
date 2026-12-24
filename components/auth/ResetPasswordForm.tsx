@@ -86,7 +86,7 @@ export default function ResetPasswordForm() {
   }
 
   return (
-    <main
+    <div
       style={{
         minHeight:       "calc(100vh - 128px)",
         display:         "flex",
@@ -375,6 +375,6 @@ export default function ResetPasswordForm() {
       </div>
 
       <style>{`@keyframes spin { from{transform:rotate(0deg)} to{transform:rotate(360deg)} }`}</style>
-    </main>
+    </div>
   );
 }

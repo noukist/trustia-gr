@@ -21,11 +21,15 @@ import ObjectPicture from "@/components/three/ObjectPicture";
 import { IconText } from "@/components/ui/ServiceIcons";
 import React       from "react";
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
 import { use } from "react";
 import { useTranslations } from "next-intl";
 import { getCategories } from "@/lib/categories-server";
 import { ArrowRight, Phone, Calendar, CalendarDays, User, Wrench } from "lucide-react";
 import { setRequestLocale, getTranslations } from "next-intl/server";
+import { useFormat } from "@/lib/format";
+import { annualOf, type PlanOption } from "@/lib/pricing";
+import { getPlans } from "@/lib/prices-server";
 import { Link } from "@/i18n/navigation";
 
 export async function generateMetadata({
@@ -35,10 +39,11 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { locale } = await params;
   const t = await getTranslations({ locale, namespace: "howItWorks" });
-  return {
+  return pageMetadata({
+    locale, path: "/how-it-works",
     title: t("heroTitle1"),   // "Πώς Λειτουργεί" — layout adds "| Trustia.gr"
-    description: t("subtitle"),
-  };
+    description: t("metaDesc"),
+  });
 }
 
 // ── Shared layout helpers ─────────────────────────────────────
@@ -610,13 +615,14 @@ function BookingModesSection() {
 // Uses native <details>/<summary> — zero JS, accessible, works
 // as a Server Component. Answers expand on click without hydration.
 // =============================================================
-function FAQ() {
+function FAQ({ plans }: { plans: PlanOption[] }) {
+  const { price } = useFormat();
   const t = useTranslations("howItWorks");
 
   // Build FAQ items from message keys
   const items = [
     { q: t("faq1Q"), a: t("faq1A") },
-    { q: t("faq2Q"), a: t("faq2A") },
+    { q: t("faq2Q"), a: t("faq2A", { price: price(Math.min(...Object.values(annualOf(plans).perMonth))) }) },
     { q: t("faq3Q"), a: t("faq3A") },
     { q: t("faq4Q"), a: t("faq4A") },
     { q: t("faq5Q"), a: t("faq5A") },
@@ -865,13 +871,13 @@ export default async function HowItWorksPage({
   const { locale } = await params;
   setRequestLocale(locale);
   return (
-    <main>
+    <div>
       <Hero />
       <CustomerSteps />
       <ProfessionalSteps />
       <BookingModesSection />
-      <FAQ />
+      <FAQ plans={await getPlans()} />
       <DualCTA />
-    </main>
+    </div>
   );
 }

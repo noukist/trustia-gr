@@ -28,7 +28,7 @@
 
 "use client";
 
-import { useState }         from "react";
+import { useEffect, useState } from "react";
 import { Phone, Calendar, Copy, Check } from "lucide-react";
 import { useTranslations }   from "next-intl";
 import { createClient }      from "@/lib/supabase/client";
@@ -36,6 +36,7 @@ import { useSay }            from "@/lib/say";
 import { revealPhone }       from "@/app/actions/reveal-phone";
 import LoginPromptModal           from "@/components/ui/LoginPromptModal";
 import DateBookingForm            from "@/components/professional/DateBookingForm";
+import type { AgainBooking }       from "@/components/professional/BookingExtras";
 import FullCalendarBookingForm, {
   type ServiceItem,
 }                                 from "@/components/professional/FullCalendarBookingForm";
@@ -48,6 +49,10 @@ interface ActionPanelProps {
   proName:        string;
   /** Service catalog — passed through to FullCalendarBookingForm */
   services?:      ServiceItem[];
+  /** "Book again" from an older booking: the form opens by itself, filled in */
+  again?:         AgainBooking | null;
+  /** The profile renders this twice and hides one; only the visible one may open */
+  wide?:          boolean;
 }
 
 // ── Main component ────────────────────────────────────────────
@@ -57,6 +62,8 @@ export default function ActionPanel({
   bookingEnabled,
   proName,
   services = [],
+  again = null,
+  wide = false,
 }: ActionPanelProps) {
   const t = useTranslations("profile");
   const say = useSay();
@@ -66,6 +73,14 @@ export default function ActionPanel({
   const [phoneState,    setPhoneState]   = useState<"idle" | "loading" | "revealed" | "error" | "limit">("idle");
   const [copied,        setCopied]       = useState(false);
   const [modal,         setModal]        = useState<"login-phone" | "login-booking" | "booking" | null>(null);
+
+  useEffect(() => {
+    // md: in Tailwind, the width at which the profile swaps the two panels
+    if (again && bookingEnabled && bookingMode !== "contact" && window.matchMedia("(min-width: 48rem)").matches === wide) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- the width is known only in the browser
+      setModal("booking");
+    }
+  }, [again, bookingEnabled, bookingMode, wide]);
 
   // ── Auth helpers ──────────────────────────────────────────
   async function getSession() {
@@ -422,6 +437,7 @@ export default function ActionPanel({
         <DateBookingForm
           professionalId={professionalId}
           proName={proName}
+          again={again}
           onClose={() => setModal(null)}
         />
       )}
@@ -431,6 +447,7 @@ export default function ActionPanel({
           professionalId={professionalId}
           proName={proName}
           services={services}
+          again={again}
           onClose={() => setModal(null)}
         />
       )}

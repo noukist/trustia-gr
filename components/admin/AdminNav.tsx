@@ -12,6 +12,8 @@ import { useRouter, usePathname } from "next/navigation";
 import {
   LayoutDashboard,
   Users,
+  MapPinned,
+  ChartNoAxesColumn,
   Flag,
   Inbox,
   Shapes,
@@ -20,6 +22,7 @@ import {
   Settings,
   History,
   ShieldCheck,
+  Tag,
   LogOut,
 } from "lucide-react";
 import { signOut } from "@/lib/auth/helpers";
@@ -44,9 +47,12 @@ interface AdminNavProps {
 // ── Nav items ──────────────────────────────────────────────────
 const NAV_ITEMS: NavItem[] = [
   { id: "overview",       labelEl: "Επισκόπηση",     shortEl: "Αρχική",   icon: LayoutDashboard },
+  { id: "stats",          labelEl: "Στατιστικά",     shortEl: "Στατ.",    icon: ChartNoAxesColumn },
   { id: "inbox",          labelEl: "Εισερχόμενα",    shortEl: "Μηνύμ.",   icon: Inbox           },
   { id: "professionals",  labelEl: "Επαγγελματίες",  shortEl: "Επαγγ.",   icon: Users           },
+  { id: "coverage",       labelEl: "Κάλυψη",         shortEl: "Κάλυψη",   icon: MapPinned       },
   { id: "categories",     labelEl: "Κατηγορίες",     shortEl: "Κατηγ.",   icon: Shapes          },
+  { id: "prices",         labelEl: "Τιμές",          shortEl: "Τιμές",    icon: Tag             },
   { id: "reports",        labelEl: "Αναφορές",       shortEl: "Αναφορές", icon: Flag            },
   { id: "announcements",  labelEl: "Ανακοινώσεις",   shortEl: "Ανακ.",    icon: Megaphone       },
   { id: "appearance",     labelEl: "Εμφάνιση",       shortEl: "Χρώματα",  icon: Palette         },
@@ -219,7 +225,7 @@ export default function AdminNav({ tab, tabs, newMessages }: AdminNavProps) {
           borderTop:       "1px solid var(--color-border)",
           alignItems:      "stretch",
           height:          "58px",
-          overflowX:       "auto", // up to ten pages: they scroll sideways instead of shrinking
+          overflowX:       "auto", // all the pages: they scroll sideways instead of shrinking
         }}
       >
         {items.map((item) => {

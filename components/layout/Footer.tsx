@@ -62,6 +62,7 @@ export default function Footer() {
       links: [
         { label: t("howItWorks"), href: "/how-it-works" },
         { label: t("services"),   href: "/services" },
+        { label: locale === "en" ? "Help" : "Βοήθεια", href: "/help" },
         { label: t("contact"),    href: "/contact" },
       ],
     },

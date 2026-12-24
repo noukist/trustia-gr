@@ -23,7 +23,9 @@
 
 "use client";
 
+import { useDialogFocus } from "@/hooks/useDialogFocus";
 import React, { useState, useEffect, useRef } from "react";
+import dynamic from "next/dynamic";
 import { Link, useRouter, usePathname } from "@/i18n/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { Menu, X, LogIn, LayoutDashboard, LogOut, ChevronDown, User as UserIcon, Shield, CalendarDays, Heart } from "lucide-react";
@@ -31,11 +33,44 @@ import type { User } from "@supabase/supabase-js";
 import Logo              from "@/components/ui/Logo";
 import Button            from "@/components/ui/Button";
 import ThemeSwitch, { ThemeButton } from "@/components/ui/ThemeSwitch";
-import NotificationBell  from "@/components/ui/NotificationBell";
-import { createClient } from "@/lib/supabase/client";
-import { signOut }      from "@/lib/auth/helpers";
+import { withSession }   from "@/lib/supabase/on-demand";
+import { useSay }        from "@/lib/say";
+import { loadDraft }     from "@/lib/registration-draft";
 import { AVATAR_COLORS } from "@/lib/theme";
-import { loadDraft }    from "@/lib/registration-draft";
+
+// Only people who are signed in need the bell and the sign-out, so both load
+// with them. See lib/supabase/on-demand.ts.
+// A file that does not arrive must not take the page with it: the menu is
+// outside every error page, so here the bell is simply left out.
+const NotificationBell = dynamic(() => import("@/components/ui/NotificationBell").catch(() => ({ default: () => null })));
+
+/** Signing out. On a shared computer it matters to know when it did not work. */
+function useLeave() {
+  const [state, setState] = useState<"idle" | "busy" | "failed">("idle");
+  async function leave() {
+    setState("busy");
+    try {
+      const { signOut } = await import("@/lib/auth/helpers");
+      const { error } = await signOut();
+      if (error) throw error;
+      window.location.href = "/";
+    } catch (err) {
+      console.error("[Navbar] sign-out failed:", err);
+      setState("failed");
+    }
+  }
+  return { state, leave };
+}
+
+/** Said right under the button that did not work */
+function LeaveFailed() {
+  const say = useSay();
+  return (
+    <p role="alert" style={{ margin: "0.375rem 0.625rem", fontSize: "0.8125rem", color: "var(--color-danger-text)" }}>
+      {say("Δεν έγινε αποσύνδεση. Έλεγξε τη σύνδεσή σου και δοκίμασε ξανά.", "You are still signed in. Check your connection and try again.")}
+    </p>
+  );
+}
 
 // ---------------------------------------------------------------
 // Component
@@ -45,6 +80,8 @@ export default function Navbar() {
 
   // Whether the mobile drawer is open
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const drawerRef = useRef<HTMLDivElement>(null);
+  useDialogFocus(drawerRef, drawerOpen);
   // Whether the user has scrolled down (used to add shadow / border)
   const [scrolled, setScrolled] = useState(false);
   // Authenticated Supabase user (null = logged out)
@@ -71,16 +108,17 @@ export default function Navbar() {
   // Prevent body scroll when drawer is open
   useEffect(() => {
     document.body.style.overflow = drawerOpen ? "hidden" : "";
-    return () => { document.body.style.overflow = ""; };
+    // Escape closes the menu, as it does every other window
+    const onKey = (e: KeyboardEvent) => { if (drawerOpen && e.key === "Escape") setDrawerOpen(false); };
+    document.addEventListener("keydown", onKey);
+    return () => { document.body.style.overflow = ""; document.removeEventListener("keydown", onKey); };
   }, [drawerOpen]);
 
   // Answers of a registration older than a day are deleted, whatever page is opened
   useEffect(() => { loadDraft(); }, []);
 
   // ── Auth state ─────────────────────────────────────────────
-  useEffect(() => {
-    const supabase = createClient();
-
+  useEffect(() => withSession((supabase) => {
     async function checkRoles(userId: string) {
       // Check if the user has a professional profile
       const { data: proData } = await supabase
@@ -114,7 +152,7 @@ export default function Navbar() {
     );
 
     return () => subscription.unsubscribe();
-  }, []);
+  }), []);
 
   // Emails and notifications are written in customers.language. Nothing used to
   // set it, so everybody got Greek: now it follows the language of the site.
@@ -122,8 +160,11 @@ export default function Navbar() {
   const userId = user?.id;
   useEffect(() => {
     if (!userId) return;
-    void createClient().from("customers").update({ language: locale }).eq("user_id", userId).neq("language", locale)
-      .then(({ error }) => { if (error) console.error("[navbar] language not saved:", error.message); });
+    return withSession((supabase) => {
+      void supabase.from("customers").update({ language: locale }).eq("user_id", userId).neq("language", locale)
+        .then(({ error }) => { if (error) console.error("[navbar] language not saved:", error.message); });
+      return () => {};
+    });
   }, [userId, locale]);
 
   const closeDrawer = () => setDrawerOpen(false);
@@ -180,8 +221,7 @@ export default function Navbar() {
           >
             <ThemeButton />
             <LanguageSwitcher />
-            {/* NotificationBell self-hides when user is null */}
-            <NotificationBell user={user} />
+            {user && <NotificationBell user={user} />}
             {user ? (
               <UserMenu user={user} isPro={isPro} isAdmin={isAdmin} t={t} />
             ) : (
@@ -193,7 +233,7 @@ export default function Navbar() {
 
           {/* ── Mobile: bell + hamburger button (hidden on desktop) ── */}
           <div className="flex md:hidden" style={{ alignItems: "center", gap: "0.25rem", flexShrink: 0 }}>
-          <NotificationBell user={user} />
+          {user && <NotificationBell user={user} />}
           <button
             aria-label={drawerOpen ? t("closeMenu") : t("openMenu")}
             aria-expanded={drawerOpen}
@@ -234,6 +274,8 @@ export default function Navbar() {
 
       {/* ── Mobile slide-out drawer ── */}
       <div
+        ref={drawerRef}
+        inert={!drawerOpen} // closed, it is only moved off the screen: without this, Tab still walked through its links
         role="dialog"
         aria-modal="true"
         aria-label={t("navMenu")}
@@ -393,7 +435,9 @@ function LanguageSwitcher() {
             color:           locale === loc ? "#fff" : "var(--color-text-muted)",
             transition:      "background-color 0.15s, color 0.15s",
           }}
-          aria-label={`Switch to ${loc === "el" ? "Greek" : "English"}`}
+          // Starts with the letters on the button, for people who speak to their device ("press EN")
+          aria-label={loc === "el" ? "EL, Ελληνικά" : "EN, English"}
+          lang={loc}
           aria-pressed={locale === loc}
         >
           {loc.toUpperCase()}
@@ -506,11 +550,7 @@ function UserMenu({ user, isPro, isAdmin, t }: { user: User; isPro: boolean; isA
     return () => document.removeEventListener("keydown", handleKey);
   }, [open]);
 
-  async function handleSignOut() {
-    setOpen(false);
-    await signOut();
-    window.location.href = "/";
-  }
+  const { state: leaving, leave } = useLeave(); // the menu stays open: the page changes when it is done
 
   return (
     <div ref={containerRef} style={{ position: "relative" }}>
@@ -626,7 +666,8 @@ function UserMenu({ user, isPro, isAdmin, t }: { user: User; isPro: boolean; isA
             <button
               type="button"
               role="menuitem"
-              onClick={handleSignOut}
+              onClick={() => void leave()}
+              disabled={leaving === "busy"}
               style={{
                 display:         "flex",
                 alignItems:      "center",
@@ -650,6 +691,7 @@ function UserMenu({ user, isPro, isAdmin, t }: { user: User; isPro: boolean; isA
               <LogOut size={15} />
               {t("logout")}
             </button>
+            {leaving === "failed" && <LeaveFailed />}
           </div>
         </div>
       )}
@@ -711,11 +753,7 @@ function DrawerUserFooter({
 }) {
   const displayName = getDisplayName(user);
 
-  async function handleSignOut() {
-    onClose();
-    await signOut();
-    window.location.href = "/";
-  }
+  const { state: leaving, leave } = useLeave(); // the menu stays open: the page changes when it is done
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "0.625rem" }}>
@@ -832,7 +870,8 @@ function DrawerUserFooter({
 
       <button
         type="button"
-        onClick={handleSignOut}
+        onClick={() => void leave()}
+              disabled={leaving === "busy"}
         style={{
           display:         "flex",
           alignItems:      "center",
@@ -852,6 +891,7 @@ function DrawerUserFooter({
         <LogOut size={15} />
         {t("logout")}
       </button>
+            {leaving === "failed" && <LeaveFailed />}
     </div>
   );
 }

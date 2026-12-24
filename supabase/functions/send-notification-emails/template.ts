@@ -45,13 +45,23 @@ export interface Details {
   toProfessional?: boolean;
   /** 2027-06-23: last day of the free months, for the welcome of a professional */
   freeUntil?: string | null;
+  /** How the booking stands now, which may be later than the news itself */
+  status?:      string;
+  /** Another time is proposed and waits for an answer */
+  proposal?:    boolean;
+  /** Was it ever a booked appointment, or only a request? */
+  wasAccepted?: boolean;
+  /** The moment the request closes by itself */
+  answerBy?:    string | null;
+  /** Why somebody said no: a code of booking_action() (migration 031) */
+  reason?:      string | null;
 }
 type Say = (greek: string, english: string) => string;
 
 interface Kind {
   /** File name in public/email/ */
   picture: string;
-  title:   (say: Say, person: string) => string;
+  title:   (say: Say, person: string, details?: Details | null) => string;
   /** One sentence on what happens next */
   next?:   (say: Say) => string;
   button:  (say: Say) => string;
@@ -77,7 +87,10 @@ const KINDS: Record<string, Kind> = {
   },
   cancelled_by_customer: {
     picture: "cancelled",
-    title:   (say) => say("Ο πελάτης ακύρωσε το ραντεβού", "The customer cancelled the appointment"),
+    // A request that nobody had accepted was never an appointment
+    title:   (say, _, d) => d?.wasAccepted === false
+      ? say("Ο πελάτης πήρε πίσω το αίτημα", "The customer took back the request")
+      : say("Ο πελάτης ακύρωσε το ραντεβού", "The customer cancelled the appointment"),
     button:  (say) => say("Δες τις κρατήσεις σου", "See your bookings"),
   },
   answer_reminder: {
@@ -89,7 +102,7 @@ const KINDS: Record<string, Kind> = {
   expired_unanswered: {
     picture: "cancelled",
     title:   (say) => say("Το αίτημα έκλεισε χωρίς απάντηση", "The request closed without an answer"),
-    next:    (say) => say("Προτείναμε στον πελάτη άλλους κοντά του. Η ώρα είναι πάλι ελεύθερη.", "We suggested others nearby to the customer. The hour is free again."),
+    next:    (say) => say("Προτείναμε στον πελάτη άλλους κοντά του. Η ώρα είναι πάλι ελεύθερη.", "We suggested others nearby to the customer. The time slot is free again."),
     button:  (say) => say("Δες το αίτημα", "See the request"),
   },
   // To the customer
@@ -110,7 +123,7 @@ const KINDS: Record<string, Kind> = {
   completed: {
     picture: "review",
     title:   (say) => say("Πώς πήγε η συνεργασία;", "How did it go?"),
-    next:    (say) => say("Γράψε μια κριτική. Έτσι ξεχωρίζουν όσοι το αξίζουν.", "Write a review. It lifts the ones who deserve it."),
+    next:    (say) => say("Γράψε μια κριτική. Έτσι ξεχωρίζουν όσοι το αξίζουν.", "Write a review. It helps good professionals stand out."),
     button:  (say) => say("Γράψε κριτική", "Write a review"),
   },
   cancelled_by_professional: {
@@ -127,7 +140,7 @@ const KINDS: Record<string, Kind> = {
   },
   expired: {
     picture: "declined",
-    title:   (say) => say("Δεν ήρθε απάντηση", "No answer came"),
+    title:   (say) => say("Δεν ήρθε απάντηση", "There was no answer"),
     next:    (say) => say("Κλείσαμε το αίτημα για να μην περιμένεις άλλο. Δες ποιος άλλος μπορεί κοντά σου.", "We closed the request so that you do not wait any longer. See who else can help nearby."),
     button:  (say) => say("Στείλε το σε άλλον", "Send it to someone else"),
   },
@@ -141,7 +154,7 @@ const KINDS: Record<string, Kind> = {
   day_before: {
     picture: "confirmed",
     title:   (say) => say("Αύριο έχεις ραντεβού", "You have an appointment tomorrow"),
-    next:    (say) => say("Αν άλλαξε κάτι, πες το τώρα, για να μην περιμένει κανείς άδικα.", "If something changed, say so now, so that nobody waits in vain."),
+    next:    (say) => say("Αν άλλαξε κάτι, πες το τώρα, για να μην περιμένει κανείς άδικα.", "If something changed, say so now, so that nobody waits for nothing."),
     button:  (say) => say("Δες το ραντεβού", "See the appointment"),
   },
   did_it_happen: {
@@ -174,7 +187,7 @@ const KINDS: Record<string, Kind> = {
       steps: (say) => [
         [say("Βρες τον σωστό ειδικό", "Find the right expert"), say("Διάλεξε τι χρειάζεσαι και πού. Βλέπεις κριτικές, τιμές και απόσταση.", "Choose what you need and where. You see reviews, prices and distance."), "/services"],
         [say("Στείλε αίτημα ή πάρε τηλέφωνο", "Send a request or call"), say("Στις κρατήσεις σου βλέπεις κάθε στιγμή αν σου απάντησαν.", "Your bookings show at any time whether they answered."), "/my-bookings"],
-        [say("Κρίνε τον εσύ", "You be the judge"), say("Μετά τη δουλειά γράψε δυο λόγια. Έτσι ξεχωρίζουν όσοι το αξίζουν.", "After the job, write a few words. It lifts the ones who deserve it."), "/reviews-policy"],
+        [say("Κρίνε τον εσύ", "You be the judge"), say("Μετά τη δουλειά γράψε δυο λόγια. Έτσι ξεχωρίζουν όσοι το αξίζουν.", "After the job, write a few words. It helps good professionals stand out."), "/reviews-policy"],
       ],
       also: (say) => [say("Είσαι επαγγελματίας;", "Are you a professional?"), say("Φτιάξε το προφίλ σου", "Create your profile"), "/register/professional"],
     },
@@ -187,7 +200,7 @@ const KINDS: Record<string, Kind> = {
     start: {
       steps: (say) => [
         [say("Βάλε φωτογραφίες της δουλειάς σου", "Add photos of your work"), say("Ένα «πριν και μετά» δείχνει περισσότερα από κάθε περιγραφή.", "A \"before and after\" says more than any description."), "/dashboard?tab=profile"],
-        [say("Διάλεξε τις περιοχές σου", "Choose your areas"), say("Εμφανίζεσαι εκεί που πραγματικά πηγαίνεις.", "You appear where you really go."), "/dashboard?tab=areas"],
+        [say("Διάλεξε τις περιοχές σου", "Choose your areas"), say("Εμφανίζεσαι εκεί που πραγματικά πηγαίνεις.", "You appear in the places you actually go to."), "/dashboard?tab=areas"],
         [say("Ζήτησε την πρώτη κριτική", "Ask for your first review"), say("Στείλε το link σε έναν πελάτη σου ή δείξε του τον κωδικό QR.", "Send the link to a customer of yours, or show them the QR code."), "/dashboard?tab=reviews"],
       ],
     },
@@ -216,18 +229,58 @@ const PLAIN: Record<string, { picture: string; button: (say: Say) => string; /**
   review_back:      { picture: "review",    button: (say) => say("Δες την κριτική", "See the review"), other: true },
 };
 
+/**
+ * Is the news still true? An email that could not leave is tried again for
+ * hours, and "you have a new request" must not come after the cancellation.
+ * What says how something ended (a no, a cancellation) stays true.
+ */
+export function stillTrue(kind: string | null, d: Details | null): boolean {
+  if (!kind || !d?.status) return true; // not about a booking, or not readable: send it
+  switch (kind) {
+    case "requested": case "answer_reminder": case "no_answer_yet": case "time_asked":
+      return d.status === "pending" && !d.proposal;
+    case "time_proposed": case "time_reminder":
+      return ["pending", "confirmed"].includes(d.status) && !!d.proposal;
+    case "confirmed": case "day_before": case "did_it_happen": case "time_accepted": case "time_refused": case "time_unanswered":
+      return d.status === "confirmed";
+    case "completed": case "review_reminder":
+      return d.status === "completed";
+    default:
+      return true;
+  }
+}
+
+/** The reasons as lib/bookings.ts writes them: either side can read them */
+const REASONS: Record<string, [string, string]> = {
+  busy:                ["Δεν υπάρχει χρόνος τότε", "Not free at that time"],
+  far:                 ["Η περιοχή είναι μακριά", "The area is too far"],
+  other_work:          ["Δεν κάνει αυτή τη δουλειά", "Does not do this kind of work"],
+  urgent:              ["Κάτι έτυχε", "Something came up"],
+  found_other:         ["Βρέθηκε κάποιος άλλος", "Someone else was found"],
+  changed_mind:        ["Δεν χρειάζεται πια", "No longer needed"],
+  customer_absent:     ["Ο πελάτης δεν ήταν εκεί", "The customer was not there"],
+  professional_absent: ["Ο επαγγελματίας δεν ήρθε", "The professional did not come"],
+  postponed:           ["Αναβλήθηκε", "It was postponed"],
+};
+/** Emails that say until when to answer, and emails that say why */
+const WITH_DEADLINE = ["requested", "answer_reminder"];
+const WITH_REASON   = ["declined", "cancelled_by_customer", "cancelled_by_professional", "said_not_happened"];
+
 /** Text from people (names, notes) must never become HTML */
 function escapeHtml(text: string): string {
   return text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 }
 
 /** The lines of the box. A fact that is missing leaves no empty line */
-function facts(d: Details, say: Say, en: boolean): { label: string; value: string }[] {
+function facts(d: Details, say: Say, en: boolean, kind: string): { label: string; value: string }[] {
   const day = d.date ? new Date(`${d.date.slice(0, 10)}T00:00:00Z`) : null;
   const sameYear = day?.getUTCFullYear() === new Date().getFullYear();
   const when = day && !Number.isNaN(day.getTime())
     ? day.toLocaleDateString(en ? "en-GB" : "el-GR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC", ...(sameYear ? {} : { year: "numeric" }) })
     : "";
+  const by = d.answerBy && WITH_DEADLINE.includes(kind) ? new Date(d.answerBy) : null;
+  const zone = { timeZone: "Europe/Athens" } as const;
+  const why = d.reason && WITH_REASON.includes(kind) && Object.hasOwn(REASONS, d.reason) ? REASONS[d.reason] : null;
   const free = d.freeUntil ? new Date(`${d.freeUntil.slice(0, 10)}T00:00:00Z`) : null;
   return [
     { label: say("Δωρεάν", "Free"), value: free && !Number.isNaN(free.getTime())
@@ -236,6 +289,9 @@ function facts(d: Details, say: Say, en: boolean): { label: string; value: strin
     { label: say("Υπηρεσία", "Service"), value: d.service ?? "" },
     { label: say("Ημέρα", "Day"),        value: when },
     { label: say("Ώρα", "Time"),         value: d.time?.slice(0, 5) ?? "" },
+    { label: say("Απάντηση", "Answer"), value: by && !Number.isNaN(by.getTime())
+      ? `${say("έως ", "by ")}${by.toLocaleDateString(en ? "en-GB" : "el-GR", { weekday: "long", day: "numeric", month: "long", ...zone })}, ${by.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", ...zone })}` : "" },
+    { label: say("Λόγος", "Reason"), value: why ? say(...why) : "" },
   ].filter((f) => f.value);
 }
 
@@ -246,13 +302,13 @@ export function notificationEmail(row: Notification, en: boolean, { site, demo: 
   demo: boolean;
 }): { subject: string; text: string; html: string } {
   const say: Say = (greek, english) => (en ? english : greek);
-  const all   = row.details ? facts(row.details, say, en) : [];
+  const all   = row.details ? facts(row.details, say, en, row.kind ?? "") : [];
   // Without facts to show, the texts of the notification itself are used
   const known = row.kind && Object.hasOwn(KINDS, row.kind) ? KINDS[row.kind] : null;
   const kind  = all.length || known?.start ? known : null;
   const plain = !kind && row.kind && Object.hasOwn(PLAIN, row.kind) ? PLAIN[row.kind] : null;
   const start = kind?.start;
-  const title = kind?.title(say, row.details?.person ?? "") ?? row.title;
+  const title = kind?.title(say, row.details?.person ?? "", row.details) ?? row.title;
   // A name that the headline already says is not repeated in the box
   const box   = all.filter((f) => !title.includes(f.value));
   const next  = kind?.next?.(say) ?? "";

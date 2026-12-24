@@ -9,6 +9,7 @@
 // Data: similar_professionals() in migration 031.
 // =============================================================
 
+import { placeName } from "@/lib/places";
 import { Link } from "@/i18n/navigation";
 import { createClient } from "@/lib/supabase/server";
 import Button from "@/components/ui/Button";
@@ -42,8 +43,8 @@ export default async function SimilarProfessionals({ bookingId, categoryId, time
       <p style={{ margin: 0, fontSize: "0.9rem", lineHeight: 1.5, color: "var(--color-text)" }}>
         <strong>
           {found.length > 0
-            ? say("Μπορούν να σε βοηθήσουν κοντά σου", "They can help you nearby")
-            : say("Δεν βρήκαμε άλλον της ίδιας κατηγορίας κοντά.", "We found nobody else of this category nearby.")}
+            ? say("Μπορούν να σε βοηθήσουν κοντά σου", "These professionals nearby can help")
+            : say("Δεν βρήκαμε άλλον της ίδιας κατηγορίας κοντά.", "We found nobody else in this category nearby.")}
         </strong>
       </p>
 
@@ -62,7 +63,7 @@ export default async function SimilarProfessionals({ bookingId, categoryId, time
                   <strong style={{ display: "block", fontSize: "0.9rem", color: "var(--color-primary-text)" }}>{pro.first_name} {pro.last_name} <DemoLabel id={pro.id} /></strong>
                   <span style={{ display: "inline-flex", alignItems: "center", gap: "0.25rem", fontSize: "0.8rem", color: "var(--color-text-muted)" }}>
                     <Rating rating={pro.rating} count={pro.review_count} look="line" /> ·{" "}
-                    {pro.city}
+                    {pro.city && placeName(pro.city, locale)}
                     {pro.distance_km ? ` · ${fmt.distance(pro.distance_km)}` : ""}
                   </span>
                 </span>

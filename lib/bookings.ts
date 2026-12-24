@@ -16,6 +16,9 @@ import { formatter } from "@/lib/format";
 export type BookingSide   = "customer" | "professional";
 export type BookingAction = "accept" | "decline" | "cancel" | "happened" | "not_happened";
 
+/** Another time that one side proposed and that still waits for an answer */
+export interface Proposal { proposed_by: BookingSide | null; proposed_date: string | null; proposed_start: string | null }
+
 /** Badge colours: always dark text on a light tint of the same colour */
 export const STATUS_STYLE: Record<string, { bg: string; color: string }> = {
   pending:   { bg: "var(--color-warning-bg)", color: "var(--color-warning-text)" },
@@ -43,7 +46,7 @@ export function statusLabel(status: string, say: Say): string {
 /** The same codes as in booking_action(). Written so that either side can read them */
 export function reasonLabel(reason: string | null, say: Say): string | null {
   switch (reason) {
-    case "busy":                return say("Δεν υπάρχει χρόνος τότε", "No time then");
+    case "busy":                return say("Δεν υπάρχει χρόνος τότε", "Not free at that time");
     case "far":                 return say("Η περιοχή είναι μακριά", "The area is too far");
     case "other_work":          return say("Δεν κάνει αυτή τη δουλειά", "Does not do this kind of work");
     case "urgent":              return say("Κάτι έτυχε", "Something came up");
@@ -60,7 +63,7 @@ export function reasonLabel(reason: string | null, say: Say): string | null {
 export function myReasonLabel(reason: string, side: BookingSide, say: Say): string | null {
   const mine = side === "professional";
   switch (reason) {
-    case "busy":                return say("Δεν έχω χρόνο τότε", "I have no time then");
+    case "busy":                return say("Δεν έχω χρόνο τότε", "I'm not free at that time");
     case "far":                 return say("Είναι μακριά για μένα", "It is too far for me");
     case "other_work":          return say("Δεν κάνω αυτή τη δουλειά", "I don't do this kind of work");
     case "found_other":         return say("Βρήκα κάποιον άλλον", "I found someone else");
@@ -92,6 +95,11 @@ export function canSayHappened(date: string, startTime: string | null): boolean 
 /** "Τρίτη 12 Ιανουαρίου", from a plain date */
 export function dayLabel(date: string, en: boolean): string {
   return formatter(en).weekday(date.slice(0, 10));
+}
+
+/** "Τρίτη 12 Ιανουαρίου, 10:00", or only the day */
+export function timeLabel(date: string, start: string | null, en: boolean): string {
+  return dayLabel(date, en) + (start ? `, ${start.slice(0, 5)}` : "");
 }
 
 /** "Τρίτη 12 Ιανουαρίου, 10:00", for a moment such as the deadline */

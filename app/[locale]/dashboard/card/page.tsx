@@ -5,6 +5,7 @@
 // On paper only the sheet is printed (see .card-sheet in globals.css).
 // =============================================================
 
+import { placeName } from "@/lib/places";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { setRequestLocale } from "next-intl/server";
@@ -48,7 +49,8 @@ export default async function CardPage({ params }: { params: Promise<{ locale: s
         </div>
       </div>
 
-      <div className="card-sheet-frame">
+      {/* Scrolls sideways on a phone, so the keyboard must be able to reach it */}
+      <div className="card-sheet-frame" tabIndex={0} role="region" aria-label={say("Οι κάρτες σου", "Your cards")}>
         <div className="card-sheet always-light">
           {Array.from({ length: 10 }, (_, i) => (
             // The first one is read out, the other nine are the same
@@ -56,8 +58,8 @@ export default async function CardPage({ params }: { params: Promise<{ locale: s
               <div>
                 {/* The card has a fixed size: a very long name gets smaller letters, or it pushes the address off the paper */}
                 <strong className="card-sheet-name" style={`${pro.first_name} ${pro.last_name}`.length > 32 ? { fontSize: "3.6mm" } : undefined}>{pro.first_name} {pro.last_name}</strong>
-                <span>{[category && (locale === "en" ? category.nameEn : category.nameEl), pro.city].filter(Boolean).join(", ")}</span>
-                <span className="card-sheet-call">{say("Δες τη δουλειά μου, κλείσε ραντεβού, πες τη γνώμη σου.", "See my work, book me, tell your opinion.")}</span>
+                <span>{[category && (locale === "en" ? category.nameEn : category.nameEl), pro.city && placeName(pro.city, locale)].filter(Boolean).join(", ")}</span>
+                <span className="card-sheet-call">{say("Δες τη δουλειά μου, κλείσε ραντεβού, πες τη γνώμη σου.", "See my work, book me, leave a review.")}</span>
                 <span className="card-sheet-site">trustia.gr</span>
               </div>
               <QrCode url={`https://www.trustia.gr/professional/${pro.slug}`} size="30mm" label={say("QR για το προφίλ", "QR for the profile")} />

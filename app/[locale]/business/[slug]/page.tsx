@@ -8,6 +8,7 @@
 // Fetches: business_pages → professional → team_members → portfolio
 // =============================================================
 
+import { placeName } from "@/lib/places";
 import ObjectPicture from "@/components/three/ObjectPicture";
 import BeforeAfterSlider from "@/components/ui/BeforeAfterSlider";
 import CategoryLabel from "@/components/ui/CategoryLabel";
@@ -16,7 +17,10 @@ import type { Metadata }                        from "next";
 import { notFound }                             from "next/navigation";
 import { Link }                                 from "@/i18n/navigation";
 import { setRequestLocale, getTranslations }    from "next-intl/server";
+import { pageMetadata }                         from "@/lib/seo";
+import { isDemoProfessional }                   from "@/lib/demo";
 import { createClient }                         from "@/lib/supabase/server";
+import { mustRead } from "@/lib/supabase/must-read";
 import { findCategory } from "@/lib/categories";
 import { getCategories } from "@/lib/categories-server";
 import Rating from "@/components/ui/Rating";
@@ -29,18 +33,23 @@ type PageParams = Promise<{ locale: string; slug: string }>;
 export async function generateMetadata({ params }: { params: PageParams }): Promise<Metadata> {
   const { locale, slug } = await params;
   const supabase = await createClient();
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("business_pages")
-    .select("business_name, about")
+    .select("business_name, about, professional_id")
     .eq("slug", slug)
     .maybeSingle();
+  mustRead("business page title", error);
 
-  if (!data) return { title: "Σελίδα δεν βρέθηκε" };
+  if (!data) return { title: locale === "en" ? "Page not found" : "Σελίδα δεν βρέθηκε", robots: { index: false } };
 
-  return {
+  return pageMetadata({
+    locale,
+    path:        `/business/${slug}`,
     title:       data.business_name,
     description: data.about?.slice(0, 160) ?? `${data.business_name} — Trustia.gr`,
-  };
+    index:       !isDemoProfessional(data.professional_id),
+    follow:      !isDemoProfessional(data.professional_id),
+  });
 }
 
 // ── DB types ──────────────────────────────────────────────────
@@ -92,7 +101,7 @@ export default async function BusinessPage({ params }: { params: PageParams }) {
   const supabase = await createClient();
 
   // ── Fetch business page ───────────────────────────────────
-  const { data: bpRaw } = await supabase
+  const { data: bpRaw, error: bpError } = await supabase
     .from("business_pages")
     .select(
       "id, business_name, slug, about, cover_url, logo_url, " +
@@ -104,6 +113,7 @@ export default async function BusinessPage({ params }: { params: PageParams }) {
     .eq("slug", slug)
     .is("deleted_at", null)
     .maybeSingle();
+  mustRead("business page", bpError);
 
   if (!bpRaw) notFound();
 
@@ -234,7 +244,7 @@ export default async function BusinessPage({ params }: { params: PageParams }) {
                 <>
                   <span style={{ color: "var(--color-border)" }}>·</span>
                   <span style={{ display: "flex", alignItems: "center", gap: "0.2rem", fontSize: "0.875rem", color: "var(--color-text-muted)" }}>
-                    <MapPin size={13} /> {pro.city}
+                    <MapPin size={13} /> {placeName(pro.city, locale)}
                   </span>
                 </>
               )}

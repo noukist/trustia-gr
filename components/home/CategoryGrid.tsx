@@ -94,7 +94,6 @@ export default async function CategoryGrid() {
               fontWeight: 600,
               fontSize: "0.9rem",
               textDecoration: "none",
-              whiteSpace: "nowrap",
             }}
           >
             {t("categoriesViewAll")}

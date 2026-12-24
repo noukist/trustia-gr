@@ -19,6 +19,8 @@
 
 "use client";
 
+import { placeName } from "@/lib/places";
+import { useLocale } from "next-intl";
 import { useSay } from "@/lib/say";
 import React, { useState, useEffect, useCallback } from "react";
 import { createClient }  from "@/lib/supabase/client";
@@ -31,6 +33,7 @@ export default function AreasEditor({
   professionalId: string;
 }) {
   const say = useSay();
+  const locale = useLocale();
   // Set of area IDs currently selected
   const [selected, setSelected]   = useState<Set<string>>(new Set());
   const [loading,  setLoading]    = useState(true);
@@ -188,7 +191,7 @@ export default function AreasEditor({
             >
               <div>
                 <span style={{ fontWeight: 700, fontSize: "0.9375rem", color: "var(--color-text)" }}>
-                  {region.name}
+                  {placeName(region.name, locale)}
                 </span>
                 <span style={{ marginLeft: "0.5rem", fontSize: "0.775rem", color: "var(--color-text-muted)" }}>
                   {selectedInRegion}/{regionAreaIds.length} {say("επιλεγμένες", "selected")}
@@ -219,7 +222,7 @@ export default function AreasEditor({
               {region.municipalities.map(muni => (
                 <div key={muni.id}>
                   <p style={{ fontSize: "0.75rem", fontWeight: 700, color: "var(--color-text-muted)", textTransform: "uppercase", letterSpacing: "0.05em", margin: "0 0 0.5rem" }}>
-                    {muni.name.replace("Δήμος ", "")}
+                    {placeName(muni.name, locale).replace("Δήμος ", "")}
                   </p>
                   <div style={{ display: "flex", flexWrap: "wrap", gap: "0.375rem" }}>
                     {muni.areas.map(area => {
@@ -246,7 +249,7 @@ export default function AreasEditor({
                           }}
                         >
                           {isOn && <Check size={11} />}
-                          {area.name}
+                          {placeName(area.name, locale)}
                         </button>
                       );
                     })}

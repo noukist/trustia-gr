@@ -19,11 +19,25 @@
 import type { MetadataRoute } from "next";
 import { createClient }       from "@/lib/supabase/server";
 import { fetchAll }           from "@/lib/supabase/fetch-all";
-import { CITY_PLACES, isListed, servesAreaPage } from "@/lib/areaPages";
+import { pageLanguages, pageUrl } from "@/lib/seo";
+import { CITY_PLACES, isCategoryListed, isListed, servesAreaPage } from "@/lib/areaPages";
 import { getCategories } from "@/lib/categories-server";
 import { NOT_DEMO_FILTER }    from "@/lib/demo";
+import { ARTICLES }           from "@/lib/help/articles";
 
-const BASE = "https://trustia.gr";
+/**
+ * One page as two lines, Greek and English, each naming the other.
+ * lastModified only where we know it: a date that is always "now" teaches
+ * search engines to ignore all our dates.
+ */
+const both = (path: string, priority: number, changeFrequency: "daily" | "weekly" | "monthly" | "yearly", lastModified?: Date): MetadataRoute.Sitemap =>
+  (["el", "en"] as const).map((locale) => ({
+    url:        pageUrl(locale, path),
+    alternates: { languages: pageLanguages(path) },
+    changeFrequency,
+    priority:   locale === "el" ? priority : Number(Math.max(priority - 0.1, 0.1).toFixed(2)), // slightly lower than Greek
+    ...(lastModified && { lastModified }),
+  }));
 
 // ── Static pages ──────────────────────────────────────────────
 // Paths that don't have locale prefix for Greek (defaultLocale).
@@ -37,6 +51,8 @@ const STATIC_PATHS = [
   { path: "/professionals",          priority: 0.8, changeFrequency: "monthly" as const },
   { path: "/professionals/pricing",  priority: 0.7, changeFrequency: "monthly" as const },
   { path: "/contact",                priority: 0.5, changeFrequency: "monthly" as const },
+  { path: "/help",                   priority: 0.5, changeFrequency: "monthly" as const },
+  ...ARTICLES.map((a) => ({ path: `/help/${a.slug}`, priority: 0.4, changeFrequency: "monthly" as const })),
   { path: "/reviews-policy",         priority: 0.4, changeFrequency: "yearly"  as const },
   { path: "/terms",                  priority: 0.2, changeFrequency: "yearly"  as const },
   { path: "/privacy",                priority: 0.2, changeFrequency: "yearly"  as const },
@@ -45,22 +61,7 @@ const STATIC_PATHS = [
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // ── Static entries (both locales) ─────────────────────────
-  const staticEntries: MetadataRoute.Sitemap = STATIC_PATHS.flatMap(({ path, priority, changeFrequency }) => [
-    // Greek (no prefix)
-    {
-      url:             `${BASE}${path}`,
-      lastModified:    new Date(),
-      changeFrequency,
-      priority,
-    },
-    // English (/en prefix)
-    {
-      url:             `${BASE}/en${path}`,
-      lastModified:    new Date(),
-      changeFrequency,
-      priority: Math.max(priority - 0.1, 0.1),   // slightly lower than Greek
-    },
-  ]);
+  const staticEntries = STATIC_PATHS.flatMap(({ path, priority, changeFrequency }) => both(path, priority, changeFrequency));
 
   // ── Dynamic professional profile pages ─────────────────────
   let proEntries: MetadataRoute.Sitemap = [];
@@ -78,26 +79,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       .range(from, to));
 
     pros = professionals ?? [];
-    proEntries = pros.flatMap((pro) => {
-      if (!pro.slug) return [];
-      const lastMod = pro.updated_at ? new Date(pro.updated_at) : new Date();
-      return [
-        // Greek
-        {
-          url:             `${BASE}/professional/${pro.slug}`,
-          lastModified:    lastMod,
-          changeFrequency: "weekly" as const,
-          priority:        0.7,
-        },
-        // English
-        {
-          url:             `${BASE}/en/professional/${pro.slug}`,
-          lastModified:    lastMod,
-          changeFrequency: "weekly" as const,
-          priority:        0.6,
-        },
-      ];
-    });
+    proEntries = pros.flatMap((pro) => !pro.slug ? [] :
+      both(`/professional/${pro.slug}`, 0.7, "weekly", pro.updated_at ? new Date(pro.updated_at) : undefined));
   } catch {
     // Supabase unavailable at build time — return static entries only
   }
@@ -105,22 +88,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const categories = await getCategories();
 
   // ── Category service pages ────────────────────────────────
-  // /services?category=X are key landing pages for SEO — one per category.
-  // Query-param URLs are valid in sitemaps (RFC 7230).
-  const categoryEntries: MetadataRoute.Sitemap = categories.flatMap((cat) => [
-    {
-      url:             `${BASE}/services?category=${encodeURIComponent(cat.id)}`,
-      lastModified:    new Date(),
-      changeFrequency: "weekly" as const,
-      priority:        0.8,
-    },
-    {
-      url:             `${BASE}/en/services?category=${encodeURIComponent(cat.id)}`,
-      lastModified:    new Date(),
-      changeFrequency: "weekly" as const,
-      priority:        0.7,
-    },
-  ]);
+  // /services?category=X, only with enough real professionals: the same
+  // rule as the page itself (generateMetadata in services/page.tsx).
+  const categoryEntries = categories
+    .filter((cat) => isCategoryListed(pros.filter((p) => p.category_id === cat.id && p.profile_complete).length))
+    .flatMap((cat) => both(`/services?category=${encodeURIComponent(cat.id)}`, 0.8, "weekly"));
 
   // ── City pages (/plumber/kavala) ──────────────────────────
   // Only those with enough real professionals: see lib/areaPages.ts.
@@ -129,10 +101,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       .filter((place) => isListed(place, pros.filter((p) =>
         p.category_id === cat.id && p.profile_complete
         && servesAreaPage({ city: p.city, areas: p.professional_areas.map((a) => a.area_id) }, place)).length))
-      .flatMap((place) => [
-        { url: `${BASE}/${cat.id}/${place.id}`,    lastModified: new Date(), changeFrequency: "weekly" as const, priority: 0.85 },
-        { url: `${BASE}/en/${cat.id}/${place.id}`, lastModified: new Date(), changeFrequency: "weekly" as const, priority: 0.75 },
-      ]));
+      .flatMap((place) => both(`/${cat.id}/${place.id}`, 0.85, "weekly")));
 
   return [...staticEntries, ...categoryEntries, ...cityEntries, ...proEntries];
 }

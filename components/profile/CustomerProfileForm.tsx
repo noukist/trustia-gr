@@ -7,7 +7,8 @@
 //   - Display name
 //   - Phone number
 //   - Email (read-only; managed by OAuth or Supabase Auth)
-//   - Marketing consent checkbox
+//
+// The email switches are separate: components/profile/EmailSettings.tsx
 //
 // On save, performs an upsert to the `customers` table via the
 // Supabase browser client. If no customers row exists yet (new
@@ -34,7 +35,6 @@ interface CustomerProfileFormProps {
   initialDisplayName: string;
   initialPhone: string;
   initialEmail: string;
-  initialMarketingConsent: boolean;
   /** True when logged in via Google or Facebook */
   isOAuth: boolean;
 }
@@ -47,7 +47,6 @@ export default function CustomerProfileForm({
   initialDisplayName,
   initialPhone,
   initialEmail,
-  initialMarketingConsent,
   isOAuth,
 }: CustomerProfileFormProps) {
   const t = useTranslations("myProfile");
@@ -55,7 +54,6 @@ export default function CustomerProfileForm({
   // ── Personal info state ───────────────────────────────────
   const [displayName, setDisplayName]           = useState(initialDisplayName);
   const [phone, setPhone]                       = useState(initialPhone);
-  const [marketingConsent, setMarketingConsent] = useState(initialMarketingConsent);
   const [status, setStatus]                     = useState<"idle" | "saving" | "saved" | "error">("idle");
 
   // ── Password change state (non-OAuth only) ────────────────
@@ -77,7 +75,6 @@ export default function CustomerProfileForm({
       display_name:       displayName.trim() || null,
       phone:              phone.trim() || null,
       email:              initialEmail,
-      marketing_consent:  marketingConsent,
       updated_at:         new Date().toISOString(),
     };
 
@@ -185,8 +182,8 @@ export default function CustomerProfileForm({
 
         {/* ── Display name ── */}
         <div>
-          <label style={labelStyle}>{t("displayNameLabel")}</label>
-          <input
+          <label htmlFor="profile-name" style={labelStyle}>{t("displayNameLabel")}</label>
+          <input id="profile-name"
             type="text"
             value={displayName}
             onChange={(e) => setDisplayName(e.target.value)}
@@ -198,8 +195,8 @@ export default function CustomerProfileForm({
 
         {/* ── Phone ── */}
         <div>
-          <label style={labelStyle}>{t("phoneLabel")}</label>
-          <input
+          <label htmlFor="profile-phone" style={labelStyle}>{t("phoneLabel")}</label>
+          <input id="profile-phone"
             type="tel"
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
@@ -211,8 +208,8 @@ export default function CustomerProfileForm({
 
         {/* ── Email (read-only) ── */}
         <div>
-          <label style={labelStyle}>{t("emailLabel")}</label>
-          <input
+          <label htmlFor="profile-email" style={labelStyle}>{t("emailLabel")}</label>
+          <input id="profile-email"
             type="email"
             value={initialEmail}
             readOnly
@@ -236,36 +233,6 @@ export default function CustomerProfileForm({
               {t("emailNote")}
             </p>
           )}
-        </div>
-
-        {/* ── Marketing consent ── */}
-        <div style={{ display: "flex", alignItems: "flex-start", gap: "0.75rem" }}>
-          <input
-            type="checkbox"
-            id="marketing-consent"
-            checked={marketingConsent}
-            onChange={(e) => setMarketingConsent(e.target.checked)}
-            disabled={status === "saving"}
-            style={{
-              marginTop: "0.15rem",
-              width: "16px",
-              height: "16px",
-              flexShrink: 0,
-              accentColor: "var(--color-primary)",
-              cursor: "pointer",
-            }}
-          />
-          <label
-            htmlFor="marketing-consent"
-            style={{
-              fontSize: "0.875rem",
-              color: "var(--color-text)",
-              cursor: "pointer",
-              lineHeight: 1.55,
-            }}
-          >
-            {t("marketingLabel")}
-          </label>
         </div>
 
         {/* ── Save row ── */}
@@ -339,8 +306,8 @@ export default function CustomerProfileForm({
 
           {/* New password */}
           <div>
-            <label style={labelStyle}>{t("newPasswordLabel")}</label>
-            <input
+            <label htmlFor="profile-password" style={labelStyle}>{t("newPasswordLabel")}</label>
+            <input id="profile-password"
               type="password"
               value={newPassword}
               onChange={(e) => { setNewPassword(e.target.value); setPwStatus("idle"); }}
@@ -352,8 +319,8 @@ export default function CustomerProfileForm({
 
           {/* Confirm password */}
           <div>
-            <label style={labelStyle}>{t("confirmPasswordLabel")}</label>
-            <input
+            <label htmlFor="profile-password-again" style={labelStyle}>{t("confirmPasswordLabel")}</label>
+            <input id="profile-password-again"
               type="password"
               value={confirmPassword}
               onChange={(e) => { setConfirmPassword(e.target.value); setPwStatus("idle"); }}

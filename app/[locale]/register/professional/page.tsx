@@ -24,6 +24,8 @@
 "use client";
 
 import { useSay } from "@/lib/say";
+import { useFormat } from "@/lib/format";
+import { OFFERS_TEXT, latestOffersAnswer, saveOffersAnswer } from "@/lib/consent";
 import ObjectPicture from "@/components/three/ObjectPicture";
 import { sendWaitingEmails } from "@/app/actions/send-notification-emails";
 import { sendContactMessage } from "@/app/actions/send-contact-message";
@@ -41,7 +43,7 @@ import {
 } from "lucide-react";
 
 import { createClient }            from "@/lib/supabase/client";
-import { PLAN_OPTIONS } from "@/lib/constants";
+import { usePlans } from "@/components/PlansProvider";
 import { clearDraft, isMine, leaveForLogin, loadDraft, saveDraft, type RegistrationDraft } from "@/lib/registration-draft";
 import { LICENCE_ISSUER_MAX, LICENCE_NUMBER_MAX, licenceRule } from "@/lib/licences";
 import Button                      from "@/components/ui/Button";
@@ -144,11 +146,6 @@ const STEP_LABELS: [string, string][] = [
 /** One of the two licence fields is filled in without the other */
 const licenceHalf = (d: WizardData) =>
   licenceRule(d.categoryId) !== undefined && !d.licenceNumber.trim() !== !d.licenceIssuer.trim();
-
-// ── Format price helper ────────────────────────────────────────
-function fmt(n: number) {
-  return Number.isInteger(n) ? `€${n}` : `€${n.toFixed(2)}`;
-}
 
 // =============================================================
 // STEP 1 — Category Selection
@@ -396,6 +393,8 @@ function Step3({
   onChange: (d: Partial<WizardData>) => void;
 }) {
   const say = useSay();
+  const { price: fmt } = useFormat();
+  const plans = usePlans();
   return (
     <div>
       <h2 style={styles.stepTitle}>{say("Επίλεξε πλάνο συνδρομής", "Choose a subscription plan")}</h2>
@@ -447,7 +446,7 @@ function Step3({
 
       {/* Plan cards — horizontal scroll on mobile */}
       <div style={styles.planGrid}>
-        {PLAN_OPTIONS.map((plan) => {
+        {plans.map((plan) => {
           const isSelected  = data.billingPlan === plan.id;
           const isAnnual    = plan.id === "annual";
           const total       = plan.total[tier];
@@ -699,7 +698,7 @@ function Step4({
       <div style={{ marginTop: "0.875rem" }}>
         <Input
           label={say("Τιμή (προαιρετικό)", "Price (optional)")}
-          placeholder={say("Από €30/ώρα", "From €30/hour")}
+          placeholder={say("Από 30 €/ώρα", "From €30/hour")}
           value={data.priceText}
           onChange={(e) => onChange({ priceText: e.target.value })}
         />
@@ -748,9 +747,10 @@ function Step5({
   submitError: string | null;
 }) {
   const say = useSay();
+  const { price: fmt } = useFormat();
   // Find the selected category and plan for the summary
   const category = useCategories().find((c) => c.id === data.categoryId);
-  const plan     = PLAN_OPTIONS.find((p) => p.id === data.billingPlan);
+  const plan     = usePlans().find((p) => p.id === data.billingPlan);
   const tier     = category?.tier ?? "trades";
   const modeMeta = BOOKING_MODES.find((m) => m.id === data.bookingMode);
 
@@ -834,10 +834,7 @@ function Step5({
           style={{ width: "16px", height: "16px", flexShrink: 0, marginTop: "2px" }}
         />
         <span style={{ color: "var(--color-text-muted)" }}>
-          {say(
-            "Θέλω να λαμβάνω ενημερώσεις, προσφορές και διαφημίσεις από το Trustia.gr και συνεργαζόμενες επιχειρήσεις.",
-            "I want to receive news, offers and advertising from Trustia.gr and its partners.",
-          )}
+          {say(OFFERS_TEXT.el, OFFERS_TEXT.en)}
         </span>
       </label>
 
@@ -930,11 +927,12 @@ export default function ProfessionalRegistrationPage() {
   const [refSlug, setRefSlug] = useState(searchParams.get("ref"));
 
   const categories   = useCategories();
+  const plans        = usePlans();
   const [step,         setStep]         = useState(1);
   const [data,         setData]         = useState<WizardData>(() => ({
     ...INITIAL_DATA,
     // ?plan= and ?category= come from the price pages; anything unknown is ignored
-    billingPlan: PLAN_OPTIONS.find((p) => p.id === searchParams.get("plan"))?.id ?? INITIAL_DATA.billingPlan,
+    billingPlan: plans.find((p) => p.id === searchParams.get("plan"))?.id ?? INITIAL_DATA.billingPlan,
     categoryId:  categories.find((c) => c.id === searchParams.get("category"))?.id ?? INITIAL_DATA.categoryId,
   }));
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -1089,7 +1087,7 @@ export default function ProfessionalRegistrationPage() {
     try {
       const category = categories.find((c) => c.id === data.categoryId)!;
       const tier     = category.tier as Tier;
-      const plan     = PLAN_OPTIONS.find((p) => p.id === data.billingPlan)!;
+      const plan     = plans.find((p) => p.id === data.billingPlan)!;
 
       // 3. Profile, free period and referral are saved together in the
       // database (register_professional, migration 023): all or nothing,
@@ -1115,6 +1113,10 @@ export default function ProfessionalRegistrationPage() {
 
       if (regError) {
         console.error("[register] register_professional error:", regError.message);
+        if (regError.message === "price_changed") {
+          router.refresh(); // brings the new prices, what was typed stays
+          throw new Error(say("Η τιμή μόλις άλλαξε. Δες τη νέα πιο πάνω και πάτα ξανά.", "The price has just changed. See the new one above and press again."));
+        }
         // 23505 = this account already has a professional profile
         throw new Error(regError.code === "23505"
           ? say("Φαίνεται ότι έχεις ήδη λογαριασμό επαγγελματία.", "It looks like you already have a professional account.")
@@ -1123,12 +1125,11 @@ export default function ProfessionalRegistrationPage() {
 
       forgetAnswers(); // the profile exists now
 
-      // 4. News and offers: saved only when ticked, so an earlier yes on the
-      // customer form is not undone here. The account is ready either way.
-      if (data.marketingConsent) {
-        const { error: consentError } = await supabase
-          .from("customers").update({ marketing_consent: true }).eq("user_id", user.id);
-        if (consentError) console.error("[register] consent not saved:", consentError.message);
+      // 4. News and offers. An empty box counts as a no only for someone who
+      // has never answered, so an earlier yes is not undone here. The account
+      // is ready either way.
+      if (data.marketingConsent || (await latestOffersAnswer(supabase, user.id)) === null) {
+        await saveOffersAnswer(supabase, data.marketingConsent, "register_professional", locale);
       }
 
       // 5. Licence, in the trades that need one. The account exists already,
@@ -1174,7 +1175,8 @@ export default function ProfessionalRegistrationPage() {
       <style>{`
         .pro-category-grid {
           display: grid;
-          grid-template-columns: repeat(2, minmax(0, 1fr));
+          /* two in a row, one when the letters are very large */
+          grid-template-columns: repeat(auto-fill, minmax(min(100%, max(45%, 6.5rem)), 1fr));
           gap: 0.5rem;
         }
         @media (min-width: 480px) {
@@ -1188,18 +1190,18 @@ export default function ProfessionalRegistrationPage() {
 
         {/* ── Header ── */}
         <div style={{ textAlign: "center", marginBottom: "1.5rem" }}>
-          <p
+          <h1
             style={{
               fontSize:        "0.8rem",
               fontWeight:      700,
               letterSpacing:   "0.08em",
               textTransform:   "uppercase",
               color:           "var(--color-primary-text)",
-              marginBottom:    "0.375rem",
+              margin:          "0 0 0.375rem",
             }}
           >
             {say("Εγγραφή Επαγγελματία", "Professional registration")}
-          </p>
+          </h1>
           <p style={{ fontSize: "0.8125rem", color: "var(--color-text-muted)", margin: 0 }}>
             {say("Βήμα", "Step")} {step} {say("από", "of")} {TOTAL_STEPS} — {say(...STEP_LABELS[step - 1])}
           </p>
@@ -1231,6 +1233,8 @@ export default function ProfessionalRegistrationPage() {
           style={{
             display:        "flex",
             justifyContent: "space-between",
+            flexWrap:       "wrap", // very large letters: the steps take two lines
+            gap:            "0.5rem 0.25rem",
             marginBottom:   "1.75rem",
             padding:        "0 0.25rem",
           }}
@@ -1477,7 +1481,7 @@ const styles = {
 
   fieldRow: {
     display:             "grid",
-    gridTemplateColumns: "1fr 1fr",
+    gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 8rem), 1fr))",
     gap:                 "0.75rem",
   } satisfies React.CSSProperties,
 

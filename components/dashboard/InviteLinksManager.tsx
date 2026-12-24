@@ -94,13 +94,13 @@ export default function InviteLinksManager({ professionalId }: { professionalId:
 
       <form onSubmit={create} style={{ display: "flex", flexWrap: "wrap", gap: "0.625rem", alignItems: "flex-end" }}>
         <label style={{ flex: "1 1 200px", display: "flex", flexDirection: "column", gap: "0.375rem", fontSize: "0.8125rem", fontWeight: 600, color: "var(--color-text)" }}>
-          {say("Για ποιον; (το βλέπεις μόνο εσύ)", "For whom? (only you see it)")}
+          {say("Για ποιον; (το βλέπεις μόνο εσύ)", "Who is it for? (only you see this)")}
           <input
             value={note} onChange={(e) => setNote(e.target.value)} maxLength={80} placeholder={say("π.χ. Μαρία, βρύση κουζίνας", "e.g. Maria, kitchen tap")}
             style={{ padding: "0.625rem 0.875rem", border: "1.5px solid var(--color-border)", borderRadius: "8px", fontSize: "1rem", fontFamily: "inherit", color: "var(--color-text)", width: "100%", boxSizing: "border-box", fontWeight: 400 }}
           />
         </label>
-        <Button type="submit" loading={working === "new"}>{say("Φτιάξε QR", "Make the QR")}</Button>
+        <Button type="submit" loading={working === "new"}>{say("Φτιάξε QR", "Create the QR code")}</Button>
       </form>
       {error && <ActionResult ok={false}>{error}</ActionResult>}
 
