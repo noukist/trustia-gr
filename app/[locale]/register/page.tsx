@@ -30,7 +30,7 @@
 "use client";
 
 import { FACEBOOK_SIGN_IN } from "@/lib/auth/providers";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useRouter } from "@/i18n/navigation";
 import { safeNextPath } from "@/lib/auth/next-path";
 import KeepEarlyTyping from "@/components/ui/KeepEarlyTyping";
@@ -106,6 +106,9 @@ export default function RegisterPage() {
   // success = "verify" | "redirect" — drives the success card
   const [success,         setSuccess]         = useState<"verify" | "redirect" | null>(null);
   const [successEmail,    setSuccessEmail]     = useState("");
+  // The button is at the bottom of a long form and the answer is short:
+  // on a phone the person would be left looking at the footer
+  useEffect(() => { if (success) window.scrollTo({ top: 0 }); }, [success]);
 
   // ── Helpers ─────────────────────────────────────────────────
 
@@ -629,7 +632,7 @@ export default function RegisterPage() {
 
           {/* ── Footer ── */}
           <div style={{ marginTop: "1.75rem", display: "flex", flexDirection: "column", gap: "0.75rem", alignItems: "center", textAlign: "center" }}>
-            {/* Professional registration CTA */}
+            {/* Professional registration CTA. Not to someone who comes from there */}
             {!forPro && <p style={{ fontSize: "0.875rem", color: "var(--color-text-muted)", margin: 0 }}>
               {t("proRegisterCta")}{" "}
               <Link

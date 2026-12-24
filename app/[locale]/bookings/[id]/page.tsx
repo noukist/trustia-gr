@@ -23,6 +23,7 @@ import DemoLabel from "@/components/ui/DemoLabel";
 import { IconText, ModeLabel } from "@/components/ui/ServiceIcons";
 import ShareBox from "@/components/qr/ShareBox";
 import BookingActions from "@/components/booking/BookingActions";
+import BookingPhone from "@/components/booking/BookingPhone";
 import BookingPhotos from "@/components/booking/BookingPhotos";
 import { PushInvite } from "@/components/push/PushSwitch";
 import RefreshWhileWaiting from "@/components/booking/RefreshWhileWaiting";
@@ -35,7 +36,7 @@ import { findCategory } from "@/lib/categories";
 import { getCategories } from "@/lib/categories-server";
 import { SITE_IS_DEMO, isDemoProfessional } from "@/lib/demo";
 import {
-  STATUS_STYLE, canSayHappened, dayLabel, greekTime, hasStarted, isForgotten, momentLabel, reasonLabel, statusLabel,
+  STATUS_STYLE, canSayHappened, dayLabel, greekTime, hasStarted, isForgotten, momentLabel, reasonLabel, statusLabel, declineReply,
   type BookingSide, type Proposal,
 } from "@/lib/bookings";
 import { SEASONS } from "@/lib/reminders";
@@ -93,7 +94,7 @@ function story(b: Booking, side: BookingSide, other: string, ask: boolean, revie
         : [say("Πώς πήγε;", "How did it go?"), say("Γράψε δυο λόγια, καλά ή κακά. Βοηθάς τον επόμενο να διαλέξει.", "Write a few words, good or bad. You help the next person choose.")]
       : [say("Η δουλειά έγινε", "The job is done"), say("Ζητήσαμε από τον πελάτη μια κριτική.", "We asked the customer for a review.")];
     case "declined": return customer
-      ? [say("Αυτή τη φορά δεν γίνεται", "Not this time"), say(`Δεν υπάρχει διαθεσιμότητα: ${other}.`, `${other} is not available.`)]
+      ? [say("Αυτή τη φορά δεν γίνεται", "Not this time"), say(`Η απάντηση από: ${other}`, `The answer from ${other}`)]
       : [say("Είπες ότι δεν μπορείς", "You said you can't"), say("Ο πελάτης ειδοποιήθηκε. Δεν χρειάζεται κάτι άλλο.", "We have told the customer. There is nothing else you need to do.")];
     case "expired": if (b.proposed_by === "professional") return [say("Το αίτημα έκλεισε", "The request closed"),
         customer ? say("Δεν απάντησες στην πρόταση για άλλη ώρα. Μπορείς να στείλεις νέο αίτημα.", "You did not answer the proposal for another time. You can send a new request.")
@@ -150,6 +151,8 @@ export default async function BookingPage({ params }: { params: PageParams }) {
   const other      = isCustomer ? proName : b.customer_name?.trim() || say("Πελάτης", "Customer");
   const category   = pro ? findCategory(categories, pro.category_id) : null;
   const started    = hasStarted(b.booking_date, b.start_time);
+  /** Still ahead of them: photos and phone number can change */
+  const ahead      = !started && ["pending", "confirmed"].includes(b.status);
   const canSayDone = canSayHappened(b.booking_date, b.start_time);
   const answered   = isCustomer ? b.customer_happened : b.professional_happened;
   const time       = b.start_time?.slice(0, 5) ?? null;
@@ -168,15 +171,19 @@ export default async function BookingPage({ params }: { params: PageParams }) {
   const reviewed = !!reviews?.length;
   const ask      = b.status === "confirmed" && started && answered === null;
   const [title, text] = story(b, side, other, ask, reviewed, say, en);
-  const reason   = reasonLabel(b.status === "declined" ? b.decline_reason : b.cancel_reason, say);
+  const declined = b.status === "declined";
+  const reason   = declined ? null : reasonLabel(b.cancel_reason, say);
 
   // Others are offered after a "no", and once half of the time to answer has passed
   // eslint-disable-next-line react-hooks/purity -- a server component runs once per request
   const now      = Date.now();
   const created  = new Date(b.created_at).getTime();
   const halfTime = !!b.response_deadline && now >= created + (new Date(b.response_deadline).getTime() - created) / 2;
-  const offerOthers = isCustomer && !!pro && !started && (
-    ["declined", "expired"].includes(b.status)
+  // The professional never came: others are offered, and not the same one again
+  const neverCame   = isCustomer && b.status === "no_show" && b.cancel_reason === "professional_absent";
+  const offerOthers = isCustomer && !!pro && (neverCame || !started) && (
+    neverCame
+    || ["declined", "expired"].includes(b.status)
     || (b.status === "cancelled" && b.cancelled_by !== "customer")
     || (b.status === "pending" && (halfTime || b.proposed_by === "professional")));
 
@@ -244,6 +251,12 @@ export default async function BookingPage({ params }: { params: PageParams }) {
               {say("Λέτε διαφορετικά πράγματα για το αν έγινε. Μιλήστε μεταξύ σας: το Trustia δεν κρίνει ποιος έχει δίκιο.", "You say different things about whether it was done. Please talk to each other: Trustia does not judge who is right.")}
             </p>
           )}
+          {/* The ready reply, as the customer reads it. The professional sees what was sent */}
+          {declined && (
+            <blockquote style={{ margin: "0.75rem 0 0", padding: "0.75rem 1rem", borderLeft: "3px solid var(--color-accent)", borderRadius: "0 10px 10px 0", backgroundColor: "var(--color-accent-bg)", fontSize: "1rem", lineHeight: 1.6, color: "var(--color-text)" }}>
+              {declineReply(b.decline_reason, say)}
+            </blockquote>
+          )}
           {reason && closed && (
             <p style={{ fontSize: "0.9375rem", color: "var(--color-text)", margin: "0.5rem 0 0" }}><strong>{say("Λόγος:", "Reason:")}</strong> {reason}</p>
           )}
@@ -268,7 +281,7 @@ export default async function BookingPage({ params }: { params: PageParams }) {
       </section>
 
       {/* ── The same professional once more: the form opens filled in ── */}
-      {isCustomer && pro?.slug && ["completed", "cancelled", "no_show", "expired"].includes(b.status) && (
+      {isCustomer && !neverCame && pro?.slug && ["completed", "cancelled", "no_show", "expired"].includes(b.status) && (
         <section style={{ ...card, display: "flex", flexDirection: "column", gap: "0.75rem" }}>
           <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: "0.75rem" }}>
             <p style={{ margin: 0, flex: "1 1 200px", fontSize: "0.9375rem", lineHeight: 1.5, color: "var(--color-text)" }}>
@@ -304,7 +317,7 @@ export default async function BookingPage({ params }: { params: PageParams }) {
         </section>
       )}
 
-      {offerOthers && <SimilarProfessionals bookingId={b.id} categoryId={pro.category_id} time={time} locale={locale} />}
+      {offerOthers && <SimilarProfessionals bookingId={b.id} categoryId={pro.category_id} time={time} locale={locale} dayPassed={neverCame} />}
 
       {/* ── The facts ── */}
       <section style={{ ...card, display: "flex", flexDirection: "column", gap: "0.875rem", fontSize: "0.9375rem", color: "var(--color-text)" }}>
@@ -322,6 +335,11 @@ export default async function BookingPage({ params }: { params: PageParams }) {
         <ModeLabel mode="date" size={16}>{dayLabel(b.booking_date, en)}</ModeLabel>
         {time && <IconText icon={Clock}>{time}{b.end_time ? ` – ${b.end_time.slice(0, 5)}` : ""}</IconText>}
         {isCustomer && phone && <a href={`tel:${phone}`} style={link}><IconText icon={Phone}>{phone}</IconText></a>}
+        {/* The customer's own number, while the professional may need it */}
+        {isCustomer && ahead && <BookingPhone bookingId={b.id} phone={b.customer_phone} />}
+        {!isCustomer && ahead && !b.customer_phone && (
+          <span style={{ color: "var(--color-text-muted)" }}><IconText icon={Phone}>{say("Δεν άφησε τηλέφωνο", "No phone number was left")}</IconText></span>
+        )}
         {!isCustomer && b.customer_phone && <a href={`tel:${b.customer_phone}`} style={link}><IconText icon={Phone}>{b.customer_phone}</IconText></a>}
         {!isCustomer && b.customer_email && <a href={`mailto:${b.customer_email}`} style={{ ...link, overflowWrap: "anywhere" }}><IconText icon={Mail}>{b.customer_email}</IconText></a>}
         {b.address && <IconText icon={MapPin}>{b.address}</IconText>}
@@ -344,7 +362,7 @@ export default async function BookingPage({ params }: { params: PageParams }) {
         {b.description && (
           <p style={{ margin: 0, padding: "0.625rem 0.875rem", borderRadius: "8px", borderLeft: "3px solid var(--color-border)", backgroundColor: "var(--color-bg-light)", lineHeight: 1.6, whiteSpace: "pre-line", overflowWrap: "anywhere" }}>{b.description}</p>
         )}
-        <BookingPhotos bookingId={b.id} mine={isCustomer} canAdd={isCustomer && !started && ["pending", "confirmed"].includes(b.status)} />
+        <BookingPhotos bookingId={b.id} mine={isCustomer} canAdd={isCustomer && ahead} />
         <p style={{ margin: 0, fontSize: "0.8125rem", color: "var(--color-text-muted)" }}>
           {say("Το αίτημα στάλθηκε:", "Request sent:")} {momentLabel(b.created_at, en)}
           {b.repeat_of && isCustomer && <>. <Link href={`/bookings/${b.repeat_of}`} style={link}>{say("Δες το πρώτο αίτημα", "See the first request")}</Link></>}

@@ -76,52 +76,6 @@ interface ProfileEditorProps {
   isOAuthAccount: boolean;
 }
 
-// ── Profile completion (mirrors dashboard/page.tsx calcCompletion) ──
-// Returns key identifiers ("completionMissingPhoto" etc.) instead of
-// translated strings so the caller can localise them.
-function calcCompletion(data: {
-  avatar_url:  string | null;
-  bio:         string;
-  price_text:  string;
-}): { percent: number; missingKeys: string[] } {
-  const base    = 50;
-  const checks  = [
-    { done: !!data.avatar_url,          key: "completionMissingPhoto" },
-    { done: data.bio.trim().length > 5, key: "completionMissingBio"   },
-    { done: !!data.price_text.trim(),   key: "completionMissingPrice" },
-  ];
-  const weights = [20, 20, 10];
-  const bonus   = checks.reduce((s, c, i) => s + (c.done ? weights[i] : 0), 0);
-  const missingKeys = checks.filter((c) => !c.done).map((c) => c.key);
-  return { percent: base + bonus, missingKeys };
-}
-
-// ── Tiny progress bar ─────────────────────────────────────────
-function ProgressBar({ value, color = "var(--color-primary-text)" }: { value: number; color?: string }) {
-  return (
-    <div
-      style={{
-        width:           "100%",
-        height:          "8px",
-        borderRadius:    "999px",
-        backgroundColor: "var(--color-bg-light)",
-        border:          "1px solid var(--color-border)",
-        overflow:        "hidden",
-      }}
-    >
-      <div
-        style={{
-          width:           `${value}%`,
-          height:          "100%",
-          borderRadius:    "999px",
-          backgroundColor: color,
-          transition:      "width 0.4s ease",
-        }}
-      />
-    </div>
-  );
-}
-
 // ── Field wrapper ─────────────────────────────────────────────
 function FieldGroup({ label, children, hint, htmlFor }: { label: string; children: React.ReactNode; hint?: string; htmlFor?: string }) {
   return (
@@ -186,13 +140,6 @@ export default function ProfileEditor({
   const [toast,          setToast]          = useState<"success" | "error" | null>(null);
   const [showCatNote,    setShowCatNote]    = useState(false);
   const [errors,         setErrors]         = useState<Record<string, string>>({});
-
-  // ── Derived: completion ───────────────────────────────────
-  const completion = calcCompletion({
-    avatar_url: form.avatar_url,
-    bio:        form.bio,
-    price_text: form.price_text,
-  });
 
   const cat = findCategory(useCategories(), initialData.category_id);
 
@@ -379,51 +326,6 @@ export default function ProfileEditor({
         {/* Closed for the moment before the page is ready: text typed then would be lost */}
         <fieldset disabled={!ready} style={{ display: "contents" }}>
         <div style={{ display: "flex", flexDirection: "column", gap: "1.5rem" }}>
-
-          {/* ── Profile completion indicator ── */}
-          <div
-            style={{
-              backgroundColor: "var(--color-bg-elevated)",
-              border:          "1.5px solid var(--color-border)",
-              borderRadius:    "14px",
-              padding:         "1.25rem 1.5rem",
-            }}
-          >
-            <div
-              style={{
-                display:        "flex",
-                justifyContent: "space-between",
-                alignItems:     "baseline",
-                marginBottom:   "0.625rem",
-                flexWrap:       "wrap",
-                gap:            "0.5rem",
-              }}
-            >
-              <p style={{ fontWeight: 700, color: "var(--color-text)", margin: 0, fontSize: "0.9375rem" }}>
-                {t("completionTitle")}
-              </p>
-              <span
-                style={{
-                  fontWeight: 800,
-                  fontSize:   "1.25rem",
-                  color:      completion.percent === 100 ? "var(--color-success-text)" : "var(--color-primary-text)",
-                }}
-              >
-                {completion.percent}%
-              </span>
-            </div>
-            <ProgressBar
-              value={completion.percent}
-              color={completion.percent === 100 ? "var(--color-success-text)" : "var(--color-primary-text)"}
-            />
-            {completion.missingKeys.length > 0 && (
-              <p style={{ fontSize: "0.8125rem", color: "var(--color-text-muted)", margin: "0.5rem 0 0" }}>
-                {t("completionMissing", {
-                  list: completion.missingKeys.map((k) => t(k as Parameters<typeof t>[0])).join(", "),
-                })}
-              </p>
-            )}
-          </div>
 
           {/* ── Photo upload ── */}
           <div

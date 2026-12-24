@@ -34,7 +34,7 @@ export function statusLabel(status: string, say: Say): string {
     case "pending":   return say("Περιμένει απάντηση", "Waiting for an answer");
     case "confirmed": return say("Κλεισμένο", "Booked");
     case "completed": return say("Έγινε", "Done");
-    case "declined":  return say("Δεν υπάρχει διαθεσιμότητα", "Not available");
+    case "declined":  return say("Δεν έγινε δεκτό", "Not accepted");
     case "cancelled": return say("Ακυρώθηκε", "Cancelled");
     case "no_show":   return say("Δεν έγινε", "Did not happen");
     case "expired":   return say("Έκλεισε χωρίς απάντηση", "Closed, no answer");
@@ -70,6 +70,17 @@ export function myReasonLabel(reason: string, side: BookingSide, say: Say): stri
     case "customer_absent":     return mine ? reasonLabel(reason, say) : say("Εγώ δεν ήμουν εκεί", "I was not there");
     case "professional_absent": return mine ? say("Δεν μπόρεσα να πάω", "I could not go") : reasonLabel(reason, say);
     default:                    return reasonLabel(reason, say);
+  }
+}
+
+/** What the customer reads after a "no". The same sentences as private.decline_reply() (migration 116) */
+export function declineReply(reason: string | null, say: Say): string {
+  const thanks = say("Ευχαριστώ για το αίτημα.", "Thank you for your request.");
+  switch (reason) {
+    case "busy":       return `${thanks} ${say("Δεν έχω ελεύθερο χρόνο τότε.", "I have no free time then.")}`;
+    case "far":        return `${thanks} ${say("Η περιοχή σου είναι μακριά για μένα.", "Your area is too far for me.")}`;
+    case "other_work": return `${thanks} ${say("Αυτή τη δουλειά δεν την κάνω.", "I don't do this kind of work.")}`;
+    default:           return `${thanks} ${say("Αυτή τη φορά δεν μπορώ να το αναλάβω.", "I can't take it on this time.")}`;
   }
 }
 

@@ -61,7 +61,8 @@ export function BookingTerms() {
   );
 }
 
-/** The phone saved in the customer's profile, editable for this booking only */
+/** The phone in the customer's profile, or else the one of their last booking.
+ *  Editable for this booking only */
 export function useCustomerPhone() {
   const [phone, setPhone] = useState("");
   useEffect(() => {
@@ -70,9 +71,16 @@ export function useCustomerPhone() {
       const supabase = createClient();
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return;
-      const { data } = await supabase.from("customers").select("phone").eq("user_id", user.id).maybeSingle();
+      const { data } = await supabase.from("customers").select("id, phone").eq("user_id", user.id).maybeSingle();
+      let known: string | null = data?.phone ?? null;
+      if (data && !known) {
+        // By customer_id: a professional may also read the bookings of their own customers
+        const { data: last } = await supabase.from("bookings").select("customer_phone").eq("customer_id", data.id)
+          .not("customer_phone", "is", null).order("created_at", { ascending: false }).limit(1).maybeSingle();
+        known = last?.customer_phone ?? null;
+      }
       // Never over something the person has already typed
-      if (open && data?.phone) setPhone((typed) => typed || data.phone);
+      if (open && known) setPhone((typed) => typed || known);
     })();
     return () => { open = false; };
   }, []);
@@ -84,6 +92,9 @@ export function isPhoneOk(phone: string): boolean {
   const digits = phone.replace(/[\s\-().]/g, "");
   return digits === "" || /^\+?\d{10,15}$/.test(digits);
 }
+
+export const phoneError = (say: Say) =>
+  say("Το τηλέφωνο δεν είναι σωστό. Διόρθωσέ το ή άφησέ το κενό.", "The phone number is not valid. Correct it or leave it empty.");
 
 export function PhoneField({ value, onChange, disabled }: {
   value:     string;
@@ -112,7 +123,8 @@ export function PhoneField({ value, onChange, disabled }: {
         }}
       />
       <span id="booking-phone-hint" style={{ fontSize: "0.75rem", color: "var(--color-text-muted)" }}>
-        {say("Το βλέπει μόνο ο επαγγελματίας, για να σε πάρει αν χρειαστεί.", "Only the professional sees it, to call you if needed.")}
+        {say("Το δίνουμε μόνο σε αυτόν τον επαγγελματία, για να σε πάρει αν χρειαστεί. Αν πει όχι ή το ραντεβού ακυρωθεί, δεν το βλέπει πια.",
+             "We give it only to this professional, to call you if needed. If they say no or the booking is cancelled, they no longer see it.")}
       </span>
     </div>
   );

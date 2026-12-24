@@ -69,6 +69,8 @@ interface Kind {
   start?:  Start;
   /** The reader asked for this one email. No setting switches it off, because no other follows */
   asked?:  boolean;
+  /** The body is a ready reply of the other person (migration 116): shown as their words */
+  quote?:  boolean;
 }
 interface Start {
   /** title, what it gives you, page of the site */
@@ -114,9 +116,10 @@ const KINDS: Record<string, Kind> = {
   },
   declined: {
     picture: "declined",
+    quote:   true,
     title:   (say, person) => person
-      ? say(`Δεν υπάρχει διαθεσιμότητα: ${person}`, `${person} is not available`)
-      : say("Δεν υπάρχει διαθεσιμότητα", "The professional is not available"),
+      ? say(`Αυτή τη φορά δεν γίνεται: ${person}`, `${person} can't take it on this time`)
+      : say("Αυτή τη φορά δεν γίνεται", "Not possible this time"),
     next:    (say) => say("Δες ποιος άλλος μπορεί να σε βοηθήσει στην περιοχή σου.", "See who else can help you nearby."),
     button:  (say) => say("Δες άλλους επαγγελματίες", "See other professionals"),
   },
@@ -272,9 +275,9 @@ const REASONS: Record<string, [string, string]> = {
   professional_absent: ["Ο επαγγελματίας δεν ήρθε", "The professional did not come"],
   postponed:           ["Αναβλήθηκε", "It was postponed"],
 };
-/** Emails that say until when to answer, and emails that say why */
+/** Emails that say until when to answer, and emails that say why ("declined" says it in its own sentence) */
 const WITH_DEADLINE = ["requested", "answer_reminder"];
-const WITH_REASON   = ["declined", "cancelled_by_customer", "cancelled_by_professional", "said_not_happened"];
+const WITH_REASON   = ["cancelled_by_customer", "cancelled_by_professional", "said_not_happened"];
 
 /** Text from people (names, notes) must never become HTML */
 function escapeHtml(text: string): string {
@@ -349,6 +352,7 @@ export function notificationEmail(row: Notification, en: boolean, { site, demo: 
 <tr><td width="80" valign="top" class="soft" style="padding:8px 12px 8px 0;font-size:15px;line-height:22px;color:#4B5563">${escapeHtml(f.label)}</td><td valign="top" class="ink" style="padding:8px 0;font-size:16px;line-height:22px;font-weight:bold;color:#1F2937;word-break:break-word">${escapeHtml(f.value)}</td></tr>`).join("")}
 </table></td></tr></table>`
     : kind ? "" : p(row.body, "font-size:16px;line-height:25px");
+  const words = kind?.quote ? row.body.trim() : "";
   const steps = start?.steps(say) ?? [];
   const also  = start?.also?.(say);
   const guide = steps.length
@@ -359,7 +363,7 @@ export function notificationEmail(row: Notification, en: boolean, { site, demo: 
 
   return {
     subject: title,
-    text: [title, ...(kind ? [box.map((f) => `${f.label}: ${f.value}`).join("\n")] : [row.body]), next,
+    text: [title, ...(kind ? [box.map((f) => `${f.label}: ${f.value}`).join("\n"), words] : [row.body]), next,
       steps.map(([name, text, page], i) => `${i + 1}. ${name}\n${text}\n${base}${page}`).join("\n\n"),
       `${open}: ${url}`, also ? `${also[0]} ${also[1]}: ${base}${also[2]}` : "", demo, kind?.asked && !stop ? why : `${why} ${off}${stop ? "" : ":"} ${stop || settings}`]
       .filter(Boolean).join("\n\n"),
@@ -378,7 +382,7 @@ export function notificationEmail(row: Notification, en: boolean, { site, demo: 
 <tr><td><a href="${escapeHtml(base || site)}" style="text-decoration:none"><img src="${site}/email/${(kind ?? plain)?.picture ?? "general"}.jpg" width="560" alt="trustia.gr" style="display:block;width:100%;height:auto;border:0;border-radius:16px 16px 0 0;background:#EBF7F7;font-size:24px;line-height:72px;font-weight:bold;text-align:center;color:#0C5252"></a></td></tr>
 <tr><td style="padding:26px 22px 6px">
 <h1 class="ink" style="margin:0 0 20px;font-size:23px;line-height:30px;font-weight:bold;letter-spacing:-0.3px;color:#0C5252;word-break:break-word">${escapeHtml(title)}</h1>
-<div class="ink" style="color:#1F2937">${start ? "" : details}${next ? p(next, "font-size:16px;line-height:25px") : ""}</div>
+<div class="ink" style="color:#1F2937">${words ? p(`«${words}»`, "font-size:17px;line-height:26px;font-style:italic") : ""}${start ? "" : details}${next ? p(next, "font-size:16px;line-height:25px") : ""}</div>
 ${guide}${start ? details : ""}
 <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:4px 0 24px"><tr><td bgcolor="#1A6E6E" style="background:#1A6E6E;border-radius:10px"><a href="${escapeHtml(url)}" style="display:inline-block;padding:14px 26px;font-size:16px;line-height:20px;font-weight:bold;color:#FFFFFF;text-decoration:none">${escapeHtml(open)}</a></td></tr></table>
 ${also ? `<p class="soft" style="margin:0 0 24px;font-size:15px;line-height:23px;color:#4B5563">${escapeHtml(also[0])} <a href="${escapeHtml(base + also[2])}" class="link" style="color:#1A6E6E">${escapeHtml(also[1])}</a></p>` : ""}

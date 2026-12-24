@@ -19,11 +19,11 @@ import { SITE_IS_DEMO } from "@/lib/demo";
 import type { BookingAction } from "@/lib/bookings";
 
 export type BookingError = "signed_out" | "not_yours" | "changed_meanwhile" | "too_early" | "too_late" | "failed"
-  | "slot_taken" | "same_time" | "past_time" | "too_far" | "outside_hours" | "too_many";
+  | "slot_taken" | "same_time" | "past_time" | "too_far" | "outside_hours" | "too_many" | "bad_phone";
 export type BookingResult = { ok: true; id?: string } | { ok: false; error: BookingError };
 
 const KNOWN: BookingError[] = ["not_yours", "changed_meanwhile", "too_early", "too_late",
-  "slot_taken", "same_time", "past_time", "too_far", "outside_hours", "too_many"];
+  "slot_taken", "same_time", "past_time", "too_far", "outside_hours", "too_many", "bad_phone"];
 
 /** Calls one function of the database; on success refreshes the pages and sends the emails */
 async function run(fn: string, args: Record<string, unknown>): Promise<BookingResult> {
@@ -53,6 +53,11 @@ function refreshPages() {
 
 export async function changeBooking(bookingId: string, action: BookingAction, reason: string | null = null) {
   return run("booking_action", { p_booking_id: bookingId, p_action: action, p_reason: reason });
+}
+
+/** The customer's number in an open booking. Empty removes it (migration 117) */
+export async function setBookingPhone(bookingId: string, phone: string) {
+  return run("set_booking_phone", { p_booking_id: bookingId, p_phone: phone });
 }
 
 /** The same request to another professional. `id` is the new booking */
