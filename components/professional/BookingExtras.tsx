@@ -104,6 +104,9 @@ export function PhoneField({ value, onChange, disabled }: {
 
 /** Why the database refused a request, in words (check_new_booking in migration 031) */
 export function refusalText(err: unknown, say: Say): string | null {
+  // The sign-in ended while the form was open. A lost connection has another name
+  if (err instanceof Error && err.name === "AuthSessionMissingError")
+    return say("Η σύνδεσή σου έληξε. Συνδέσου ξανά και στείλε πάλι το αίτημα.", "You were signed out. Sign in and send the request again.");
   switch ((err as { message?: string })?.message) {
     case "slot_taken":    return say("Μόλις έκλεισε κάποιος αυτή την ώρα. Διάλεξε άλλη.", "Someone just booked this time. Please choose another one.");
     case "own_profile":   return say("Αυτό είναι το δικό σου προφίλ. Δεν μπορείς να κλείσεις ραντεβού με τον εαυτό σου.", "This is your own profile. You cannot book yourself.");

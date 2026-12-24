@@ -101,8 +101,8 @@ export default function DateBookingForm({
       // ── Step 1: Resolve the customer row ──────────────────
       // The logged-in user may have registered as a professional
       // and never created a customer row — upsert to be safe.
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) throw new Error("not authenticated");
+      const { data: { user }, error: signInError } = await supabase.auth.getUser();
+      if (!user) throw signInError ?? new Error("not authenticated");
 
       // Try to get existing customer row — also fetch display_name
       // so we can stamp the booking record for the professional's dashboard.
@@ -284,6 +284,7 @@ export default function DateBookingForm({
               {/* Error banner */}
               {error && (
                 <div
+                  role="alert"
                   style={{
                     display:         "flex",
                     alignItems:      "flex-start",
