@@ -368,7 +368,6 @@
     "resetSentPrefix": "✓ Password reset email sent to",
     "checkInbox": "Check your inbox.",
     "registerSubCustomer": "Free. To see phone numbers and book appointments.",
-    "youJudge": "We do not check the professionals ourselves. Read the reviews and choose for yourself.",
     "passwordHint": "min. 8 characters",
     "gdprAcceptPrefix": "I accept the",
     "gdprTermsLink": "Terms of Use",
@@ -848,9 +847,10 @@
   },
 
   "notFound": {
-    "title": "Page not found",
-    "description": "The page you are looking for does not exist or has been moved.",
-    "backHome": "← Back to Home"
+    "title": "This page does not exist",
+    "description": "The address may have changed. Search again, or go back home.",
+    "backHome": "Home",
+    "search": "Find someone"
   },
 
   "myBookings": {

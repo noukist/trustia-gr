@@ -116,7 +116,7 @@ export default async function ProfessionalsPage({ params }: { params: Promise<{ 
         <section id="pricing" className="for-pros-prices">
           <h2 className="title-section">{t("costTitle")}</h2>
           <p>{t("pricingBanner")}</p>
-          <PlanCards choose={false} />
+          <PlanCards />
           <p style={{ margin: "0 0 1.5rem" }}>{t("pricingFoundingNote")}</p>
           <div className="for-pros-go">
             {start}

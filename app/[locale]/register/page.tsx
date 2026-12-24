@@ -570,9 +570,6 @@ export default function RegisterPage() {
               </label>
             </div>
 
-            {/* Who judges whom, said once and in plain words; the terms say the rest */}
-            <p className="entry-note">{t("youJudge")}</p>
-
             {/* ── Submit ── */}
             <button
               type="submit"

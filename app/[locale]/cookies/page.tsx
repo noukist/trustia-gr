@@ -42,11 +42,8 @@ export default async function CookiesPage({
   const h2  = { fontWeight: 700, fontSize: "1.125rem", margin: "0 0 0.75rem" };
 
   return (
-    <div style={{ maxWidth: "760px", margin: "0 auto", padding: "4rem 1.5rem" }}>
-      <p style={{ fontSize: "0.8rem", color: "var(--color-text-muted)", marginBottom: "0.5rem", textTransform: "uppercase", letterSpacing: "0.08em", fontWeight: 600 }}>
-        {say("Νομικά", "Legal")}
-      </p>
-      <h1 style={{ fontSize: "clamp(1.75rem, 4vw, 2.5rem)", fontWeight: 800, color: "var(--color-text)", margin: "0 0 1rem" }}>
+    <div className="page">
+      <h1 className="title-page" style={{ marginBottom: "0.75rem" }}>
         {say("Πολιτική Cookies", "Cookie Policy")}
       </h1>
       <p style={{ fontSize: "0.875rem", color: "var(--color-text-muted)", marginBottom: "2.5rem" }}>

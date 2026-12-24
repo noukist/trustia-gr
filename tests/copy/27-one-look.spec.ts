@@ -11,7 +11,8 @@ test("Ν1 the doorbell asks a visitor to sign in, and the number is nowhere in t
   const bells = page.getByRole("button", { name: /^Τηλέφωνο: / });
   await expect(bells).toHaveCount(3);
   await bells.first().click();
-  await expect(page.getByRole("dialog")).toBeVisible();
+  // By name: the closed menu is a dialog too
+  await expect(page.getByRole("dialog", { name: /Σύνδεση/ })).toBeVisible();
   expect(await page.content()).not.toMatch(/210000000\d/);
 });
 

@@ -58,7 +58,7 @@ test("Β5 the contact form offers an answer, promises what we can keep, and has 
   await expect(page.locator("main").first()).not.toContainText("24");
   const send = async (text: string) => {
     await page.goto("/contact");
-    await page.getByPlaceholder("Το όνομά σας").fill("Πολυλογάς");
+    await page.getByPlaceholder("Το όνομά σου").fill("Πολυλογάς");
     await page.getByPlaceholder("email@example.com").fill(email);
     await page.locator("form textarea").fill(text);
   };
