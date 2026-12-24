@@ -663,7 +663,9 @@ function WorkSection() {
           <p>{t("workText")}</p>
           <small>{t("workNote")}</small>
         </div>
-        <BeforeAfterSlider before="/img/room/stage-0.webp" after="/img/room/stage-5.webp" beforeAlt={t("workBefore")} afterAlt={t("workAfter")} />
+        <BeforeAfterSlider before="/img/room/stage-0.webp" after="/img/room/stage-5.webp"
+          phone={{ before: "/img/room/stage-0-small.webp", after: "/img/room/stage-5-small.webp" }}
+          beforeAlt={t("workBefore")} afterAlt={t("workAfter")} />
       </div>
     </Section>
   );

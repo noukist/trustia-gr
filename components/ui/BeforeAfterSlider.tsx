@@ -14,23 +14,29 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 
-export default function BeforeAfterSlider({ before, after, beforeAlt, afterAlt, ratio = "16 / 10" }: {
+export default function BeforeAfterSlider({ before, after, beforeAlt, afterAlt, ratio = "16 / 10", phone }: {
   before:    string;
   after:     string;
   beforeAlt: string;
   afterAlt:  string;
   /** CSS aspect ratio of the frame; pictures are cropped to it */
   ratio?:    string;
+  /** Smaller files of the same two pictures, for phones */
+  phone?:    { before: string; after: string };
 }) {
   const t = useTranslations("home");
   const [at, setAt] = useState(50); // where the line stands, % from the left
 
   return (
     <div className="ba-frame" style={{ aspectRatio: ratio }}>
-      {/* eslint-disable-next-line @next/next/no-img-element -- already sized and compressed */}
-      <img src={after} alt={afterAlt} loading="lazy" decoding="async" />
-      {/* eslint-disable-next-line @next/next/no-img-element -- already sized and compressed */}
-      <img src={before} alt={beforeAlt} loading="lazy" decoding="async" style={{ clipPath: `inset(0 ${100 - at}% 0 0)` }} />
+      <picture>
+        {phone && <source media="(max-width: 640px)" srcSet={phone.after} />}
+        <img src={after} alt={afterAlt} loading="lazy" decoding="async" />
+      </picture>
+      <picture>
+        {phone && <source media="(max-width: 640px)" srcSet={phone.before} />}
+        <img src={before} alt={beforeAlt} loading="lazy" decoding="async" style={{ clipPath: `inset(0 ${100 - at}% 0 0)` }} />
+      </picture>
       <span className="ba-tag" style={{ left: "0.875rem", opacity: at > 18 ? 1 : 0 }}>{t("baBefore")}</span>
       <span className="ba-tag" style={{ right: "0.875rem", opacity: at < 82 ? 1 : 0 }}>{t("baAfter")}</span>
       <input type="range" min={0} max={100} value={at} aria-label={t("baSlider")} onChange={(e) => setAt(Number(e.target.value))} />
