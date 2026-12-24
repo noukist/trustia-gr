@@ -3,7 +3,7 @@
 // nothing is asked twice. And "Who told you about us?" (migration 135)
 import { devices, type Page } from "@playwright/test";
 import { PRO_TERMS_TEXT } from "../../lib/consent";
-import { test, expect, root, must, cleanSlate, signIn, visitor, dbAs, pro, API, KEY, PASSWORD } from "./lib";
+import { test, expect, SEND_HOUR, day, root, must, cleanSlate, signIn, visitor, dbAs, pro, API, KEY, PASSWORD } from "./lib";
 
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 const { defaultBrowserType, ...iphone } = devices["iPhone 13"];
@@ -168,4 +168,37 @@ test("Ζ35 no profile when the signature could not be saved", async ({ page, pro
   await expect(page.getByText("Σφάλμα εγγραφής. Δοκίμασε ξανά.")).toBeVisible();
   expect(await must(root.from("professionals").select("id").eq("user_id", me.id))).toEqual([]);
   expect(problems).toEqual([]);
+});
+
+test("Ζ36 who answers for the job: one line at the booking button, no tick, and the terms say it", async ({ as }) => {
+  const page = await as("customer");
+  const line = page.getByText("Η συμφωνία για τη δουλειά είναι με τον επαγγελματία, όχι με το Trustia.");
+  const link = line.getByRole("link", { name: "Όροι Χρήσης" });
+
+  // Pick a date
+  await page.goto(`/professional/${(await pro("pro2")).slug}`);
+  await page.getByRole("button", { name: "Ραντεβού" }).first().click();
+  await expect(line).toBeVisible();
+  await expect(page.locator("form").filter({ has: line }).getByRole("checkbox")).toHaveCount(0);
+
+  // Service, day and hour: the line is on the last step
+  await page.goto(`/professional/${(await pro("pro")).slug}`);
+  await page.getByRole("button", { name: /ραντεβού|κράτηση/i }).first().click();
+  await page.getByRole("checkbox").first().check();
+  await page.getByRole("button", { name: /Επόμενο/ }).click();
+  await page.locator("input[type=date]").fill(day(4));
+  await page.getByRole("button", { name: "11:00", exact: true }).click();
+  await page.getByRole("button", { name: /Επόμενο/ }).click();
+  await expect(page.getByRole("button", { name: SEND_HOUR })).toBeVisible();
+  await expect(line).toBeVisible();
+
+  // The terms open beside the form, which stays as it was
+  const [terms] = await Promise.all([page.waitForEvent("popup"), link.click()]);
+  await expect(terms.getByRole("heading", { name: "3. Ποιος ευθύνεται για τι" })).toBeVisible();
+  await expect(terms.getByText("Δεν τα ελέγχουμε πριν δημοσιευτούν")).toBeVisible();
+  await expect(terms.getByText("Εμείς ευθυνόμαστε για όσα λέμε οι ίδιοι.")).toBeVisible();
+  await expect(page.getByRole("button", { name: SEND_HOUR })).toBeVisible();
+
+  await terms.goto("/en/terms");
+  await expect(terms.getByText("We are responsible for what we say ourselves.")).toBeVisible();
 });

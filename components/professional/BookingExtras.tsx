@@ -6,6 +6,7 @@
 //   • DemoBookingNote   the site is a demo, nobody will come
 //   • PhoneField        the customer's phone, for the professional
 //   • useCustomerPhone  fills it in from the customer's profile
+//   • BookingTerms      one line at the send button: whom the job is agreed with
 //   • refusalText       why the database refused it
 //   • BookingSent       after sending: until when, and where to follow it
 // =============================================================
@@ -19,6 +20,7 @@ import { ActionResult } from "@/components/booking/BookingActions";
 import Button from "@/components/ui/Button";
 import { PushInvite } from "@/components/push/PushSwitch";
 import { momentLabel } from "@/lib/bookings";
+import { Link } from "@/i18n/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { SITE_IS_DEMO } from "@/lib/demo";
 import { useSay, type Say } from "@/lib/say";
@@ -41,6 +43,20 @@ export function DemoBookingNote() {
         <strong>{say("Είμαστε ακόμα σε demo, σύντομα κοντά σας!", "We are still a demo. The real thing is coming soon!")}</strong>{" "}
         {say("Μπορείς να δοκιμάσεις την κράτηση, αλλά δεν είναι πραγματικό ραντεβού.", "You can try the booking, but it is not a real appointment.")}
       </span>
+    </p>
+  );
+}
+
+/** Beside the send button. No tick: the customer only has to be able to know.
+ *  The link opens in a new tab, so that a filled-in form is not lost. */
+export function BookingTerms() {
+  const say = useSay();
+  return (
+    <p style={{ margin: "0.75rem 0 0", fontSize: "0.8125rem", lineHeight: 1.5, color: "var(--color-text-muted)", textAlign: "center" }}>
+      {say("Η συμφωνία για τη δουλειά είναι με τον επαγγελματία, όχι με το Trustia.", "The job is agreed with the professional, not with Trustia.")}{" "}
+      <Link href="/terms" target="_blank" style={{ color: "var(--color-primary-text)", fontWeight: 600 }}>
+        {say("Όροι Χρήσης", "Terms of Use")}
+      </Link>
     </p>
   );
 }
