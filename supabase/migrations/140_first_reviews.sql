@@ -34,7 +34,8 @@
 --      that it stays as it is. Deleting it is always possible, but it does not
 --      open the way to a new one before the days have passed.
 --
--- Safe to run again. The site that is live now works with it unchanged.
+-- Safe to run again. Merge right after it: the older site shows only a
+-- general error to whoever may not write a review.
 -- =============================================================
 
 -- ── 0. Settings, texts, columns ───────────────────────────────
@@ -538,7 +539,7 @@ BEGIN
     JOIN professionals p ON p.id = e.professional_id AND p.deleted_at IS NULL AND p.status = 'active'
     WHERE e.seen BETWEEN now() - make_interval(days => days + 7) AND now() - make_interval(days => days)
       -- Made-up people and profiles
-      AND e.user_id::text NOT LIKE 'd0000000-%' AND p.id::text NOT LIKE 'd0000000-%'
+      AND e.user_id::text NOT LIKE 'd0000000-%' AND NOT is_demo_professional(p.id)
       AND NOT private.same_trade(e.user_id, p.id)
       AND NOT EXISTS (SELECT 1 FROM reviews v WHERE v.customer_id = c.id AND v.professional_id = p.id)
       AND NOT EXISTS (SELECT 1 FROM private.deleted_reviews d WHERE d.customer_id = c.id AND d.professional_id = p.id AND d.wait_until > now())

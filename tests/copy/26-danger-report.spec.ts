@@ -126,6 +126,25 @@ test("Χ75 after ten alerts in an hour the emails stop, the phone does not", asy
   expect(last.push_status).not.toBe("skipped");
 });
 
+test("Χ75β about twenty emails about danger in a day, then only the site and the phone; visitors have a limit together", async () => {
+  const boss = (await dbAs("admin")).uid, hours = (n: number) => new Date(Date.now() - n * 3_600_000).toISOString();
+  const last = async () => (await alerts()).filter((a) => a.user_id === boss).at(-1)!;
+  const sent = (count: number, email_status: string) => must(root.from("notifications").insert(Array.from({ length: count }, (_, i) => (
+    { user_id: boss, title: `${i}`, body: "x", link: "/admin?tab=reports", kind: "danger_report", email_status, push_status: "skipped", created_at: hours(5) }))).select("id"));
+  // Many alerts without an email do not count
+  await sent(30, "skipped"); await sent(10, "sent");
+  expect(await send(visitor(), await idOf("pro"))).toBe("ok");
+  expect(await last()).toMatchObject({ body: expect.not.stringContaining("πολλές αναφορές"), email_status: "pending" });
+  await sent(10, "sent");
+  expect(await send(visitor(), await idOf("pro2"))).toBe("ok");
+  expect((await last()).email_status).toBe("skipped");
+  expect((await last()).push_status).not.toBe("skipped");
+
+  await must(root.from("reports").insert(Array.from({ length: 58 }, () => ({ target_type: "professional", target_id: crypto.randomUUID(), reason: "danger", created_at: hours(0.5) }))).select("id"));
+  expect(await send(visitor(), await idOf("pro3"))).toBe("too_many_now");
+  expect(await send(await dbAs("customer"), await idOf("pro3"))).toBe("ok"); // whoever is signed in is still heard
+});
+
 test("Χ76 only known reasons and things that exist, and no way in beside it", async () => {
   const db = visitor(), id = await idOf("pro2");
   expect(await send(db, id, "nonsense")).toBe("not_allowed");

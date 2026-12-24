@@ -388,7 +388,7 @@ BEGIN
     JOIN professionals p ON p.id = e.professional_id AND p.deleted_at IS NULL AND p.status = 'active'
     WHERE e.seen BETWEEN now() - make_interval(days => days + 7) AND now() - make_interval(days => days)
       -- Made-up people and profiles
-      AND e.user_id::text NOT LIKE 'd0000000-%' AND p.id::text NOT LIKE 'd0000000-%'
+      AND e.user_id::text NOT LIKE 'd0000000-%' AND NOT is_demo_professional(p.id)
       AND NOT private.same_trade(e.user_id, p.id)
       AND NOT EXISTS (SELECT 1 FROM reviews v WHERE v.customer_id = c.id AND v.professional_id = p.id AND v.deleted_at IS NULL
                       AND (v.status = 'removed' OR v.created_at > e.seen OR v.created_at + make_interval(days => review_edit_days()) > now()))

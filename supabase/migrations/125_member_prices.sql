@@ -11,7 +11,7 @@
 --
 -- Everything is in the schema `private`, which the API does not publish:
 -- a professional cannot read or change it, only ask my_membership().
--- Safe to run again. Needs 023, 026, 028, 031, 042.
+-- Safe to run again. Needs 023, 026, 028, 031, 042, 071.
 -- =============================================================
 
 -- ── 1. Settings and rights ────────────────────────────────────
@@ -71,7 +71,7 @@ CREATE OR REPLACE FUNCTION private.is_made_up(p public.professionals)
 RETURNS boolean
 LANGUAGE sql IMMUTABLE
 SET search_path = ''
-AS $$ SELECT p.user_id IS NULL OR p.id::text LIKE 'd0000000-%'; $$;
+AS $$ SELECT p.user_id IS NULL OR public.is_demo_professional(p.id); $$;
 
 -- The end of the free places they were given; null without any
 CREATE OR REPLACE FUNCTION private.free_until(p_professional_id uuid)
@@ -300,9 +300,9 @@ DECLARE
 BEGIN
   -- One at a time, so that two people cannot both take the last place
   PERFORM pg_advisory_xact_lock(hashtext('founding_members'));
-  -- Demo professionals (id d0000000-…) never take a place
+  -- Demo professionals never take a place
   SELECT count(DISTINCT professional_id) INTO started FROM subscriptions
-  WHERE professional_id::text NOT LIKE 'd0000000-%' AND professional_id <> p_professional_id;
+  WHERE NOT is_demo_professional(professional_id) AND professional_id <> p_professional_id;
 
   IF started < private.setting_int('early_free_trial_limit', 150) THEN
     trial_months := greatest(trial_months, private.setting_int('early_free_trial_months', 12));

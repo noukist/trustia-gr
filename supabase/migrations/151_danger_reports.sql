@@ -17,10 +17,11 @@
 -- always announced, however many others are written. After it:
 --   • more about the same professional are kept, up to 20 open ones, and
 --     announced again only 6 hours later
---   • after 10 alerts in an hour one last email says that there are many,
---     so that nobody can empty our emails. The phone keeps ringing
---   • other reasons: visitors together write 60 an hour; a signed-in person
---     10 a day, as in 086
+--   • after 10 alerts in an hour, or about 20 emails in a day to all the
+--     staff together, one last email says that there are many, and the
+--     other emails keep their place in the day. The phone keeps ringing
+--   • visitors together write 60 an hour about danger and 60 with other
+--     reasons; a signed-in person 10 a day, as in 086, danger not counted
 --
 -- NEEDS 086, 070 and 038. Before the function send-notification-emails.
 -- Safe to run again.
@@ -72,6 +73,10 @@ BEGIN
     IF (SELECT count(*) FROM public.reports r WHERE r.target_id = p_id AND r.reason = 'danger' AND r.status = 'pending') >= 20 THEN
       RETURN;
     END IF;
+    IF v_me IS NULL AND (SELECT count(*) FROM public.reports r WHERE r.reporter_id IS NULL AND r.reason = 'danger'
+         AND r.created_at > now() - interval '1 hour') >= 60 THEN
+      RAISE EXCEPTION 'too_many_now';
+    END IF;
   ELSIF v_me IS NOT NULL THEN
     IF (SELECT count(*) FROM public.reports r WHERE r.reporter_id = v_me AND r.created_at > now() - interval '24 hours') >= 10 THEN
       RAISE EXCEPTION 'too_many';
@@ -118,6 +123,8 @@ DECLARE
   v_pro  uuid := private.report_professional(NEW.target_type, NEW.target_id);
   v_name text;
   v_hour int;
+  v_left int;  -- emails about danger that may still leave today, to all the staff together
+  v_last boolean;
 BEGIN
   -- Two at the same moment are one alert
   PERFORM pg_advisory_xact_lock(hashtextextended('announce_danger', 0));
@@ -130,15 +137,19 @@ BEGIN
   SELECT coalesce(max(n), 0) INTO v_hour FROM (
     SELECT count(*) AS n FROM public.notifications
     WHERE kind = 'danger_report' AND created_at > now() - interval '1 hour' GROUP BY user_id) alerts;
+  SELECT 20 - count(*) INTO v_left FROM public.notifications
+  WHERE kind = 'danger_report' AND created_at > now() - interval '24 hours' AND email_status IS DISTINCT FROM 'skipped';
+  -- The next alert would find no place left: this one says so
+  v_last := v_hour = 10 OR v_left <= (SELECT count(*) FROM private.danger_staff(v_pro));
 
   -- The words of the visitor are not in it: an email of ours carries only our own
   INSERT INTO public.notifications (user_id, title, body, link, kind, email_status)
   SELECT s, 'Αναφορά κινδύνου',
-         CASE WHEN v_hour = 10 THEN 'Έρχονται πολλές αναφορές κινδύνου μαζί, και σταματάμε για λίγο τα email. Οι επόμενες φαίνονται στο site και στο κινητό. Άνοιξε τη λίστα τώρα.'
+         CASE WHEN v_last THEN 'Έρχονται πολλές αναφορές κινδύνου μαζί, και σταματάμε για λίγο τα email. Οι επόμενες φαίνονται στο site και στο κινητό. Άνοιξε τη λίστα τώρα.'
               WHEN NEW.reason = 'customer_danger' THEN 'Ο επαγγελματίας «' || coalesce(nullif(v_name, ''), 'χωρίς όνομα') || '» έγραψε ότι κινδύνεψε από πελάτη. Δες το τώρα.'
               WHEN NEW.target_type = 'review' THEN 'Κάποιος έγραψε ότι υπάρχει κίνδυνος, σε κριτική για «' || coalesce(nullif(v_name, ''), 'χωρίς όνομα') || '». Δες το τώρα.'
               ELSE 'Κάποιος έγραψε ότι υπάρχει κίνδυνος με το προφίλ «' || coalesce(nullif(v_name, ''), 'χωρίς όνομα') || '». Δες το τώρα.' END,
-         '/admin?tab=reports', 'danger_report', CASE WHEN v_hour > 10 THEN 'skipped' ELSE 'pending' END
+         '/admin?tab=reports', 'danger_report', CASE WHEN v_hour > 10 OR v_left <= 0 THEN 'skipped' ELSE 'pending' END
   FROM private.danger_staff(v_pro) s;
   RETURN NULL;
 END;
