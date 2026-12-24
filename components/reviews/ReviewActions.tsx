@@ -39,6 +39,10 @@ interface ReviewActionsProps {
   completedBookingId: string | null;
   /** Invite code from ?invite= URL param — pre-sets modal to invitation type */
   inviteCode?:        string | null;
+  /** The invitation is one for old customers: the window shows one line about it (migration 140) */
+  firstReview?:       boolean;
+  /** Came from "If they came, you can leave a review" */
+  openNow?:           boolean;
   /** Why staff took this customer's review down, in words; null = they did not */
   takenDown?:         string | null;
 }
@@ -53,15 +57,17 @@ export default function ReviewActions({
   existingReview,
   completedBookingId,
   inviteCode = null,
+  firstReview = false,
+  openNow = false,
   takenDown = null,
 }: ReviewActionsProps) {
   const t      = useTranslations("profile");
   const router = useRouter();
   const say    = useSay();
 
-  // Auto-open when arriving via an invite link (and no review written yet)
+  // Auto-open when arriving via an invite link or our message (and no review written yet)
   const [modalOpen, setModalOpen] = useState(
-    !!inviteCode && !existingReview && !!customerId,
+    (!!inviteCode || openNow) && !existingReview && !!customerId,
   );
 
   // After a successful review write / edit — refresh server data
@@ -153,6 +159,7 @@ export default function ReviewActions({
           existingReview={existingReview}
           completedBookingId={completedBookingId}
           inviteCode={inviteCode}
+          firstReview={firstReview}
           onClose={() => setModalOpen(false)}
           onSuccess={handleSuccess}
         />

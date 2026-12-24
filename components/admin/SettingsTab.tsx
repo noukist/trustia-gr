@@ -33,6 +33,9 @@ const KNOWN: Record<string, { label: string; help: string; unit?: string; min?: 
   auto_activate_without_payment: { label: "Το προφίλ βγαίνει αμέσως", help: "Αν το κλείσεις, κάθε νέο προφίλ περιμένει να το ενεργοποιήσει ένας διαχειριστής.", onOff: true },
   grace_period_days:             { label: "Περιθώριο μετά τη λήξη", help: "Πόσες μέρες μένει κάποιος στην αναζήτηση αφού λήξει η συνδρομή του.", unit: "μέρες", min: 0, max: 365 },
   response_deadline_hours:       { label: "Χρόνος για απάντηση σε αίτημα", help: "Μετά το αίτημα κλείνει και ο πελάτης βλέπει άλλους.", unit: "ώρες", min: 1, max: 168 },
+  first_review_links:            { label: "Πρώτες κριτικές από παλιούς πελάτες", help: "Πόσους παλιούς πελάτες μπορεί να ρωτήσει κάθε επαγγελματίας. Με 0 δεν ρωτάει κανέναν.", unit: "πελάτες", min: 0, max: 20 },
+  first_reviews_until:           { label: "Πότε παύουν να μετράνε οι πρώτες κριτικές", help: "Μόλις μαζευτούν τόσες κριτικές από κρατήσεις. Φαίνονται ακόμα, αλλά δεν αλλάζουν τα αστέρια. Με 0 δεν μετράνε ποτέ.", unit: "κριτικές", min: 0, max: 1000 },
+  phone_review_days:             { label: "Μήνυμα για κριτική μετά το τηλέφωνο", help: "Πόσες μέρες αφού κάποιος δει ένα τηλέφωνο. Ένα μήνυμα, μία φορά. Με 0 δεν στέλνεται.", unit: "μέρες", min: 0, max: 30 },
 };
 const UNUSED = new Set([
   "auto_deactivate_enabled", "auto_deactivate_days", "payment_alert_days", "max_categories_per_professional",

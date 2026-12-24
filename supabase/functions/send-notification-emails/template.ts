@@ -232,6 +232,8 @@ const PLAIN: Record<string, { picture: string; button: (say: Say) => string; /**
   service_reminder: { picture: "general",   button: (say) => say("Κλείσε ραντεβού", "Book an appointment"), other: true },
   // Reviews; review_down and review_back come with migration 105
   new_review:       { picture: "review",    button: (say) => say("Δες την κριτική", "See the review"), other: true },
+  // Once, some days after looking at a phone number (migration 140). No question in it
+  phone_review:     { picture: "review",    button: (say) => say("Γράψε κριτική", "Write a review"), other: true },
   review_reply:     { picture: "review",    button: (say) => say("Δες την απάντηση", "See the reply"), other: true },
   review_down:      { picture: "general",   button: (say) => say("Δες το προφίλ", "See the profile"), other: true },
   review_back:      { picture: "review",    button: (say) => say("Δες την κριτική", "See the review"), other: true },

@@ -92,7 +92,13 @@ export default async function TermsPage({
           {say("Είστε υπεύθυνοι για την ασφάλεια του κωδικού σας και για κάθε δραστηριότητα στον λογαριασμό σας.", "You are responsible for keeping your password safe and for everything that happens in your account.")}
         </p>
 
-        <h2 style={{ fontWeight: 700, fontSize: "1.125rem", margin: "0 0 0.75rem" }}>{say("4. Επικοινωνία", "4. Contact")}</h2>
+        <h2 style={{ fontWeight: 700, fontSize: "1.125rem", margin: "0 0 0.75rem" }}>{say("4. Κριτικές", "4. Reviews")}</h2>
+        <p style={{ marginBottom: "1.5rem" }}>
+          {say("Τις κριτικές τις γράφουν οι χρήστες και κάθε χρήστης ευθύνεται για τη δική του. Το Trustia.gr δεν ελέγχει αν το περιεχόμενό τους είναι αληθές και δεν μεσολαβεί σε διαφωνίες μεταξύ πελάτη και επαγγελματία. Ο επαγγελματίας μπορεί να απαντήσει δημόσια. Για ψευδές ή παράνομο περιεχόμενο υπάρχει η «Αναφορά» κάτω από κάθε κριτική, και τη βλέπει άνθρωπος.", "Reviews are written by users, and each user is responsible for their own. Trustia.gr does not check whether their content is true and does not mediate in disagreements between a customer and a professional. The professional can answer in public. For false or illegal content there is \"Report\" under each review, and a person looks at it.")}{" "}
+          <Link href="/reviews-policy" style={{ color: "var(--color-primary-text)", fontWeight: 600 }}>{say("Πώς λειτουργούν οι κριτικές", "How reviews work")}</Link>
+        </p>
+
+        <h2 style={{ fontWeight: 700, fontSize: "1.125rem", margin: "0 0 0.75rem" }}>{say("5. Επικοινωνία", "5. Contact")}</h2>
         <p style={{ marginBottom: "1.5rem" }}>
           {say("Για ερωτήσεις σχετικά με τους Όρους Χρήσης:", "For questions about the Terms of Use:")}{" "}
           <a href="mailto:info@trustia.gr" style={{ color: "var(--color-primary-text)", fontWeight: 600 }}>

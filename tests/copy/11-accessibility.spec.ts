@@ -51,6 +51,7 @@ test("Κ3 παράθυρο σύνδεσης: παίρνει και επιστρ�
   const opener = page.getByRole("button", { name: "Εμφάνιση τηλεφώνου" }).first();
   const dialog = page.locator("[role=dialog][aria-modal=true]:not([inert])");
   await expect(async () => {
+    if (await dialog.isVisible()) return; // it was only slow: do not take the focus back
     await opener.focus();
     await page.keyboard.press("Enter");
     await expect(dialog).toBeVisible({ timeout: 1000 });
