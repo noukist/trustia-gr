@@ -102,7 +102,6 @@ test("Π46 in English from the start: sign up, the email, book, cancel", async (
   await page.goto("/en/register");
   await page.locator("#email").fill(email);
   await page.locator("#password").fill(PASSWORD);
-  await page.locator("#confirmPassword").fill(PASSWORD);
   await page.getByRole("checkbox").first().check();
   await page.locator("form button[type=submit]").click();
   const mail = await newestEmail(email, start);

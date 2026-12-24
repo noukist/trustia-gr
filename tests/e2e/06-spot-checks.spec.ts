@@ -20,7 +20,6 @@ test("duplicate email shows 'already registered' error — not a success screen"
   await page.goto("/register");
   await page.getByLabel("Email", { exact: true }).fill(dupEmail);
   await page.getByLabel("Κωδικός").fill("TestPass123!");
-  await page.getByLabel("Επιβεβαίωση κωδικού").fill("TestPass123!");
   await page.getByRole("checkbox").first().check();
   await page.getByRole("button", { name: "Εγγραφή" }).click();
 
@@ -30,7 +29,6 @@ test("duplicate email shows 'already registered' error — not a success screen"
   await page.goto("/register");
   await page.getByLabel("Email", { exact: true }).fill(dupEmail);
   await page.getByLabel("Κωδικός").fill("TestPass123!");
-  await page.getByLabel("Επιβεβαίωση κωδικού").fill("TestPass123!");
   await page.getByRole("checkbox").first().check();
   await page.getByRole("button", { name: "Εγγραφή" }).click();
 
