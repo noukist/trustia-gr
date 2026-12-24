@@ -7,6 +7,11 @@ const withNextIntl = createNextIntlPlugin("./i18n/request.ts");
 const nextConfig: NextConfig = {
   poweredByHeader: false, // no need to tell attackers what runs here
 
+  // A page that was loaded early (components/services/ProfileLink.tsx) is kept in the
+  // browser for this many seconds. The default, 5 minutes, would show old hearts and reviews.
+  // 30 is the least that Next.js accepts
+  experimental: { staleTimes: { static: 30 } },
+
   // Rules every browser follows on every page
   async headers() {
     return [{

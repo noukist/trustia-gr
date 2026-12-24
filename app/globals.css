@@ -490,6 +490,15 @@ header:has(nav) { background-color: var(--wall) !important; }
   .bell, .trades a > :first-child { transition: none; }
   .bell[aria-busy="true"] { animation: none; opacity: 0.6; }
 }
+/* The outline of a profile while it opens (components/services/ProfileLink.tsx). It waits a moment, so that a quick page does not blink */
+.opening { position: fixed; inset: 0; z-index: 49; padding: 8.5rem 1.25rem 0; background: var(--wall); overflow: hidden; animation: opening 0.15s 0.12s both; }
+@keyframes opening { from { opacity: 0; visibility: hidden; } }
+.opening > div { max-width: 1100px; margin: 0 auto; }
+.opening i { display: block; height: 18px; margin-bottom: 0.75rem; border-radius: 8px; background: color-mix(in srgb, var(--color-primary) 14%, transparent); }
+.opening-top { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1.25rem; }
+.opening-top > div { flex: 1; }
+.opening .opening-face { flex-shrink: 0; width: 112px; height: 112px; margin: 0; border-radius: 32px; }
+.opening .opening-card { height: 190px; margin: 1.25rem 0 0; border-radius: var(--corner); background: var(--color-bg-elevated); }
 .profile-face { width: 112px; height: 112px; border-radius: 32px; object-fit: cover; flex-shrink: 0; }
 .profile-object { flex-shrink: 0; width: clamp(96px, 28vw, 128px); }
 .profile-facts { display: flex; flex-wrap: wrap; gap: 0.375rem 1.25rem; margin: 0 0 1.25rem; padding: 0; list-style: none; font-size: var(--type-2); font-weight: 600; color: var(--color-text); }

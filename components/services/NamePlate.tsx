@@ -8,7 +8,7 @@
 
 import type { ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { Link } from "@/i18n/navigation";
+import ProfileLink from "@/components/services/ProfileLink";
 import { isSamePlace, placeName } from "@/lib/places";
 import type { Fact } from "@/lib/review-facts";
 import { isDemoProfessional } from "@/lib/demo";
@@ -77,7 +77,7 @@ export default function NamePlate({ pro, trade, foundAs, place, here, said, fact
 
       <div style={{ minWidth: 0 }}>
         <h2 className="plate-name">
-          <Link href={profileHref(pro, foundAs, place)}>{name} <DemoLabel id={pro.id} /></Link>
+          <ProfileLink href={profileHref(pro, foundAs, place)}>{name} <DemoLabel id={pro.id} /></ProfileLink>
         </h2>
         <p className="plate-facts">
           {pro.review_count > 0

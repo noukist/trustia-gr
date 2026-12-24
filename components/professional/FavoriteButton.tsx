@@ -21,7 +21,7 @@
 
 import { useState }        from "react";
 import { Heart }           from "lucide-react";
-import { usePathname }     from "@/i18n/navigation";
+import { usePathname, useRouter } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
 import { createClient }    from "@/lib/supabase/client";
 
@@ -43,6 +43,7 @@ export default function FavoriteButton({
 }: FavoriteButtonProps) {
   const t       = useTranslations("favorites");
   const pathname = usePathname();
+  const router   = useRouter();
 
   const [favorited, setFavorited] = useState(initialFavorited);
   const [loading,   setLoading]   = useState(false);
@@ -109,6 +110,7 @@ export default function FavoriteButton({
           .insert({ customer_id: customerId, professional_id: professionalId });
         if (error) throw error;
       }
+      router.refresh(); // copies of this page that the browser kept still have the old heart
     } catch (err) {
       console.error("[FavoriteButton] toggle error:", err);
       // Revert on failure
