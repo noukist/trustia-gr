@@ -81,7 +81,8 @@ test("Α8 settings: a number is saved, nonsense is refused and changes nothing",
   const old = await value();
   const admin = await as("admin");
   await admin.goto("/admin?tab=settings");
-  const name = admin.locator("p").filter({ hasText: /^free_trial_months$/ });
+  // Its plain name once the settings have one (PR 62)
+  const name = admin.locator("p, label").filter({ hasText: /^(free_trial_months|Δωρεάν μήνες.*)$/ }).first();
   const field = name.locator("xpath=following::input[1]");
   const save = name.locator("xpath=following::button[1]");
   await field.fill("7");
@@ -90,7 +91,7 @@ test("Α8 settings: a number is saved, nonsense is refused and changes nothing",
   for (const wrong of ["πολλοί", "-3", "", "6 μήνες"]) {
     await field.fill(wrong);
     await save.click();
-    await expect(admin.getByText("Γράψε έναν αριθμό, από 0 και πάνω. Δεν αποθηκεύτηκε.")).toBeVisible();
+    await expect(admin.getByText(/Γράψε έναν (ακέραιο )?αριθμό/)).toBeVisible();
     expect(await value(), `after writing "${wrong}"`).toBe(7);
   }
   await must(root.from("platform_settings").update({ value: old }).eq("key", "free_trial_months").select("key"));

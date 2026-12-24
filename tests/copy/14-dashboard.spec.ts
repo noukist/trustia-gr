@@ -256,8 +256,13 @@ test("Κ12 the plan can be changed, the referral link copied, the cards printed"
   const nikos = await as("pro");
   await nikos.context().grantPermissions(["clipboard-read", "clipboard-write"]);
   await nikos.goto("/dashboard?tab=subscription");
-  await nikos.locator("input[name=subscription-plan]:not(:checked)").first().check();
-  await nikos.getByRole("button", { name: "Επιλογή αυτού του πλάνου" }).click();
+  // Again if the first press comes before the page is ready
+  const other = nikos.getByRole("button", { name: "Επιλογή αυτού του πλάνου" });
+  await expect(async () => {
+    await nikos.locator("input[name=subscription-plan]:not(:checked)").first().click();
+    await expect(other).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  await other.click();
   await expect(nikos.getByRole("button", { name: "Επιλογή αυτού του πλάνου" })).toHaveCount(0);
   await nikos.getByRole("button", { name: "Συνέχεια" }).click();
   await expect(nikos.getByText(/demo/i).first()).toBeVisible();

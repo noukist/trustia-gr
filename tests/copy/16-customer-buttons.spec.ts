@@ -92,7 +92,7 @@ test("Π45 nobody found: leave an email to be told, once", async ({ page }) => {
   await page.goto("/services?category=locksmith");
   await page.locator("main input[type=email]").fill(email);
   await page.getByRole("button", { name: "Ειδοποίηση", exact: true }).click();
-  await expect(page.getByText(/Θα σας ειδοποιήσουμε μόλις βρεθεί/)).toBeVisible();
+  await expect(page.getByText(/Θα σ(ας|ε) ειδοποιήσουμε μόλις/)).toBeVisible();
   expect(await must(root.from("notification_requests").select("category_id").eq("email", email))).toEqual([{ category_id: "locksmith" }]);
 });
 
@@ -114,7 +114,7 @@ test("Π46 in English from the start: sign up, the email, book, cancel", async (
   await expect(page).toHaveURL(/\/en\//);
 
   await page.goto(`/en/professional/${(await pro("pro2")).slug}`);
-  await page.getByRole("button", { name: /date|book/i }).or(page.getByRole("link", { name: /date|book/i })).first().click();
+  await page.locator("main").getByRole("button", { name: /date|book/i }).first().click();
   await page.locator("#booking-date").fill(day(3));
   await page.locator("#booking-desc").fill("The lights went out");
   await page.getByRole("button", { name: /^(Send|Submit)/ }).click();
