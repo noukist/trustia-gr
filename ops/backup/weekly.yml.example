@@ -25,8 +25,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
+      # This job holds the keys of the database, so it runs one commit that was
+      # read and tried, never "master": a later change must not get the keys by
+      # itself. To update: read the change, then put the new full commit id here.
       - uses: actions/checkout@v4
-        with: { repository: noukist/trustia-gr, ref: master, persist-credentials: false }
+        with: { repository: noukist/trustia-gr, ref: PUT-THE-FULL-COMMIT-ID-HERE, persist-credentials: false }
       - run: sudo apt-get update -q && sudo apt-get install -yq age
       - name: Make and lock
         env:
