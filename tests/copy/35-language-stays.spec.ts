@@ -11,7 +11,7 @@
 //   Γ33  Greek for a new visitor with an English browser, also with the old cookie
 //   Γ34  on /en/services one press on EL is enough, and EN is remembered
 // =============================================================
-import { test, expect, PEOPLE, signIn, type Person } from "./lib";
+import { test, expect, root, PASSWORD, PEOPLE, signIn, type Person } from "./lib";
 import type { Page } from "@playwright/test";
 
 type Lang = "el" | "en";
@@ -72,7 +72,10 @@ for (const [who, phone] of [["customer", false], ["customer", true], ["pro", fal
 test("Γ32 a reload, a typed address and signing out keep the language", async ({ browser, baseURL }) => {
   const context = await browser.newContext({ baseURL, locale: "en-US" });
   const page = await context.newPage();
-  await signIn(page, PEOPLE.customer.email);
+  // Somebody of its own: signing out ends every session, also those the other stories keep
+  const email = `language.${Date.now()}@trustia.test`;
+  expect((await root.auth.admin.createUser({ email, password: PASSWORD, email_confirm: true })).error).toBeNull();
+  await signIn(page, email);
   await page.waitForURL((u) => !u.pathname.includes("/login"));
   await page.waitForLoadState("networkidle");
   await change(page, "en");

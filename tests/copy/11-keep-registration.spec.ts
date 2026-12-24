@@ -62,7 +62,7 @@ test("Ζ21 the answers survive a new account, with the email opened in another t
   await page.locator("form button[type=submit]").click();
   const tab = await context.newPage();
   await tab.goto((await newestEmail(email, start)).link);
-  await tab.getByRole("link", { name: "Είμαι επαγγελματίας" }).click();
+  await tab.getByRole("link", { name: "Συνέχισε την εγγραφή σου" }).click();
   await tab.waitForURL(/register\/professional/);
   // Another tab: it could be another person, so it asks and shows nothing yet
   await expect(tab.getByText(ASK)).toBeVisible();
