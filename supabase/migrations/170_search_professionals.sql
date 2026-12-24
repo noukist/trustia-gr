@@ -16,7 +16,7 @@
 -- It runs with the rights of the visitor (no SECURITY DEFINER), so the
 -- access rules of the tables hold. No phone and no email in the answer.
 --
--- NEEDS 071, 085, 120, 121, 150, 152, 160. Run it before the site that uses
+-- NEEDS 071, 085, 120, 121, 125, 150, 152, 160. Run it before the site that uses
 -- it. Changes no table and no row. Safe to run twice.
 -- Back: DROP FUNCTION public.search_professionals, public.professional_cities,
 --       public.first_number, public.km_between;
@@ -78,26 +78,16 @@ named AS (
     AND (s.name_el ILIKE '%' || replace(replace(replace(p_name, '\', '\\'), '%', '\%'), '_', '\_') || '%'
       OR s.name_en ILIKE '%' || replace(replace(replace(p_name, '\', '\\'), '%', '\%'), '_', '\_') || '%')
 ),
--- What one can choose near the place, and how far it is
-close_areas AS (
+-- What one can choose near the place, and how far it is. MATERIALIZED: measured once per area,
+-- not once for every area that somebody chose
+close_areas AS MATERIALIZED (
   SELECT a.id, d.km FROM public.service_areas a CROSS JOIN rules
   CROSS JOIN LATERAL (SELECT public.km_between(p_lat, p_lng, a.lat::float8, a.lng::float8) AS km) d
   WHERE p_km IS NOT NULL AND p_lat IS NOT NULL AND rules.near_km > 0 AND d.km <= rules.near_km
 ),
--- Who chose any area: is one of them the place, and which is the closest to it
-chosen AS (
-  SELECT a.professional_id,
-         CASE WHEN cardinality(p_areas) > 0 THEN bool_or(a.area_id = ANY (p_areas)) END AS serves,
-         coalesce(bool_or(a.area_id = p_village), false) AS village,
-         min(c.km) AS near_km,
-         (array_agg(c.id ORDER BY c.km, c.id) FILTER (WHERE c.id IS NOT NULL))[1] AS near_id
-  FROM public.professional_areas a LEFT JOIN close_areas c ON c.id = a.area_id
-  WHERE p_km IS NOT NULL OR p_village IS NOT NULL
-  GROUP BY a.professional_id
-),
 -- Working hours left today, for those with an online calendar (lib/open-today.ts)
 open_now AS (
-  SELECT DISTINCT w.professional_id FROM public.availability_slots w, clock
+  SELECT w.professional_id FROM public.availability_slots w, clock
   WHERE NOT w.is_blocked AND w.day_of_week = extract(dow FROM clock.here) AND w.end_time > clock.here::time
     AND NOT EXISTS (SELECT 1 FROM public.availability_slots b
       WHERE b.professional_id = w.professional_id AND b.is_blocked AND b.blocked_date = clock.here::date)
@@ -105,14 +95,22 @@ open_now AS (
 fits AS (
   SELECT p.id, p.rating, p.review_count, p.list_score, p.created_at, public.first_number(p.price_text) AS price, d.km,
          coalesce(CASE WHEN d.km IS NOT NULL THEN d.km <= p_km ELSE p.city = ANY (p_cities) END, false) AS inside,
-         c.professional_id IS NOT NULL AS has_chosen, c.serves, coalesce(c.village, false) AS village, c.near_km, c.near_id,
-         o.professional_id IS NOT NULL AND p.booking_mode = 'full' AS open_today
+         c.has_chosen, c.serves, c.village, c.near_km, c.near_id,
+         p.booking_mode = 'full' AND p.id IN (SELECT o.professional_id FROM open_now o) AS open_today
   FROM public.professionals p
   CROSS JOIN clock
-  LEFT JOIN chosen c ON c.professional_id = p.id
-  LEFT JOIN open_now o ON o.professional_id = p.id
   CROSS JOIN LATERAL (SELECT CASE WHEN p_lat IS NOT NULL AND p_lng IS NOT NULL AND p.lat IS NOT NULL AND p.lng IS NOT NULL
     THEN public.km_between(p_lat, p_lng, p.lat::float8, p.lng::float8) END AS km) d
+  -- What they chose themselves: is it the place, and which is the closest to it. Looked up person by person:
+  -- as a list of everybody it was added up again for each one (5 seconds with 10,000 people)
+  CROSS JOIN LATERAL (
+    SELECT count(*) > 0 AS has_chosen,
+           CASE WHEN cardinality(p_areas) > 0 THEN bool_or(a.area_id = ANY (p_areas)) END AS serves, -- NULL: no answer
+           coalesce(bool_or(a.area_id = p_village), false) AS village,
+           min(n.km) AS near_km, (array_agg(n.id ORDER BY n.km, n.id) FILTER (WHERE n.id IS NOT NULL))[1] AS near_id
+    FROM public.professional_areas a LEFT JOIN close_areas n ON n.id = a.area_id
+    WHERE a.professional_id = p.id AND (p_km IS NOT NULL OR p_village IS NOT NULL)
+  ) c
   WHERE p.status = 'active' AND p.profile_complete AND p.deleted_at IS NULL
     AND p.id NOT IN (SELECT e.id FROM expired e WHERE e.id IS NOT NULL)
     AND (p_category IS NULL OR p.category_ids @> ARRAY[p_category])
@@ -197,6 +195,22 @@ SELECT jsonb_build_object(
       'near_id', CASE WHEN s.how = 'near' THEN s.near_id END, 'near_km', CASE WHEN s.how = 'near' THEN s.near_km END
     ) ORDER BY s.place)
     FROM shown s JOIN public.professionals p ON p.id = s.id), '[]'::jsonb))
+$$;
+
+-- Every search asks whose period is over. The days of grace were read again for each subscription
+-- (0.06 seconds with 10,000); now once. Otherwise word for word as in 125: after a change there, change it here
+CREATE OR REPLACE FUNCTION public.expired_professional_ids()
+RETURNS SETOF uuid LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
+  WITH grace AS MATERIALIZED (SELECT now() - make_interval(days => private.setting_int('grace_period_days', 7)) AS since),
+  over AS (
+    SELECT s.professional_id AS id FROM subscriptions s
+    WHERE s.deleted_at IS NULL AND s.professional_id IS NOT NULL
+    GROUP BY s.professional_id
+    HAVING max(s.ends_at) < (SELECT g.since FROM grace g))
+  SELECT o.id FROM over o
+  WHERE NOT EXISTS (SELECT 1 FROM private.member_deals d WHERE d.professional_id = o.id AND d.kind = 'free'
+          AND least(coalesce(d.ends_at, 'infinity'), coalesce(d.ended_at, 'infinity')) >= (SELECT g.since FROM grace g))
+    AND NOT EXISTS (SELECT 1 FROM private.member_terms t WHERE t.professional_id = o.id AND t.on_time_until > now());
 $$;
 
 -- The ways people wrote their city. The site picks those that mean the searched place: only it knows
