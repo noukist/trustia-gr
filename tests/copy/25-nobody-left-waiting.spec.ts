@@ -167,7 +167,26 @@ test("Σ8 a job nobody spoke about looks past after a week, and can still be ans
   await page.goto("/my-bookings");
   await expect(page.getByText("Πέρασε, δεν ξέρουμε αν έγινε")).toBeVisible();
   await page.goto(`/bookings/${b.id}`);
-  await expect(page.getByText("δεν θα σε ξαναρωτήσουμε")).toBeVisible();
-  await page.getByRole("button", { name: "Ναι, έγινε" }).click();
-  await expect(page.getByRole("button", { name: /κριτική/i }).first()).toBeVisible();
+  await expect(page.getByText("Το ραντεβού πέρασε")).toBeVisible();
+  await expect(page.getByText("Έγινε η δουλειά;")).toHaveCount(0);
+  // One press: notes that it was done and opens the review
+  await page.getByRole("button", { name: "Γράψε κριτική" }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await expect.poll(async () => (await must(root.from("bookings").select("status").eq("id", b.id).single()) as { status: string }).status).toBe("completed");
+});
+
+test("Σ9 a review goes through when the professional says there was no job, and says so", async ({ as }) => {
+  const customer = await dbAs("customer"), boss = await dbAs("pro2");
+  const b = await makeBooking("customer", "pro2", { status: "confirmed", booking_date: day(-1) }) as unknown as { id: string; customer_id: string; professional_id: string };
+  expect((await boss.rpc("booking_action", { p_booking_id: b.id, p_action: "not_happened" })).error).toBeNull();
+  expect((await customer.rpc("booking_action", { p_booking_id: b.id, p_action: "happened" })).error).toBeNull();
+  // The browser cannot hide it
+  expect((await customer.from("reviews").insert({ customer_id: b.customer_id, professional_id: b.professional_id, booking_id: b.id,
+    type: "verified", weight: 2, rating: 2, text: "Ήρθε με δύο ώρες καθυστέρηση.", professional_disagrees: false })).error).toBeNull();
+  await customer.from("reviews").update({ professional_disagrees: false }).eq("booking_id", b.id);
+  expect(await must(root.from("reviews").select("professional_disagrees").eq("booking_id", b.id))).toEqual([{ professional_disagrees: true }]);
+  const { slug } = await must(root.from("professionals").select("slug").eq("id", b.professional_id).single()) as { slug: string };
+  const page = await as("customer");
+  await page.goto(`/professional/${slug}`);
+  await expect(page.getByText("ο επαγγελματίας λέει ότι δεν έγινε δουλειά").first()).toBeVisible();
 });

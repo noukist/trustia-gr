@@ -117,6 +117,8 @@ interface DbReview {
   created_at: string;
   /** "Μαρία Π.", or null: shown as "Ανώνυμος" (migration 106) */
   author_name: string | null;
+  /** The professional says that this job never happened (migration 131) */
+  professional_disagrees: boolean;
   /** The professional's public answer (migration 036) */
   review_replies: { text: string } | null;
 }
@@ -233,8 +235,26 @@ function InitialsAvatar({
 }
 
 // ── Review type badge ─────────────────────────────────────────
-function ReviewTypeBadge({ type }: { type: DbReview["type"] }) {
+function ReviewTypeBadge({ type, disagrees }: { type: DbReview["type"]; disagrees: boolean }) {
   const t = useTranslations("profile");
+  // We know of a booking, not of a job: so no "verified" here
+  if (disagrees) {
+    return (
+      <span
+        style={{
+          backgroundColor: "var(--color-bg-light)",
+          color:           "var(--color-text-muted)",
+          border:          "1px solid var(--color-border)",
+          borderRadius:    "6px",
+          padding:         "0.15rem 0.5rem",
+          fontSize:        "0.75rem",
+          fontWeight:      600,
+        }}
+      >
+        {t("disagreesBadge")}
+      </span>
+    );
+  }
   if (type === "verified") {
     return (
       <span
@@ -431,7 +451,7 @@ export default async function ProfessionalProfilePage({
       .from("reviews")
       .select(
         "id, rating, text, type, weight, created_at, " +
-        "author_name, review_replies(text)",
+        "author_name, professional_disagrees, review_replies(text)",
       )
       .eq("professional_id", pro.id)
       .eq("status", "active")
@@ -1186,7 +1206,7 @@ export default async function ProfessionalProfilePage({
                             {relativeDate(review.created_at, locale)}
                           </p>
                         </div>
-                        <ReviewTypeBadge type={review.type} />
+                        <ReviewTypeBadge type={review.type} disagrees={review.professional_disagrees} />
                       </div>
 
                       {/* Stars */}

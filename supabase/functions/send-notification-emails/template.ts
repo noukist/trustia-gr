@@ -168,8 +168,10 @@ const KINDS: Record<string, Kind> = {
   },
   said_not_happened: {
     picture: "cancelled",
-    title:   (say) => say("Δηλώθηκε ότι η δουλειά δεν έγινε", "The job was marked as not done"),
-    next:    (say) => say("Αν δεν είναι έτσι, άνοιξε το ραντεβού.", "If that is not right, open the appointment."),
+    title:   (say, _, d) => d?.toProfessional ? say("Ο πελάτης λέει ότι η δουλειά δεν έγινε", "The customer says the job was not done") : say("Ο επαγγελματίας λέει ότι η δουλειά δεν έγινε", "The professional says the job was not done"),
+    next:    (say, d) => d?.toProfessional
+      ? say("Αν έγινε, μπορείς να το σημειώσεις στο ραντεβού.", "If it was done, you can note it on the appointment.")
+      : say("Αν έγινε, μπορείς να γράψεις κριτική.", "If it was done, you can write a review."),
     button:  (say) => say("Δες το ραντεβού", "See the appointment"),
   },
   // To a visitor who left an address after a search without results (migration 071)

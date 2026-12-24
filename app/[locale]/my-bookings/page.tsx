@@ -495,9 +495,11 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
                         {say("Κλείσε ξανά", "Book again")}
                       </Link>
                     )}
-                    {/* Review — only for completed bookings where we have a pro */}
-                    {booking.status === "completed" && pro && customer && (
+                    {/* Review: from the hour of the appointment on, where we have a pro */}
+                    {pro && customer && (booking.status === "completed" || (booking.status === "confirmed" && booking.customer_happened === null
+                      && canSayHappened(booking.booking_date, booking.start_time))) && (
                       <ReviewButton
+                        open={booking.status === "confirmed"}
                         bookingId={booking.id}
                         professionalId={booking.professional_id}
                         professionalName={`${pro.first_name} ${pro.last_name}`}
