@@ -175,6 +175,13 @@ test("Σ8 a job nobody spoke about looks past after a week, and can still be ans
   await expect.poll(async () => (await must(root.from("bookings").select("status").eq("id", b.id).single()) as { status: string }).status).toBe("completed");
 });
 
+test("Χ95 a professional never ends up without a status", async () => {
+  const { id } = await pro("pro2"), admin = await dbAs("admin");
+  for (const p_status of [null, "", "gone"])
+    expect((await admin.rpc("staff_set_professional_status", { p_professional_id: id, p_status })).error?.message, String(p_status)).toBe("unknown_status");
+  expect((await must(root.from("professionals").select("status").eq("id", id).single())).status).toBe("active");
+});
+
 test("Σ9 a review goes through when the professional says there was no job, and says so", async ({ as }) => {
   const customer = await dbAs("customer"), boss = await dbAs("pro2");
   const b = await makeBooking("customer", "pro2", { status: "confirmed", booking_date: day(-1) }) as unknown as { id: string; customer_id: string; professional_id: string };
