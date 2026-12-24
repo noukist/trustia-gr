@@ -95,7 +95,7 @@ test("Ψ3 the search follows to the phone number, and the review says it by itse
   await expect(maria.locator("article", { hasText: "για: Ελαιοχρωματιστής" })).toHaveCount(1);
 });
 
-test("Ψ4 one press corrects it; without a search nothing shows and nothing is guessed", async ({ as }) => {
+test("Ψ4 one press corrects it or leaves it out; without a search nothing shows and nothing is guessed", async ({ as }) => {
   await more(["painter", "electrician"]);
   const { id, slug } = await pro("pro3");
   const c = await dbAs("customer"), c2 = await dbAs("customer2");
@@ -106,17 +106,28 @@ test("Ψ4 one press corrects it; without a search nothing shows and nothing is g
   await maria.goto(`/professional/${slug}`);
   await maria.getByRole("button", { name: "Γράψε κριτική" }).first().click();
   const form = maria.getByRole("dialog");
-  await form.getByRole("button", { name: "Άλλη δουλειά;" }).click();
+  await form.getByRole("button", { name: "Αλλαγή" }).click();
   await form.getByRole("button", { name: "Ηλεκτρολόγος" }).click();
   await form.getByRole("radio", { name: "4 αστέρια" }).click();
   await form.getByRole("button", { name: /Δημοσίευση/ }).click();
   await expect.poll(async () => (await must(root.from("reviews").select("category_id"))).map((r) => r.category_id)).toEqual(["electrician"]);
 
+  // Everyone reads it, so it can be left out, and the database does not put it back
+  await must(root.from("reviews").delete().eq("professional_id", id).select("id"));
+  await maria.goto(`/professional/${slug}`);
+  await maria.getByRole("button", { name: "Γράψε κριτική" }).first().click();
+  await form.getByRole("button", { name: "Αλλαγή" }).click();
+  await form.getByRole("button", { name: "Να μη φαίνεται" }).click();
+  await expect(form.getByText("Δεν θα φαίνεται για ποια δουλειά ήταν.")).toBeVisible();
+  await form.getByRole("radio", { name: "4 αστέρια" }).click();
+  await form.getByRole("button", { name: /Δημοσίευση/ }).click();
+  await expect.poll(async () => (await must(root.from("reviews").select("category_id"))).map((r) => r.category_id)).toEqual([null]);
+
   const other = await as("customer2");
   await other.goto(`/professional/${slug}`);
   await other.getByRole("button", { name: "Γράψε κριτική" }).first().click();
   await other.waitForLoadState("networkidle");
-  await expect(other.getByRole("dialog").getByText("Άλλη δουλειά;")).toHaveCount(0);
+  await expect(other.getByRole("dialog").getByText("Για:")).toHaveCount(0);
   // A trade that the professional does not have is not believed, and it cannot change later
   await must(c2.from("reviews").insert({ professional_id: id, customer_id: await customerId("customer2"), rating: 5, type: "user", category_id: "plumber" }).select("id"));
   await must(c2.from("reviews").update({ category_id: "painter" }).eq("customer_id", await customerId("customer2")).select("id"));
@@ -136,7 +147,9 @@ test("Ψ5 a booking keeps the trade, and its verified review takes it", async ()
   expect(done.category_id).toBe("painter");
   await c.from("bookings").update({ category_id: "electrician" }).eq("id", done.id);
   expect((await must(root.from("bookings").select("category_id").eq("id", done.id).single())).category_id).toBe("painter");
-  await must(c.from("reviews").insert({ professional_id: id, customer_id: await customerId("customer"), booking_id: done.id, rating: 5, type: "verified" }).select("id"));
+  // The form asks this, and saves what it showed
+  expect(await must(c.rpc("my_trade_with", { p_professional_id: id, p_booking_id: done.id }))).toBe("painter");
+  await must(c.from("reviews").insert({ professional_id: id, customer_id: await customerId("customer"), booking_id: done.id, rating: 5, type: "verified", category_id: "painter" }).select("id"));
   expect(await must(root.from("reviews").select("type, category_id").single())).toEqual({ type: "verified", category_id: "painter" });
   // With one trade there is nothing to ask or to know
   expect(((await makeBooking("customer", "pro")) as unknown as { category_id: string }).category_id).toBe("plumber");
@@ -148,8 +161,19 @@ test("Ψ6 the professional sees how many found them as what, never who, and nobo
   for (const [who, trade] of [["customer", "painter"], ["customer2", "painter"], ["customer", "house-cleaning"]] as const)
     await must((await dbAs(who)).rpc("increment_phone_reveal", { prof_id: id, p_trade: trade }).then((r) => ({ data: true, error: r.error })));
   // The same day: one line for each person, and the last search counts
-  const finds = await must((await dbAs("pro3")).rpc("my_trade_finds")) as { category_id: string; people: number }[];
-  expect(Object.fromEntries(finds.map((f) => [f.category_id, f.people]))).toEqual({ painter: 1, "house-cleaning": 1 });
+  const finds = await must((await dbAs("pro3")).rpc("my_trade_finds")) as { category_id: string | null; people: number | null }[];
+  // Under 5 there is no number, and the lines are the same before anybody comes: one visitor cannot be recognised
+  const lines = () => Object.fromEntries(finds.map((f) => [f.category_id ?? "unknown", f.people]));
+  expect(lines()).toEqual({ painter: null, "house-cleaning": null, unknown: null });
+  // Five more painters' visitors: with the one above, six people
+  const five = await Promise.all([1, 2, 3, 4, 5].map((n) => root.auth.admin.createUser({ email: `finds-${n}-${Date.now()}@example.test`, password: PASSWORD, email_confirm: true })));
+  try {
+    await must(root.from("person_events").insert(five.map((u) => ({ user_id: u.data.user!.id, type: "phone_revealed", professional_id: id, details: { trade: "painter" } }))).select("id"));
+    const now = await must((await dbAs("pro3")).rpc("my_trade_finds")) as typeof finds;
+    expect(Object.fromEntries(now.map((f) => [f.category_id ?? "unknown", f.people]))).toEqual({ painter: 6, "house-cleaning": null, unknown: null });
+  } finally {
+    await Promise.all(five.map((u) => root.auth.admin.deleteUser(u.data.user!.id)));
+  }
   expect(Object.keys(finds[0]).sort()).toEqual(["category_id", "people"]);
   expect(await must((await dbAs("customer")).rpc("my_trade_finds"))).toEqual([]);
   expect((await visitor().rpc("my_trade_finds")).error).not.toBeNull();
@@ -157,6 +181,7 @@ test("Ψ6 the professional sees how many found them as what, never who, and nobo
   const anna = await as("pro3");
   await anna.goto("/dashboard?tab=profile");
   await expect(anna.locator("#trades")).toContainText("Τι έψαχναν όσοι σε βρήκαν");
+  await expect(anna.locator("#trades")).toContainText("λιγότεροι από 5");
 });
 
 test("Ψ7 a licence for each trade: staff of one trade answers for that trade only", async () => {

@@ -128,7 +128,7 @@ export default function WriteReviewModal({
     "idle" | "saving" | "success" | "error"
   >("idle");
   const [validationMsg, setValidationMsg] = useState("");
-  /** Only when they corrected what we knew */
+  /** The trade that the form shows; null = we do not know, or they chose not to show it */
   const [trade, setTrade] = useState<string | null>(null);
   const knownJob = existingReview ? ["verified", "invitation"].includes(existingReview.type) : !!completedBookingId || !!inviteCode;
   // null = the earlier answers are not here (yet): then they are not sent, so nothing is lost
@@ -221,7 +221,7 @@ export default function WriteReviewModal({
           customer_id:     customerId,
           booking_id:      completedBookingId ?? null,
           invitation_id:   invitationId,
-          category_id:     trade, // empty: the database fills in what it knows (162)
+          category_id:     trade, // as shown above the stars; empty stays empty (162)
           rating,
           ...(knownJob && answers),
           text:            text.trim() || null,

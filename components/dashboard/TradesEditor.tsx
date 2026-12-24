@@ -17,8 +17,8 @@ import { findCategory } from "@/lib/categories";
 import { saveTrades, type AccountError } from "@/app/actions/account";
 import { useSay } from "@/lib/say";
 
-/** The answer of my_trade_finds(): numbers only. No trade = they did not come from a search */
-export interface TradeFind { category_id: string | null; people: number }
+/** The answer of my_trade_finds(): numbers only. No trade = they did not come from a search; no number = fewer than 5 */
+export interface TradeFind { category_id: string | null; people: number | null }
 
 const same = (a: string[], b: string[]) => a.length === b.length && a.every((id) => b.includes(id));
 
@@ -41,8 +41,9 @@ export default function TradesEditor({ trades, finds }: { trades: string[]; find
   }
 
   const nameOf = (id: string) => { const c = findCategory(all, id); return c ? say(c.nameEl, c.nameEn) : id; };
-  const known  = finds.filter((f) => f.category_id !== null).sort((a, b) => b.people - a.people);
-  const others = finds.find((f) => f.category_id === null)?.people ?? 0;
+  const known  = finds.filter((f) => f.category_id !== null).sort((a, b) => (b.people ?? 0) - (a.people ?? 0));
+  const others = finds.find((f) => f.category_id === null)?.people ?? null;
+  const count  = (people: number | null) => people ?? say("λιγότεροι από 5", "fewer than 5");
 
   return (
     <section id="trades" style={{ backgroundColor: "var(--color-bg-elevated)", border: "1.5px solid var(--color-border)", borderRadius: "14px", padding: "1.5rem", marginTop: "1.25rem", scrollMarginTop: "6rem" }}>
@@ -61,8 +62,8 @@ export default function TradesEditor({ trades, finds }: { trades: string[]; find
         <div style={{ marginTop: "1.25rem", paddingTop: "1rem", borderTop: "1px solid var(--color-border)" }}>
           <h3 style={{ margin: "0 0 0.5rem", fontSize: "0.9375rem", fontWeight: 700, color: "var(--color-text)" }}>{say("Τι έψαχναν όσοι σε βρήκαν", "What people were looking for when they found you")}</h3>
           <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: "0.25rem", fontSize: "0.9375rem", color: "var(--color-text)" }}>
-            {known.map((f) => <li key={f.category_id} style={{ display: "flex", justifyContent: "space-between", gap: "1rem" }}><span>{nameOf(f.category_id!)}</span><strong>{f.people}</strong></li>)}
-            {others > 0 && <li style={{ display: "flex", justifyContent: "space-between", gap: "1rem", color: "var(--color-text-muted)" }}><span>{say("Δεν ξέρουμε (π.χ. από QR ή σύνδεσμο)", "We do not know (e.g. from a QR code or a link)")}</span><strong>{others}</strong></li>}
+            {known.map((f) => <li key={f.category_id} style={{ display: "flex", justifyContent: "space-between", gap: "1rem" }}><span>{nameOf(f.category_id!)}</span><strong>{count(f.people)}</strong></li>)}
+            {others !== null && <li style={{ display: "flex", justifyContent: "space-between", gap: "1rem", color: "var(--color-text-muted)" }}><span>{say("Δεν ξέρουμε (π.χ. από QR ή σύνδεσμο)", "We do not know (e.g. from a QR code or a link)")}</span><strong>{others}</strong></li>}
           </ul>
           <p style={{ margin: "0.5rem 0 0", fontSize: "0.8125rem", lineHeight: 1.5, color: "var(--color-text-muted)" }}>
             {say("Άτομα που είδαν το τηλέφωνό σου ή έστειλαν αίτημα, τους τελευταίους 12 μήνες.", "People who opened your phone number or sent a request, in the last 12 months.")}

@@ -9,11 +9,14 @@
 --   person_events.details.trade   the trade, in the line "phone_revealed"
 --                                 that existed already (030): one per person,
 --                                 professional and day, deleted after a year
---   reviews.category_id           what the customer chose; else the booking's;
---                                 else the only trade; else the last contact
---   my_trade_with()               the same answer for the review form
+--   my_trade_with()               for the review form: the booking's trade, else
+--                                 the only trade, else the last contact
+--   reviews.category_id           what the form showed and the customer left or
+--                                 changed. Anyone can read it, so a review that
+--                                 comes without a trade stays without one
 --   my_trade_finds()              for the professional: how many people found
---                                 them as what. Numbers, never who.
+--                                 them as what. Never who, and no number under
+--                                 5, because one visitor could be recognised
 --
 -- Without a search (a QR code, a link, a name in Google) it stays empty.
 -- Seeing a number is not a job: this never makes a review "verified".
@@ -100,12 +103,11 @@ LANGUAGE plpgsql SECURITY DEFINER
 SET search_path = ''
 AS $$
 BEGIN
-  -- The customer may correct it, to another trade of the same professional
-  IF NEW.category_id IS NULL OR NOT EXISTS (
-      SELECT 1 FROM public.professionals p WHERE p.id = NEW.professional_id AND NEW.category_id = ANY (p.category_ids)) THEN
-    NEW.category_id := private.trade_between(
-      (SELECT c.user_id FROM public.customers c WHERE c.id = NEW.customer_id), NEW.professional_id, NEW.booking_id);
-  END IF;
+  -- Only a trade of this professional. We never fill in what somebody searched
+  -- for: they may have chosen not to show it. With one trade there is no secret
+  SELECT CASE WHEN cardinality(p.category_ids) = 1 THEN p.category_id
+              WHEN NEW.category_id = ANY (p.category_ids) THEN NEW.category_id END
+  INTO NEW.category_id FROM public.professionals p WHERE p.id = NEW.professional_id;
   RETURN NEW;
 END;
 $$;
@@ -128,7 +130,9 @@ END $$;
 
 -- ── 4. For the professional: found as what ────────────────────
 -- People of the last 12 months who opened the number or sent a request.
--- An empty trade: they did not come from a search.
+-- An empty trade: they did not come from a search. Every trade has its line
+-- from the start, and people is empty under 5: otherwise a line that appears
+-- would tell what the visitor of that day was looking for.
 CREATE OR REPLACE FUNCTION public.my_trade_finds()
 RETURNS TABLE (category_id text, people bigint)
 LANGUAGE sql STABLE SECURITY DEFINER
@@ -143,8 +147,11 @@ AS $$
     JOIN public.customers c ON c.id = b.customer_id
     WHERE b.deleted_at IS NULL AND b.created_at > now() - interval '12 months'
   )
-  SELECT CASE WHEN x.trade = ANY (me.category_ids) THEN x.trade END, count(DISTINCT x.user_id)
-  FROM contact x CROSS JOIN me GROUP BY 1;
+  SELECT line.trade, CASE WHEN count(DISTINCT x.user_id) >= 5 THEN count(DISTINCT x.user_id) END
+  FROM me
+  CROSS JOIN LATERAL unnest(me.category_ids || NULL::text) AS line(trade)
+  LEFT JOIN contact x ON line.trade IS NOT DISTINCT FROM CASE WHEN x.trade = ANY (me.category_ids) THEN x.trade END
+  GROUP BY 1;
 $$;
 REVOKE EXECUTE ON FUNCTION public.my_trade_finds() FROM PUBLIC, anon;
 GRANT  EXECUTE ON FUNCTION public.my_trade_finds() TO authenticated;
