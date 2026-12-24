@@ -82,7 +82,8 @@ BEGIN
   IF pro.user_id = auth.uid() AND NOT public.is_admin() THEN
     RAISE EXCEPTION 'own_profile' USING ERRCODE = '42501';
   END IF;
-  IF p_status NOT IN ('active', 'inactive', 'banned') THEN
+  -- NULL NOT IN (...) is not true, so an empty status needs its own check
+  IF p_status IS NULL OR p_status NOT IN ('active', 'inactive', 'banned') THEN
     RAISE EXCEPTION 'unknown_status' USING ERRCODE = '22023';
   END IF;
   UPDATE public.professionals SET status = p_status WHERE id = pro.id;
