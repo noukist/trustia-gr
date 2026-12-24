@@ -37,12 +37,14 @@ import { useTranslations, useLocale } from "next-intl"; // useLocale for cat nam
 
 import { createClient }  from "@/lib/supabase/server";
 import { openToday }     from "@/lib/open-today";
+import { isDemoProfessional } from "@/lib/demo";
 import { fetchAll }      from "@/lib/supabase/fetch-all";
 import { findCategory } from "@/lib/categories";
 import { getCategories } from "@/lib/categories-server";
 import { ANY_DISTANCE, DEFAULT_RADIUS_KM, boundingBox, isSamePlace, kmBetween } from "@/lib/location";
 import { areasOfPlace, servesPlace } from "@/lib/areas";
 import FiltersBar        from "@/components/services/FiltersBar";
+import SearchCounter     from "@/components/services/SearchCounter";
 import SortSelect        from "@/components/services/SortSelect";
 import Button            from "@/components/ui/Button";
 import Pager, { currentPage } from "@/components/ui/Pager";
@@ -946,6 +948,12 @@ export default async function ServicesPage({
         minHeight:       "100vh",
       }}
     >
+      {/* For the statistics of the admin. With a text search the result says nothing about the service */}
+      {!serviceQ && (
+        <SearchCounter category={categoryId} place={location} lat={hasLocation ? userLat : null} lng={hasLocation ? userLng : null}
+          found={results.length} foundReal={results.filter((r) => !isDemoProfessional(r.id)).length} />
+      )}
+
       {/* ── Page header ── */}
       <div
         style={{

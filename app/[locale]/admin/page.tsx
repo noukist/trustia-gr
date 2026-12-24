@@ -16,6 +16,7 @@
 // limit to some categories must be applied to that list here too.
 //
 // TABS (via ?tab= URL param)
+//   stats         — searches, bookings, answers in numbers (migration 100)
 //   overview      — platform stats and the person's groups
 //   inbox         — contact form and emails to info@, shared (029, 040)
 //   professionals — professionals table with status management
@@ -59,6 +60,7 @@ import TriagePanel       from "@/components/admin/TriagePanel";
 import { TRIAGE_SETTING_KEY, isEnabled } from "@/lib/ai/settings";
 import { connectedModel } from "@/lib/ai/triage/model";
 import ProActions        from "@/components/admin/ProActions";
+import StatsTab, { statsChoice, type Statistics } from "@/components/admin/StatsTab";
 import StaffTab, { type StaffOverview } from "@/components/admin/StaffTab";
 import InboxTab          from "@/components/admin/InboxTab";
 import { BOXES, ENTRY_COLUMNS, INBOX_PER_PAGE, MESSAGE_COLUMNS, type Box, type InboxEntry, type InboxMessage } from "@/lib/inbox";
@@ -278,7 +280,7 @@ export default async function AdminPage({
     const { data, error } = await supabase.from("subscription_prices").select(PRICE_COLUMNS);
     if (error) console.error("[admin] prices not read:", error.message);
     else plans = toPlans(data);
-    }
+  }
 
   // ── Coverage tab data ──────────────────────────────────────
   const cover = coverageChoice(sp);
@@ -289,6 +291,15 @@ export default async function AdminPage({
     });
     if (error) console.error("[admin] coverage:", error.message);
     coverage = data as Coverage | null;
+  }
+
+  // ── Statistics tab data ────────────────────────────────────
+  const statsAsked = statsChoice(sp);
+  let statistics: Statistics | null = null;
+  if (tab === "stats") {
+    const { data, error } = await supabase.rpc("owner_statistics", { p_days: statsAsked.days, p_demo: statsAsked.demo });
+    if (error) console.error("[admin] stats:", error.message);
+    statistics = data as Statistics | null;
   }
 
   // ── Appearance tab data ────────────────────────────────────
@@ -830,6 +841,10 @@ export default async function AdminPage({
           )}
 
           {tab === "coverage" && <CoverageTab data={coverage} choice={cover} categoryNames={Object.fromEntries(everyCategory.map((c) => [c.id, c.name_el]))} />}
+          {tab === "stats" && (
+            <StatsTab data={statistics} choice={statsAsked} coverage={(openTabs(access) as string[]).includes("coverage")}
+              categoryNames={Object.fromEntries(everyCategory.map((c) => [c.id, c.name_el]))} />
+          )}
 
           {tab === "staff" && (staff
             ? <StaffTab data={staff} categories={everyCategory} me={user.id} />

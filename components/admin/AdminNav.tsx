@@ -13,6 +13,7 @@ import {
   LayoutDashboard,
   Users,
   MapPinned,
+  ChartNoAxesColumn,
   Flag,
   Inbox,
   Shapes,
@@ -46,6 +47,7 @@ interface AdminNavProps {
 // ── Nav items ──────────────────────────────────────────────────
 const NAV_ITEMS: NavItem[] = [
   { id: "overview",       labelEl: "Επισκόπηση",     shortEl: "Αρχική",   icon: LayoutDashboard },
+  { id: "stats",          labelEl: "Στατιστικά",     shortEl: "Στατ.",    icon: ChartNoAxesColumn },
   { id: "inbox",          labelEl: "Εισερχόμενα",    shortEl: "Μηνύμ.",   icon: Inbox           },
   { id: "professionals",  labelEl: "Επαγγελματίες",  shortEl: "Επαγγ.",   icon: Users           },
   { id: "coverage",       labelEl: "Κάλυψη",         shortEl: "Κάλυψη",   icon: MapPinned       },

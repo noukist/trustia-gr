@@ -17,7 +17,7 @@
 export type PermissionId =
   | "pros.view" | "pros.status" | "payments.verify" | "reports.handle"
   | "categories.edit" | "announcements.edit" | "appearance.edit" | "settings.edit"
-  | "inbox.read" | "inbox.reply" | "licences.check" | "prices.edit" | "coverage.view";
+  | "inbox.read" | "inbox.reply" | "licences.check" | "prices.edit" | "coverage.view" | "stats.view";
 
 export interface Permission {
   id:      PermissionId;
@@ -43,6 +43,7 @@ export const PERMISSIONS: Permission[] = [
   { id: "appearance.edit",    label: "Αλλάζει την εμφάνιση",        hint: "Χρώματα και γραφικά του site.",                     scoped: false },
   { id: "settings.edit",      label: "Αλλάζει ρυθμίσεις",           hint: "Δωρεάν μήνες, όρια, προθεσμίες.",                   scoped: false },
   { id: "coverage.view",      label: "Βλέπει την κάλυψη",           hint: "Σε ποιες πόλεις λείπουν ποιες υπηρεσίες. Μόνο αριθμοί, κανένα όνομα.", scoped: false },
+  { id: "stats.view",         label: "Βλέπει στατιστικά",           hint: "Αναζητήσεις, αιτήματα, χρόνος απάντησης. Μόνο αριθμοί, κανένα όνομα.", scoped: false },
   { id: "inbox.read",         label: "Βλέπει εισερχόμενα",          hint: "Όλα τα μηνύματα, με όνομα και email αποστολέα.",    scoped: false },
   { id: "inbox.reply",        label: "Απαντά σε μηνύματα",          hint: "Αναλαμβάνει, απαντά, γράφει σημειώσεις, κλείνει.",  scoped: false, needs: "inbox.read" },
 ];
@@ -84,12 +85,13 @@ export function canIn(access: StaffAccess, permission: PermissionId, category: {
 
 // ── Pages of the admin ────────────────────────────────────────
 export type AdminTab =
-  | "overview" | "inbox" | "professionals" | "coverage" | "categories" | "prices" | "reports" | "announcements"
+  | "overview" | "stats" | "inbox" | "professionals" | "coverage" | "categories" | "prices" | "reports" | "announcements"
   | "appearance" | "settings" | "staff" | "history";
 
 /** "any": everyone on the staff. "global": only Global admins. */
 const TAB_NEEDS: Record<AdminTab, PermissionId | "any" | "global"> = {
   overview:      "any",
+  stats:         "stats.view",
   inbox:         "inbox.read",
   professionals: "pros.view",
   coverage:      "coverage.view",
