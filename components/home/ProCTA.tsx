@@ -15,10 +15,13 @@ import { Link } from "@/i18n/navigation";
 export default async function ProCTA() {
   const t = await getTranslations("home");
   return (
-    <section id="for-professionals" className="wall" style={{ paddingBlock: "0 3rem" }}>
+    <section id="for-professionals" className="wall pro-cta">
       <div className="wall-in">
         <div className="sheet pro-sheet">
           <style>{`
+            /* On a wide screen the dark map stands right above; on a phone the light categories do */
+            .pro-cta { padding-block: 4.5rem 3rem; }
+            @media (max-width: 860px) { .pro-cta { padding-top: 0; } }
             .pro-sheet { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.5rem 1rem; align-items: center; padding: 1.5rem 1.25rem; }
             .pro-sheet > p, .pro-go { grid-column: 1 / -1; }
             .pro-sheet > p { margin: 0 0 0.75rem; max-width: 60ch; font-size: var(--type-2); line-height: 1.55; color: var(--color-text); }

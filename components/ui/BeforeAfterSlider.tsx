@@ -2,8 +2,8 @@
 // components/ui/BeforeAfterSlider.tsx
 // =============================================================
 // Two pictures of the same place, one over the other. Dragging the
-// line uncovers the second one. Used on the home page and for the
-// before/after photos in a professional's gallery.
+// line uncovers the second one. Used for the before/after photos in
+// a professional's gallery.
 //
 // The handle is a real range input, so it works with a finger, a
 // mouse and the arrow keys.

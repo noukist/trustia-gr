@@ -21,7 +21,6 @@ import HeroSection     from "@/components/home/HeroSection";
 import CategoryGrid    from "@/components/home/CategoryGrid";
 import OpeningHouse    from "@/components/home/OpeningHouse";
 import CityMap         from "@/components/home/CityMap";
-import BeforeAfter     from "@/components/home/BeforeAfter";
 import ProCTA          from "@/components/home/ProCTA";
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
@@ -65,7 +64,6 @@ export default async function HomePage({
         {/* It lists people by name, and many are made up: search engines may not quote them */}
         <div className="wide-only" data-nosnippet={SITE_IS_DEMO || undefined}><CityMap locale={locale} /></div>
       </Suspense>
-      <div className="wide-only"><BeforeAfter /></div>
       <ProCTA />
     </>
   );
