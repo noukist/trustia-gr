@@ -62,6 +62,7 @@ import PayNowButton         from "@/components/dashboard/PayNowButton";
 import PlanChooser          from "@/components/dashboard/PlanChooser";
 import PaymentDemo          from "@/components/payments/PaymentDemo";
 import { PAYMENTS_DEMO }    from "@/lib/payments";
+import EmailTrouble from "@/components/profile/EmailTrouble";
 import EmailSettings        from "@/components/profile/EmailSettings";
 import AreasEditor          from "@/components/dashboard/AreasEditor";
 import { useFormat } from "@/lib/format";
@@ -1175,6 +1176,8 @@ export default async function DashboardPage({
         >
           {TAB_TITLES[tab] ?? t("tabs.overview")}
         </h2>
+
+        <EmailTrouble userId={user.id} email={user.email ?? ""} />
 
         {/* Tab content */}
         {tab === "subscription" ? (

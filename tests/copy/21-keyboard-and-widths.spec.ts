@@ -12,6 +12,7 @@ test.beforeEach(cleanSlate);
 /** A press with the keyboard only. The page may still be waking up: again until it answers */
 async function enter(page: Page, button: ReturnType<Page["getByRole"]>, then: ReturnType<Page["getByRole"]>) {
   await expect(async () => {
+    if (await then.isVisible()) return; // it was only slow: a second press would take the focus away again
     await button.focus();
     await page.keyboard.press("Enter");
     await expect(then).toBeVisible({ timeout: 1500 });

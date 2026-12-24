@@ -20,12 +20,14 @@
 // =============================================================
 
 import ReportButton from "@/components/professional/ReportButton";
+import { reviewKind, type ReviewKind } from "@/lib/review-kinds";
 import ReviewFacts from "@/components/reviews/ReviewFacts";
 import type { ReviewFacts as Facts } from "@/lib/review-facts";
 import ObjectPicture from "@/components/three/ObjectPicture";
 import { createClient }              from "@/lib/supabase/server";
 import { getLocale, getTranslations } from "next-intl/server";
-import InviteLinksManager             from "@/components/dashboard/InviteLinksManager";
+import AskForReview                   from "@/components/dashboard/AskForReview";
+import FirstReviews                    from "@/components/dashboard/FirstReviews";
 import ReviewReply                    from "@/components/dashboard/ReviewReply";
 import { formatter } from "@/lib/format";
 
@@ -35,9 +37,12 @@ interface DbReview {
   id:         string;
   rating:     number;
   text:       string | null;
-  type:       "verified" | "invitation" | "user";
+  type:       ReviewKind;
+  /** This professional said that the job never happened (migration 131) */
+  professional_disagrees: boolean;
   weight:     number;
   created_at: string;
+  edited_at: string | null;
   /** The professional's public answer */
   review_replies: { text: string } | null;
 }
@@ -96,7 +101,7 @@ export default async function ReviewsTab({ professionalId }: { professionalId: s
 
   const { data, error } = await supabase
     .from("reviews")
-    .select("id, rating, text, type, weight, created_at, review_replies(text)")
+    .select("id, rating, text, type, weight, created_at, edited_at, professional_disagrees, review_replies(text)")
     .eq("professional_id", professionalId)
     .is("deleted_at", null)
     .eq("status", "active")
@@ -109,14 +114,16 @@ export default async function ReviewsTab({ professionalId }: { professionalId: s
 
   const rows = (data ?? []) as unknown as DbReview[];
 
+  // The same number that customers see. Counted by the database, which knows what counts (private.review_counts, migration 140)
+  const { data: standing } = await supabase.from("professionals").select("slug, rating, review_count").eq("id", professionalId).maybeSingle<{ slug: string | null; rating: number | null; review_count: number | null }>();
+
   // ── Empty state ───────────────────────────────────────────
 
   if (rows.length === 0) {
     return (
       <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
-        {/* Invite links manager always visible so pros can generate links
-            even before they have any reviews */}
-        <InviteLinksManager professionalId={professionalId} />
+        <FirstReviews professionalId={professionalId} />
+        {standing?.slug && <AskForReview slug={standing.slug} />}
 
         <div
           style={{
@@ -149,25 +156,22 @@ export default async function ReviewsTab({ professionalId }: { professionalId: s
 
   // ── Summary stats ─────────────────────────────────────────
 
-  // Weighted average: Σ(rating × weight) / Σ(weight)
-  const totalWeight    = rows.reduce((s, r) => s + r.weight, 0);
-  const weightedSum    = rows.reduce((s, r) => s + r.rating * r.weight, 0);
-  const weightedAvg    = totalWeight > 0 ? weightedSum / totalWeight : 0;
-
-  // Simple average for display
-  const simpleAvg      = rows.reduce((s, r) => s + r.rating, 0) / rows.length;
+  const stars   = Number(standing?.rating ?? 0);
+  const counted = standing?.review_count ?? 0;
 
   const countVerified   = rows.filter((r) => r.type === "verified").length;
   const countInvitation = rows.filter((r) => r.type === "invitation").length;
-  const countUser       = rows.filter((r) => r.type === "user").length;
+  const countFirst      = rows.filter((r) => r.type === "founding").length;
+  const countUser       = rows.filter((r) => r.type === "user" || r.type === "phone").length;
 
   // ── Render ────────────────────────────────────────────────
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
 
-      {/* ── Invite links manager ── */}
-      <InviteLinksManager professionalId={professionalId} />
+      <FirstReviews professionalId={professionalId} />
+
+      {standing?.slug && <AskForReview slug={standing.slug} />}
 
       {/* ── Summary card ── */}
       <div
@@ -193,12 +197,12 @@ export default async function ReviewsTab({ professionalId }: { professionalId: s
               lineHeight: 1,
             }}
           >
-            {fmt.rating(simpleAvg)}
+            {counted > 0 ? fmt.rating(stars) : "–"}
           </p>
           <Stars
-            rating={Math.round(simpleAvg)}
+            rating={stars}
             size="1.1rem"
-            ariaLabel={t("starsAriaLabel", { rating: fmt.rating(simpleAvg) })}
+            ariaLabel={t("starsAriaLabel", { rating: fmt.rating(stars) })}
           />
           <p
             style={{
@@ -207,7 +211,7 @@ export default async function ReviewsTab({ professionalId }: { professionalId: s
               margin:   "0.375rem 0 0",
             }}
           >
-            {t("count", { count: rows.length })}
+            {t("count", { count: counted })}
           </p>
         </div>
 
@@ -233,6 +237,16 @@ export default async function ReviewsTab({ professionalId }: { professionalId: s
               </p>
             </div>
           )}
+          {countFirst > 0 && (
+            <div style={{ textAlign: "center" }}>
+              <p style={{ fontSize: "1.5rem", fontWeight: 800, color: "var(--color-warning-text)", margin: "0 0 0.2rem", lineHeight: 1 }}>
+                {countFirst}
+              </p>
+              <p style={{ fontSize: "0.75rem", color: "var(--color-text-muted)", margin: 0 }}>
+                {locale === "en" ? "Earlier customers" : "Παλιοί πελάτες"}
+              </p>
+            </div>
+          )}
           {countUser > 0 && (
             <div style={{ textAlign: "center" }}>
               <p style={{ fontSize: "1.5rem", fontWeight: 800, color: "var(--color-neutral-text)", margin: "0 0 0.2rem", lineHeight: 1 }}>
@@ -244,37 +258,19 @@ export default async function ReviewsTab({ professionalId }: { professionalId: s
             </div>
           )}
         </div>
-
-        {/* Weighted score note (trust-based scoring) */}
-        {rows.length > 1 && (
-          <div
-            style={{
-              marginLeft:      "auto",
-              textAlign:       "right",
-              fontSize:        "0.775rem",
-              color:           "var(--color-text-muted)",
-              lineHeight:      1.5,
-            }}
-          >
-            <p style={{ margin: "0 0 0.125rem", fontWeight: 700, color: "var(--color-text)" }}>
-              {t("weightedScore")}
-            </p>
-            <p style={{ margin: 0, fontSize: "1.1rem", fontWeight: 800, color: "var(--color-primary-text)" }}>
-              {fmt.rating(weightedAvg)}
-            </p>
-          </div>
-        )}
       </div>
 
       <ReviewFacts facts={facts} say={(greek, english) => (locale === "en" ? english : greek)} />
 
       {/* ── Review cards ── */}
       {rows.map((review) => {
-        const typeStyle = REVIEW_TYPE_STYLE[review.type] ?? REVIEW_TYPE_STYLE.user;
+        const typeStyle = REVIEW_TYPE_STYLE[review.professional_disagrees ? "user" : review.type] ?? REVIEW_TYPE_STYLE.user;
         // Translated label for the type badge
         const typeLabel =
+          review.professional_disagrees ? (locale === "en" ? "From a booking. You say there was no job." : "Από κράτηση. Λες ότι δεν έγινε δουλειά.") :
           review.type === "verified"   ? t("typeVerified")   :
           review.type === "invitation" ? t("typeInvitation") :
+          reviewKind(review.type, (el, en) => (locale === "en" ? en : el))?.badge ??
           t("typeUser");
 
         return (
@@ -327,6 +323,7 @@ export default async function ReviewsTab({ professionalId }: { professionalId: s
                 {/* Date */}
                 <span style={{ fontSize: "0.775rem", color: "var(--color-text-muted)" }}>
                   {fmt.short(review.created_at)}
+                  {review.edited_at && ` · ${locale === "en" ? "corrected" : "διορθώθηκε"} ${fmt.short(review.edited_at)}`}
                 </span>
               </div>
             </div>

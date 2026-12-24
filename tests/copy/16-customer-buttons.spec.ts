@@ -25,7 +25,7 @@ test("Π40 the filters of the search show only who fits, and clearing brings eve
 
 test("Π41 the order of the search: best reviews first, cheapest first", async ({ page }) => {
   const { id } = await pro("pro3");
-  await must(root.from("reviews").insert({ professional_id: id, customer_id: await customerId("customer2"), rating: 5, text: "Άψογη", type: "user" }).select("id"));
+  await must(root.from("reviews").insert({ professional_id: id, customer_id: await customerId("customer2"), rating: 5, text: "Άψογη", type: "invitation" }).select("id"));
   await must(root.from("professionals").update({ price_text: "Από 10€" }).eq("id", (await pro("pro2")).id).select("id"));
   const first = () => page.locator("main a[href*='/professional/']").first().getAttribute("href");
   await page.goto("/services?location=Αθήνα");

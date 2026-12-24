@@ -35,7 +35,7 @@ import { findCategory } from "@/lib/categories";
 import { getCategories } from "@/lib/categories-server";
 import { SITE_IS_DEMO, isDemoProfessional } from "@/lib/demo";
 import {
-  STATUS_STYLE, canSayHappened, dayLabel, greekTime, hasStarted, momentLabel, reasonLabel, statusLabel,
+  STATUS_STYLE, canReview, canSayHappened, dayLabel, greekTime, hasStarted, isForgotten, momentLabel, reasonLabel, statusLabel,
   type BookingSide, type Proposal,
 } from "@/lib/bookings";
 import { SEASONS } from "@/lib/reminders";
@@ -77,10 +77,15 @@ function story(b: Booking, side: BookingSide, other: string, ask: boolean, revie
          say(`Απάντηση έως: ${until}. Θα σε ειδοποιήσουμε, δεν χρειάζεται να κάνεις κάτι.`, `Answer by: ${until}. We will let you know, there is nothing you need to do.`)]
       : [say("Σε περιμένουν. Μπορείς;", "They are waiting for you. Can you?"),
          say(`Απάντησε έως: ${until}. Μετά το αίτημα κλείνει μόνο του.`, `Answer by: ${until}. After that the request closes by itself.`)];
+    // Never "was the job done?": Trustia is not the middleman, it offers the review
     case "confirmed": return ask
-      ? [say("Έγινε η δουλειά;", "Was the job done?"),
-         customer ? say("Πες μας, για να μπορείς να γράψεις κριτική που μετράει.", "Tell us, so that you can write a review that counts.")
-                  : say("Πες μας, για να ζητήσουμε κριτική από τον πελάτη.", "Tell us, so that we ask the customer for a review.")]
+      ? customer
+        ? reviewed
+          ? [say("Το ραντεβού πέρασε", "The appointment has passed"), say("Έχεις ήδη γράψει κριτική. Μπορείς να την αλλάξεις στο προφίλ του επαγγελματία.", "You have already written a review. You can change it on the professional's profile.")]
+          : [isForgotten(b) ? say("Το ραντεβού πέρασε", "The appointment has passed") : say("Πώς πήγε;", "How did it go?"),
+           say("Αν έγινε η δουλειά, μπορείς να γράψεις κριτική, καλή ή κακή.", "If the job was done, you can write a review, good or bad.")]
+        : [isForgotten(b) ? say("Το ραντεβού πέρασε", "The appointment has passed") : say("Ζήτα την κριτική σου", "Ask for your review"),
+           say("Αν έγινε η δουλειά, δείξε στον πελάτη το QR παρακάτω ή στείλε του τον σύνδεσμο.", "If the job was done, show the customer the QR below or send them the link.")]
       : [say("Το ραντεβού κλείστηκε", "The appointment is booked"),
          say("Βάλ' το στο ημερολόγιό σου. Θα σου το θυμίσουμε μία μέρα πριν.", "Add it to your calendar. We will remind you the day before.")];
     case "completed": return customer
@@ -98,9 +103,11 @@ function story(b: Booking, side: BookingSide, other: string, ask: boolean, revie
       ? [say("Δεν ήρθε απάντηση", "There was no answer"), say("Το αίτημα έκλεισε, για να μην περιμένεις άλλο.", "The request closed, so that you do not wait any longer.")]
       : [say("Το αίτημα έκλεισε", "The request closed"), say("Δεν απαντήθηκε εγκαίρως. Η ώρα είναι πάλι ελεύθερη.", "It was not answered in time. The time slot is free again.")];
     case "no_show": return [say("Δεν έγινε", "It did not happen"),
-      customer ? say("Αν έγινε τελικά, πες το εδώ και θα μπορείς να γράψεις κριτική.", "If it did happen, say so here and you can write a review.")
-               : say("Αν ο πελάτης πει ότι έγινε, θα το κοιτάξουμε.", "If the customer says it did, we will look into it.")];
-    default: return b.cancelled_by === side
+      customer ? say("Αν θέλεις, γράψε μια κριτική για όσα έζησες.", "If you like, write a review of what happened.")
+               : say("Ο πελάτης μπορεί να το διορθώσει, αν έγινε τελικά.", "The customer can correct this, if it did happen.")];
+    default: if (b.cancelled_by === "admin" && !customer) return [say("Το ραντεβού ακυρώθηκε", "The appointment was cancelled"),
+        say("Το ακύρωσε το Trustia και ο πελάτης ειδοποιήθηκε. Μην πας στο ραντεβού.", "Trustia cancelled it and told the customer. Please do not go.")];
+      return b.cancelled_by === side
       ? [say("Το ακύρωσες", "You cancelled it"), say("Η άλλη πλευρά ειδοποιήθηκε.", "We have let the other side know.")]
       : [say("Το ραντεβού ακυρώθηκε", "The appointment was cancelled"),
          customer ? say("Λυπόμαστε για την αναστάτωση.", "Sorry about the trouble.") : say("Η ώρα είναι πάλι ελεύθερη.", "The time slot is free again.")];
@@ -153,7 +160,7 @@ export default async function BookingPage({ params }: { params: PageParams }) {
 
   const [{ data: phone }, { data: reviews }, { data: reminder }] = await Promise.all([
     isCustomer && b.status === "confirmed" ? supabase.rpc("booking_phone", { p_booking_id: b.id }) : { data: null },
-    b.status === "completed"
+    b.status === "completed" || b.status === "no_show" || (b.status === "confirmed" && started)
       ? supabase.from("reviews").select("id").eq("customer_id", b.customer_id).eq("professional_id", b.professional_id).is("deleted_at", null).limit(1)
       : { data: null },
     offersReminder
@@ -234,13 +241,18 @@ export default async function BookingPage({ params }: { params: PageParams }) {
           )}
           <h1 style={{ fontSize: "clamp(1.375rem, 5vw, 1.75rem)", fontWeight: 800, letterSpacing: "-0.02em", lineHeight: 1.25, color: "var(--color-text)", margin: "0 0 0.5rem" }}>{title}</h1>
           <p style={{ fontSize: "1rem", lineHeight: 1.6, color: "var(--color-text-muted)", margin: 0 }}>{text}</p>
+          {b.customer_happened !== null && b.professional_happened !== null && b.customer_happened !== b.professional_happened && (
+            <p style={{ fontSize: "0.9375rem", lineHeight: 1.6, color: "var(--color-text)", margin: "0.5rem 0 0" }}>
+              {say("Λέτε διαφορετικά πράγματα για το αν έγινε. Μιλήστε μεταξύ σας: το Trustia δεν κρίνει ποιος έχει δίκιο.", "You say different things about whether it was done. Please talk to each other: Trustia does not judge who is right.")}
+            </p>
+          )}
           {reason && closed && (
             <p style={{ fontSize: "0.9375rem", color: "var(--color-text)", margin: "0.5rem 0 0" }}><strong>{say("Λόγος:", "Reason:")}</strong> {reason}</p>
           )}
         </div>
 
-        {b.status === "completed" && isCustomer && !reviewed && (
-          <div><ReviewButton bookingId={b.id} professionalId={b.professional_id} professionalName={proName} customerId={b.customer_id} /></div>
+        {isCustomer && !reviewed && canReview(b) && (
+          <div><ReviewButton open={b.status === "confirmed"} bookingId={b.id} professionalId={b.professional_id} professionalName={proName} customerId={b.customer_id} /></div>
         )}
         {b.status === "confirmed" && !started && (
           <div style={{ display: "flex", flexWrap: "wrap", gap: "0.625rem", alignItems: "center" }}>
@@ -280,9 +292,9 @@ export default async function BookingPage({ params }: { params: PageParams }) {
         <PushInvite reason={!isCustomer ? "requests" : b.status === "pending" ? "answer" : "news"} />
       )}
 
-      {/* ── The code of this one job: the customer opens this same page, says
-             that it was done and writes a verified review ── */}
-      {!isCustomer && !reviewed && (b.status === "completed" || (b.status === "confirmed" && canSayDone)) && (
+      {/* ── The code of this one job: the customer opens this same page
+             and writes a review that counts double ── */}
+      {!isCustomer && !reviewed && b.status !== "no_show" && canReview(b) && (
         <section style={{ ...card, display: "flex", flexDirection: "column", gap: "1rem" }}>
           <div>
             <h2 style={{ fontSize: "1.0625rem", fontWeight: 700, margin: 0, color: "var(--color-text)" }}>{say("Ζήτα την κριτική τώρα", "Ask for the review now")}</h2>

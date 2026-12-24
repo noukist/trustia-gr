@@ -22,6 +22,7 @@
 
 "use client";
 
+import LateHourNote from "@/components/professional/LateHourNote";
 import { ModeLabel } from "@/components/ui/ServiceIcons";
 import LandingObjects from "@/components/three/LandingObjects";
 import React, { useState, useEffect, useCallback, useRef } from "react";
@@ -625,6 +626,10 @@ export default function FullCalendarBookingForm({
 
         <div style={{ marginBottom: "1.25rem" }}>
           <PhoneField value={phone} onChange={(v) => { setPhone(v); setError(""); }} disabled={submitting} />
+        </div>
+
+        <div style={{ marginBottom: "1.25rem" }}>
+          <LateHourNote date={selectedDate} time={selectedSlot} />
         </div>
 
         {error && (
