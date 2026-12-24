@@ -20,6 +20,9 @@ import { Flag, ExternalLink, CheckCircle, XCircle, Eye } from "lucide-react";
 import Link from "next/link";
 
 // ── Types ──────────────────────────────────────────────────────
+/** Kept for 12 months after a report of danger, once the account is deleted (159) */
+export interface KeptPerson { report_id: string; name: string | null; phone: string | null; email: string | null; until: string }
+
 interface Report {
   id:          string;
   reason:      string;
@@ -38,6 +41,7 @@ interface Report {
   review_text?:      string | null;
   /** Why the review is down, or null while it is on the site */
   review_down?:      string | null;
+  kept?:             KeptPerson | null;
 }
 
 interface ReportsTabProps {
@@ -242,6 +246,14 @@ export default function ReportsTab({ reports: initial }: ReportsTabProps) {
                   {report.booking_date && (
                     <p style={{ margin: "0 0 0.25rem", fontSize: "0.8375rem", color: "var(--color-text-muted)" }}>
                       Κράτηση: {report.booking_date.split("-").reverse().join("/")}{report.booking_customer && `, πελάτης ${report.booking_customer}`}
+                    </p>
+                  )}
+
+                  {report.kept && (
+                    <p style={{ margin: "0 0 0.25rem", fontSize: "0.8375rem", color: "var(--color-text)", overflowWrap: "anywhere" }}>
+                      Ο λογαριασμός διαγράφηκε. Κρατάμε ως {report.kept.until.split("-").reverse().join("/")}:{" "}
+                      <strong>{[report.kept.name, report.kept.phone, report.kept.email].filter(Boolean).join(", ")}</strong>.
+                      {report.status === "pending" && " Αν η αναφορά δεν ισχύει, πάτα «Απόρριψη» και σβήνονται."}
                     </p>
                   )}
 

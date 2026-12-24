@@ -43,7 +43,7 @@ import {
 
 import AdminNav          from "@/components/admin/AdminNav";
 import LicenceChecks     from "@/components/admin/LicenceChecks";
-import ReportsTab        from "@/components/admin/ReportsTab";
+import ReportsTab, { type KeptPerson } from "@/components/admin/ReportsTab";
 import DangerTab from "@/components/admin/DangerTab";
 import ProfileCases, { type ProfileCase } from "@/components/admin/ProfileCases";
 import AnnouncementsTab  from "@/components/admin/AnnouncementsTab";
@@ -125,6 +125,7 @@ interface DbReportRow {
   review_rating:     number | null;
   review_text:       string | null;
   review_down:       string | null;
+  kept?:       KeptPerson | null;
 }
 
 interface DbAnnouncement {
@@ -252,6 +253,13 @@ export default async function AdminPage({
     const { data, error } = await supabase.rpc("staff_reports");
     if (error) console.error("[admin] reports:", error.message);
     reports = (data ?? []) as DbReportRow[];
+    // Danger from somebody who then deleted the account: only a Global admin gets rows (159)
+    if (tab === "reports") {
+      const { data: people, error: failed } = await supabase.rpc("staff_danger_people");
+      if (failed) console.error("[admin] danger people:", failed.message);
+      const kept = new Map(((people ?? []) as KeptPerson[]).map((p) => [p.report_id, p]));
+      reports = reports.map((r) => ({ ...r, kept: kept.get(r.id) ?? null }));
+    }
   }
 
   // ── Announcements tab data ─────────────────────────────────

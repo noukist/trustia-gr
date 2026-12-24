@@ -1,4 +1,4 @@
-// Gaps 5 to 10 of the map of what can go wrong (migrations 155 to 157):
+// Gaps 5 to 10 of the map of what can go wrong (migrations 155 to 159):
 // a ban with a reason and an objection, somebody else's phone, a new name on
 // old reviews, coming back after a deletion, a customer who is not welcome,
 // the right to hide a dangerous profile, and the order of the reports.
@@ -499,4 +499,39 @@ test("Τ15 beside a request the professional reads one fact: a new account, or h
   // Only about the caller's own requests
   for (const c of [await dbAs("customer"), await dbAs("pro")]) expect((await c.rpc("customer_facts", { p_booking_id: a.id })).data).toEqual([]);
   expect((await visitor().rpc("customer_facts")).error).not.toBeNull();
+});
+
+test("Τ16 after a report of danger, deleting the account does not hide who it was; a dismissed report keeps nothing", async ({ as }) => {
+  const admin = await dbAs("admin"), number = phone(), wrong = phone();
+  const people = async (c: Signed = admin) => (await must(c.rpc("staff_danger_people"))) as { report_id: string; name: string; phone: string; email: string }[];
+  const report = async (target_id: string) => (await must(root.from("reports").insert({ target_type: "professional", target_id, reason: "danger", details: "Δοκιμή",
+    reporter_id: (await dbAs("customer2")).uid }).select("id").single())).id as string;
+  const bad = await fresh(), good = await fresh();
+  ok(await register(bad, number, "Απειλητικός"));
+  ok(await register(good, wrong, "Αθώος"));
+  const about = await report((await own(bad)).id), mistake = await report((await own(good)).id);
+  expect(await people(), "nothing while the accounts are there").toEqual([]);
+  ok(await admin.rpc("staff_set_report_status", { p_report_id: mistake, p_status: "dismissed" }));
+  ok(await bad.rpc("delete_my_account"));
+  ok(await good.rpc("delete_my_account"));
+  expect(await people()).toEqual([expect.objectContaining({ report_id: about, name: "Παύλος Απειλητικός", phone: expect.stringContaining(number.slice(-4)), email: bad.email })]);
+  for (const who of ["customer2", "pro"] as const) expect(await people(await dbAs(who)), who).toEqual([]);
+
+  const page = await as("admin");
+  await page.goto("/admin?tab=reports");
+  await expect(page.getByText("Ο λογαριασμός διαγράφηκε.")).toContainText(bad.email);
+  // Settled as true: it stays. Dismissed later: it goes, and does not come back
+  ok(await admin.rpc("staff_set_report_status", { p_report_id: about, p_status: "resolved" }));
+  expect(await people()).toHaveLength(1);
+  ok(await admin.rpc("staff_set_report_status", { p_report_id: about, p_status: "dismissed" }));
+  ok(await admin.rpc("staff_set_report_status", { p_report_id: about, p_status: "pending" }));
+  expect(await people()).toEqual([]);
+
+  // A customer: the name and phone of the booking, which a cancelled request may lose first
+  const person = await fresh();
+  const customer = (await must(root.from("customers").select("id").eq("user_id", person.uid).single())).id;
+  const job = await makeBooking("customer", "pro2", { status: "confirmed", customer_id: customer, customer_name: "Κώστας Πελάτης", customer_phone: "6900000123" });
+  ok(await (await dbAs("pro2")).rpc("report_customer", { p_booking_id: job.id, p_reason: "customer_danger", p_details: "Με απείλησε." }));
+  ok(await person.rpc("delete_my_account"));
+  expect(await people()).toEqual([expect.objectContaining({ name: "Κώστας Πελάτης", phone: "6900000123", email: person.email })]);
 });
