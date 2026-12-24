@@ -76,3 +76,18 @@ test("Ζ6 change the text of the profile: visitors read the new one", async ({ a
   await page.goto(`/professional/${(await pro("pro2")).slug}`);
   await expect(page.getByText(text).first()).toBeVisible();
 });
+
+test("Ζ50 a new request is seen, however many later bookings there are", async ({ as }) => {
+  await cleanSlate();
+  await makeBooking("customer", "pro2", { booking_date: day(2), description: "Το αίτημα για μεθαύριο" });
+  const { customer_id, professional_id } = (await root.from("bookings").select("customer_id, professional_id").limit(1).single()).data!;
+  const { error } = await root.from("bookings").insert(Array.from({ length: 60 }, (_, i) => ({
+    customer_id, professional_id, customer_name: "Δοκιμή", booking_date: day(10 + i), booking_mode: "date", status: "confirmed",
+  })));
+  expect(error).toBeNull();
+
+  const page = await as("pro2");
+  await page.goto("/dashboard?tab=bookings");
+  await expect(page.getByText("Το αίτημα για μεθαύριο")).toBeVisible();
+  await cleanSlate();
+});

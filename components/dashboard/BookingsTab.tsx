@@ -20,6 +20,7 @@ import { User, Phone, Mail } from "lucide-react";
 import ObjectPicture from "@/components/three/ObjectPicture";
 import { IconText } from "@/components/ui/ServiceIcons";
 import { createClient }    from "@/lib/supabase/server";
+import { mustRead } from "@/lib/supabase/must-read";
 import { Link }            from "@/i18n/navigation";
 import BookingActions      from "@/components/booking/BookingActions";
 import { STATUS_STYLE, canSayHappened, hasStarted, momentLabel, statusLabel } from "@/lib/bookings";
@@ -67,7 +68,9 @@ export default async function BookingsTab({
   const supabase = await createClient();
   const say = (greek: string, english: string) => (locale === "en" ? english : greek);
 
-  const { data, error } = await supabase
+  // Open ones are read on their own. In one list of 50 by date, a busy
+  // professional's request for tomorrow was pushed out by 50 later bookings.
+  const read = (open: boolean) => supabase
     .from("bookings")
     .select(
       "id, booking_date, start_time, booking_mode, status, " +
@@ -75,14 +78,14 @@ export default async function BookingsTab({
       "total_price, services, created_at, response_deadline, professional_happened",
     )
     .eq("professional_id", professionalId)
+    .filter("status", open ? "in" : "not.in", "(pending,confirmed)")
     .order("booking_date", { ascending: false })
-    .limit(50);
+    .limit(open ? 500 : 50);
 
-  if (error) {
-    console.error("[BookingsTab] fetch error:", error.message);
-  }
+  const [open, past] = await Promise.all([read(true), read(false)]);
+  mustRead("bookings of the professional", open.error ?? past.error); // not "no bookings yet"
 
-  const rows = (data ?? []) as unknown as DbBooking[];
+  const rows = [...(open.data ?? []), ...(past.data ?? [])] as unknown as DbBooking[];
 
   // How they hear of a request. A row means that this person switched the emails off
   const { data: { user } } = await supabase.auth.getUser();

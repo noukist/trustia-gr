@@ -17,6 +17,17 @@ the same files. Each step is 10-15 minutes, changes nothing that a visitor sees,
 5. **The stars are written four times** (search, profile, city page, reviews tab). One `components/ui/Stars.tsx`.
 6. **Leftovers in `lib/constants.ts`**: DEMO_PROFESSIONALS and DEMO_REVIEWS, about 260 lines that nothing uses.
 
+## The admin and the dashboard, measured with 10,000 professionals, 52,000 bookings and 8,000 messages
+Migration 096 and the bookings tab fixed the worst. What is left, slowest first (times on a copy, after 096):
+1. **Admin, overview: 1.5 seconds.** It reads every professional to count them and show five. Let a database function
+   count, and ask for five.
+2. **Admin, professionals: 1 second.** Same reading, then search and pages in JavaScript. Ask for one page of 25, with
+   the search and the filter in the database.
+3. **Admin, reports: 1 MB with 1,000 open reports**, and Supabase cuts the list at 1,000 without a word. Pages, like the inbox.
+4. **Dashboard: a professional sees their last 50 reviews and last 50 closed bookings**, and cannot reach older ones.
+   A "show older" link on both (`?before=`).
+Inbox, history, categories, staff, settings: under 0.1 seconds.
+
 ## Not worth doing now
 - Moving 2,000 inline styles to Tailwind: months of risk, nothing to see.
 - A cache in front of the database: with 10,000 professionals on a copy every page took under 0.7 seconds.
