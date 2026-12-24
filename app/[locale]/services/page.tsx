@@ -36,24 +36,20 @@ import { useTranslations, useLocale } from "next-intl"; // useLocale for cat nam
 import { createClient }  from "@/lib/supabase/server";
 import { pageMetadata }  from "@/lib/seo";
 import { isCategoryListed } from "@/lib/areaPages";
-import { isDemoProfessional, NOT_DEMO_FILTER } from "@/lib/demo";
-import { mustRead } from "@/lib/supabase/must-read";
-import { isOnVacation, nowInGreece, openToday } from "@/lib/open-today";
-import { fetchAll }      from "@/lib/supabase/fetch-all";
+import { NOT_DEMO_FILTER } from "@/lib/demo";
+import { searchProfessionals, type FoundProfessional } from "@/lib/search-professionals";
 import { findCategory } from "@/lib/categories";
-import { doesTrade, tradeOf } from "@/lib/trades";
 import { getCategories } from "@/lib/categories-server";
-import { ANY_DISTANCE, DEFAULT_RADIUS_KM, boundingBox, kmBetween } from "@/lib/location";
-import { isSamePlace, placeName } from "@/lib/places";
-import { servesPlace } from "@/lib/areas";
-import { closestChosen, ENOUGH, idsWithin, nearLimit, NEAR_SETTING, searchedPlace, type Near } from "@/lib/nearby";
+import { ANY_DISTANCE, DEFAULT_RADIUS_KM } from "@/lib/location";
+import { placeName } from "@/lib/places";
+import { searchedPlace } from "@/lib/nearby";
 import { fullName } from "@/lib/settlements";
 import MissingPlace from "@/components/services/MissingPlace";
 import { findServices } from "@/lib/search-words";
 import FiltersBar        from "@/components/services/FiltersBar";
 import SearchCounter     from "@/components/services/SearchCounter";
 import AskPlace          from "@/components/services/AskPlace";
-import { FACTS_EMBED, strongestFact, type ReviewFacts } from "@/lib/review-facts";
+import { strongestFact } from "@/lib/review-facts";
 import SortSelect        from "@/components/services/SortSelect";
 import Pager, { currentPage } from "@/components/ui/Pager";
 import CategoryObject    from "@/components/three/CategoryObject";
@@ -64,65 +60,17 @@ import { newestWords }   from "@/lib/newest-reviews";
 import ObjectPicture     from "@/components/three/ObjectPicture";
 import { getGraphics }   from "@/lib/graphics-server";
 import EmailCaptureForm  from "@/components/services/EmailCaptureForm";
-import { newMemberEvery, withNewMembers } from "@/lib/new-members";
 import MissingService    from "@/components/services/MissingService";
 
-// ── Types ──────────────────────────────────────────────────────
-
-/** Columns we SELECT from the professionals table */
-interface DbProfessional {
-  id:           string;
-  slug:         string | null;
-  first_name:   string;
-  last_name:    string;
-  avatar_url:   string | null;
-  category_id:  string;
-  /** Every trade, the main one first */
-  category_ids: string[];
-  tier:         string;
-  city:         string | null;
-  lat:          number | null;
-  lng:          number | null;
-  rating:       number;
-  review_count: number;
-  created_at:   string;
-  price_text:   string | null;
-  booking_mode: "contact" | "date" | "full";
-  booking_enabled: boolean;
-  vacation_start: string | null;
-  vacation_end:   string | null;
-  /** Areas chosen in the dashboard; empty when none */
-  professional_areas?: { area_id: string }[];
-  /** What customers answered with one tap, added up */
-  review_facts?: ReviewFacts | null;
-}
-
-interface ProfessionalWithDistance extends DbProfessional {
-  /** Haversine distance in km; null when lat/lng is missing */
-  distanceKm: number | null;
-  /** First numeric price extracted from price_text (for sorting) */
-  parsedPrice: number | null;
-  /** Based far away, but chose this area in the dashboard */
-  comesHere?:  boolean;
-  /** The trade that was searched for, if there was one */
-  foundAs:     string | null;
-  /** Did not choose this place, but goes this close to it (lib/nearby.ts) */
-  near?:       Near | null;
-  /** Has working hours left today */
-  openToday:   boolean;
-}
-
-/** Cards per page of results */
 /** How far "nearby" reaches when a search finds nobody */
 const NEARBY_KM = 200;
+const NEARBY_SHOWN = 6;
+/** Names per page of results */
 const PER_PAGE = 12;
 /** Up to this many names need no filters and no sorting on a phone */
 const FEW = 8;
 /** The filters in the address; once one is on, its button must stay in reach */
 const FILTERS = ["rating", "mode", "reviews", "distance", "available", "q"];
-/** More ids than this make the address of a database request too long */
-const MAX_IDS_IN_URL = 150;
-
 // ── Next.js 16: searchParams is a Promise ─────────────────────
 type PageSearchParams = Promise<Record<string, string | string[] | undefined>>;
 type PageParams       = Promise<{ locale: string }>;
@@ -192,18 +140,11 @@ async function countRealPros(categoryId: string): Promise<number> {
   return count ?? 0;
 }
 
-/** Extract the first number from a free-text price string (e.g. "Από €30/ώρα" → 30) */
-function parsePrice(text: string | null): number | null {
-  if (!text) return null;
-  const match = text.match(/\d+(\.\d+)?/);
-  return match ? parseFloat(match[0]) : null;
-}
-
 // ── The panel of names ────────────────────────────────────────
 /** Everybody found, on one sheet. The trade is written only when the list mixes several. */
-async function NamePanel({ people, here, place = null }: { people: ProfessionalWithDistance[]; here?: string; /** The id of the searched area or village */ place?: string | null }) {
+async function NamePanel({ people, here, place = null }: { people: FoundProfessional[]; here?: string; /** The id of the searched area or village */ place?: string | null }) {
   const [locale, categories, said] = await Promise.all([getLocale(), getCategories(), newestWords(people.map((p) => p.id))]);
-  const tradeOfRow = (p: ProfessionalWithDistance) => p.foundAs ?? p.category_id;
+  const tradeOfRow = (p: FoundProfessional) => p.foundAs ?? p.category_id;
   const mixed = new Set(people.map(tradeOfRow)).size > 1;
   return (
     <div className="sheet plates">
@@ -233,7 +174,7 @@ function ZeroResults({
   /** null when the search has only the name of the place */
   lat:          number | null;
   lng:          number | null;
-  nearbyPros:   ProfessionalWithDistance[];
+  nearbyPros:   FoundProfessional[];
 }) {
   const locale = useLocale();
   const t = useTranslations("services");
@@ -277,7 +218,7 @@ function ZeroResults({
           >
             {t("nearbySub")}
           </p>
-          <NamePanel people={nearbyPros.slice(0, 6)} place={place} />
+          <NamePanel people={nearbyPros} place={place} />
         </div>
       )}
 
@@ -531,29 +472,6 @@ export default async function ServicesPage({
   // ── 3. Fetch professionals from Supabase ─────────────────
   const supabase = await createClient();
 
-  // When a service-name query is present, first find the professional_ids
-  // that have a matching service (name_el ILIKE %q% OR name_en ILIKE %q%).
-  // We do two separate .ilike() calls and union the IDs in JS because
-  // PostgREST doesn't support OR across different columns in a single call.
-  let serviceMatchIds: string[] | null = null;
-  if (serviceQ) {
-    const named = (column: "name_el" | "name_en") => fetchAll((from, to) => supabase
-      .from("professional_services")
-      .select("professional_id")
-      .ilike(column, `%${serviceQ}%`)
-      .eq("active", true)
-      .order("id")
-      .range(from, to));
-    const [elResult, enResult] = await Promise.all([named("name_el"), named("name_en")]);
-
-    mustRead("services by name", elResult.error ?? enResult.error);
-
-    const ids = new Set<string>();
-    for (const row of elResult.data) ids.add(row.professional_id);
-    for (const row of enResult.data) ids.add(row.professional_id);
-    serviceMatchIds = [...ids];
-  }
-
   // The same text can be the name of a trade, however it is typed
   // ("ydravlikos"). A certain match also lists everyone of that trade; a
   // guess, or two trades that fit, are only offered as links (DidYouMean).
@@ -562,203 +480,28 @@ export default async function ServicesPage({
   const meantId     = meant.sure ? meant.ids[0] : "";
   const maybeIds    = meant.sure ? [] : meant.ids.filter((id) => id !== categoryId).slice(0, 4);
 
-  // ── Subscription expiry filter ───────────────────────────
-  // Professionals whose free or paid period, plus the days of grace, is
-  // over. The function returns only ids: subscriptions are private.
-  const { data: expiredIds, error: expiredError } = await supabase.rpc("expired_professional_ids", undefined, { get: true }); // GET: a read, tried again when it fails
-  mustRead("expired professionals", expiredError);
-  const expiredProIds = (expiredIds ?? []) as string[];
+  // The database finds, orders and counts them (migration 170). Who comes up
+  // for a place: lib/nearby.ts. Every fifth place: lib/new-members.ts.
+  const point = hasLocation ? { lat: userLat!, lng: userLng! } : null;
+  const { total, totalReal, villageKnown, people: shown } = await searchProfessionals(supabase, {
+    category:    categoryId,
+    name:        serviceQ,
+    trade:       meantId,
+    point,
+    minRating:   parseFloat(minRating) || undefined,
+    mode:        modeFilter, // "full" is labeled "Online"
+    withReviews: reviewsOnly,
+    openToday:   availToday,
+    place:       location && maxKm !== null ? { name: location, km: maxKm, pickedKm: maxDistRaw !== "", areas: place.areas } : null,
+    village:     unlisted?.id,
+    sort:        sortBy,
+    page:        currentPage(str("page"), Infinity),
+    perPage:     PER_PAGE,
+  });
+  const isMissing = unlisted !== null && !villageKnown;
 
-  // ── Areas chosen by the professionals (lib/areas.ts) ─────
-  // Whoever chose the searched area is listed even when their base is
-  // outside the radius, so they are looked up by area first.
-  const placeAreas = location && maxKm !== null ? place.areas : [];
-  // Also those who go close to it: how close is a setting of the admin
-  const lookNear = location !== "" && maxKm !== null && place.point !== null;
-  const [{ data: setting }, { data: added, error: addedError }] = !lookNear ? [{ data: null }, { data: [], error: null }] : await Promise.all([
-    supabase.from("platform_settings").select("value").eq("key", NEAR_SETTING).maybeSingle(),
-    supabase.from("service_areas").select("id").like("id", "gn-%"), // villages the admin added
-  ]);
-  mustRead("villages the admin added", addedError);
-  const nearKm    = lookNear ? nearLimit(setting?.value) : 0;
-  const askedIds  = [...new Set([...placeAreas, ...(nearKm > 0 ? idsWithin(place.point!, nearKm, (added ?? []).map((a) => a.id as string)) : [])])];
-  const isMissing = unlisted !== null && !(added ?? []).some((a) => a.id === unlisted.id);
-  const { data: chosenHere, error: chosenError } = askedIds.length === 0 ? { data: [], error: null } : await fetchAll((from, to) => supabase
-    .from("professional_areas")
-    .select("professional_id")
-    .in("area_id", askedIds)
-    .order("professional_id").order("area_id")
-    .range(from, to));
-  mustRead("who chose the areas", chosenError);
-  const servingIds = [...new Set(chosenHere.map((row) => row.professional_id as string))];
-
-  // Filters shared by every batch of up to 1000 rows, see fetchAll
-  const buildQuery = () => {
-    let query = supabase
-      .from("professionals")
-      .select(
-        "id, slug, first_name, last_name, avatar_url, category_id, category_ids, tier, city, lat, lng, " +
-        "rating, review_count, created_at, price_text, booking_mode, booking_enabled, " + `${FACTS_EMBED}, ` +
-        "vacation_start, vacation_end, professional_areas(area_id)",
-      )
-      .eq("status",           "active")
-      .eq("profile_complete", true)
-      .is("deleted_at",       null);
-
-    // Exclude pros with an expired paid subscription
-    if (expiredProIds.length > 0 && expiredProIds.length <= MAX_IDS_IN_URL) {
-      query = query.not("id", "in", `(${expiredProIds.join(",")})`);
-    }
-
-    // ── DB-level filters (before TypeScript post-processing) ──
-    if (categoryId) {
-      query = query.contains("category_ids", [categoryId]);
-    }
-
-    // When a service text search was performed, limit to matching professionals.
-    // An empty array means no professionals have that service name — return nothing.
-    if (serviceMatchIds !== null) {
-      if (meantId) {
-        // A long list of ids does not fit in the request: then read all and compare below
-        if (serviceMatchIds.length <= MAX_IDS_IN_URL) {
-          query = query.or(doesTrade(meantId) + (serviceMatchIds.length > 0 ? `,id.in.(${serviceMatchIds.join(",")})` : ""));
-        }
-      } else if (serviceMatchIds.length === 0) {
-        query = query.in("id", ["00000000-0000-0000-0000-000000000000"]); // guaranteed empty
-      } else if (serviceMatchIds.length <= MAX_IDS_IN_URL) {
-        query = query.in("id", serviceMatchIds);
-      }
-    }
-
-    if (minRating) {
-      query = query.gte("rating", parseFloat(minRating));
-    }
-
-    if (modeFilter) {
-      // "full" booking mode is labeled "Online" in the UI
-      query = query.eq("booking_mode", modeFilter);
-    }
-
-    if (reviewsOnly) {
-      query = query.gt("review_count", 0);
-    }
-
-    // Default sort at DB level (nearest / price are handled in JS)
-    if (sortBy === "rating") {
-      query = query.order("rating",       { ascending: false });
-    } else {
-      // Our own order: fair stars and a small push for the active (migration 152)
-      query = query.order("list_score", { ascending: false }).order("review_count", { ascending: false });
-    }
-
-    // Read only people who can actually match: a rectangle around
-    // the place, those without coordinates (compared by city name below) and
-    // those who chose the area. Too many of the last: read all, filter below.
-    if (hasLocation && maxKm !== null && servingIds.length <= MAX_IDS_IN_URL) {
-      const box = boundingBox(userLat!, userLng!, maxKm);
-      query = query.or(
-        "lat.is.null,lng.is.null," +
-        (servingIds.length > 0 ? `id.in.(${servingIds.join(",")}),` : "") +
-        `and(lat.gte.${box.minLat},lat.lte.${box.maxLat},lng.gte.${box.minLng},lng.lte.${box.maxLng})`,
-      );
-    }
-
-    return query.order("id"); // a fixed order between equals, so that batches and pages do not overlap
-  };
-
-  const { data: rawData, error } = await fetchAll((from, to) => buildQuery().range(from, to));
-
-  // An unread list must not look like "nobody found"
-  mustRead("professionals of the search", error);
-
-  // ── 4. TypeScript post-processing ────────────────────────
-  const today = nowInGreece().date;
-
-  // Cast because Supabase can't infer row shape from a complex string select
-  let typedData = rawData as unknown as DbProfessional[];
-
-  // Long lists of ids do not fit in a request, so they are compared here instead
-  if (serviceMatchIds && serviceMatchIds.length > MAX_IDS_IN_URL) {
-    const wanted = new Set(serviceMatchIds);
-    typedData = typedData.filter((p) => wanted.has(p.id) || p.category_ids.includes(meantId!));
-  }
-  if (expiredProIds.length > MAX_IDS_IN_URL) {
-    const expired = new Set(expiredProIds);
-    typedData = typedData.filter((p) => !expired.has(p.id));
-  }
-
-  // Only online booking has a calendar to look at
-  const open = await openToday(supabase);
-  const isOpen = (pro: DbProfessional) => pro.booking_mode === "full" && open.has(pro.id);
-
-  let results: ProfessionalWithDistance[] = typedData
-    .filter((pro) => !isOnVacation(pro, today))
-    .map((pro) => ({
-      ...pro,
-      distanceKm:
-        hasLocation && pro.lat !== null && pro.lng !== null
-          ? kmBetween(userLat!, userLng!, pro.lat, pro.lng)
-          : null,
-      parsedPrice: parsePrice(pro.price_text),
-      foundAs:     tradeOf(pro.category_ids, categoryId || meantId),
-      openToday:   isOpen(pro),
-    }));
-
-  // ── Place filter (JS level — DB has no PostGIS) ───────────
-  // The areas a professional chose decide; without an answer from them, the
-  // distance of their base. Without coordinates we can only compare city names.
-  // A distance picked by the customer always counts: they may want to go there.
-  if (location && maxKm !== null) {
-    const pickedDistance = maxDistRaw !== "";
-    results = results.flatMap((p): ProfessionalWithDistance[] => {
-      const chosen = (p.professional_areas ?? []).map((a) => a.area_id);
-      const inside = p.distanceKm !== null ? p.distanceKm <= maxKm : isSamePlace(p.city, location);
-      const serves = servesPlace(chosen, placeAreas);
-      if (serves || (serves === null && (chosen.length === 0 || !place.point))) {
-        return inside || (serves && !pickedDistance) ? [{ ...p, comesHere: !inside }] : [];
-      }
-      // They chose other places: do they go close to this one?
-      if (pickedDistance && !inside) return [];
-      // Nobody could choose a place outside our list, so there the base counts as well
-      if ((unlisted || placeAreas.length === 0) && p.distanceKm !== null && p.distanceKm <= nearKm) return [{ ...p, near: null }];
-      const near = nearKm > 0 && place.point ? closestChosen(chosen, place.point) : null;
-      return near && near.km <= nearKm ? [{ ...p, near }] : [];
-    });
-  }
-
-  // ── Works today filter ───────────────────────────────────
-  if (availToday) results = results.filter((p) => p.openToday);
-
-  // ── JS sorts ─────────────────────────────────────────────
-  if (sortBy === "price") {
-    results.sort(
-      (a, b) => (a.parsedPrice ?? Infinity) - (b.parsedPrice ?? Infinity),
-    );
-  } else if (sortBy === "nearest" && hasLocation) {
-    const km = (p: ProfessionalWithDistance) => p.near?.km ?? p.distanceKm ?? Infinity;
-    results.sort((a, b) => km(a) - km(b));
-  }
-
-  // ── A place for new members (lib/new-members.ts) ─────────
-  // Only in our own order, not in one that the visitor asked for
-  const ownOrder = sortBy !== "price" && sortBy !== "rating" && !(sortBy === "nearest" && hasLocation);
-
-  // Whoever comes here goes before whoever only goes close. In a village
-  // outside our list there is one group, by distance; elsewhere those nearby
-  // are a second one, and only while few come here.
-  if (unlisted) {
-    const choseIt = (p: ProfessionalWithDistance) => (p.professional_areas ?? []).some((a) => a.area_id === unlisted.id);
-    results = [...results.filter(choseIt), ...results.filter((p) => !choseIt(p))];
-  } else {
-    const coming = results.filter((p) => !p.near);
-    const here = ownOrder ? withNewMembers(coming, await newMemberEvery()) : coming;
-    const close = here.length < ENOUGH ? results.filter((p) => p.near).sort((a, b) => a.near!.km - b.near!.km) : [];
-    results = [...here, ...close];
-  }
-
-  const pages = Math.ceil(results.length / PER_PAGE);
+  const pages = Math.ceil(total / PER_PAGE);
   const page  = currentPage(str("page"), pages);
-  const shown = results.slice((page - 1) * PER_PAGE, page * PER_PAGE);
   // In a village outside our list everybody is one group, by distance
   const coming = shown.filter((p) => unlisted || !p.near), nearby = shown.filter((p) => !unlisted && p.near);
   /** The same search with a service chosen instead of the typed text */
@@ -786,42 +529,12 @@ export default async function ServicesPage({
   // ── 5. Nearby professionals for zero-results state ───────
   // When the main results are empty, fetch professionals in the same
   // category from anywhere in Greece and sort by distance (PRD §9).
-  let nearbyPros: ProfessionalWithDistance[] = [];
+  let nearbyPros: FoundProfessional[] = [];
 
-  if (results.length === 0 && categoryId && hasLocation) {
-    // Everybody in the rectangle around the place: a limit would cut off those without reviews
-    const box = boundingBox(userLat!, userLng!, NEARBY_KM);
-    const { data: nearby } = await fetchAll((from, to) => supabase
-      .from("professionals")
-      .select(
-        "id, slug, first_name, last_name, avatar_url, category_id, category_ids, tier, city, lat, lng, " +
-        "rating, review_count, created_at, price_text, booking_mode, booking_enabled, " + `${FACTS_EMBED}, ` +
-        "vacation_start, vacation_end",
-      )
-      .eq("status",           "active")
-      .eq("profile_complete", true)
-      .is("deleted_at",       null)
-      .contains("category_ids", [categoryId])
-      .gte("lat", box.minLat).lte("lat", box.maxLat)
-      .gte("lng", box.minLng).lte("lng", box.maxLng)
-      .order("id")
-      .range(from, to));
-
-    nearbyPros = ((nearby ?? []) as unknown as DbProfessional[])
-      .filter((pro) => !isOnVacation(pro, today))
-      .map((pro) => ({
-        ...pro,
-        distanceKm:
-          pro.lat !== null && pro.lng !== null
-            ? kmBetween(userLat!, userLng!, pro.lat, pro.lng)
-            : null,
-        parsedPrice: parsePrice(pro.price_text),
-        foundAs:     tradeOf(pro.category_ids, categoryId),
-        openToday:   isOpen(pro),
-      }))
-      // Unknown distance is not "nearby"
-      .filter((p) => p.distanceKm !== null && p.distanceKm <= NEARBY_KM && !expiredProIds.includes(p.id))
-      .sort((a, b) => (a.distanceKm ?? Infinity) - (b.distanceKm ?? Infinity));
+  if (total === 0 && categoryId && hasLocation) {
+    const { people } = await searchProfessionals(supabase, { category: categoryId, point, sort: "nearest", perPage: NEARBY_SHOWN });
+    // Unknown distance is not "nearby"
+    nearbyPros = people.filter((p) => p.distanceKm !== null && p.distanceKm <= NEARBY_KM);
   }
 
   // ── 6. Derive display strings ─────────────────────────────
@@ -844,7 +557,7 @@ export default async function ServicesPage({
       {/* For the statistics of the admin. With a text search the result says nothing about the service */}
       {!serviceQ && (
         <SearchCounter category={categoryId} place={location} lat={hasLocation ? userLat : null} lng={hasLocation ? userLng : null}
-          found={results.length} foundReal={results.filter((r) => !isDemoProfessional(r.id)).length} />
+          found={total} foundReal={totalReal} />
       )}
 
       {/* ── What was asked, and its object ── */}
@@ -857,7 +570,7 @@ export default async function ServicesPage({
       </div>
 
       {/* No place yet: ask for it before the list of all Greece. The list stays below for whoever wants it */}
-      {!location && !hasLocation && results.length > 0 && <AskPlace />}
+      {!location && !hasLocation && total > 0 && <AskPlace />}
 
       {/* ── Two-column layout ── */}
       {/* Stacked on phones: side by side, the filter button squeezed the cards off-screen */}
@@ -866,7 +579,7 @@ export default async function ServicesPage({
         style={{ paddingBottom: "3rem" }}
       >
         {/* ── Left: Filter sidebar (client) ── */}
-        <div className={results.length > FEW || FILTERS.some((key) => str(key)) ? "md:self-stretch" : "hidden md:block md:self-stretch"}>
+        <div className={total > FEW || FILTERS.some((key) => str(key)) ? "md:self-stretch" : "hidden md:block md:self-stretch"}>
           <FiltersBar hasLocation={hasLocation} serviceQ={serviceQ} />
         </div>
 
@@ -887,10 +600,10 @@ export default async function ServicesPage({
             />
           )}
           {isMissing && <MissingPlace id={unlisted.id} name={placeName(unlisted.name, locale)} />}
-          {results.length > 0 ? (
+          {total > 0 ? (
             <>
               {/* With a handful of names there is nothing to put in order, so a phone leaves it out */}
-              <div className={results.length > FEW ? "results-sort" : "results-sort wide-only"}><SortSelect hasLocation={hasLocation} byDefault={unlisted ? "nearest" : "reviews"} /></div>
+              <div className={total > FEW ? "results-sort" : "results-sort wide-only"}><SortSelect hasLocation={hasLocation} byDefault={unlisted ? "nearest" : "reviews"} /></div>
               {coming.length > 0 && <NamePanel people={coming} here={location} place={place.id} />}
               {/* They did not choose this place, but go close to it: a sheet of their own */}
               {nearby.length > 0 && (
@@ -902,7 +615,7 @@ export default async function ServicesPage({
                   <NamePanel people={nearby} here={location} place={place.id} />
                 </>
               )}
-              {results.length <= FEW && location && maxKm !== null && (
+              {total <= FEW && location && maxKm !== null && (
                 <Link href={`${pageHref(1)}&distance=${ANY_DISTANCE}`} className="quiet-link">{t("lookFurther")}</Link>
               )}
               <Pager
