@@ -151,7 +151,7 @@ test("Τ6 εγγραφή: διαλέγω περιοχές και σώζοντα�
     await next.click();
     await expect(page.getByText("Πειραιάς και γύρω (όλες)")).toBeVisible();
     for (const box of await page.getByRole("checkbox").all()) if (await box.isVisible()) await box.check();
-    await page.getByRole("button", { name: "Ολοκλήρωση Εγγραφής" }).click();
+    await page.getByRole("button", { name: "Φτιάξε το προφίλ μου" }).click();
     await expect(page).toHaveURL(/dashboard/);
     const row = await must(root.from("professionals").select("city, lat, professional_areas(area_id)").eq("user_id", uid).single());
     expect(row.lat).toBeCloseTo(37.94, 1);

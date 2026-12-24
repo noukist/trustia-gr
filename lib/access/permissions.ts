@@ -37,7 +37,7 @@ export const PERMISSIONS: Permission[] = [
   { id: "pros.status",        label: "Ενεργοποιεί και αποκλείει",   hint: "Αποφασίζει ποιοι φαίνονται στο site.",              scoped: true, needs: "pros.view" },
   { id: "pros.hide",          label: "Κρύβει ένα επικίνδυνο προφίλ", hint: "Μόνο για κίνδυνο, ώσπου να αποφασίσει ένας Global admin. Δεν βλέπει λίστες, email ή τηλέφωνα.", scoped: false },
   { id: "licences.check",     label: "Ελέγχει άδειες",              hint: "Βλέπει αριθμό άδειας και τηλέφωνο, και τη σημειώνει ως ελεγμένη.", scoped: true, needs: "pros.view" },
-  { id: "reports.handle",     label: "Χειρίζεται αναφορές",         hint: "Όσα αναφέρουν οι χρήστες για επαγγελματίες.",       scoped: true },
+  { id: "reports.handle",     label: "Χειρίζεται αναφορές",         hint: "Όσα αναφέρουν οι χρήστες. Μπορεί και να κατεβάσει μια κριτική.",       scoped: true },
   { id: "categories.edit",    label: "Αλλάζει κατηγορίες",          hint: "Όνομα, εικονίδιο, ανοιχτή ή κλειστή. Όχι την τιμή.", scoped: true },
   { id: "prices.edit",        label: "Αλλάζει τιμές συνδρομής",     hint: "Για ολόκληρες ομάδες τιμής. Δώσ' το σε πολύ λίγους.", scoped: true, tierOnly: true },
   { id: "deals.forgive",      label: "Συγχωρεί μικρή καθυστέρηση",  hint: "Κρατά την τιμή σε όποιον ανανέωσε λίγο αργά. Τις μέρες τις ορίζουν οι ρυθμίσεις.", scoped: false },

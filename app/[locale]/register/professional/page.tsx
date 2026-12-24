@@ -6,7 +6,7 @@
 //
 // STEPS
 //   1. Category     — "Τι δουλειά κάνεις;", with a search field
-//   2. Booking Mode — "Πώς θέλεις να δέχεσαι κρατήσεις;"
+//   2. Booking Mode — "Πώς θέλεις να κλείνεις δουλειές;"
 //   3. Profile      — name, phone, city; licence, price and bio are optional
 //   4. Check        — what was answered, the plan (12 months unless changed),
 //                     "Who told you about us?", submit
@@ -135,7 +135,7 @@ const BOOKING_MODES: {
     id:    "contact",
     picture: "phone",
     title: ["Μόνο με τηλέφωνο", "By phone only"],
-    desc:  ["Οι πελάτες βλέπουν τα στοιχεία σου και σε καλούν.", "Customers see your details and call you."],
+    desc:  ["Οι πελάτες βλέπουν το τηλέφωνό σου και σε παίρνουν.", "Customers see your phone number and call you."],
   },
   {
     id:    "date",
@@ -148,13 +148,13 @@ const BOOKING_MODES: {
     picture: "clock",
     title: ["Ραντεβού με ώρα", "Bookings by hour"],
     desc:  ["Ο πελάτης διαλέγει υπηρεσία και ώρα από το ωράριό σου.", "Customers pick a service and a time from your hours."],
-    note:  ["Χρειάζεται τουλάχιστον 1 υπηρεσία και τις ώρες σου", "Needs at least 1 service and your hours"],
+    note:  ["Μετά την εγγραφή βάζεις τις υπηρεσίες και τις ώρες σου.", "After you register, you add your services and your hours."],
   },
 ];
 
 // ── Step titles for the progress indicator ─────────────────────
 const STEP_LABELS: [string, string][] = [
-  ["Δουλειά", "Trade"], ["Κράτηση", "Bookings"], ["Στοιχεία", "Details"], ["Έλεγχος", "Check"],
+  ["Δουλειά", "Trade"], ["Ραντεβού", "Bookings"], ["Στοιχεία", "Details"], ["Έλεγχος", "Check"],
 ];
 
 /** One of the two licence fields is filled in without the other */
@@ -240,9 +240,9 @@ function Step2({
   const say = useSay();
   return (
     <div>
-      <h2 style={styles.stepTitle}>{say("Πώς θέλεις να δέχεσαι κρατήσεις;", "How do you want to take bookings?")}</h2>
+      <h2 style={styles.stepTitle}>{say("Πώς θέλεις να κλείνεις δουλειές;", "How do you want to take jobs?")}</h2>
       <p style={styles.stepSubtitle}>
-        {say("Μπορείς να το αλλάξεις ανά πάσα στιγμή από τον πίνακα ελέγχου.", "You can change this at any time from your dashboard.")}
+        {say("Το αλλάζεις όποτε θέλεις από τον πίνακά σου.", "You can change this at any time from your dashboard.")}
       </p>
 
       <div style={{ display: "flex", flexDirection: "column", gap: "0.875rem" }}>
@@ -346,11 +346,11 @@ function PlanStep({
   const plans = usePlans();
   return (
     <div>
-      <h3 style={styles.stepTitle}>{say("Επίλεξε πλάνο συνδρομής", "Choose a subscription plan")}</h3>
+      <h3 style={styles.stepTitle}>{say("Διάλεξε πλάνο συνδρομής", "Choose a subscription plan")}</h3>
 
       {/* Tier badge */}
       <p style={{ margin: "0 0 1rem", fontSize: "0.875rem", color: "var(--color-text-muted)" }}>
-        {say("Κατηγορία σου:", "Your category:")}{" "}
+        {say("Η κατηγορία σου:", "Your category:")}{" "}
         <strong style={{ color: "var(--color-primary-text)" }}>
           {tiers.map((tier) => say(...TIER_LABEL[tier])).join(" + ")}
         </strong>
@@ -381,7 +381,7 @@ function PlanStep({
         <Sparkles size={22} style={{ flexShrink: 0 }} />
         <div>
           <p style={{ margin: 0, fontWeight: 700, fontSize: "0.9375rem" }}>
-            {say("6 μήνες ΔΩΡΕΑΝ, 12 για τους πρώτους 150. Ξεκίνα χωρίς πληρωμή!", "6 months FREE, 12 for the first 150. Start without paying!")}
+            {say("6 μήνες δωρεάν, 12 για τους πρώτους 150. Ξεκινάς χωρίς πληρωμή.", "6 months free, 12 for the first 150. You start without paying.")}
           </p>
           <p style={{ margin: "0.2rem 0 0", fontSize: "0.8rem", opacity: 0.85 }}>
             {say("Διάλεξε το πλάνο που θέλεις μετά τη δωρεάν περίοδο.", "Choose the plan you want after the free period.")}
@@ -541,9 +541,9 @@ function Step3({
 
   return (
     <div>
-      <h2 style={styles.stepTitle}>{say("Στοιχεία προφίλ", "Profile details")}</h2>
+      <h2 style={styles.stepTitle}>{say("Τα στοιχεία σου", "Your details")}</h2>
       <p style={styles.stepSubtitle}>
-        {say("Αυτά θα εμφανίζονται στο προφίλ σου για τους πελάτες. Δεν ελέγχουμε ποιος είσαι ούτε τι ξέρεις να κάνεις, και το προφίλ το λέει.", "Customers will see these on your profile. We do not check who you are or what you can do, and the profile says so.")}
+        {say("Αυτά βλέπουν οι πελάτες στο προφίλ σου. Το τηλέφωνο το βλέπει μόνο όποιος έχει συνδεθεί. Εμείς δεν ελέγχουμε ποιος είσαι ούτε τι ξέρεις να κάνεις, και το προφίλ το λέει.", "This is what customers see on your profile. Only people who are signed in see your phone number. We do not check who you are or what you can do, and the profile says so.")}
       </p>
 
       {/* Name row */}
@@ -627,7 +627,7 @@ function Step3({
           </summary>
           <p style={{ margin: "0 0 0.875rem", fontSize: "0.8125rem", lineHeight: 1.5, color: "var(--color-text-muted)" }}>
             {say(
-              "Το προφίλ σου θα γράφει αν δήλωσες άδεια και αν την ελέγξαμε. Ο αριθμός δεν φαίνεται στους πελάτες. Αν δεν την έχεις τώρα, τη συμπληρώνεις αργότερα από τον πίνακα ελέγχου.",
+              "Το προφίλ σου θα γράφει αν δήλωσες άδεια και αν την ελέγξαμε. Ο αριθμός δεν φαίνεται στους πελάτες. Αν δεν την έχεις τώρα, τη βάζεις αργότερα από τον πίνακά σου.",
               "Your profile will say whether you declared a licence and whether we checked it. Customers do not see the number. If you don't have it now, add it later from your dashboard.",
             )}
           </p>
@@ -660,11 +660,11 @@ function Step3({
       {/* Bio textarea */}
       <div style={{ marginTop: "0.875rem" }} className="ui-field">
         <label htmlFor="bio" className="ui-field-label">
-          {say("Βιογραφικό (προαιρετικό)", "About you (optional)")}
+          {say("Λίγα λόγια για σένα (προαιρετικό)", "About you (optional)")}
         </label>
         <textarea
           id="bio"
-          placeholder={say("Λίγα λόγια για σένα, την εμπειρία σου και τις υπηρεσίες που προσφέρεις…", "A few words about you, your experience and the services you offer…")}
+          placeholder={say("π.χ. πόσα χρόνια δουλεύεις και τι δουλειές αναλαμβάνεις", "e.g. how many years you have worked and what jobs you take on")}
           value={data.bio}
           maxLength={BIO_MAX}
           rows={4}
@@ -748,7 +748,7 @@ function Step4({
           {category ? <WithPicture name={category.picture}>{say(category.nameEl, category.nameEn)}</WithPicture> : data.categoryOther}
         </SummaryRow>
         {extra.length > 0 && <SummaryRow label={say("Κάνεις και", "You also do")} {...change(1)}>{extra.map((c) => say(c.nameEl, c.nameEn)).join(", ")}</SummaryRow>}
-        <SummaryRow label={say("Κράτηση", "Bookings")} {...change(2)}>
+        <SummaryRow label={say("Ραντεβού", "Bookings")} {...change(2)}>
           {modeMeta && <WithPicture name={modeMeta.picture}>{say(...modeMeta.title)}</WithPicture>}
         </SummaryRow>
         <SummaryRow label={say("Όνομα", "Name")} {...change(3)}>
@@ -786,7 +786,7 @@ function Step4({
             fontWeight:      500,
           }}
         >
-          {say("Οι πρώτοι 6 μήνες είναι ΔΩΡΕΑΝ (12 για τους πρώτους 150). Δεν απαιτείται πληρωμή σήμερα.", "The first 6 months are FREE (12 for the first 150). No payment is needed today.")}
+          {say("Οι πρώτοι 6 μήνες είναι δωρεάν (12 για τους πρώτους 150). Σήμερα δεν πληρώνεις τίποτα.", "The first 6 months are free (12 for the first 150). You pay nothing today.")}
         </div>
       </div>
 
@@ -914,11 +914,11 @@ function ThankYouOther() {
       </h2>
       <p style={{ color: "var(--color-text-muted)", maxWidth: "380px", margin: "0 auto 2rem" }}>
         {say(
-          "Θα αξιολογήσουμε την κατηγορία σου και θα επικοινωνήσουμε μαζί σου εντός 48 ωρών.",
-          "We will look at your category and contact you within 48 hours.",
+          "Θα το διαβάσει άνθρωπος και θα σου γράψουμε στο email σου. Το προφίλ σου δεν έχει ανοίξει ακόμα.",
+          "A person will read it and we will write to your email. Your profile is not open yet.",
         )}
       </p>
-      <Button variant="primary" href="/">{say("Επιστροφή στην Αρχική", "Back to the homepage")}</Button>
+      <Button variant="primary" href="/">{say("Πήγαινε στην αρχική", "Back to the homepage")}</Button>
     </div>
   );
 }
@@ -1092,7 +1092,7 @@ export default function ProfessionalRegistrationPage() {
         locale,
       }).catch(() => ({ ok: false }));
       if (sent.ok) { forgetAnswers(); setThankYou(true); }
-      else setSubmitError(say("Το αίτημά σου δεν στάλθηκε. Δοκίμασε ξανά σε λίγο.", "Your request was not sent. Please try again in a while."));
+      else setSubmitError(say("Το αίτημά σου δεν στάλθηκε. Ό,τι έγραψες είναι ακόμα εδώ, δοκίμασε ξανά σε λίγο.", "Your request was not sent. What you wrote is still here, try again in a while."));
       setIsSubmitting(false);
       return;
     }
@@ -1105,7 +1105,7 @@ export default function ProfessionalRegistrationPage() {
       // 3. The signature first: no profile without it. If saving the profile
       // then fails, the next try keeps the date of this one.
       if (!(await acceptProTerms(supabase, locale))) {
-        throw new Error(say("Σφάλμα εγγραφής. Δοκίμασε ξανά.", "Registration failed. Please try again."));
+        throw new Error(say("Η εγγραφή δεν ολοκληρώθηκε. Ό,τι έγραψες είναι ακόμα εδώ, δοκίμασε ξανά.", "The registration did not go through. What you wrote is still here, try again."));
       }
 
       // Profile, free period and referral are saved together in the
@@ -1139,7 +1139,7 @@ export default function ProfessionalRegistrationPage() {
         // 23505 = this account already has a professional profile
         throw new Error(regError.code === "23505"
           ? say("Φαίνεται ότι έχεις ήδη λογαριασμό επαγγελματία.", "It looks like you already have a professional account.")
-          : say("Σφάλμα εγγραφής. Δοκίμασε ξανά.", "Registration failed. Please try again."));
+          : say("Η εγγραφή δεν ολοκληρώθηκε. Ό,τι έγραψες είναι ακόμα εδώ, δοκίμασε ξανά.", "The registration did not go through. What you wrote is still here, try again."));
       }
 
       forgetAnswers(); // the profile exists now
@@ -1193,7 +1193,7 @@ export default function ProfessionalRegistrationPage() {
       router.push("/dashboard?welcome=1");
     } catch (err: unknown) {
       const message =
-        err instanceof Error ? err.message : say("Σφάλμα εγγραφής. Δοκίμασε ξανά.", "Registration failed. Please try again.");
+        err instanceof Error ? err.message : say("Η εγγραφή δεν ολοκληρώθηκε. Ό,τι έγραψες είναι ακόμα εδώ, δοκίμασε ξανά.", "The registration did not go through. What you wrote is still here, try again.");
       setSubmitError(message);
       setIsSubmitting(false);
     }
@@ -1369,7 +1369,7 @@ export default function ProfessionalRegistrationPage() {
                   ? say("Συνέχεια με λογαριασμό", "Continue with an account")
                   : data.categoryId === "other"
                     ? say("Στείλε το αίτημα", "Send the request")
-                    : say("Ολοκλήρωση Εγγραφής", "Complete registration")}
+                    : say("Φτιάξε το προφίλ μου", "Create my profile")}
               </Button>
             )}
           </div>
@@ -1384,8 +1384,8 @@ export default function ProfessionalRegistrationPage() {
             color:      "var(--color-text-muted)",
           }}
         >
-          {say("Εγγραφή ως πελάτης;", "Signing up as a customer?")}{" "}
-          <Link href="/register" style={styles.link}>{say("Εδώ", "Here")}</Link>
+          {say("Ψάχνεις επαγγελματία;", "Looking for a professional?")}{" "}
+          <Link href="/register" style={styles.link}>{say("Γράψου ως πελάτης", "Sign up as a customer")}</Link>
         </p>
       </div>
     </div>

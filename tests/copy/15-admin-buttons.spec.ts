@@ -9,8 +9,8 @@ test("Α5 an announcement: write it, visitors read it in both languages, change 
   await must(root.from("announcements").delete().neq("id", "00000000-0000-0000-0000-000000000000").select("id"));
   const admin = await as("admin");
   await admin.goto("/admin?tab=announcements");
-  await admin.getByRole("button", { name: "Νέα Ανακοίνωση" }).click();
-  await admin.getByPlaceholder(/Νέα κατηγορία/).fill("Δοκιμαστική ανακοίνωση");
+  await admin.getByRole("button", { name: "Νέα ανακοίνωση" }).click();
+  await admin.getByPlaceholder(/Τώρα θα βρεις/).fill("Δοκιμαστική ανακοίνωση");
   await admin.getByPlaceholder(/New category/).fill("Trial announcement");
   await admin.locator("form button[type=submit]").click();
   await expect(admin.locator("form")).toHaveCount(0);
@@ -19,8 +19,8 @@ test("Α5 an announcement: write it, visitors read it in both languages, change 
   await page.goto("/en");
   await expect(page.getByText("Trial announcement").first()).toBeVisible();
 
-  await admin.getByRole("button", { name: "Επεξεργασία" }).click();
-  await admin.getByPlaceholder(/Νέα κατηγορία/).fill("Άλλαξε το κείμενο");
+  await admin.getByRole("button", { name: "Αλλαγή ανακοίνωσης" }).click();
+  await admin.getByPlaceholder(/Τώρα θα βρεις/).fill("Άλλαξε το κείμενο");
   await admin.locator("form button[type=submit]").click();
   await expect(admin.locator("form")).toHaveCount(0);
   await page.context().clearCookies(); // the language of the last visit

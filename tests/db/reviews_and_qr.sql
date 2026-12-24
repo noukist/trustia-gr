@@ -1,7 +1,7 @@
 -- =============================================================
 -- tests/db/reviews_and_qr.sql
 -- =============================================================
--- 68 checks of invitations, reviews and public answers (migration 036).
+-- 69 checks of invitations, reviews and public answers (migration 036, as 140 and 141 changed it).
 -- ONLY on a local copy of the database, never on the live one. It needs
 -- the schema (all migrations), not the data, and rolls everything back:
 --
@@ -11,6 +11,14 @@
 \set ON_ERROR_STOP on
 \set QUIET on
 begin;
+-- An empty start. A copy with made-up people (@trustia.test) may be used too: everything comes back at the end.
+do $$ begin
+  if exists (select 1 from auth.users where email !~ '\.(test|invalid)$') then raise exception 'Real accounts here: this is not a copy'; end if;
+end $$;
+set local client_min_messages = error;
+set local session_replication_role = replica;
+truncate auth.users, public.professionals, public.customers, public.bookings, public.reviews, public.notifications, public.reports cascade;
+set local session_replication_role = origin;
 create temp table res(n serial, name text, got text, want text);
 create function pg_temp.eq(nm text, got text, want text) returns void language sql as $$ insert into res(name,got,want) values(nm,got,want) $$;
 -- runs a statement as a signed-in person, or as a visitor (null)
@@ -58,14 +66,16 @@ do $$ declare w record; p uuid; p2 uuid; i uuid; r uuid; r2 uuid; begin
 
  -- Reviews by invitation
  perform pg_temp.review('own invitation: no',w.pu,p,'aaaaaaaaaaaa','ERR 42501');
+ perform pg_temp.review('a link alone proves nothing',w.c1,p,'aaaaaaaaaaaa','need_contact');
+ insert into person_events(user_id,type,professional_id) select x,'phone_revealed',q from unnest(array[w.c1,w.c2]) x, unnest(array[p,p2]) q;
  perform pg_temp.review('first customer',w.c1,p,'aaaaaaaaaaaa','1');
  select rv.id into r from reviews rv join customers c on c.id=rv.customer_id where c.user_id=w.c1;
- perform pg_temp.eq('marked as invitation, never verified',(select type||' '||weight::numeric(3,1) from reviews where id=r),'invitation 1.0');
+ perform pg_temp.eq('says that they saw the number, never verified',(select type||' '||weight::numeric(3,1) from reviews where id=r),'phone 1.0');
  perform pg_temp.review('second customer, same link',w.c2,p,'aaaaaaaaaaaa','1');
- perform pg_temp.eq('counts as an ordinary review',(select type from reviews rv join customers c on c.id=rv.customer_id where c.user_id=w.c2),'user');
- perform pg_temp.eq('used once',(select used_count::text from review_invitations where id=i),'1');
- perform pg_temp.review('second review of the same customer: no',w.c1,p,null,'ERR 23505');
- perform pg_temp.try('used link is closed',null,'select count(*) from open_invitation(''aaaaaaaaaaaa'')','0');
+ perform pg_temp.eq('the second one too',(select type from reviews rv join customers c on c.id=rv.customer_id where c.user_id=w.c2),'phone');
+ perform pg_temp.eq('the link only leads to the page',(select used_count::text from review_invitations where id=i),'0');
+ perform pg_temp.review('second review of the same customer: no',w.c1,p,null,'review_too_soon');
+ perform pg_temp.try('and stays open',null,'select count(*) from open_invitation(''aaaaaaaaaaaa'')','1');
  perform pg_temp.invite('another',w.pu,p,'eeeeeeeeeeee',null,'1');
  perform pg_temp.try('others cannot cancel it',w.pu2,format('select cancel_invitation(id) from review_invitations where code=%L','eeeeeeeeeeee'),null);
  perform pg_temp.try('still open',null,'select count(*) from open_invitation(''eeeeeeeeeeee'')','1');

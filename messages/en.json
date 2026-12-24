@@ -473,7 +473,7 @@
       },
       "missingFields": "Missing:",
       "addPhoto": "Profile photo",
-      "addBio": "Bio",
+      "addBio": "A few words about you",
       "addPrice": "Service price"
     },
     "services": {
@@ -612,7 +612,7 @@
       "photoSection": "Profile Photo",
       "uploadPhoto": "Upload photo",
       "nameSection": "Basic Information",
-      "bioLabel": "Bio",
+      "bioLabel": "A few words about you",
       "priceLabel": "Service Price",
       "phoneLabel": "Phone",
       "emailLabel": "Email",
@@ -641,7 +641,7 @@
       "oauthEmailNote": "Email is managed by your Google / Facebook account.",
       "cityPlaceholder": "e.g. Athens",
       "cityHint": "We measure the distance in searches from here.",
-      "bioOptional": "Bio (optional)",
+      "bioOptional": "A few words about you (optional)",
       "bioPlaceholder": "Tell us a bit about yourself, your experience and how you work…",
       "priceOptional": "Service price (optional)",
       "pricePlaceholder": "e.g. \"From €30/hr\" or \"By agreement\"",

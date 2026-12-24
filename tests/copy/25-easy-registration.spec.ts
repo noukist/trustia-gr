@@ -26,13 +26,13 @@ async function newcomer(page: Page) {
 test("Ζ30 on a phone each question stands in the upper half and Next is always in sight", async ({ page }) => {
   await page.goto("/register/professional?category=plumber");
   await expect(page.getByText(/Στο τέλος θα χρειαστείς/)).toBeVisible();
-  for (const question of ["Τι δουλειά κάνεις;", "Πώς θέλεις να δέχεσαι κρατήσεις;", "Στοιχεία προφίλ"]) {
+  for (const question of ["Τι δουλειά κάνεις;", "Πώς θέλεις να κλείνεις δουλειές;", "Τα στοιχεία σου"]) {
     const title = page.getByRole("heading", { name: question });
     await expect(title).toBeVisible();
     await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
     expect((await title.boundingBox())!.y, question).toBeLessThan(page.viewportSize()!.height / 2);
     await expect(next(page)).toBeInViewport({ ratio: 1 });
-    if (question !== "Στοιχεία προφίλ") await next(page).click();
+    if (question !== "Τα στοιχεία σου") await next(page).click();
   }
 });
 
@@ -48,7 +48,7 @@ test("Ζ31 the trade is found by typing, also in greeklish, and an unknown one b
 
   await search.fill("ξεματιάστρα");
   await expect(page.getByText(/Δεν το βρήκαμε/)).toBeVisible();
-  await page.getByRole("button", { name: "Δεν βρίσκω την κατηγορία μου" }).click();
+  await page.getByRole("button", { name: "Δεν βρίσκω τη δουλειά μου" }).click();
   await expect(page.getByLabel("Πες μας τι δουλειά κάνεις"), "not typed again").toHaveValue("ξεματιάστρα");
   await next(page).click();
   await expect(page.getByText(/Βήμα 2 από 4/)).toBeVisible();
@@ -100,7 +100,7 @@ test("Ζ33 who told them about us is saved, the plan can be changed, and the adm
   await page.getByLabel("Ποιος σου μίλησε για εμάς; (προαιρετικό)").fill("Ο ξάδερφος   ο Τάκης");
   await expect(page.getByRole("checkbox"), "offers: asked, because this account never answered").toHaveCount(2);
   // Without the tick nothing is saved, and the page says where it is missing
-  const done = page.getByRole("button", { name: "Ολοκλήρωση Εγγραφής" }), tick = page.getByRole("checkbox", { name: PRO_TERMS_TEXT.el });
+  const done = page.getByRole("button", { name: "Φτιάξε το προφίλ μου" }), tick = page.getByRole("checkbox", { name: PRO_TERMS_TEXT.el });
   await expect(tick).not.toBeChecked();
   await done.click();
   await expect(page.getByText("Για να ολοκληρώσεις, βάλε τικ εδώ.")).toBeInViewport();
@@ -164,8 +164,8 @@ test("Ζ35 no profile when the signature could not be saved", async ({ page, pro
   await page.getByPlaceholder("π.χ. Θεσσαλονίκη").fill("Λάρισα");
   await next(page).click();
   await page.getByRole("checkbox", { name: PRO_TERMS_TEXT.el }).check();
-  await page.getByRole("button", { name: "Ολοκλήρωση Εγγραφής" }).click();
-  await expect(page.getByText("Σφάλμα εγγραφής. Δοκίμασε ξανά.")).toBeVisible();
+  await page.getByRole("button", { name: "Φτιάξε το προφίλ μου" }).click();
+  await expect(page.getByText("Η εγγραφή δεν ολοκληρώθηκε. Ό,τι έγραψες είναι ακόμα εδώ, δοκίμασε ξανά.")).toBeVisible();
   expect(await must(root.from("professionals").select("id").eq("user_id", me.id))).toEqual([]);
   expect(problems).toEqual([]);
 });

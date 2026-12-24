@@ -85,9 +85,9 @@ const KINDS: Record<string, Kind> = {
   // To the professional
   requested: {
     picture: "request",
-    title:   (say) => say("Έχεις νέα αίτηση για ραντεβού", "You have a new booking request"),
-    next:    (say) => say("Απάντησε όσο πιο γρήγορα μπορείς, γιατί ο πελάτης περιμένει.", "Answer as soon as you can, the customer is waiting."),
-    button:  (say) => say("Απάντησε στην αίτηση", "Answer the request"),
+    title:   (say) => say("Έχεις νέο αίτημα για ραντεβού", "You have a new booking request"),
+    next:    (say) => say("Απάντησε όσο πιο γρήγορα μπορείς, ο πελάτης σε περιμένει.", "Answer as soon as you can, the customer is waiting."),
+    button:  (say) => say("Απάντησε στο αίτημα", "Answer the request"),
   },
   cancelled_by_customer: {
     picture: "cancelled",
@@ -113,7 +113,7 @@ const KINDS: Record<string, Kind> = {
   confirmed: {
     picture: "confirmed",
     title:   (say) => say("Το ραντεβού σου επιβεβαιώθηκε", "Your appointment is confirmed"),
-    next:    (say) => say("Αν αλλάξει κάτι, μπορείς να ακυρώσεις από τις κρατήσεις σου.", "If something changes, you can cancel from your bookings."),
+    next:    (say) => say("Αν σου τύχει κάτι, άνοιξε το ραντεβού: ζητάς άλλη ώρα ή το ακυρώνεις.", "If something comes up, open the appointment: ask for another time or cancel it."),
     button:  (say) => say("Δες το ραντεβού", "See the appointment"),
   },
   declined: {
@@ -127,8 +127,8 @@ const KINDS: Record<string, Kind> = {
   },
   completed: {
     picture: "review",
-    title:   (say) => say("Πώς πήγε η συνεργασία;", "How did it go?"),
-    next:    (say) => say("Γράψε μια κριτική. Έτσι ξεχωρίζουν όσοι το αξίζουν.", "Write a review. It helps good professionals stand out."),
+    title:   (say) => say("Πώς πήγε η δουλειά;", "How did it go?"),
+    next:    (say) => say("Γράψε δυο λόγια, καλά ή κακά. Έτσι ο επόμενος ξέρει ποιον να διαλέξει.", "Write a few words, good or bad. They help the next person choose."),
     button:  (say) => say("Γράψε κριτική", "Write a review"),
   },
   cancelled_by_professional: {
@@ -151,7 +151,7 @@ const KINDS: Record<string, Kind> = {
   },
   review_reminder: {
     picture: "review",
-    title:   (say, person) => person ? say(`Δύο λεπτά για μια κριτική; ${person}`, `Two minutes for a review? ${person}`) : say("Δύο λεπτά για μια κριτική;", "Two minutes for a review?"),
+    title:   (say) => say("Έχεις δύο λεπτά για μια κριτική;", "Do you have two minutes for a review?"),
     next:    (say) => say("Καλή ή κακή, βοηθάει τον επόμενο να διαλέξει. Δεν θα σε ξαναρωτήσουμε.", "Good or bad, it helps the next person choose. We will not ask again."),
     button:  (say) => say("Γράψε κριτική", "Write a review"),
   },
@@ -191,7 +191,7 @@ const KINDS: Record<string, Kind> = {
   welcome: {
     picture: "welcome",
     title:   (say) => say("Καλώς ήρθες στο Trustia!", "Welcome to Trustia!"),
-    next:    (say) => say("Σ’ ευχαριστούμε που έφτιαξες λογαριασμό. Έτσι ξεκινάς:", "Thank you for joining us. This is how you begin:"),
+    next:    (say) => say("Χαιρόμαστε που ήρθες. Έτσι ξεκινάς:", "We are glad you are here. This is how you begin:"),
     button:  (say) => say("Βρες ειδικό", "Find an expert"),
     start: {
       steps: (say) => [
@@ -378,15 +378,15 @@ export function notificationEmail(row: Notification, en: boolean, { site, demo: 
     : start ? say("Το Trustia είναι ακόμα σε demo. Οι κρατήσεις δεν είναι πραγματικές και δεν χρεώνεται τίποτα.", "Trustia is still a demo. Bookings are not real and nothing is charged.")
     : plain?.other || kind?.asked ? say("Το Trustia είναι ακόμα σε demo.", "Trustia is still a demo.")
     : say("Το Trustia είναι ακόμα σε demo. Το ραντεβού δεν είναι πραγματικό.", "Trustia is still a demo. This is not a real appointment.");
-  const why  = kind?.asked ? say("Το λαμβάνεις επειδή ζήτησες να σε ειδοποιήσουμε. Δεν θα σου ξαναγράψουμε για αυτή την αναζήτηση.", "You get this because you asked us to let you know. We will not write again about this search.")
-    : start ? say("Το λαμβάνεις μία φορά, επειδή άνοιξες λογαριασμό στο Trustia.", "You get this once, because you opened an account at Trustia.")
-    : plain?.always ? say("Το λαμβάνεις επειδή αφορά τη συνδρομή σου στο Trustia.", "You get this because it is about your Trustia subscription.")
-    : say("Το λαμβάνεις επειδή έχεις ανοιχτά τα email για τις κρατήσεις και τις κριτικές σου.", "You get this because emails about your bookings and reviews are on.");
+  const why  = kind?.asked ? say("Σου το στέλνουμε επειδή ζήτησες να σε ειδοποιήσουμε. Δεν θα σου ξαναγράψουμε για αυτή την αναζήτηση.", "You get this because you asked us to let you know. We will not write again about this search.")
+    : start ? say("Σου το στέλνουμε μία φορά, επειδή άνοιξες λογαριασμό στο Trustia.", "You get this once, because you opened an account at Trustia.")
+    : plain?.always ? say("Σου το στέλνουμε επειδή αφορά τη συνδρομή σου στο Trustia.", "You get this because it is about your Trustia subscription.")
+    : say("Σου το στέλνουμε επειδή έχεις ανοιχτά τα email για τις κρατήσεις και τις κριτικές σου.", "You get this because emails about your bookings and reviews are on.");
   // Somebody without an account has no settings: one page that stops these emails
   const stop = kind?.asked && row.stop ? `${base}${row.stop}` : "";
   // No link to a switch that does not stop this email
   const noLink = (kind?.asked && !stop) || plain?.always;
-  const off  = stop ? say("Δεν το ζήτησες, ή δεν θέλεις άλλα; Σταμάτησέ τα.", "You did not ask, or want no more? Stop them.") : start ? say("Ρυθμίσεις email", "Email settings") : say("Αλλαγή ρύθμισης", "Change this setting");
+  const off  = stop ? say("Δεν το ζήτησες, ή δεν θέλεις άλλα; Σταμάτησέ τα.", "You did not ask, or want no more? Stop them.") : start ? say("Ρυθμίσεις email", "Email settings") : say("Άλλαξέ το εδώ", "Change it here");
   const motto = say("Βρες τον σωστό ειδικό. Κρίνε τον εσύ.", "Find the right expert. You be the judge.");
 
   const p = (text: string, style: string) => `<p style="margin:0 0 20px;${style}">${escapeHtml(text)}</p>`;

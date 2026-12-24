@@ -270,7 +270,7 @@ test("Ψ9 other trades are chosen in the registration, and are kept with the oth
   await page.locator("form button[type=submit]").click();
   await page.waitForURL(/register\/professional/);
   await page.getByRole("checkbox", { name: /ευθύνομαι εγώ/ }).check();
-  await page.getByRole("button", { name: "Ολοκλήρωση Εγγραφής" }).click();
+  await page.getByRole("button", { name: "Φτιάξε το προφίλ μου" }).click();
   await expect(page).toHaveURL(/dashboard/);
   const row = await must(root.from("professionals").select("id, category_ids").eq("phone", phone).single());
   await must(root.from("professionals").update({ deleted_at: new Date().toISOString() }).eq("id", row.id).select("id")); // not in the searches of other tests

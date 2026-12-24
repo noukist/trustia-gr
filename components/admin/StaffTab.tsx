@@ -276,7 +276,6 @@ export default function StaffTab({ data, categories, me }: {
                 );
               })}
             </div>
-            <p className="staff-hint" style={{ marginTop: "0.5rem", fontSize: "0.75rem" }}>Ο έλεγχος κριτικών θα προστεθεί όταν φτιαχτεί η σελίδα του.</p>
           </fieldset>
 
           {hasPlace && (

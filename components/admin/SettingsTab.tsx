@@ -26,10 +26,10 @@ interface Setting {
 
 /** What each setting does. A number unless onOff is set */
 const KNOWN: Record<string, { label: string; help: string; unit?: string; min?: number; max?: number; onOff?: true }> = {
-  free_trial_months:             { label: "Δωρεάν μήνες", help: "Για κάθε νέο επαγγελματία. Οι σελίδες του site γράφουν τον αριθμό ξεχωριστά, άλλαξέ τον και εκεί.", unit: "μήνες", min: 0, max: 36 },
-  early_free_trial_months:       { label: "Δωρεάν μήνες για τους πρώτους", help: "Όσο υπάρχουν θέσεις. Οι σελίδες του site γράφουν τον αριθμό ξεχωριστά.", unit: "μήνες", min: 0, max: 36 },
-  early_free_trial_limit:        { label: "Πόσοι είναι οι πρώτοι", help: "Οι δοκιμαστικοί επαγγελματίες δεν μετράνε. Οι σελίδες του site γράφουν τον αριθμό ξεχωριστά.", unit: "επαγγελματίες", min: 0, max: 100000 },
-  locked_price_places:           { label: "Σταθερή τιμή για τους πρώτους", help: "Πόσοι πρώτοι που θα πληρώσουν κρατούν την τιμή τους όσο ανανεώνουν. Οι σελίδες του site γράφουν τον αριθμό ξεχωριστά.", unit: "επαγγελματίες", min: 0, max: 100000 },
+  free_trial_months:             { label: "Δωρεάν μήνες", help: "Για κάθε νέο επαγγελματία. Αλλάζει μόνο ο κανόνας: οι σελίδες του site έχουν τον αριθμό γραμμένο στον κώδικα.", unit: "μήνες", min: 0, max: 36 },
+  early_free_trial_months:       { label: "Δωρεάν μήνες για τους πρώτους", help: "Όσο υπάρχουν θέσεις. Αλλάζει μόνο ο κανόνας: οι σελίδες του site έχουν τον αριθμό γραμμένο στον κώδικα.", unit: "μήνες", min: 0, max: 36 },
+  early_free_trial_limit:        { label: "Πόσοι είναι οι πρώτοι", help: "Οι δοκιμαστικοί επαγγελματίες δεν μετράνε. Αλλάζει μόνο ο κανόνας: οι σελίδες του site έχουν τον αριθμό γραμμένο στον κώδικα.", unit: "επαγγελματίες", min: 0, max: 100000 },
+  locked_price_places:           { label: "Σταθερή τιμή για τους πρώτους", help: "Πόσοι πρώτοι που θα πληρώσουν κρατούν την τιμή τους όσο ανανεώνουν. Αλλάζει μόνο ο κανόνας: οι σελίδες του site έχουν τον αριθμό γραμμένο στον κώδικα.", unit: "επαγγελματίες", min: 0, max: 100000 },
   helper_forgive_days:           { label: "Καθυστέρηση που συγχωρεί ένας βοηθός", help: "Για μεγαλύτερη αποφασίζει όποιος μπορεί να δίνει συμφωνίες.", unit: "μέρες", min: 0, max: 365 },
   auto_activate_without_payment: { label: "Το προφίλ βγαίνει αμέσως", help: "Αν το κλείσεις, κάθε νέο προφίλ περιμένει να το ενεργοποιήσει ένας διαχειριστής.", onOff: true },
   grace_period_days:             { label: "Περιθώριο μετά τη λήξη", help: "Πόσες μέρες μένει κάποιος στην αναζήτηση αφού λήξει η συνδρομή του.", unit: "μέρες", min: 0, max: 365 },
@@ -159,7 +159,7 @@ export default function SettingsTab({ settings: all }: SettingsTabProps) {
           }}
         >
           <Settings size={32} style={{ margin: "0 auto 0.75rem", opacity: 0.35 }} />
-          <p style={{ margin: 0, fontWeight: 600 }}>Δεν βρέθηκαν ρυθμίσεις</p>
+          <p style={{ margin: 0, fontWeight: 600 }}>Οι ρυθμίσεις δεν φορτώθηκαν. Άνοιξε ξανά τη σελίδα.</p>
         </div>
       ) : (
         <div

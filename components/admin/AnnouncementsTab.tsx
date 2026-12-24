@@ -77,7 +77,7 @@ export default function AnnouncementsTab({ announcements: initial }: Announcemen
     ).select().single();
 
     if (err) {
-      setError(err.message);
+      setError("Δεν αποθηκεύτηκε. Δοκίμασε ξανά.");
     } else {
       const saved = data as Announcement;
       setItems((prev) => editing ? prev.map((a) => (a.id === saved.id ? saved : a)) : [saved, ...prev]);
@@ -89,7 +89,7 @@ export default function AnnouncementsTab({ announcements: initial }: Announcemen
 
   // ── Delete ──────────────────────────────────────────────────
   async function handleDelete(id: string) {
-    if (!confirm("Διαγραφή ανακοίνωσης;")) return;
+    if (!confirm("Να διαγραφεί η ανακοίνωση;")) return;
 
     setDeleting(id);
     const snapshot = items;
@@ -102,7 +102,7 @@ export default function AnnouncementsTab({ announcements: initial }: Announcemen
 
     if (err) {
       setItems(snapshot);
-      setError(`Σφάλμα διαγραφής: ${err.message}`);
+      setError("Δεν διαγράφηκε. Δοκίμασε ξανά.");
     }
 
     setDeleting(null);
@@ -117,7 +117,7 @@ export default function AnnouncementsTab({ announcements: initial }: Announcemen
             Ανακοινώσεις
           </h2>
           <p style={{ color: "var(--color-text-muted)", fontSize: "0.875rem", margin: 0 }}>
-            Μηνύματα announcement bar — εμφανίζεται στην κορυφή κάθε σελίδας
+            Μια γραμμή στην κορυφή κάθε σελίδας του site.
           </p>
         </div>
         <button
@@ -139,7 +139,7 @@ export default function AnnouncementsTab({ announcements: initial }: Announcemen
           }}
         >
           <Plus size={16} />
-          Νέα Ανακοίνωση
+          Νέα ανακοίνωση
         </button>
       </div>
 
@@ -156,13 +156,13 @@ export default function AnnouncementsTab({ announcements: initial }: Announcemen
           }}
         >
           <h3 style={{ margin: "0 0 1rem", fontSize: "1rem", fontWeight: 700, color: "var(--color-text)" }}>
-            {editing ? "Επεξεργασία ανακοίνωσης" : "Νέα Ανακοίνωση"}
+            {editing ? "Αλλαγή ανακοίνωσης" : "Νέα ανακοίνωση"}
           </h3>
 
           {/* Greek text (required) */}
           <div style={{ marginBottom: "0.875rem" }}>
             <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 700, color: "var(--color-text-muted)", marginBottom: "0.3rem" }}>
-              Κείμενο (Ελληνικά) *
+              Κείμενο στα ελληνικά *
             </label>
             <input
               type="text"
@@ -170,7 +170,7 @@ export default function AnnouncementsTab({ announcements: initial }: Announcemen
               maxLength={200}
               value={form.text_el}
               onChange={(e) => setForm((f) => ({ ...f, text_el: e.target.value }))}
-              placeholder="π.χ. Νέα κατηγορία διαθέσιμη!"
+              placeholder="π.χ. Τώρα θα βρεις και φωτογράφους"
               style={{
                 width:        "100%",
                 boxSizing:    "border-box",
@@ -187,7 +187,7 @@ export default function AnnouncementsTab({ announcements: initial }: Announcemen
           {/* English text */}
           <div style={{ marginBottom: "0.875rem" }}>
             <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 700, color: "var(--color-text-muted)", marginBottom: "0.3rem" }}>
-              Κείμενο (Αγγλικά)
+              Κείμενο στα αγγλικά
             </label>
             <input
               type="text"
@@ -211,7 +211,7 @@ export default function AnnouncementsTab({ announcements: initial }: Announcemen
           {/* Link URL */}
           <div style={{ marginBottom: "1rem" }}>
             <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 700, color: "var(--color-text-muted)", marginBottom: "0.3rem" }}>
-              Link URL (προαιρετικό)
+              Σύνδεσμος (προαιρετικό)
             </label>
             <input
               type="url"
@@ -297,7 +297,7 @@ export default function AnnouncementsTab({ announcements: initial }: Announcemen
           }}
         >
           <Megaphone size={32} style={{ margin: "0 auto 0.75rem", opacity: 0.35 }} />
-          <p style={{ margin: 0, fontWeight: 600 }}>Δεν υπάρχουν ανακοινώσεις</p>
+          <p style={{ margin: 0, fontWeight: 600 }}>Καμία ανακοίνωση ακόμα.</p>
         </div>
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
@@ -344,8 +344,8 @@ export default function AnnouncementsTab({ announcements: initial }: Announcemen
               <button
                 type="button"
                 onClick={() => openForm(a)}
-                title="Επεξεργασία"
-                aria-label="Επεξεργασία"
+                title="Αλλαγή ανακοίνωσης"
+                aria-label="Αλλαγή ανακοίνωσης"
                 style={{
                   display: "flex", alignItems: "center", justifyContent: "center", width: "34px", height: "34px", flexShrink: 0,
                   border: "1.5px solid var(--color-border)", borderRadius: "8px", backgroundColor: "transparent",

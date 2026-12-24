@@ -1,13 +1,13 @@
 -- =============================================================
 -- tests/db/booking_clock.sql
 -- =============================================================
--- 90 checks of the booking rules and the clock (migration 031).
+-- 91 checks of the booking rules and the clock (migration 031, as 130 and 131 changed it).
 -- ONLY on a local copy of the database, never on the live one. It needs
 -- the schema (all migrations), not the data, and rolls everything back:
 --
 --   psql -d <local copy> -At -f tests/db/booking_clock.sql
 --
--- Prints every check that failed, then "90 of 90 passed", then all the
+-- Prints every check that failed, then "91 of 91 passed", then all the
 -- texts of the notifications, so that they can be read.
 --
 -- Every now() inside the functions is replaced by a clock we can move,
@@ -15,11 +15,19 @@
 \set ON_ERROR_STOP on
 \set QUIET on
 begin;
+-- An empty start. A copy with made-up people (@trustia.test) may be used too: everything comes back at the end.
+do $$ begin
+  if exists (select 1 from auth.users where email !~ '\.(test|invalid)$') then raise exception 'Real accounts here: this is not a copy'; end if;
+end $$;
+set local client_min_messages = error;
+set local session_replication_role = replica;
+truncate auth.users, public.professionals, public.customers, public.bookings, public.reviews, public.notifications, public.reports cascade;
+set local session_replication_role = origin;
 select set_config('t.now','2027-01-11 10:00+02',false);  -- a Monday
 create function public.t_now() returns timestamptz language sql stable as $$ select current_setting('t.now')::timestamptz $$;
 do $$ declare f record; begin
   for f in select pg_get_functiondef(p.oid) d from pg_proc p join pg_namespace n on n.oid=p.pronamespace join pg_language l on l.oid=p.prolang
-    where n.nspname='public' and l.lanname in ('sql','plpgsql') and p.proname<>'t_now' and p.prosrc ~ 'now\(\)' loop
+    where n.nspname in ('public','private') and l.lanname in ('sql','plpgsql') and p.proname<>'t_now' and p.prosrc ~ 'now\(\)' loop
     execute replace(f.d,'now()','public.t_now()'); end loop;
   execute 'alter table bookings alter created_at set default public.t_now()';
   execute 'alter table booking_steps alter done_at set default public.t_now()';
@@ -107,7 +115,8 @@ do $$ declare w record; b uuid; b2 uuid; b3 uuid; p uuid; p2 uuid; p3 uuid; begi
  perform pg_temp.act('C pro says no',w.pu,b,'not_happened','customer_absent','no_show');
  perform pg_temp.eq('C customer told',right(pg_temp.sent(b),19),'said_not_happened>c');
  perform pg_temp.act('C customer says it did',w.cu,b,'happened',null,'completed');
- perform pg_temp.eq('C disagreement reported',(select count(*)::text||max(details) from reports where target_id=b),'1Πελάτης: έγινε, επαγγελματίας: δεν έγινε');
+ perform pg_temp.eq('C one disagreement is no work for staff',(select count(*)::text from reports),'0');
+ perform pg_temp.eq('C the professional reads it',(select count(*)::text from notifications where booking_id=b and user_id=w.pu and kind='disagreement'),'1');
  perform pg_temp.act('C no way back',w.cu,b,'not_happened',null,'changed_meanwhile');
  perform pg_temp.try('C verified review',w.cu,format('insert into reviews(customer_id,professional_id,booking_id,rating,text,type) select customer_id,professional_id,id,5,''καλός'',''verified'' from bookings where id=%L',b),'1');
  perform pg_temp.at('2027-01-19 10:00'); perform pg_temp.eq('C no review reminder after review',(select count(*)::text from notifications where kind='review_reminder'),'0');
@@ -119,13 +128,13 @@ do $$ declare w record; b uuid; b2 uuid; b3 uuid; p uuid; p2 uuid; p3 uuid; begi
  perform pg_temp.at('2027-02-03 09:00'); perform pg_temp.act('D done on its day',w.pu,b,'happened',null,'completed');
  perform pg_temp.eq('D asks for review',(select count(*)::text from notifications where booking_id=b and kind='completed'),'1');
  perform pg_temp.at('2027-02-03 10:30'); perform pg_temp.at('2027-02-04 12:30'); perform pg_temp.at('2027-02-07 13:00'); perform pg_temp.at('2027-02-12 13:00'); perform pg_temp.at('2027-03-12 13:00');
- perform pg_temp.eq('D review reminder once',(select count(*)::text from notifications where booking_id=b and kind='review_reminder'),'1');
+ perform pg_temp.eq('D nobody is reminded of a review',(select count(*)::text from notifications where booking_id=b and kind='review_reminder'),'0');
  perform pg_temp.eq('D2 silence: stays confirmed',pg_temp.st(b2),'confirmed');
- perform pg_temp.eq('D2 asked c twice, p once',pg_temp.sent(b2),'confirmed>c day_before>c day_before>p did_it_happen>c did_it_happen>c did_it_happen>p requested>p');
+ perform pg_temp.eq('D2 each side once',pg_temp.sent(b2),'confirmed>c day_before>c day_before>p did_it_happen>c did_it_happen>p requested>p');
  -- E: short windows
  perform set_config('t.now','2027-03-15 09:00+02',false);
  b:=pg_temp.book('2027-03-15','12:00'); perform pg_temp.eq('E today noon: 11:00',(select response_deadline::text=('2027-03-15 11:00+02'::timestamptz)::text||'' from bookings where id=b)::text,'true');
- b2:=pg_temp.book('2027-03-15','09:30'); perform pg_temp.eq('E in half an hour: one hour',(select (response_deadline-created_at)::text from bookings where id=b2),'01:00:00');
+ b2:=pg_temp.book('2027-03-15','09:30'); perform pg_temp.eq('E in half an hour: until its hour',(select (response_deadline-created_at)::text from bookings where id=b2),'00:30:00');
  b3:=pg_temp.book('2027-03-16',null); perform pg_temp.eq('E tomorrow no hour: 09:00',(select (response_deadline='2027-03-16 09:00+02')::text from bookings where id=b3),'true');
  perform pg_temp.act('E decline',w.pu,b,'decline','busy','declined'); perform pg_temp.eq('E reason kept',(select decline_reason from bookings where id=b),'busy');
  perform pg_temp.act('E pro cannot cancel a pending',w.pu,b3,'cancel',null,'changed_meanwhile');

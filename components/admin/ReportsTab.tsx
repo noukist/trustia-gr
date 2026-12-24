@@ -59,7 +59,7 @@ const REASON_LABELS: Record<string, string> = {
   identity:      "Χρησιμοποιεί στοιχεία άλλου",
   fake_info:     "Ψεύτικες πληροφορίες",
   inappropriate: "Ακατάλληλο περιεχόμενο",
-  scam:          "Απάτη / Scam",
+  scam:          "Απάτη",
   spam:          "Spam",
   other:         "Άλλο",
   customer_danger: "Απειλή ή κίνδυνος από πελάτη",
@@ -172,7 +172,7 @@ export default function ReportsTab({ reports: initial }: ReportsTabProps) {
           }}
         >
           <Flag size={32} style={{ margin: "0 auto 0.75rem", opacity: 0.35 }} />
-          <p style={{ margin: 0, fontWeight: 600 }}>Δεν υπάρχουν αναφορές</p>
+          <p style={{ margin: 0, fontWeight: 600 }}>Καμία αναφορά εδώ.</p>
         </div>
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
@@ -324,7 +324,7 @@ export default function ReportsTab({ reports: initial }: ReportsTabProps) {
                       type="button"
                       onClick={() => updateStatus(report.id, "reviewed")}
                       disabled={isPending}
-                      title="Επισήμανση ως ελεγχθέν"
+                      title="Σημείωσε ότι την είδες"
                       style={{
                         display:         "flex",
                         alignItems:      "center",
@@ -347,7 +347,7 @@ export default function ReportsTab({ reports: initial }: ReportsTabProps) {
                       type="button"
                       onClick={() => updateStatus(report.id, "resolved")}
                       disabled={isPending}
-                      title="Επίλυση"
+                      title="Σημείωσε ότι λύθηκε"
                       style={{
                         display:         "flex",
                         alignItems:      "center",
@@ -370,7 +370,7 @@ export default function ReportsTab({ reports: initial }: ReportsTabProps) {
                       type="button"
                       onClick={() => updateStatus(report.id, "dismissed")}
                       disabled={isPending}
-                      title="Απόρριψη"
+                      title="Η αναφορά δεν ισχύει"
                       style={{
                         display:         "flex",
                         alignItems:      "center",

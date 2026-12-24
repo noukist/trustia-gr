@@ -213,8 +213,8 @@
     "whichPlace": "Πολλά μέρη έχουν αυτό το όνομα. Ποιο είναι το δικό σου;",
     "catInLocation": "{catName}, {location}",
     "searchResults": "Αποτελέσματα αναζήτησης",
-    "browseTierLight": "Ελαφριές Υπηρεσίες",
-    "browseTierTrades": "Τεχνικά & Ομορφιά",
+    "browseTierLight": "Ελαφριές υπηρεσίες",
+    "browseTierTrades": "Τεχνικοί και ομορφιά",
     "browseTierSpecialists": "Ειδικοί",
     "metaDescCatLocation": "{catName}, {location}: διάβασε τι λένε οι πελάτες, πάρε τηλέφωνο ή ζήτα ραντεβού. Δωρεάν για σένα.",
     "metaTitle": "Υπηρεσίες για το σπίτι και την ομορφιά",
@@ -473,7 +473,7 @@
       },
       "missingFields": "Λείπουν:",
       "addPhoto": "Φωτογραφία προφίλ",
-      "addBio": "Βιογραφικό",
+      "addBio": "Λίγα λόγια για σένα",
       "addPrice": "Τιμή υπηρεσίας"
     },
     "portfolio": {
@@ -599,8 +599,8 @@
       "paymentRefunded": "Επιστροφή"
     },
     "tiers": {
-      "light": "Ελαφριές Υπηρεσίες",
-      "trades": "Τεχνικά & Ομορφιά",
+      "light": "Ελαφριές υπηρεσίες",
+      "trades": "Τεχνικοί και ομορφιά",
       "specialists": "Ειδικοί"
     },
     "plans": {
@@ -613,7 +613,7 @@
       "photoSection": "Φωτογραφία Προφίλ",
       "uploadPhoto": "Ανέβασε φωτογραφία",
       "nameSection": "Βασικά Στοιχεία",
-      "bioLabel": "Βιογραφικό",
+      "bioLabel": "Λίγα λόγια για σένα",
       "priceLabel": "Τιμή Υπηρεσίας",
       "phoneLabel": "Τηλέφωνο",
       "emailLabel": "Email",
@@ -642,7 +642,7 @@
       "oauthEmailNote": "Το email ορίζεται από τον λογαριασμό Google / Facebook.",
       "cityPlaceholder": "π.χ. Θεσσαλονίκη",
       "cityHint": "Από εδώ μετράμε την απόσταση στις αναζητήσεις.",
-      "bioOptional": "Βιογραφικό (προαιρετικό)",
+      "bioOptional": "Λίγα λόγια για σένα (προαιρετικό)",
       "bioPlaceholder": "Πες δυο λόγια: πόσα χρόνια το κάνεις, τι αναλαμβάνεις, πώς δουλεύεις…",
       "priceOptional": "Τιμή υπηρεσίας (προαιρετικό)",
       "pricePlaceholder": "π.χ. «Από 30 €/ώρα» ή «Κατόπιν συμφωνίας»",
@@ -720,9 +720,9 @@
     "pricingPerMonth": "/ μήνα",
     "pricingStartFree": "Ξεκίνα Δωρεάν →",
     "pricingFoundingNote": "Οι πρώτοι 100 που θα πληρώσουν συνδρομή κρατούν την τιμή τους όσο υπάρχει το Trustia και ανανεώνουν, ακόμα κι αν ανέβουν οι τιμές.",
-    "tierLightLabel": "Ελαφριές Υπηρεσίες",
+    "tierLightLabel": "Ελαφριές υπηρεσίες",
     "tierLightExamples": "Καθαρισμός, κήπος, φύλαξη παιδιών, ιδιαίτερα",
-    "tierTradesLabel": "Τεχνικά & Ομορφιά",
+    "tierTradesLabel": "Τεχνικοί και ομορφιά",
     "tierTradesExamples": "Υδραυλικοί, ηλεκτρολόγοι, κομμωτές, νύχια",
     "tierSpecialistsLabel": "Ειδικοί",
     "tierSpecialistsExamples": "Αρχιτέκτονες, μηχανικοί, ανακαινίσεις, φωτοβολταϊκά",

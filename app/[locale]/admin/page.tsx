@@ -557,8 +557,8 @@ export default async function AdminPage({
                   { on: can(access, "pros.status"), label: "Προφίλ που περιμένουν", value: cases.length, accent: "var(--color-warning-text)", icon: <Users size={18} /> },
                   { on: access.global, label: "Πελάτες",             value: customerCount, accent: "var(--color-violet-text)",              icon: <Users      size={18} /> },
                   { on: access.global, label: "Κρατήσεις",           value: bookingCount,  accent: "var(--color-info-text)",              icon: <BookOpen   size={18} /> },
-                  { on: can(access, "payments.verify"), label: "Εκκρ. Πληρωμές",     value: pendingCount,  accent: "var(--color-warning-text)",              icon: <Star       size={18} /> },
-                  { on: can(access, "reports.handle"), label: "Εκκρ. Αναφορές",     value: pendingReports, accent: "var(--color-danger-text)",             icon: <Flag       size={18} /> },
+                  { on: can(access, "payments.verify"), label: "Πληρωμές που περιμένουν",     value: pendingCount,  accent: "var(--color-warning-text)",              icon: <Star       size={18} /> },
+                  { on: can(access, "reports.handle"), label: "Αναφορές που περιμένουν",     value: pendingReports, accent: "var(--color-danger-text)",             icon: <Flag       size={18} /> },
                   { on: seesPros, label: "Αποκλεισμένοι",      value: bannedCount,   accent: "var(--color-neutral-text)",              icon: <Building2  size={18} /> },
                 ].filter((stat) => stat.on).map(({ label, value, accent, icon }) => (
                   <div
@@ -665,7 +665,7 @@ export default async function AdminPage({
               <div style={{ display: "flex", gap: "0.5rem", marginBottom: "1.25rem", flexWrap: "wrap" }}>
                 {[
                   { key: "all",     label: "Όλοι"             },
-                  { key: "pending", label: "Εκκρεμείς Πληρωμές" },
+                  { key: "pending", label: "Πληρωμές που περιμένουν" },
                   { key: "banned",  label: "Αποκλεισμένοι"    },
                 ].map(({ key, label }) => {
                   const active = proFilter === key;

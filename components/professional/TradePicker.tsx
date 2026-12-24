@@ -25,8 +25,8 @@ import { suggestServices } from "@/lib/search-words";
 
 /** The names of the price groups, as a professional reads them */
 export const TIER_LABEL: Record<Tier, [string, string]> = {
-  light:       ["Ελαφριές Υπηρεσίες", "Light services"],
-  trades:      ["Τεχνικά & Ομορφιά", "Trades and beauty"],
+  light:       ["Ελαφριές υπηρεσίες", "Light services"],
+  trades:      ["Τεχνικοί και ομορφιά", "Trades and beauty"],
   specialists: ["Ειδικοί", "Specialists"],
 };
 
@@ -120,7 +120,7 @@ export default function TradePicker({ chosen, other, error, onChoose, onOther }:
 
       <button type="button" className="trade-card trade-other" aria-pressed={chosen === "other"} onClick={chooseOther}>
         <ObjectPicture name="home" size={40} />
-        <span>{say("Δεν βρίσκω την κατηγορία μου", "I can't find my category")}</span>
+        <span>{say("Δεν βρίσκω τη δουλειά μου", "I can't find my trade")}</span>
       </button>
 
       {chosen === "other" && (
@@ -133,7 +133,7 @@ export default function TradePicker({ chosen, other, error, onChoose, onOther }:
           />
           {error && <p role="alert" className="ui-field-error-msg">{error}</p>}
           <p style={{ fontSize: "0.8125rem", color: "var(--color-text-muted)", margin: "0.25rem 0 0" }}>
-            {say("Θα αξιολογήσουμε το αίτημά σου εντός 48 ωρών και θα σε ειδοποιήσουμε.", "We will look at your request within 48 hours and let you know.")}
+            {say("Θα το διαβάσει άνθρωπος και θα σου γράψουμε στο email σου.", "A person will read it and we will write to your email.")}
           </p>
         </div>
       )}

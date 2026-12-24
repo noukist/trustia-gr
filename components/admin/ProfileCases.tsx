@@ -158,7 +158,7 @@ export default function ProfileCases({ cases, global }: { cases: ProfileCase[]; 
     <section id="cases" aria-labelledby="cases-title" style={{ marginBottom: "1.5rem", backgroundColor: "var(--color-bg-elevated)", border: "1.5px solid var(--color-accent)", borderRadius: "16px", overflow: "hidden" }}>
       <div style={{ padding: "1rem 1.25rem" }}>
         <h3 id="cases-title" style={{ margin: "0 0 0.25rem", fontSize: "1.0625rem", fontWeight: 800 }}>Περιμένουν μια ματιά ({cases.length})</h3>
-        <p style={{ margin: 0, fontSize: "0.875rem", lineHeight: 1.5, color: "var(--color-text-muted)" }}>Ό,τι αλλάζει στο προφίλ, το μαθαίνει και ο ίδιος. Τα πιο επείγοντα είναι πρώτα.</p>
+        <p style={{ margin: 0, fontSize: "0.875rem", lineHeight: 1.5, color: "var(--color-text-muted)" }}>Ό,τι αλλάζει στο προφίλ, το μαθαίνει και ο επαγγελματίας. Τα πιο επείγοντα είναι πρώτα.</p>
       </div>
       <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
         {cases.map((c) => <Row key={`${c.id}-${c.objection !== null}`} c={c} mayDecide={global || !c.own} />)}
