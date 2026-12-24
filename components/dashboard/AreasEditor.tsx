@@ -183,6 +183,7 @@ export default function AreasEditor({
                 padding:        "0.875rem 1.25rem",
                 borderBottom:   "1px solid var(--color-border)",
                 display:        "flex",
+                flexWrap:       "wrap",
                 alignItems:     "center",
                 justifyContent: "space-between",
                 gap:            "0.5rem",
@@ -210,8 +211,6 @@ export default function AreasEditor({
                   fontFamily:      "inherit",
                   cursor:          "pointer",
                   transition:      "all 0.15s",
-                  whiteSpace:      "nowrap",
-                  flexShrink:      0,
                 }}
               >
                 {allInRegion ? say("Αποεπιλογή όλων", "Clear all") : say("Επιλογή όλων", "Select all")}

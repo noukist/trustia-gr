@@ -501,7 +501,7 @@ export default function RegisterPage() {
                   type="button"
                   aria-label={showPassword ? t("hidePassword") : t("showPassword")}
                   onClick={() => setShowPassword((v) => !v)}
-                  style={{ position: "absolute", right: "0.5rem", top: "50%", transform: "translateY(-50%)", background: "none", border: "none", cursor: "pointer", color: "var(--color-text-muted)", padding: "0.25rem" }}
+                  style={{ position: "absolute", right: "0.25rem", top: "50%", transform: "translateY(-50%)", display: "flex", background: "none", border: "none", cursor: "pointer", color: "var(--color-text-muted)", padding: "0.625rem" }}
                 >
                   {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                 </button>
@@ -530,7 +530,7 @@ export default function RegisterPage() {
                   type="button"
                   aria-label={showConfirm ? t("hideConfirm") : t("showConfirm")}
                   onClick={() => setShowConfirm((v) => !v)}
-                  style={{ position: "absolute", right: "0.5rem", top: "50%", transform: "translateY(-50%)", background: "none", border: "none", cursor: "pointer", color: "var(--color-text-muted)", padding: "0.25rem" }}
+                  style={{ position: "absolute", right: "0.25rem", top: "50%", transform: "translateY(-50%)", display: "flex", background: "none", border: "none", cursor: "pointer", color: "var(--color-text-muted)", padding: "0.625rem" }}
                 >
                   {showConfirm ? <EyeOff size={16} /> : <Eye size={16} />}
                 </button>
@@ -547,6 +547,7 @@ export default function RegisterPage() {
                   alignItems: "flex-start",
                   gap: "0.625rem",
                   cursor: "pointer",
+                  padding: "0.25rem 0", // easier to press with a thumb
                   fontSize: "0.8375rem",
                   color: "var(--color-text-muted)",
                   lineHeight: 1.5,
@@ -579,6 +580,7 @@ export default function RegisterPage() {
                   alignItems: "flex-start",
                   gap: "0.625rem",
                   cursor: "pointer",
+                  padding: "0.25rem 0", // easier to press with a thumb
                   fontSize: "0.8375rem",
                   color: "var(--color-text-muted)",
                   lineHeight: 1.5,

@@ -42,8 +42,8 @@ export default function PlanCards() {
         @media (min-width: 900px) { .plan-examples { min-height: 3em; } }
         .plan-price { margin: 0; font-size: 2.25rem; font-weight: 800; line-height: 1.1; color: var(--color-text); font-variant-numeric: tabular-nums; }
         .plan-price span { font-size: 0.9375rem; font-weight: 500; color: var(--color-text-muted); }
-        .plan-options { min-width: 0; display: grid; gap: 0.5rem; margin: 0; padding: 0; border: 0; }
-        .plan-option { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 0.625rem; min-height: 48px; padding: 0.5rem 0.875rem; border-radius: 10px; border: 1.5px solid var(--color-border); background: var(--color-bg-elevated); cursor: pointer; font-size: 0.9375rem; color: var(--color-text); }
+        .plan-options { display: grid; gap: 0.5rem; min-width: 0; /* a fieldset is as wide as its longest line */ margin: 0; padding: 0; border: 0; }
+        .plan-option { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.625rem; min-height: 48px; padding: 0.5rem 0.875rem; border-radius: 10px; border: 1.5px solid var(--color-border); background: var(--color-bg-elevated); cursor: pointer; font-size: 0.9375rem; color: var(--color-text); }
         .plan-option:hover { border-color: var(--color-primary); }
         .plan-option:has(input:checked) { border-color: var(--color-primary); background: var(--color-primary-bg); font-weight: 700; }
         .plan-option:has(input:focus-visible) { outline: 3px solid var(--color-accent); outline-offset: 2px; }

@@ -186,7 +186,7 @@ export default async function ProfilePage({
           </div>
 
           {/* Name + email summary */}
-          <div>
+          <div style={{ minWidth: 0, overflowWrap: "anywhere" }}>
             <p
               style={{
                 fontWeight:   700,
@@ -208,7 +208,7 @@ export default async function ProfilePage({
         <div
           style={{
             display:         "grid",
-            gridTemplateColumns: "1fr 1fr",
+            gridTemplateColumns: "repeat(auto-fit, minmax(min(9rem, 100%), 1fr))",
             gap:             "0.75rem",
             marginBottom:    "1rem",
           }}

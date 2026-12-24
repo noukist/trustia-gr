@@ -479,7 +479,7 @@ export default function LoginPage() {
                     type="button"
                     aria-label={showPassword ? t("hidePassword") : t("showPassword")}
                     onClick={() => setShowPassword((v) => !v)}
-                    style={{ position: "absolute", right: "0.5rem", top: "50%", transform: "translateY(-50%)", background: "none", border: "none", cursor: "pointer", color: "var(--color-text-muted)", padding: "0.25rem" }}
+                    style={{ position: "absolute", right: "0.25rem", top: "50%", transform: "translateY(-50%)", display: "flex", background: "none", border: "none", cursor: "pointer", color: "var(--color-text-muted)", padding: "0.625rem" }}
                   >
                     {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                   </button>

@@ -484,7 +484,7 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
                   </p>
 
                   <div style={{ display: "flex", flexWrap: "wrap", gap: "0.75rem", alignItems: "center" }}>
-                    <Link href={`/bookings/${booking.id}`} style={{ fontSize: "0.875rem", fontWeight: 700, color: "var(--color-primary-text)" }}>
+                    <Link href={`/bookings/${booking.id}`} style={{ padding: "0.375rem 0", fontSize: "0.875rem", fontWeight: 700, color: "var(--color-primary-text)" }}>
                       {say("Δες το ραντεβού", "See the appointment")}
                     </Link>
                     {pro?.slug && ["completed", "cancelled", "no_show", "expired"].includes(booking.status) && (

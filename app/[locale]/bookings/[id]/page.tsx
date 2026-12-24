@@ -318,7 +318,7 @@ export default async function BookingPage({ params }: { params: PageParams }) {
           <ul style={{ listStyle: "none", margin: 0, padding: "0.75rem 0.875rem", borderRadius: "10px", backgroundColor: "var(--color-bg-light)", display: "flex", flexDirection: "column", gap: "0.375rem" }}>
             {b.services.map((s, i) => (
               <li key={i} style={{ display: "flex", justifyContent: "space-between", gap: "0.75rem" }}>
-                <span>{s.name} <span style={{ color: "var(--color-text-muted)" }}>({s.duration} {say("λεπτά", "minutes")})</span></span>
+                <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>{s.name} <span style={{ color: "var(--color-text-muted)" }}>({s.duration} {say("λεπτά", "minutes")})</span></span>
                 {s.price > 0 && <strong>€{Number(s.price).toFixed(2)}</strong>}
               </li>
             ))}

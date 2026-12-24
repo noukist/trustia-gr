@@ -628,10 +628,10 @@ export default async function ProfessionalProfilePage({
             maxWidth:       "1100px",
             margin:         "0 auto",
             display:        "flex",
-            flexWrap:       "wrap",
-            gap:            "0.5rem",
             justifyContent: "space-between",
             alignItems:     "center",
+            flexWrap:       "wrap",
+            gap:            "0.5rem",
           }}
         >
           {/* Back to results */}
@@ -645,6 +645,7 @@ export default async function ProfessionalProfilePage({
               textDecoration: "none",
               fontSize:       "0.875rem",
               fontWeight:     500,
+              padding:        "0.25rem 0",
             }}
           >
             <ArrowLeft size={16} />
@@ -652,7 +653,7 @@ export default async function ProfessionalProfilePage({
           </Link>
 
           {/* Right group: Favorite + Share + Report */}
-          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "0.5rem" }}>
+          <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "flex-end", alignItems: "center", gap: "0.5rem", minWidth: 0 }}>
             <FavoriteButton
               professionalId={pro.id}
               customerId={reviewCustomerId}
@@ -770,7 +771,7 @@ export default async function ProfessionalProfilePage({
             {/* Their business page */}
             {businessResult.data && (
               <p style={{ margin: "0 0 0.75rem", fontSize: "0.875rem", overflowWrap: "anywhere" }}>
-                <Link href={`/business/${businessResult.data.slug}`} style={{ color: "var(--color-primary-text)", fontWeight: 600 }}>
+                <Link href={`/business/${businessResult.data.slug}`} style={{ display: "inline-block", padding: "0.25rem 0", color: "var(--color-primary-text)", fontWeight: 600 }}>
                   <IconText icon={Building2}>{say("Η επιχείρηση", "The business")}: {businessResult.data.business_name}</IconText>
                 </Link>
               </p>
@@ -946,12 +947,21 @@ export default async function ProfessionalProfilePage({
                 </p>
               ) : (
                 <div style={{ display: "flex", flexDirection: "column", gap: "0" }}>
+                  {/* On a phone the name has its own line, with duration and price under it */}
+                  <style>{`
+                    .svc-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 0.5rem; }
+                    .svc-row > :first-child { overflow-wrap: anywhere; }
+                    @media (max-width: 480px) {
+                      .svc-head { display: none !important; }
+                      .svc-row { grid-template-columns: minmax(0, 1fr) auto; gap: 0.25rem 0.5rem; }
+                      .svc-row > :first-child { grid-column: 1 / -1; }
+                      .svc-row > :nth-child(2) { text-align: left !important; }
+                    }
+                  `}</style>
                   {/* Table header */}
                   <div
+                    className="svc-row svc-head"
                     style={{
-                      display:       "grid",
-                      gridTemplateColumns: "minmax(0, 1fr) auto auto",
-                      gap:           "0.5rem",
                       padding:       "0.5rem 0",
                       borderBottom:  "2px solid var(--color-border)",
                       fontSize:      "0.75rem",
@@ -970,10 +980,8 @@ export default async function ProfessionalProfilePage({
                   {services.map((svc, idx) => (
                     <div
                       key={svc.id}
+                      className="svc-row"
                       style={{
-                        display:             "grid",
-                        gridTemplateColumns: "minmax(0, 1fr) auto auto",
-                        gap:                 "0.5rem",
                         padding:             "0.75rem 0",
                         borderBottom:
                           idx < services.length - 1

@@ -394,7 +394,7 @@ export default function AvailabilityEditor({
                     onClick={() => toggleDay(day.id)}
                     style={{
                       width:           "40px",
-                      height:          "22px",
+                      height:          "24px",
                       borderRadius:    "999px",
                       backgroundColor: ds.enabled
                         ? "var(--color-primary-fill)"
@@ -409,7 +409,7 @@ export default function AvailabilityEditor({
                     <span
                       style={{
                         position:        "absolute",
-                        top:             "3px",
+                        top:             "4px",
                         left:            ds.enabled ? "21px" : "3px",
                         width:           "16px",
                         height:          "16px",

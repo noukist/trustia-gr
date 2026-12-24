@@ -195,7 +195,7 @@ function Hero() {
         {/* Headline */}
         <h1
           style={{
-            fontSize:      "clamp(2rem, 6vw, 3.25rem)",
+            fontSize:      "clamp(min(2rem, 10vw), 6vw, 3.25rem)",
             fontWeight:    900,
             lineHeight:    1.1,
             margin:        "0 0 1.25rem",

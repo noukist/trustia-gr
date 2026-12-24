@@ -555,7 +555,7 @@ export default async function AdminPage({
                           <p style={{ margin: "0 0 0.1rem", fontWeight: 700, fontSize: "0.875rem", color: "var(--color-text)" }}>
                             {pro.first_name} {pro.last_name}
                           </p>
-                          <p style={{ margin: 0, fontSize: "0.775rem", color: "var(--color-text-muted)" }}>
+                          <p style={{ margin: 0, fontSize: "0.775rem", color: "var(--color-text-muted)", overflowWrap: "anywhere" }}>
                             {emailOf.get(pro.id)}
                           </p>
                         </div>
@@ -708,9 +708,9 @@ export default async function AdminPage({
                                       target="_blank"
                                       rel="noopener noreferrer"
                                       aria-label={`Προφίλ: ${pro.first_name} ${pro.last_name}`}
-                                      style={{ color: "var(--color-text-muted)", lineHeight: 1 }}
+                                      style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0, width: "24px", height: "24px", margin: "-6px 0", color: "var(--color-text-muted)" }}
                                     >
-                                      <ExternalLink size={12} />
+                                      <ExternalLink size={14} aria-hidden="true" />
                                     </a>
                                   )}
                                 </div>

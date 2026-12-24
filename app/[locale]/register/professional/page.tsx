@@ -219,6 +219,8 @@ function Step1({
                       fontWeight: isSelected ? 700 : 500,
                       lineHeight: 1.3,
                       textAlign:  "center",
+                      maxWidth:   "100%",
+                      overflowWrap: "anywhere",
                     }}
                   >
                     {say(cat.nameEl, cat.nameEn)}
@@ -1180,7 +1182,7 @@ export default function ProfessionalRegistrationPage() {
           gap: 0.5rem;
         }
         @media (min-width: 480px) {
-          .pro-category-grid { grid-template-columns: repeat(3, 1fr); }
+          .pro-category-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
         }
       `}</style>
       <div style={{ maxWidth: "680px", margin: "0 auto" }}>
@@ -1232,8 +1234,6 @@ export default function ProfessionalRegistrationPage() {
         <div
           style={{
             display:        "flex",
-            flexWrap:       "wrap",
-            gap:            "0.5rem",
             justifyContent: "space-between",
             marginBottom:   "1.75rem",
             padding:        "0 0.25rem",
