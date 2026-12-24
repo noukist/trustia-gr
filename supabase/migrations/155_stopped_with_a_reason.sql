@@ -24,7 +24,8 @@
 --       returning    registered again after a stopped or badly reviewed profile (156)
 --       same_phone   registered with the phone of another profile (156)
 --       new_details  a new name or phone that waits for a yes (156)
---       many_disagreements  no new requests for now; the profile stays visible (158)
+--       many_disagreements  a person looks; with details.paused no new requests
+--                    meanwhile, and the profile stays visible (158)
 -- Nobody reads the table directly. details is for staff only.
 CREATE TABLE IF NOT EXISTS private.profile_cases (
   id              uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -127,6 +128,7 @@ DECLARE
   pro  public.professionals%ROWTYPE;
   said text := nullif(btrim(p_note), '');
   n    integer;
+  paused boolean;
 BEGIN
   SELECT * INTO pro FROM public.professionals WHERE id = p_professional_id AND deleted_at IS NULL FOR UPDATE;
   IF pro.id IS NULL OR pro.category_id NOT IN (SELECT private.staff_categories('pros.status')) THEN
@@ -141,10 +143,12 @@ BEGIN
   END IF;
 
   IF p_status = 'active' THEN
-    -- A visible profile whose requests were paused (158): they open again
+    -- A visible profile with many disagreements (158): it stays as it is. Only
+    -- if its requests were paused does the professional hear that they are open
     IF pro.status::text = 'active' THEN
-      IF EXISTS (SELECT 1 FROM private.profile_cases WHERE professional_id = pro.id AND kind = 'many_disagreements' AND closed_at IS NULL) THEN
-        PERFORM private.close_cases(pro.id, ARRAY['many_disagreements'], 'yes');
+      paused := EXISTS (SELECT 1 FROM private.profile_cases WHERE professional_id = pro.id AND kind = 'many_disagreements' AND closed_at IS NULL AND details ? 'paused');
+      PERFORM private.close_cases(pro.id, ARRAY['many_disagreements'], 'yes');
+      IF paused THEN
         PERFORM public.tell(pro.user_id, 'requests_open', '/dashboard', NULL,
           'Δέχεσαι ξανά αιτήματα', 'Το κοιτάξαμε. Οι πελάτες μπορούν πάλι να σου στέλνουν αιτήματα από το Trustia.',
           'You can get requests again', 'We looked at it. Customers can send you requests through Trustia again.');
@@ -210,7 +214,7 @@ AS $$
   SELECT c.kind, c.reason, c.note, c.objection, c.answer, c.details ->> 'name', c.details ->> 'phone', c.created_at
   FROM private.profile_cases c JOIN public.professionals p ON p.id = c.professional_id
   WHERE p.user_id = auth.uid() AND p.deleted_at IS NULL AND c.closed_at IS NULL
-    AND (c.kind IN ('new_details', 'many_disagreements') OR p.status::text <> 'active')
+    AND (c.kind = 'new_details' OR (c.kind = 'many_disagreements' AND c.details ? 'paused') OR (c.kind <> 'many_disagreements' AND p.status::text <> 'active'))
   ORDER BY c.created_at;
 $$;
 REVOKE EXECUTE ON FUNCTION public.my_profile_cases() FROM PUBLIC, anon;
@@ -230,7 +234,7 @@ BEGIN
   UPDATE private.profile_cases c SET objection = said, objected_at = now()
   FROM public.professionals p
   WHERE p.id = c.professional_id AND p.user_id = auth.uid() AND p.deleted_at IS NULL
-    AND c.kind IN ('stop', 'many_disagreements') AND c.closed_at IS NULL AND c.objection IS NULL;
+    AND (c.kind = 'stop' OR (c.kind = 'many_disagreements' AND c.details ? 'paused')) AND c.closed_at IS NULL AND c.objection IS NULL;
   IF NOT FOUND THEN RAISE EXCEPTION 'already_said'; END IF;
 END;
 $$;
@@ -284,7 +288,7 @@ AS $$
   LEFT JOIN public.professionals o ON o.id = (c.details ->> 'other')::uuid AND o.deleted_at IS NULL
   WHERE c.closed_at IS NULL AND p.category_id IN (SELECT private.staff_categories('pros.status'))
     AND (c.kind <> 'stop' OR ((c.quick OR (c.objection IS NOT NULL AND c.answered_at IS NULL)) AND p.status::text <> 'active'))
-  ORDER BY c.quick DESC, c.kind IN ('same_phone', 'many_disagreements') DESC, coalesce(c.objected_at, c.created_at)
+  ORDER BY c.quick DESC, c.kind = 'many_disagreements' DESC, c.kind = 'same_phone' DESC, coalesce(c.objected_at, c.created_at)
   LIMIT 100;
 $$;
 REVOKE EXECUTE ON FUNCTION public.staff_profile_cases() FROM PUBLIC, anon;

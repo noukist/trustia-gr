@@ -70,7 +70,7 @@ export default async function ProfileStanding() {
     // The profile stays visible: only new requests wait (migration 158)
     if (c.kind === "many_disagreements") return (
       <Box key="paused" stopped={false} title={say("Τα νέα αιτήματα σταμάτησαν για λίγο", "New requests are paused for now")}>
-        <p style={line}>{say("Πολλοί πελάτες μέσα σε λίγες μέρες είπαν το αντίθετο από εσένα για το αν έγινε η δουλειά. Δεν κρίνουμε ποιος έχει δίκιο. Θέλουμε όμως να το δει άνθρωπος πριν έρθουν νέα αιτήματα.", "Many customers in a few days said the opposite of you about whether the job was done. We do not judge who is right, but a person should look before new requests come.")}</p>
+        <p style={line}>{say("Πολλοί πελάτες μέσα σε λίγες μέρες είπαν το αντίθετο από εσένα για το αν έγινε η δουλειά. Δεν κρίνουμε ποιος έχει δίκιο. Μέχρι να αποφασίσουμε, δεν έρχονται νέα αιτήματα.", "Many customers in a few days said the opposite of you about whether the job was done. We do not judge who is right. Until we decide, no new requests come.")}</p>
         <p style={line}>{say("Το προφίλ σου φαίνεται και τα κλεισμένα ραντεβού ισχύουν.", "Your profile is visible and your booked appointments stand.")}</p>
         {c.objection ? <p style={{ margin: 0 }}>{say("Λάβαμε όσα μας έγραψες. Θα τα διαβάσει άνθρωπος.", "We got what you wrote. A person will read it.")}</p> : <ObjectionForm />}
       </Box>

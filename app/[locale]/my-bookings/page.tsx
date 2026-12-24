@@ -272,7 +272,7 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
             const canTryAnswer = SITE_IS_DEMO && isPending && !!pro && (!pro.user_id || isDemoProfessional(booking.professional_id));
             const started = hasStarted(booking.booking_date, booking.start_time);
             // A "no" or no answer at all, and there is still time to ask someone else
-            const needsAnother = !!pro && !started
+            const needsAnother = !started
               && (["declined", "expired"].includes(booking.status) || (booking.status === "cancelled" && booking.cancelled_by !== "customer"));
 
             const dateLabel = new Date(booking.booking_date).toLocaleDateString(dateLocale, {
@@ -461,7 +461,7 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
                 {needsAnother && (
                   <SimilarProfessionals
                     bookingId={booking.id}
-                    categoryId={pro.category_id}
+                    categoryId={pro?.category_id ?? null}
                     time={booking.start_time?.slice(0, 5) ?? null}
                     locale={locale}
                   />

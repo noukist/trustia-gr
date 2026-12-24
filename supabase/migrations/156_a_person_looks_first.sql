@@ -83,9 +83,10 @@ AS $$
 BEGIN
   IF OLD.review_count > 0 AND OLD.rating < 3.5 THEN
     INSERT INTO private.left_profiles (email_codes, phone_code, rating, reviews)
-    SELECT array_agg(DISTINCT private.email_code(m)), private.email_code(private.phone_digits(OLD.phone)), OLD.rating, OLD.review_count
-    FROM (SELECT OLD.email::text AS m UNION SELECT u.email::text FROM auth.users u WHERE u.id = OLD.user_id) x
-    WHERE coalesce(btrim(m), '') <> '';
+    -- Only the confirmed address of the account. The one on the profile was
+    -- only typed, so it could be somebody else's
+    SELECT coalesce((SELECT ARRAY[private.email_code(u.email::text)] FROM auth.users u WHERE u.id = OLD.user_id AND u.email_confirmed_at IS NOT NULL AND u.email IS NOT NULL), '{}'),
+           private.email_code(private.phone_digits(OLD.phone)), OLD.rating, OLD.review_count;
   END IF;
   -- Their objections and new names are about the person: they go too
   DELETE FROM private.profile_cases WHERE professional_id = OLD.id;
@@ -117,21 +118,24 @@ BEGIN
   FROM (SELECT NEW.email::text AS m UNION SELECT u.email::text FROM auth.users u WHERE u.id = NEW.user_id) x WHERE coalesce(btrim(m), '') <> '';
 
   -- Beside a profile that we have stopped
-  SELECT p.id INTO seen FROM public.professionals p
+  -- (by_email: the confirmed address of its account. A phone was only typed,
+  -- so staff reads that it may be somebody else's)
+  SELECT p.id, coalesce(private.email_code(u.email::text) = ANY (codes), false) AS by_email INTO seen
+  FROM public.professionals p LEFT JOIN auth.users u ON u.id = p.user_id AND u.email_confirmed_at IS NOT NULL
   WHERE p.deleted_at IS NULL AND p.id <> NEW.id
-    AND (private.phone_digits(p.phone) = private.phone_digits(NEW.phone) OR private.email_code(p.email::text) = ANY (codes))
+    AND (private.phone_digits(p.phone) = private.phone_digits(NEW.phone) OR private.email_code(u.email::text) = ANY (codes))
     AND (p.status::text = 'banned' OR EXISTS (SELECT 1 FROM private.profile_cases c WHERE c.professional_id = p.id AND c.kind = 'stop' AND c.closed_at IS NULL AND p.status::text <> 'active'))
-  LIMIT 1;
+  ORDER BY by_email DESC LIMIT 1;
   IF FOUND THEN
-    found_kind := 'returning'; found_what := jsonb_build_object('was', 'stopped', 'other', seen.id);
+    found_kind := 'returning'; found_what := jsonb_build_object('was', 'stopped', 'other', seen.id, 'phone_only', NOT seen.by_email);
   ELSE
-    SELECT l.rating, l.reviews, l.left_at INTO seen FROM private.left_profiles l
+    SELECT l.rating, l.reviews, l.left_at, coalesce(l.email_codes && codes, false) AS by_email INTO seen FROM private.left_profiles l
     WHERE l.left_at > now() - interval '12 months'
       AND (l.email_codes && codes OR l.phone_code = private.email_code(private.phone_digits(NEW.phone)))
-    ORDER BY l.left_at DESC LIMIT 1;
+    ORDER BY by_email DESC, l.left_at DESC LIMIT 1;
     IF FOUND THEN
       found_kind := 'returning';
-      found_what := jsonb_build_object('was', 'left', 'rating', seen.rating, 'reviews', seen.reviews, 'left_at', seen.left_at);
+      found_what := jsonb_build_object('was', 'left', 'rating', seen.rating, 'reviews', seen.reviews, 'left_at', seen.left_at, 'phone_only', NOT seen.by_email);
     ELSIF private.phone_owner(NEW.phone, NEW.id) IS NOT NULL THEN
       found_kind := 'same_phone'; found_what := jsonb_build_object('other', private.phone_owner(NEW.phone, NEW.id));
     ELSE

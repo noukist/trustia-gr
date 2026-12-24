@@ -75,7 +75,7 @@ AS $$
 BEGIN
   IF EXISTS (SELECT 1 FROM private.customer_blocks WHERE professional_id = NEW.professional_id AND customer_id = NEW.customer_id)
      -- or new requests are paused until a person looks (158)
-     OR EXISTS (SELECT 1 FROM private.profile_cases WHERE professional_id = NEW.professional_id AND kind = 'many_disagreements' AND closed_at IS NULL) THEN
+     OR EXISTS (SELECT 1 FROM private.profile_cases WHERE professional_id = NEW.professional_id AND kind = 'many_disagreements' AND closed_at IS NULL AND details ? 'paused') THEN
     RAISE EXCEPTION 'not_for_you';
   END IF;
   RETURN NEW;
