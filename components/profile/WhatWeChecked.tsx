@@ -14,19 +14,21 @@ import { BadgeCheck, CircleHelp, FileText } from "lucide-react";
 import { useLocale } from "next-intl";
 import { licenceRule, type PublicLicence } from "@/lib/licences";
 import { useSay } from "@/lib/say";
+import { useFormat } from "@/lib/format";
 
 export default function WhatWeChecked({ categoryId, licence }: {
   categoryId: string;
   licence:    PublicLicence | null;
 }) {
   const say  = useSay();
+  const fmt  = useFormat();
   const en   = useLocale() === "en";
   const rule = licenceRule(categoryId);
 
   const checked = licence?.status === "verified";
   const Icon    = checked ? BadgeCheck : licence ? FileText : CircleHelp;
   const date    = licence?.checked_at
-    ? new Date(licence.checked_at).toLocaleDateString(en ? "en-GB" : "el-GR", { day: "numeric", month: "long", year: "numeric" })
+    ? fmt.long(licence.checked_at)
     : "";
 
   return (

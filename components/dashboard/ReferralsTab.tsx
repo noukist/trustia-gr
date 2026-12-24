@@ -23,6 +23,7 @@
 import { useSay } from "@/lib/say";
 import React, { useState, useEffect } from "react";
 import { createClient }  from "@/lib/supabase/client";
+import { useFormat } from "@/lib/format";
 import { Copy, Check, Users, TrendingUp } from "lucide-react";
 
 // ── Types ──────────────────────────────────────────────────────
@@ -52,6 +53,7 @@ const isPublic = (r: ReferralRow) => r.referred?.status === "active";
 // ── Component ──────────────────────────────────────────────────
 export default function ReferralsTab({ proId, proSlug }: ReferralsTabProps) {
   const say = useSay();
+  const fmt = useFormat();
   const [referrals, setReferrals] = useState<ReferralRow[]>([]);
   const [loading, setLoading]     = useState(true);
   const [copied, setCopied]       = useState(false);
@@ -315,7 +317,7 @@ export default function ReferralsTab({ proId, proSlug }: ReferralsTabProps) {
                       {refName}
                     </p>
                     <p style={{ margin: 0, fontSize: "0.75rem", color: "var(--color-text-muted)" }}>
-                      {new Date(ref.created_at).toLocaleDateString(say("el-GR", "en-GB"), { timeZone: "Europe/Athens" })}
+                      {fmt.short(ref.created_at)}
                     </p>
                   </div>
 

@@ -10,6 +10,7 @@ import Pager from "@/components/ui/Pager";
 import { Link } from "@/i18n/navigation";
 import { PERMISSIONS, groupLabel } from "@/lib/access/permissions";
 import { TIER_NAME } from "@/lib/categories";
+import { formatter } from "@/lib/format";
 
 type Values = Record<string, unknown>;
 export interface HistoryRow {
@@ -112,7 +113,7 @@ export default function HistoryTab({ rows, area, page, categoryNames }: { rows: 
                   </p>
                 ))}
                 <p className="history-muted">
-                  {r.actor ?? "Σύστημα"}{r.actor_groups && ` (${r.actor_groups.split(", ").map(groupLabel).join(", ")})`}, {new Date(r.created_at).toLocaleString("el-GR", { timeZone: "Europe/Athens", dateStyle: "short", timeStyle: "short" })}
+                  {r.actor ?? "Σύστημα"}{r.actor_groups && ` (${r.actor_groups.split(", ").map(groupLabel).join(", ")})`}, {formatter(false).moment(r.created_at)}
                 </p>
               </li>
             );

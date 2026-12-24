@@ -25,6 +25,7 @@ import BookingActions      from "@/components/booking/BookingActions";
 import { STATUS_STYLE, canSayHappened, hasStarted, momentLabel, statusLabel } from "@/lib/bookings";
 import BookingEmailsSetting from "@/components/profile/BookingEmailsSetting";
 import { PushSetting } from "@/components/push/PushSwitch";
+import { formatter } from "@/lib/format";
 import { getLocale, getTranslations } from "next-intl/server";
 
 // ── DB row type ───────────────────────────────────────────────
@@ -66,6 +67,7 @@ export default async function BookingsTab({
   const t        = await getTranslations({ locale, namespace: "dashboard.bookings" });
   const supabase = await createClient();
   const say = (greek: string, english: string) => (locale === "en" ? english : greek);
+  const fmt = formatter(locale === "en");
 
   const { data, error } = await supabase
     .from("bookings")
@@ -95,9 +97,6 @@ export default async function BookingsTab({
   const confirmed = rows.filter((b) => b.status === "confirmed");
   const others    = rows.filter((b) => !["pending", "confirmed"].includes(b.status));
   const ordered   = [...pending, ...confirmed, ...others];
-
-  // Date locale for Intl.DateTimeFormat — el → el-GR, en → en-GB
-  const dateLocale = locale === "el" ? "el-GR" : "en-GB";
 
   // ── Empty state ───────────────────────────────────────────
 
@@ -185,12 +184,7 @@ export default async function BookingsTab({
         const isPending   = booking.status === "pending";
 
         // Format the booking date in the user's locale
-        const dateLabel = new Date(booking.booking_date).toLocaleDateString(dateLocale, {
-          weekday: "long",
-          day:     "numeric",
-          month:   "long",
-          year:    "numeric",
-        });
+        const dateLabel = fmt.weekday(booking.booking_date);
         // Append start time if present (strip seconds from HH:MM:SS)
         const timeLabel = booking.start_time ? ` — ${booking.start_time.slice(0, 5)}` : "";
 
@@ -233,7 +227,7 @@ export default async function BookingsTab({
                 </p>
                 <p style={{ fontSize: "0.775rem", color: "var(--color-text-muted)", margin: 0 }}>
                   {t("submittedOn")}{" "}
-                  {new Date(booking.created_at).toLocaleDateString(dateLocale, { timeZone: "Europe/Athens" })}
+                  {fmt.short(booking.created_at)}
                 </p>
               </div>
 
@@ -329,11 +323,11 @@ export default async function BookingsTab({
                     <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>
                       {svc.name}
                       <span style={{ color: "var(--color-text-muted)", marginLeft: "0.375rem" }}>
-                        ({svc.duration} {t("minutes")})
+                        ({fmt.duration(svc.duration)})
                       </span>
                     </span>
                     <span style={{ fontWeight: 600 }}>
-                      €{Number(svc.price).toFixed(2)}
+                      {fmt.price(svc.price)}
                     </span>
                   </div>
                 ))}
@@ -368,7 +362,7 @@ export default async function BookingsTab({
                   margin:     0,
                 }}
               >
-                {t("total")}: €{booking.total_price.toFixed(2)}
+                {t("total")}: {fmt.price(booking.total_price)}
               </p>
             )}
 

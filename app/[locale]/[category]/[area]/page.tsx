@@ -46,6 +46,7 @@ import Button                           from "@/components/ui/Button";
 import { isDemoProfessional, NOT_DEMO_FILTER } from "@/lib/demo";
 import CategoryObject                   from "@/components/three/CategoryObject";
 import { getGraphics }                  from "@/lib/graphics-server";
+import { formatter, useFormat } from "@/lib/format";
 
 // ── Next.js 16: params are a Promise ─────────────────────────
 type PageParams = Promise<{ locale: string; category: string; area: string }>;
@@ -110,6 +111,7 @@ function Stars({ rating }: { rating: number }) {
 function ProfessionalCard({ pro }: { pro: DbProfessional }) {
   const locale  = useLocale();
   const en      = locale === "en";
+  const fmt     = useFormat();
   const cat     = findCategory(use(getCategories()), pro.category_id);
   const catName = locale === "en" && cat?.nameEn ? cat.nameEn : cat?.nameEl;
   const href    = pro.slug ? `/professional/${pro.slug}` : "#";
@@ -185,10 +187,10 @@ function ProfessionalCard({ pro }: { pro: DbProfessional }) {
         <div style={{ display: "flex", alignItems: "center", gap: "0.4rem", marginBottom: "0.875rem" }}>
           <Stars rating={pro.rating} />
           <span style={{ fontSize: "0.8125rem", fontWeight: 600, color: "var(--color-text)" }}>
-            {pro.rating.toFixed(1)}
+            {fmt.rating(pro.rating)}
           </span>
           <span style={{ fontSize: "0.775rem", color: "var(--color-text-muted)" }}>
-            ({pro.review_count} {en ? (pro.review_count === 1 ? "review" : "reviews") : (pro.review_count === 1 ? "κριτική" : "κριτικές")})
+            ({fmt.count(pro.review_count, ["κριτική", "κριτικές"], ["review", "reviews"])})
           </span>
         </div>
 
@@ -506,9 +508,7 @@ export default async function SeoLandingPage({ params }: { params: PageParams })
             }}
           >
             {professionals.length > 0
-              ? isEn
-                ? `${professionals.length} professional${professionals.length !== 1 ? "s" : ""} found`
-                : `${professionals.length} επαγγελματίες βρέθηκαν`
+              ? formatter(isEn).count(professionals.length, ["επαγγελματίας", "επαγγελματίες"], ["professional", "professionals"])
               : isEn
                 ? "No professionals registered yet in this area."
                 : "Δεν υπάρχουν εγγεγραμμένοι επαγγελματίες ακόμα."

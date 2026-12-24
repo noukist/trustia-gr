@@ -5,6 +5,8 @@
 // server page and by the buttons.
 // =============================================================
 
+import { formatter } from "@/lib/format";
+
 export type MessageStatus = "new" | "open" | "waiting" | "closed";
 
 export interface InboxMessage {
@@ -43,5 +45,4 @@ export const EVENTS: Record<string, string> = {
   claimed: "το ανέλαβε", taken_over: "το πήρε από συνάδελφο", released: "το άφησε για άλλον", closed: "το έκλεισε", open: "το άνοιξε ξανά",
 };
 
-export const when = (iso: string): string =>
-  new Date(iso).toLocaleString("el-GR", { timeZone: "Europe/Athens", dateStyle: "short", timeStyle: "short" });
+export const when = formatter(false).moment;

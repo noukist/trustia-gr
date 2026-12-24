@@ -25,6 +25,7 @@
 import { useSay } from "@/lib/say";
 import React, { useState, useEffect, useCallback } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { useFormat } from "@/lib/format";
 import { Plus, Check, AlertCircle, Loader2, X } from "lucide-react";
 
 // ── Day definitions (Mon-first order) ─────────────────────────
@@ -84,6 +85,7 @@ export default function AvailabilityEditor({
   professionalId: string;
 }) {
   const say = useSay();
+  const fmt = useFormat();
   // ── State ───────────────────────────────────────────────────
   const [schedule, setSchedule] = useState<WeekSchedule>(() => {
     const s: WeekSchedule = {};
@@ -639,11 +641,7 @@ export default function AvailabilityEditor({
                       fontWeight:      500,
                     }}
                   >
-                    {new Date(b.date + "T12:00:00").toLocaleDateString(say("el-GR", "en-GB"), {
-                      day:   "2-digit",
-                      month: "short",
-                      year:  "numeric",
-                    })}
+                    {fmt.weekday(b.date)}
                     <button
                       type="button"
                       onClick={() => removeBlockedDate(b.tempId)}

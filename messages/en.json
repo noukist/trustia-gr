@@ -245,7 +245,7 @@
       "full": "Online Booking"
     },
     "metaNotFound": "Professional",
-    "metaDesc": "{name}, {catName} in {city}. ★ {rating} rating ({reviewCount} reviews) on Trustia.gr.",
+    "metaDesc": "{name}, {catName} in {city}. ★ {rating} rating ({reviewCount, plural, one {# review} other {# reviews}}) on Trustia.gr.",
     "metaOgDesc": "Professional on Trustia.gr",
     "ratingCount": "{count, plural, one {# review} other {# reviews}}",
     "availableToday": "✓ Works today",
@@ -289,7 +289,6 @@
     "bookingFullNoServices": "No services available.",
     "bookingFullDuration": "Duration",
     "bookingFullTotal": "Total",
-    "bookingFullMin": "min",
     "bookingFullFree": "Free",
     "bookingFullPickTime": "Pick a time",
     "bookingFullLoadingSlots": "Loading slots…",
@@ -534,8 +533,7 @@
       "statusDeclined": "Declined",
       "statusCancelled": "Cancelled",
       "statusNoShow": "No Show",
-      "servicesLabel": "Services",
-      "minutes": "min"
+      "servicesLabel": "Services"
     },
     "reviews": {
       "empty": "No reviews yet",
@@ -957,7 +955,7 @@
 
   "favorites": {
     "title": "Saved",
-    "subtitle": "{count} saved professionals",
+    "subtitle": "{count, plural, one {# saved professional} other {# saved professionals}}",
     "emptyTitle": "Nothing saved yet",
     "emptySubtitle": "Start saving professionals you're interested in.",
     "emptyHint": "Tap the heart on any professional to save them here.",

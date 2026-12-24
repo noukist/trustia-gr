@@ -27,6 +27,7 @@ import { revalidatePath }                    from "next/cache";
 import { createClient }                      from "@/lib/supabase/server";
 import { findCategory } from "@/lib/categories";
 import { getCategories } from "@/lib/categories-server";
+import { formatter } from "@/lib/format";
 import { Heart, Star, MapPin, X, Clock }     from "lucide-react";
 
 // ── Metadata ─────────────────────────────────────────────────
@@ -92,6 +93,7 @@ export default async function FavoritesPage({
   params: PageParams;
 }) {
   const { locale } = await params;
+  const fmt = formatter(locale === "en");
   setRequestLocale(locale);
   const categories = await getCategories();
 
@@ -400,7 +402,7 @@ export default async function FavoritesPage({
                             style={{ color: pro.rating > 0 ? "#F59E0B" : "var(--color-border)" }}
                           />
                           <span style={{ fontSize: "0.8rem", fontWeight: 600, color: "var(--color-text)" }}>
-                            {pro.rating > 0 ? pro.rating.toFixed(1) : "—"}
+                            {pro.rating > 0 ? fmt.rating(pro.rating) : "—"}
                           </span>
                           {pro.review_count > 0 && (
                             <span style={{ fontSize: "0.75rem", color: "var(--color-text-muted)" }}>
@@ -569,7 +571,7 @@ export default async function FavoritesPage({
                             style={{ color: pro.rating > 0 ? "#F59E0B" : "var(--color-border)" }}
                           />
                           <span style={{ fontSize: "0.75rem", fontWeight: 600, color: "var(--color-text)" }}>
-                            {pro.rating > 0 ? pro.rating.toFixed(1) : "—"}
+                            {pro.rating > 0 ? fmt.rating(pro.rating) : "—"}
                           </span>
                           {pro.city && (
                             <>

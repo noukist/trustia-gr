@@ -12,6 +12,7 @@
 import { IconText } from "@/components/ui/ServiceIcons";
 import React, { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { formatter } from "@/lib/format";
 import { Plus, Trash2, Pencil, Megaphone, Link2 } from "lucide-react";
 
 // ── Types ──────────────────────────────────────────────────────
@@ -335,7 +336,7 @@ export default function AnnouncementsTab({ announcements: initial }: Announcemen
                   </p>
                 )}
                 <p style={{ margin: 0, fontSize: "0.75rem", color: "var(--color-text-muted)" }}>
-                  {new Date(a.created_at).toLocaleDateString("el-GR", { timeZone: "Europe/Athens" })}
+                  {formatter(false).short(a.created_at)}
                 </p>
               </div>
 

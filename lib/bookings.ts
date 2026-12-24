@@ -11,6 +11,7 @@
 
 import { nowInGreece } from "@/lib/open-today";
 import type { Say } from "@/lib/say";
+import { formatter } from "@/lib/format";
 
 export type BookingSide   = "customer" | "professional";
 export type BookingAction = "accept" | "decline" | "cancel" | "happened" | "not_happened";
@@ -90,19 +91,12 @@ export function canSayHappened(date: string, startTime: string | null): boolean 
 
 /** "Τρίτη 12 Ιανουαρίου", from a plain date */
 export function dayLabel(date: string, en: boolean): string {
-  return new Date(`${date.slice(0, 10)}T12:00:00Z`).toLocaleDateString(en ? "en-GB" : "el-GR", {
-    weekday: "long", day: "numeric", month: "long", timeZone: "UTC",
-    ...(date.slice(0, 4) === nowInGreece().date.slice(0, 4) ? {} : { year: "numeric" }),
-  });
+  return formatter(en).weekday(date.slice(0, 10));
 }
 
-/** "Τρίτη 12/1, 10:00", for a moment such as the deadline */
+/** "Τρίτη 12 Ιανουαρίου, 10:00", for a moment such as the deadline */
 export function momentLabel(iso: string, en: boolean): string {
-  const at = new Date(iso);
-  const zone = { timeZone: "Europe/Athens" } as const;
-  const day  = at.toLocaleDateString(en ? "en-GB" : "el-GR", { weekday: "long", day: "numeric", month: "numeric", ...zone });
-  const time = at.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", ...zone });
-  return `${day}, ${time}`;
+  return `${formatter(en).weekday(iso)}, ${formatter(en).time(iso)}`;
 }
 
 /** A date and an hour in Greece as a real moment. Knows summer and winter time */

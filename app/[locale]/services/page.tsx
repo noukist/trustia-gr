@@ -52,6 +52,7 @@ import PictureGroup      from "@/components/three/PictureGroup";
 import ObjectPicture     from "@/components/three/ObjectPicture";
 import { getGraphics }   from "@/lib/graphics-server";
 import EmailCaptureForm  from "@/components/services/EmailCaptureForm";
+import { useFormat } from "@/lib/format";
 
 // ── Types ──────────────────────────────────────────────────────
 
@@ -176,6 +177,7 @@ const MODE_COLOR: Record<string, string> = {
 function ProfessionalCard({ pro }: { pro: ProfessionalWithDistance }) {
   const t        = useTranslations("services");
   const locale   = useLocale();
+  const fmt      = useFormat();
   const name     = `${pro.first_name} ${pro.last_name}`;
   const cat      = findCategory(use(getCategories()), pro.category_id);
   // Show English category name when available and locale is EN
@@ -315,9 +317,7 @@ function ProfessionalCard({ pro }: { pro: ProfessionalWithDistance }) {
                   >
                     {pro.comesHere
                       ? t("comesHere")
-                      : pro.distanceKm < 1
-                        ? "<1 km"
-                        : `${Math.round(pro.distanceKm)} km`}
+                      : fmt.distance(pro.distanceKm)}
                   </span>
                 )}
               </p>
@@ -342,7 +342,7 @@ function ProfessionalCard({ pro }: { pro: ProfessionalWithDistance }) {
               color:      "var(--color-text)",
             }}
           >
-            {pro.rating.toFixed(1)}
+            {fmt.rating(pro.rating)}
           </span>
           <span style={{ fontSize: "0.775rem", color: "var(--color-text-muted)" }}>
             ({pro.review_count} {t("reviews")})

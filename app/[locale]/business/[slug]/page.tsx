@@ -19,6 +19,7 @@ import { setRequestLocale, getTranslations }    from "next-intl/server";
 import { createClient }                         from "@/lib/supabase/server";
 import { findCategory } from "@/lib/categories";
 import { getCategories } from "@/lib/categories-server";
+import { formatter } from "@/lib/format";
 import { MapPin, Star, ArrowLeft, Users }       from "lucide-react";
 
 type PageParams = Promise<{ locale: string; slug: string }>;
@@ -128,6 +129,7 @@ export default async function BusinessPage({ params }: { params: PageParams }) {
   const portfolio = (portfolioRes.data ?? []) as DbPortfolioPhoto[];
 
   const cat      = findCategory(await getCategories(), pro.category_id);
+  const fmt = formatter(locale === "en");
   const catName  = locale === "en" && cat?.nameEn ? cat.nameEn : cat?.nameEl ?? "";
   const proName  = `${pro.first_name} ${pro.last_name}`;
   const proSlug  = pro.slug ?? pro.id;
@@ -241,7 +243,7 @@ export default async function BusinessPage({ params }: { params: PageParams }) {
                   <span style={{ color: "var(--color-border)" }}>·</span>
                   <span style={{ display: "flex", alignItems: "center", gap: "0.25rem", fontSize: "0.875rem", color: "var(--color-text-muted)" }}>
                     <Star size={13} fill="#F59E0B" style={{ color: "#F59E0B" }} />
-                    {pro.rating.toFixed(1)} ({pro.review_count})
+                    {fmt.rating(pro.rating)} ({pro.review_count})
                   </span>
                 </>
               )}

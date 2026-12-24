@@ -26,6 +26,7 @@ import { Link }                              from "@/i18n/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { createClient }                      from "@/lib/supabase/server";
 import CustomerProfileForm                   from "@/components/profile/CustomerProfileForm";
+import { formatter } from "@/lib/format";
 import { CalendarDays }                      from "lucide-react";
 
 // Dynamic metadata — layout template appends "| Trustia.gr"
@@ -107,10 +108,8 @@ export default async function ProfilePage({
 
   // Member since date — use customer row date, fall back to auth user date
   const memberSinceISO = customer?.created_at ?? user.created_at;
-  const memberSinceLabel = new Date(memberSinceISO).toLocaleDateString(
-    locale === "en" ? "en-GB" : "el-GR",
-    { day: "numeric", month: "long", year: "numeric" },
-  );
+  const fmt = formatter(locale === "en");
+  const memberSinceLabel = fmt.long(memberSinceISO);
 
   // ── Render ────────────────────────────────────────────────────
 

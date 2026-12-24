@@ -14,6 +14,7 @@ import { Link } from "@/i18n/navigation";
 import { createClient } from "@/lib/supabase/server";
 import Button from "@/components/ui/Button";
 import DemoLabel from "@/components/ui/DemoLabel";
+import { formatter } from "@/lib/format";
 import SendToAnotherButton from "./SendToAnotherButton";
 
 interface Similar {
@@ -30,6 +31,7 @@ export default async function SimilarProfessionals({ bookingId, categoryId, time
   locale:     string;
 }) {
   const say = (greek: string, english: string) => (locale === "en" ? english : greek);
+  const fmt = formatter(locale === "en");
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("similar_professionals", { p_booking_id: bookingId });
   if (error) console.error("[SimilarProfessionals]", error.message);
@@ -62,11 +64,11 @@ export default async function SimilarProfessionals({ bookingId, categoryId, time
                     {!!pro.review_count && (
                       <>
                         <Star size={13} aria-hidden="true" fill="currentColor" style={{ color: "var(--color-accent-text)" }} />
-                        {Number(pro.rating).toFixed(1)} ·{" "}
+                        {fmt.rating(pro.rating ?? 0)} ·{" "}
                       </>
                     )}
                     {pro.city}
-                    {pro.distance_km ? ` · ${pro.distance_km} ${say("χλμ.", "km")}` : ""}
+                    {pro.distance_km ? ` · ${fmt.distance(pro.distance_km)}` : ""}
                   </span>
                 </span>
                 {pro.is_free && (

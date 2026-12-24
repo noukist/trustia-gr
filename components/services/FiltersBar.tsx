@@ -27,6 +27,7 @@ import { useTranslations } from "next-intl";
 import { SlidersHorizontal, X, RotateCcw, Search, MapPin } from "lucide-react";
 import { ANY_DISTANCE, DEFAULT_RADIUS_KM } from "@/lib/location";
 import LocationAutocomplete, { type LocationResult } from "@/components/ui/LocationAutocomplete";
+import { useFormat } from "@/lib/format";
 
 // ── Types ──────────────────────────────────────────────────────
 interface FiltersBarProps {
@@ -39,6 +40,7 @@ interface FiltersBarProps {
 // ── Component ──────────────────────────────────────────────────
 export default function FiltersBar({ hasLocation, serviceQ = "" }: FiltersBarProps) {
   const t           = useTranslations("services");
+  const fmt         = useFormat();
   const router      = useRouter();
   const pathname    = usePathname();
   const searchParams = useSearchParams();
@@ -48,7 +50,7 @@ export default function FiltersBar({ hasLocation, serviceQ = "" }: FiltersBarPro
     { value: "",    label: t("filterAll") },
     { value: "3",   label: "3★ +" },
     { value: "4",   label: "4★ +" },
-    { value: "4.5", label: "4.5★ +" },
+    { value: "4.5", label: `${fmt.rating(4.5)}★ +` },
   ] as const;
 
   const MODE_OPTIONS = [
@@ -60,11 +62,11 @@ export default function FiltersBar({ hasLocation, serviceQ = "" }: FiltersBarPro
 
   const DISTANCE_OPTIONS = [
     { value: ANY_DISTANCE, label: t("filterAnyDistance") },
-    { value: "5",   label: "≤ 5 km" },
-    { value: "10",  label: "≤ 10 km" },
-    { value: "30",  label: "≤ 30 km" },
-    { value: "60",  label: "≤ 60 km" },
-    { value: "120", label: "≤ 120 km" },
+    { value: "5",   label: `≤ ${fmt.distance(5)}` },
+    { value: "10",  label: `≤ ${fmt.distance(10)}` },
+    { value: "30",  label: `≤ ${fmt.distance(30)}` },
+    { value: "60",  label: `≤ ${fmt.distance(60)}` },
+    { value: "120", label: `≤ ${fmt.distance(120)}` },
   ] as const;
 
   // Mobile panel open/close state

@@ -52,6 +52,7 @@ import ReviewActions                           from "@/components/reviews/Review
 import FavoriteButton                         from "@/components/professional/FavoriteButton";
 import ReportButton                            from "@/components/professional/ReportButton";
 import { AVATAR_COLORS } from "@/lib/theme";
+import { formatter } from "@/lib/format";
 
 // ── Next.js 16: params and searchParams are Promises ─────────
 type PageParams       = Promise<{ locale: string; slug: string }>;
@@ -113,50 +114,6 @@ interface DbReview {
   } | null;
   /** The professional's public answer (migration 036) */
   review_replies: { text: string } | null;
-}
-
-// ── Helper functions ──────────────────────────────────────────
-
-/** Convert minutes to a locale-aware duration string */
-function formatDuration(minutes: number, locale: string): string {
-  if (locale === "en") {
-    if (minutes < 60) return `${minutes} min`;
-    const h = Math.floor(minutes / 60);
-    const m = minutes % 60;
-    if (m === 0) return h === 1 ? "1 hour" : `${h} hours`;
-    return `${h}h ${m}m`;
-  }
-  if (minutes < 60) return `${minutes} λεπτά`;
-  const h = Math.floor(minutes / 60);
-  const m = minutes % 60;
-  if (m === 0) return h === 1 ? "1 ώρα" : `${h} ώρες`;
-  return `${h} ώρ. ${m} λεπτ.`;
-}
-
-/** Format a price number — €0 → "Free" (EN) or "Δωρεάν" (EL) */
-function formatPrice(price: number, locale: string): string {
-  if (price === 0) return locale === "en" ? "Free" : "Δωρεάν";
-  return `€${price % 1 === 0 ? price : price.toFixed(2)}`;
-}
-
-/** Relative date formatted for the active locale */
-function relativeDate(iso: string, locale: string): string {
-  const diff   = Date.now() - new Date(iso).getTime();
-  const days   = Math.floor(diff / 86_400_000);
-  const months = Math.floor(days / 30);
-  const years  = Math.floor(months / 12);
-  if (locale === "en") {
-    if (days  === 0) return "Today";
-    if (days  === 1) return "Yesterday";
-    if (days  < 30)  return `${days} days ago`;
-    if (months < 12) return months === 1 ? "1 month ago" : `${months} months ago`;
-    return years === 1 ? "1 year ago" : `${years} years ago`;
-  }
-  if (days  === 0) return "Σήμερα";
-  if (days  === 1) return "Χθες";
-  if (days  < 30)  return `${days} μέρες πριν`;
-  if (months < 12) return months === 1 ? "1 μήνα πριν" : `${months} μήνες πριν`;
-  return years === 1 ? "1 χρόνο πριν" : `${years} χρόνια πριν`;
 }
 
 // ── Rating stars ──────────────────────────────────────────────
@@ -339,7 +296,7 @@ export async function generateMetadata({
       name,
       catName,
       city:        data.city ?? "",
-      rating:      data.rating.toFixed(1),
+      rating:      formatter(locale === "en").rating(data.rating),
       reviewCount: data.review_count,
     }),
     openGraph: {
@@ -448,6 +405,7 @@ export default async function ProfessionalProfilePage({
 
   const services  = (servicesResult.data  ?? []) as unknown as DbService[];
   const say = (greek: string, english: string) => (locale === "en" ? english : greek);
+  const fmt = formatter(locale === "en");
   // Before/after pairs first: they say the most about the work
   const portfolio = ((portfolioResult.data ?? []) as unknown as DbPortfolioPhoto[])
     .sort((a, b) => Number(b.is_before_after) - Number(a.is_before_after) || a.sort_order - b.sort_order);
@@ -755,7 +713,7 @@ export default async function ProfessionalProfilePage({
             >
               <Stars rating={pro.rating} size="lg" />
               <span style={{ fontWeight: 700, fontSize: "1.125rem", color: "var(--color-text)" }}>
-                {pro.rating.toFixed(1)}
+                {fmt.rating(pro.rating)}
               </span>
               <span style={{ fontSize: "0.875rem", color: "var(--color-text-muted)" }}>
                 {t("ratingCount", { count: pro.review_count })}
@@ -822,11 +780,7 @@ export default async function ProfessionalProfilePage({
                   {pro.vacation_end && (
                     <>
                       {" · "}
-                      {t("onVacationUntil")}{" "}
-                      {new Date(pro.vacation_end).toLocaleDateString(
-                        locale === "en" ? "en-GB" : "el-GR",
-                        { day: "numeric", month: "short" },
-                      )}
+                      {t("onVacationUntil")} {fmt.weekday(pro.vacation_end)}
                     </>
                   )}
                 </span>
@@ -840,11 +794,7 @@ export default async function ProfessionalProfilePage({
                   alignSelf: "center",
                 }}
               >
-                {t("memberSince")}{" "}
-                {new Date(pro.created_at).toLocaleDateString(
-                  locale === "en" ? "en-US" : "el-GR",
-                  { month: "long", year: "numeric" },
-                )}
+                {t("memberSince")} {fmt.since(pro.created_at)}
               </span>
             </div>
           </div>
@@ -974,7 +924,7 @@ export default async function ProfessionalProfilePage({
                           whiteSpace: "nowrap",
                         }}
                       >
-                        {formatDuration(svc.duration_minutes, locale)}
+                        {fmt.duration(svc.duration_minutes)}
                       </span>
                       <span
                         style={{
@@ -985,7 +935,7 @@ export default async function ProfessionalProfilePage({
                           whiteSpace: "nowrap",
                         }}
                       >
-                        {formatPrice(svc.price, locale)}
+                        {svc.price === 0 ? say("Δωρεάν", "Free") : fmt.price(svc.price)}
                       </span>
                     </div>
                   ))}
@@ -1144,7 +1094,7 @@ export default async function ProfessionalProfilePage({
                               margin:    "0.15rem 0 0",
                             }}
                           >
-                            {relativeDate(review.created_at, locale)}
+                            {fmt.ago(review.created_at)}
                           </p>
                         </div>
                         <ReviewTypeBadge type={review.type} />

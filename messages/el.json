@@ -245,7 +245,7 @@
       "full": "Online Κράτηση"
     },
     "metaNotFound": "Επαγγελματίας",
-    "metaDesc": "{name}, {catName} στο {city}. ★ {rating} βαθμολογία ({reviewCount} κριτικές) στο Trustia.gr.",
+    "metaDesc": "{name}, {catName} στο {city}. ★ {rating} βαθμολογία ({reviewCount, plural, one {# κριτική} other {# κριτικές}}) στο Trustia.gr.",
     "metaOgDesc": "Επαγγελματίας στο Trustia.gr",
     "ratingCount": "{count, plural, one {# αξιολόγηση} other {# αξιολογήσεις}}",
     "availableToday": "✓ Δουλεύει σήμερα",
@@ -289,7 +289,6 @@
     "bookingFullNoServices": "Δεν υπάρχουν διαθέσιμες υπηρεσίες.",
     "bookingFullDuration": "Διάρκεια",
     "bookingFullTotal": "Σύνολο",
-    "bookingFullMin": "λεπτά",
     "bookingFullFree": "Δωρεάν",
     "bookingFullPickTime": "Επίλεξε ώρα",
     "bookingFullLoadingSlots": "Φόρτωση ωρών…",
@@ -521,7 +520,7 @@
       "title": "Κρατήσεις ({count})",
       "empty": "Δεν υπάρχουν κρατήσεις ακόμα",
       "emptyHint": "Οι κρατήσεις των πελατών σας θα εμφανιστούν εδώ μόλις σας βρουν.",
-      "pendingBadge": "{count} εκκρεμείς",
+      "pendingBadge": "{count, plural, one {# εκκρεμεί} other {# εκκρεμούν}}",
       "submittedOn": "Υποβλήθηκε",
       "total": "Σύνολο",
       "confirmBtn": "✓ Επιβεβαίωση",
@@ -534,8 +533,7 @@
       "statusDeclined": "Απορρίφθηκε",
       "statusCancelled": "Ακυρώθηκε",
       "statusNoShow": "Απουσία",
-      "servicesLabel": "Υπηρεσίες",
-      "minutes": "λεπτά"
+      "servicesLabel": "Υπηρεσίες"
     },
     "reviews": {
       "empty": "Δεν υπάρχουν κριτικές ακόμα",
@@ -957,7 +955,7 @@
 
   "favorites": {
     "title": "Αποθηκευμένοι",
-    "subtitle": "{count} αποθηκευμένοι επαγγελματίες",
+    "subtitle": "{count, plural, one {# αποθηκευμένος επαγγελματίας} other {# αποθηκευμένοι επαγγελματίες}}",
     "emptyTitle": "Δεν έχεις αποθηκεύσει κανέναν ακόμα",
     "emptySubtitle": "Ξεκίνα να αποθηκεύεις επαγγελματίες που σε ενδιαφέρουν.",
     "emptyHint": "Πάτησε την καρδιά σε οποιονδήποτε επαγγελματία για να τον αποθηκεύσεις εδώ.",

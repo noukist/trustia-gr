@@ -22,6 +22,7 @@ import { PICTURES } from "@/lib/categoryPictures";
 import { PLAN_OPTIONS } from "@/lib/constants";
 import { normalize } from "@/lib/location";
 import { euros } from "@/lib/pricing";
+import { formatter } from "@/lib/format";
 
 export interface CategoryRequest {
   id:         string;
@@ -200,7 +201,7 @@ export default function CategoriesTab({ rows: initial, counts, requests, canAdd,
             <h3>Δεν βρήκαν την κατηγορία τους</h3>
             {requests.map((r) => (
               <div key={r.id} style={{ borderTop: "1px solid var(--color-border)", padding: "0.75rem 0" }}>
-                <p className="cats-hint">{r.name}, {new Date(r.created_at).toLocaleDateString("el-GR", { timeZone: "Europe/Athens" })}</p>
+                <p className="cats-hint">{r.name}, {formatter(false).short(r.created_at)}</p>
                 <p style={{ margin: "0.25rem 0 0", fontSize: "0.9375rem", whiteSpace: "pre-line", overflowWrap: "anywhere" }}>{r.message}</p>
               </div>
             ))}

@@ -33,6 +33,7 @@ import { useSay } from "@/lib/say";
 import { createClient }                             from "@/lib/supabase/client";
 import { nowInGreece }                              from "@/lib/open-today";
 import { DemoBookingNote, BookingSent, refusalText, type SentBooking, PhoneField, isPhoneOk, useCustomerPhone } from "@/components/professional/BookingExtras";
+import { useFormat } from "@/lib/format";
 
 // ── Types ─────────────────────────────────────────────────────
 
@@ -119,6 +120,7 @@ export default function FullCalendarBookingForm({
   const [selectedSlot,     setSelectedSlot]     = useState<string | null>(null);
   const [description,      setDescription]      = useState("");
   const say = useSay();
+  const fmt = useFormat();
   const [phone,            setPhone]            = useCustomerPhone();
   const [submitting,       setSubmitting]       = useState(false);
   const [sent,             setSent]             = useState<SentBooking | null>(null);
@@ -347,10 +349,7 @@ export default function FullCalendarBookingForm({
 
   // ── Format date for display ───────────────────────────────
   const formattedDate = selectedDate
-    ? new Date(selectedDate + "T12:00:00").toLocaleDateString(
-        locale === "en" ? "en-GB" : "el-GR",
-        { weekday: "long", day: "numeric", month: "long" },
-      )
+    ? fmt.weekday(selectedDate)
     : "";
 
   // ── Shared styles ─────────────────────────────────────────
@@ -475,11 +474,11 @@ export default function FullCalendarBookingForm({
                         {name}
                       </p>
                       <p style={{ fontSize: "0.8rem", color: "var(--color-text-muted)", margin: "0.15rem 0 0" }}>
-                        {s.duration_minutes} {t("bookingFullMin")}
+                        {fmt.duration(s.duration_minutes)}
                       </p>
                     </div>
                     <span style={{ fontWeight: 700, fontSize: "0.9rem", color: "var(--color-primary-text)", flexShrink: 0 }}>
-                      {s.price > 0 ? `€${Number(s.price).toFixed(2)}` : t("bookingFullFree")}
+                      {s.price > 0 ? fmt.price(s.price) : t("bookingFullFree")}
                     </span>
                   </label>
                 );
@@ -498,11 +497,11 @@ export default function FullCalendarBookingForm({
               }}
             >
               <span style={{ fontSize: "0.875rem", color: "var(--color-text-muted)" }}>
-                {t("bookingFullDuration")}: <strong style={{ color: "var(--color-text)" }}>{totalDuration} {t("bookingFullMin")}</strong>
+                {t("bookingFullDuration")}: <strong style={{ color: "var(--color-text)" }}>{fmt.duration(totalDuration)}</strong>
               </span>
               <span style={{ fontSize: "0.875rem", color: "var(--color-text-muted)" }}>
                 {t("bookingFullTotal")}: <strong style={{ color: "var(--color-primary-text)" }}>
-                  {totalPrice > 0 ? `€${totalPrice.toFixed(2)}` : t("bookingFullFree")}
+                  {totalPrice > 0 ? fmt.price(totalPrice) : t("bookingFullFree")}
                 </strong>
               </span>
             </div>
@@ -659,7 +658,7 @@ export default function FullCalendarBookingForm({
               <div key={s.id} style={{ display: "flex", justifyContent: "space-between", gap: "0.75rem", fontSize: "0.875rem" }}>
                 <span style={{ color: "var(--color-text)", minWidth: 0, overflowWrap: "anywhere" }}>{name}</span>
                 <span style={{ color: "var(--color-text-muted)" }}>
-                  {s.price > 0 ? `€${Number(s.price).toFixed(2)}` : t("bookingFullFree")}
+                  {s.price > 0 ? fmt.price(s.price) : t("bookingFullFree")}
                 </span>
               </div>
             );
@@ -669,7 +668,7 @@ export default function FullCalendarBookingForm({
               <ModeLabel mode="full" size={16}>{formattedDate} · {selectedSlot}</ModeLabel>
             </span>
             <span style={{ fontWeight: 700, color: "var(--color-primary-text)" }}>
-              {totalPrice > 0 ? `€${totalPrice.toFixed(2)}` : t("bookingFullFree")}
+              {totalPrice > 0 ? fmt.price(totalPrice) : t("bookingFullFree")}
             </span>
           </div>
         </div>

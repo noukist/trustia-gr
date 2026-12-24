@@ -13,6 +13,7 @@
 
 import React, { useState, useTransition } from "react";
 import { setReportStatus } from "@/app/actions/staff";
+import { formatter } from "@/lib/format";
 import { Flag, ExternalLink, CheckCircle, XCircle, Eye } from "lucide-react";
 import Link from "next/link";
 
@@ -236,7 +237,7 @@ export default function ReportsTab({ reports: initial }: ReportsTabProps) {
                   )}
 
                   <p style={{ margin: "0.375rem 0 0", fontSize: "0.75rem", color: "var(--color-text-muted)" }}>
-                    {new Date(report.created_at).toLocaleString("el-GR", { timeZone: "Europe/Athens", dateStyle: "short", timeStyle: "short" })}
+                    {formatter(false).moment(report.created_at)}
                   </p>
                 </div>
 

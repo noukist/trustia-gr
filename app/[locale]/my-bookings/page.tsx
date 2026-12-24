@@ -38,6 +38,7 @@ import ReviewButton            from "@/components/booking/ReviewButton";
 import SimilarProfessionals    from "@/components/booking/SimilarProfessionals";
 import { SITE_IS_DEMO, isDemoProfessional } from "@/lib/demo";
 import { STATUS_STYLE, canSayHappened, hasStarted, momentLabel, statusLabel } from "@/lib/bookings";
+import { formatter } from "@/lib/format";
 
 // ── Next.js 16: params are a Promise ─────────────────────────
 type PageParams = Promise<{ locale: string }>;
@@ -80,13 +81,13 @@ interface DbBooking {
 export default async function MyBookingsPage({ params }: { params: PageParams }) {
   const { locale } = await params;
   const say = (greek: string, english: string) => (locale === "en" ? english : greek);
+  const fmt = formatter(locale === "en");
   setRequestLocale(locale);
   const categories = await getCategories();
 
   const t          = await getTranslations({ locale, namespace: "myBookings" });
   const tStatuses  = await getTranslations({ locale, namespace: "dashboard.bookings" });
   const supabase   = await createClient();
-  const dateLocale = locale === "el" ? "el-GR" : "en-GB";
 
   // ── Auth ───────────────────────────────────────────────────
   const { data: { user } } = await supabase.auth.getUser();
@@ -251,12 +252,7 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
             const needsAnother = !!pro && !started
               && (["declined", "expired"].includes(booking.status) || (booking.status === "cancelled" && booking.cancelled_by !== "customer"));
 
-            const dateLabel = new Date(booking.booking_date).toLocaleDateString(dateLocale, {
-              weekday: "long",
-              day:     "numeric",
-              month:   "long",
-              year:    "numeric",
-            });
+            const dateLabel = fmt.weekday(booking.booking_date);
 
             return (
               <div
@@ -397,8 +393,8 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
                           margin:   i === 0 ? 0 : "0.2rem 0 0",
                         }}
                       >
-                        • {svc.name} — {svc.duration} {say("λεπτά", "minutes")}
-                        {svc.price > 0 && ` · €${Number(svc.price).toFixed(2)}`}
+                        • {svc.name} — {fmt.duration(svc.duration)}
+                        {svc.price > 0 && ` · ${fmt.price(svc.price)}`}
                       </p>
                     ))}
                     {booking.total_price != null && (
@@ -410,7 +406,7 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
                           margin:     "0.4rem 0 0",
                         }}
                       >
-                        {say("Σύνολο", "Total")}: €{Number(booking.total_price).toFixed(2)}
+                        {say("Σύνολο", "Total")}: {fmt.price(booking.total_price)}
                       </p>
                     )}
                   </div>
@@ -459,7 +455,7 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "0.5rem" }}>
                   <p style={{ fontSize: "0.75rem", color: "var(--color-text-muted)", margin: 0 }}>
                     {tStatuses("submittedOn")}{" "}
-                    {new Date(booking.created_at).toLocaleDateString(dateLocale, { timeZone: "Europe/Athens" })}
+                    {fmt.short(booking.created_at)}
                   </p>
 
                   <div style={{ display: "flex", flexWrap: "wrap", gap: "0.75rem", alignItems: "center" }}>
