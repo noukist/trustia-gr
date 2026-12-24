@@ -93,6 +93,7 @@ GRANT  EXECUTE ON FUNCTION public.change_my_category(text) TO authenticated;
 --   Stays:  bookings without name, address and notes; the reviews they
 --           wrote, without a name; payments; messages sent to us through
 --           the contact form, which live in the inbox of the staff.
+--           The town of a professional, to offer their customers others nearby.
 -- Open appointments are cancelled first, so that the other side is told.
 -- Staff accounts are refused: a group must not lose its people silently.
 -- So is a professional whom the staff has paused or banned: a new account
@@ -226,10 +227,12 @@ BEGIN
     -- Somebody else may take the place among the founding members
     UPDATE public.subscriptions SET is_founding = false WHERE professional_id = pro.id AND is_founding;
 
-    -- The address of the profile follows the name (trigger of the table)
+    -- The address of the profile follows the name (trigger of the table).
+    -- The city stays: without it their customers, who were just told that the
+    -- appointment is off, would be shown nobody else nearby (031)
     UPDATE public.professionals
     SET first_name = 'Διαγραμμένος', last_name = 'λογαριασμός', phone = '', email = '', bio = NULL, bio_en = NULL,
-        price_text = NULL, city = NULL, base_area_id = NULL, lat = NULL, lng = NULL, avatar_url = NULL,
+        price_text = NULL, base_area_id = NULL, lat = NULL, lng = NULL, avatar_url = NULL,
         booking_enabled = false, featured = false, profile_complete = false,
         vacation_start = NULL, vacation_end = NULL, deleted_at = now()
     WHERE id = pro.id;

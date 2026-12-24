@@ -15,6 +15,8 @@
 //   it and notes the result. What did not leave is tried again (070).
 //
 // WHO GETS NONE
+//   • news that is no longer true: "you have a new request" is tried again
+//     for hours, and the customer may have cancelled it since
 //   • anyone who switched the emails off (a row in email_unsubscribes)
 //   • made-up accounts (…@example.invalid)
 //
@@ -31,7 +33,7 @@
 
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { createRemoteJWKSet, jwtVerify } from "npm:jose@6";
-import { type Details, notificationEmail } from "./template.ts"; // how the email looks
+import { type Details, notificationEmail, stillTrue } from "./template.ts"; // how the email looks
 import { sendWaitingPushes } from "./push.ts";                  // phone notifications
 
 // Keep in step with SITE_IS_DEMO in lib/demo.ts
@@ -55,6 +57,8 @@ interface Row {
 }
 interface Booking {
   booking_date: string; start_time: string | null; services: { name?: string }[] | null; customer_name: string | null;
+  status: string; proposed_by: string | null; response_deadline: string | null; confirmed_at: string | null;
+  decline_reason: string | null; cancel_reason: string | null;
   customers: { display_name: string | null } | null;
   professionals: { user_id: string | null; first_name: string | null; last_name: string | null } | null;
 }
@@ -64,7 +68,8 @@ async function bookingDetails(supabase: SupabaseClient, row: Row): Promise<Detai
   if (!row.booking_id) return null;
   const { data: b, error } = await supabase
     .from("bookings")
-    .select("booking_date, start_time, services, customer_name, customers(display_name), professionals(user_id, first_name, last_name)")
+    .select("booking_date, start_time, services, customer_name, status, proposed_by, response_deadline, confirmed_at, decline_reason, cancel_reason, " +
+      "customers(display_name), professionals(user_id, first_name, last_name)")
     .eq("id", row.booking_id)
     .maybeSingle<Booking>();
   // Without the facts the email still goes out, in its plain form
@@ -81,6 +86,11 @@ async function bookingDetails(supabase: SupabaseClient, row: Row): Promise<Detai
     time:    b.start_time,
     service: services.join(", "),
     toProfessional,
+    status:      b.status,
+    proposal:    !!b.proposed_by,
+    wasAccepted: !!b.confirmed_at,
+    answerBy:    b.response_deadline,
+    reason:      b.status === "declined" ? b.decline_reason : b.cancel_reason,
   };
 }
 
@@ -165,6 +175,8 @@ async function sendOne(
 
   const to = account.data.user?.email;
   if (!to || to.endsWith(".invalid") || off.data.length > 0) return "skipped";
+
+  if (!stillTrue(row.kind, details)) return "skipped";
 
   return post(key, `notification/${row.id}`, to,
     notificationEmail({ ...row, details }, customer.data?.language === "en", { site: SITE, demo: SITE_IS_DEMO }));
