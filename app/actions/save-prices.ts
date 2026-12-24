@@ -1,9 +1,14 @@
 // =============================================================
 // app/actions/save-prices.ts
 // =============================================================
-// Server Action: changes the three prices of one price group (admin tab
+// Server Action: changes the prices of one price group (admin tab
 // "Τιμές"). The database function staff_set_prices (migration 042) checks
 // the right "prices.edit", keeps the old prices and writes the history.
+//
+// The database still has the price of the old plan of 3 months, for whoever
+// chose it, and wants it with the others. It stays as it is, unless the 6
+// months became dearer per month: the database refuses a longer plan that
+// costs more a month. Whoever chose 3 months pays what they saw then (042).
 // =============================================================
 
 "use server";
@@ -27,7 +32,18 @@ const REASONS: Record<string, string> = {
 /** seen: the prices that were on the screen */
 export async function savePrices(tier: TierId, totals: Totals, seen: Totals): Promise<StaffResult> {
   const supabase = await createClient();
-  const { error } = await supabase.rpc("staff_set_prices", { p_tier: tier, p_totals: totals, p_seen: seen });
+  const { data: old, error: oldError } = await supabase.from("subscription_prices")
+    .select("total").eq("tier", tier).eq("billing_plan", "monthly").single();
+  if (oldError) {
+    console.error("[prices]", oldError.message);
+    return { ok: false, message: "Δεν αποθηκεύτηκε. Δοκίμασε ξανά." };
+  }
+  const three = Number(old.total);
+  const { error } = await supabase.rpc("staff_set_prices", {
+    p_tier:   tier,
+    p_totals: { ...totals, monthly: Math.max(three, Math.ceil(totals.semi * 50) / 100) },
+    p_seen:   { ...seen, monthly: three },
+  });
   if (error) {
     if (!REASONS[error.message]) console.error("[prices]", error.message);
     return { ok: false, message: REASONS[error.message] ?? "Δεν αποθηκεύτηκε. Δοκίμασε ξανά." };

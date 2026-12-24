@@ -36,6 +36,7 @@ import {
 
 import { createClient }  from "@/lib/supabase/server";
 import { groupsOf, toPlans, type PlanOption } from "@/lib/pricing";
+import { STORED_PLANS, type StoredPlan } from "@/lib/constants";
 import { getPlans } from "@/lib/prices-server";
 import { findCategory } from "@/lib/categories";
 import { getCategories } from "@/lib/categories-server";
@@ -118,7 +119,7 @@ interface DbSubscription {
   id:                  string;
   professional_id:     string;
   tier:                "light" | "trades" | "specialists";
-  billing_plan:        "monthly" | "semi" | "annual";
+  billing_plan:        StoredPlan;
   monthly_price:       number;
   total_amount:        number;
   payment_reference:   string;
@@ -526,7 +527,7 @@ function SubscriptionTab({
   // Payment demo: when the subscription would end if it were paid now. As in
   // migration 023, the months go after the current end, or start today if over.
   const demoEnd = new Date(isExpired ? new Date() : sub.ends_at);
-  demoEnd.setMonth(demoEnd.getMonth() + (plans.find((plan) => plan.id === sub.billing_plan)?.months ?? 0));
+  demoEnd.setMonth(demoEnd.getMonth() + STORED_PLANS[sub.billing_plan]);
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "1.25rem" }}>

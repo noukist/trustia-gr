@@ -34,7 +34,7 @@ import { NextRequest, NextResponse } from "next/server";
 import Stripe                        from "stripe";
 import { getStripe }                 from "@/lib/stripe";
 import { createServiceClient }       from "@/lib/supabase/service";
-import { PLAN_OPTIONS }              from "@/lib/constants";
+import { STORED_PLANS, type StoredPlan } from "@/lib/constants";
 
 // Next.js App Router: disable body parsing so we can read the raw bytes
 // that Stripe's signature verification requires.
@@ -92,7 +92,8 @@ export async function POST(req: NextRequest) {
 
       // The plan this session was opened for, which may differ from the one
       // now on the row: the professional gets the months they paid for
-      const paidPlan  = PLAN_OPTIONS.find((p) => p.id === session.metadata?.billing_plan);
+      const paidId    = session.metadata?.billing_plan ?? "";
+      const paidPlan  = Object.hasOwn(STORED_PLANS, paidId) ? { id: paidId, months: STORED_PLANS[paidId as StoredPlan] } : null;
       const paidTotal = (session.amount_total ?? 0) / 100;
 
       // ── 1. Mark subscription as verified ─────────────────

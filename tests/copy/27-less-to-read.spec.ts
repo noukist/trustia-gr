@@ -50,7 +50,7 @@ test("Ξ4 the page for professionals asks for no choice of months; the prices pa
   await expect(page.getByRole("radio")).toHaveCount(0);
   await expect(page.getByText(/Όταν τελειώσουν οι δωρεάν μήνες/).first()).toBeVisible();
   await expect(page.getByText(/12 για τους πρώτους 150/)).toHaveCount(1); // once, in the banner
-  await page.getByRole("link", { name: "Για 3 ή 6 μήνες; Δες όλες τις τιμές" }).first().click();
+  await page.getByRole("link", { name: "Για 6 μήνες; Δες όλες τις τιμές" }).first().click();
   await expect(page).toHaveURL(/\/professionals\/pricing/);
   await expect(page.getByRole("radio").first()).toBeVisible();
 });

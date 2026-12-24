@@ -150,13 +150,14 @@ export type { Area, Municipality, Region, Side } from "./regions";
 // The first 100 who pay keep their price (docs/member-prices.md).
 //
 // DB mapping (billing_plan enum):
-//   "3mo"  → "monthly"   (shortest commitment)
 //   "6mo"  → "semi"      (semi-annual)
 //   "12mo" → "annual"    (recommended — locks founding price)
+//   "3mo"  → "monthly"   not offered any more (Stathi, 24 December 2026). It stays
+//                        in the database for whoever chose it: STORED_PLANS below
 // -------------------------------------------------------------
 export interface PlanOption {
   /** Matches the billing_plan DB enum value */
-  id:        "monthly" | "semi" | "annual";
+  id:        "semi" | "annual";
   /** Duration label in Greek */
   labelEl:   string;
   /** Number of months in this billing period */
@@ -168,18 +169,11 @@ export interface PlanOption {
 }
 
 /**
- * The three billing-period choices shown during professional registration.
+ * The two billing-period choices shown during professional registration.
  * Prices sourced from PRD Section 49 — Τιμή Γνωριμίας.
  * Import this wherever pricing is displayed instead of hardcoding numbers.
  */
 export const PLAN_OPTIONS: PlanOption[] = [
-  {
-    id:       "monthly",
-    labelEl:  "3 Μήνες",
-    months:   3,
-    total:    { light: 12,   trades: 30,   specialists: 54    },
-    perMonth: { light: 4,    trades: 10,   specialists: 18    },
-  },
   {
     id:       "semi",
     labelEl:  "6 Μήνες",
@@ -195,6 +189,10 @@ export const PLAN_OPTIONS: PlanOption[] = [
     perMonth: { light: 2.75, trades: 7,    specialists: 12.50 },
   },
 ];
+
+/** Every plan a subscription may have, with its months: also the old one of 3, which nobody can choose any more */
+export const STORED_PLANS = { monthly: 3, semi: 6, annual: 12 } as const;
+export type StoredPlan = keyof typeof STORED_PLANS;
 
 // -------------------------------------------------------------
 // HELPER — Get all categories for a specific tier

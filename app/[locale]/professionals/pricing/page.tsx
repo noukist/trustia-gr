@@ -18,7 +18,7 @@ import Button from "@/components/ui/Button";
 import PageHead from "@/components/ui/PageHead";
 import { getCategories } from "@/lib/categories-server";
 import { formatter } from "@/lib/format";
-import { TIERS, annualOf } from "@/lib/pricing";
+import { INTRO_PRICE, INTRO_PRICE_KEPT, TIERS, annualOf } from "@/lib/pricing";
 import { getPlans } from "@/lib/prices-server";
 import { PAYMENTS_DEMO } from "@/lib/payments";
 
@@ -32,8 +32,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     locale, path: "/professionals/pricing",
     title: en ? "Prices and categories for professionals" : "Τιμές και κατηγορίες για επαγγελματίες",
     description: en
-      ? `What each of the ${categories.length} categories pays for 3, 6 or 12 months. VAT included, no commission, first 6 months free.`
-      : `Τι πληρώνει κάθε μία από τις ${categories.length} κατηγορίες για 3, 6 ή 12 μήνες. Τιμές με ΦΠΑ, χωρίς προμήθεια, οι πρώτοι 6 μήνες δωρεάν.`,
+      ? `What each of the ${categories.length} categories pays for 6 or 12 months. VAT included, no commission, first 6 months free.`
+      : `Τι πληρώνει κάθε μία από τις ${categories.length} κατηγορίες για 6 ή 12 μήνες. Τιμές με ΦΠΑ, χωρίς προμήθεια, οι πρώτοι 6 μήνες δωρεάν.`,
   });
 }
 
@@ -58,8 +58,8 @@ export default async function PricingPage({ params }: Props) {
     {
       q: say("Τι γίνεται μετά τους δωρεάν μήνες;", "What happens after the free months?"),
       a: say(
-        "Διαλέγεις 3, 6 ή 12 μήνες και πληρώνεις μία φορά για όλη την περίοδο. Αν δεν διαλέξεις, το προφίλ σου δεν διαγράφεται, απλώς σταματά να εμφανίζεται.",
-        "You choose 3, 6 or 12 months and pay once for the whole period. If you do not choose, your profile is not deleted. It just stops appearing.",
+        "Διαλέγεις 6 ή 12 μήνες και πληρώνεις μία φορά για όλη την περίοδο. Αν δεν διαλέξεις, το προφίλ σου δεν διαγράφεται, απλώς σταματά να εμφανίζεται.",
+        "You choose 6 or 12 months and pay once for the whole period. If you do not choose, your profile is not deleted. It just stops appearing.",
       ),
     },
     {
@@ -82,7 +82,7 @@ export default async function PricingPage({ params }: Props) {
     },
     {
       q: say("Θα ανέβει η τιμή αργότερα;", "Will the price go up later?"),
-      a: t("pricingFoundingNote"),
+      a: `${say("Μπορεί, γιατί η σημερινή είναι τιμή γνωριμίας. Όσο τρέχει η συνδρομή σου δεν αλλάζει.", "It may, because today's is an introductory price. It does not change while your subscription runs.")} ${t("pricingFoundingNote")}`,
     },
   ];
 
@@ -98,6 +98,12 @@ export default async function PricingPage({ params }: Props) {
             "The first 6 months are free. After that you pay the price of your group, VAT included, and nothing from your jobs.",
           )}
         </PageHead>
+
+        {/* Before the first amount: these are not the prices of always */}
+        <section className="sheet part" aria-labelledby="intro-price">
+          <h2 id="intro-price">{say("Τιμή γνωριμίας", "Introductory price")}</h2>
+          <p style={{ margin: 0, fontSize: "var(--type-2)", lineHeight: 1.5 }}>{say(...INTRO_PRICE)} {say(...INTRO_PRICE_KEPT)}</p>
+        </section>
 
         {TIERS.map((tier) => (
           <section key={tier.id} id={tier.id} className="sheet part" style={{ scrollMarginTop: "5rem" }}>

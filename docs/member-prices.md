@@ -10,10 +10,20 @@ The rules behind migrations 125 and 126. Ordinary cases follow a rule. Exception
 
 The free start (6 months, 12 for the first 150) stays as it is for everybody.
 
+## The introductory price
+
+- Today's prices are introductory. It is said on the price page, on the last step of the registration, and in the message 30 days, 7 days and 1 day before the end (migration 173). No crossed-out "normal" price: none has been decided.
+- It may change at a renewal, never during a period that is paid. The first payment after the free months is the price they saw when they chose the plan.
+- Whoever keeps a price, or has a discount, reads that instead.
+
+## The plans
+
+- 6 or 12 months, 12 chosen from the start (migration 172). Whoever has the old plan of 3 months (`monthly` in the database) keeps its price and months, may pay it, and renews with 6 or 12.
+
 ## The locked price: the first 100 who pay
 
 - A place is taken when a payment above €0 is confirmed. Registering, the free start and a free place take none. Made-up professionals never count.
-- What is kept is the price the member saw when they chose that plan, for all three plans.
+- What is kept is the price the member saw when they chose that plan, for every plan.
 - A place that was taken stays taken, also when the member leaves. Only a refund of the only payment gives it back.
 - A payment that is taken back (failed or refunded) takes its months back too. Paid renewals behind it move forward and keep their full length.
 - Setting: `locked_price_places` (100). Whoever was a founding member under the old rule (first 50 to register) keeps that promise and holds a place.

@@ -263,7 +263,7 @@ export const ARTICLES: Article[] = [
       ] },
       { p: ["Αν σταματήσεις στη μέση, κρατάμε τις απαντήσεις σου για μία μέρα, μόνο στη συσκευή σου.", "If you stop halfway, your answers are kept for one day, only on your own device."] },
       { h: ["Πόσο κοστίζει μετά;", "What does it cost afterwards?"] },
-      { p: ["Η τιμή εξαρτάται από την κατηγορία και από το αν διαλέξεις 3, 6 ή 12 μήνες. Είναι με ΦΠΑ. Ό,τι βγάζεις από τις δουλειές μένει όλο σε εσένα.", "The price depends on the category and on whether you choose 3, 6 or 12 months. It includes VAT. Everything you earn from the jobs is yours."] },
+      { p: ["Η τιμή εξαρτάται από την κατηγορία και από το αν διαλέξεις 6 ή 12 μήνες. Είναι με ΦΠΑ. Ό,τι βγάζεις από τις δουλειές μένει όλο σε εσένα.", "The price depends on the category and on whether you choose 6 or 12 months. It includes VAT. Everything you earn from the jobs is yours."] },
       { h: ["Δεν βρίσκω τη δουλειά μου", "I cannot find my trade"] },
       { p: ["Πάτα «Δεν βρίσκω τη δουλειά μου» στην εγγραφή και γράψε τι κάνεις. Θα το διαβάσουμε και θα σου απαντήσουμε.", "Press “I can't find my trade” when you register and write what you do. We will look at it and answer you."] },
       { p: ["Σε επαγγέλματα που χρειάζονται άδεια, όπως υδραυλικοί και ηλεκτρολόγοι, τη δηλώνεις στην εγγραφή ή αργότερα από το προφίλ σου.", "In trades that need a licence, such as plumbers and electricians, you declare it when you register, or later in your profile."] },

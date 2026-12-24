@@ -39,7 +39,7 @@ import { CATEGORY_REQUEST_SUBJECT } from "@/lib/categories";
 import { useCategories } from "@/components/CategoriesProvider";
 import MoreTrades from "@/components/professional/MoreTrades";
 import TradesPrice from "@/components/professional/TradesPrice";
-import { groupsOf, sumOf, type TierId } from "@/lib/pricing";
+import { INTRO_PRICE, INTRO_PRICE_KEPT, groupsOf, sumOf, type TierId } from "@/lib/pricing";
 import ToolboxProgress from "@/components/professional/ToolboxProgress";
 import TradePicker, { TIER_LABEL } from "@/components/professional/TradePicker";
 import { isPhoneOk } from "@/components/professional/BookingExtras";
@@ -50,7 +50,7 @@ import { useSearchParams }  from "next/navigation";
 import {
   ChevronRight, ChevronLeft,
   Check, Phone, CalendarDays, CalendarRange,
-  Star, Sparkles,
+  Sparkles,
 } from "lucide-react";
 
 import { createClient }            from "@/lib/supabase/client";
@@ -70,7 +70,7 @@ import LocationAutocomplete, {
 
 type Tier        = "light" | "trades" | "specialists";
 type BookingMode = "contact" | "date" | "full";
-type PlanId      = "monthly" | "semi" | "annual";
+type PlanId      = "semi" | "annual";
 
 interface WizardData {
   // Step 1
@@ -472,8 +472,8 @@ function PlanStep({
                 <span
                   style={{
                     position:        "absolute",
-                    top:             "0.5rem",
-                    right:           "0.5rem",
+                    top:             "-9px", // on the corner: inside, it covers the ribbon on a phone
+                    right:           "-9px",
                     width:           "20px",
                     height:          "20px",
                     borderRadius:    "50%",
@@ -493,19 +493,6 @@ function PlanStep({
 
       <p style={{ margin: "1rem 0 0", fontSize: "0.875rem", fontWeight: 600, color: "var(--color-text)", textAlign: "center" }}>
         {say("Οι τιμές περιλαμβάνουν ΦΠΑ.", "Prices include VAT.")}
-      </p>
-
-      {/* Who keeps the price */}
-      <p
-        style={{
-          marginTop: "1rem",
-          fontSize:  "0.8125rem",
-          color:     "var(--color-text-muted)",
-          textAlign: "center",
-        }}
-      >
-        <Star size={12} style={{ verticalAlign: "middle", marginRight: "4px", color: "var(--color-accent-text)" }} />
-        {say("Οι πρώτοι 100 που θα πληρώσουν κρατούν την τιμή τους όσο υπάρχει το Trustia και ανανεώνουν.", "The first 100 who pay keep their price for as long as Trustia runs and they renew.")}
       </p>
     </div>
   );
@@ -772,6 +759,11 @@ function Step4({
             {say(plan.labelEl, `${plan.months} months`)}: {fmt(sumOf(plan, tiers).total)} {say("με ΦΠΑ", "VAT included")}
           </SummaryRow>
         )}
+        {data.categoryId !== "other" && plan && (
+          <p style={{ margin: "0.625rem 0 0", lineHeight: 1.5, color: "var(--color-text)" }}>
+            <b>{say("Τιμή γνωριμίας.", "Introductory price.")}</b> {say(...INTRO_PRICE)} {say(...INTRO_PRICE_KEPT)}
+          </p>
+        )}
         {showPlans && <div style={{ padding: "1rem 0" }}><PlanStep data={data} tiers={tiers} onChange={onChange} /></div>}
 
         {/* Trial reminder */}
@@ -971,8 +963,9 @@ export default function ProfessionalRegistrationPage() {
     // over the kept one, and the person sees the steps from the start
     const known    = (id?: string) => id === "other" || categories.some((c) => c.id === id);
     const category = data.categoryId || (known(draft.data.categoryId) ? draft.data.categoryId! : "");
-    const plan     = searchParams.get("plan") ? data.billingPlan : draft.data.billingPlan ?? data.billingPlan;
-    const same     = category !== "" && category === draft.data.categoryId && plan === draft.data.billingPlan;
+    const plan     = searchParams.get("plan") ? data.billingPlan
+      : plans.find((p) => p.id === draft.data.billingPlan)?.id ?? data.billingPlan; // kept answers may name a plan that is gone
+    const same     = category !== "" && category === draft.data.categoryId && (!searchParams.get("plan") || plan === draft.data.billingPlan);
     touched.current    = true;
     answeredAt.current = draft.savedAt;
     const answers = { ...INITIAL_DATA, ...draft.data, categoryId: category, billingPlan: plan };

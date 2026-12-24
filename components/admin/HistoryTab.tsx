@@ -10,8 +10,8 @@ import Pager from "@/components/ui/Pager";
 import { Link } from "@/i18n/navigation";
 import { PERMISSIONS, groupLabel } from "@/lib/access/permissions";
 import { TIER_NAME } from "@/lib/categories";
+import { STORED_PLANS, type StoredPlan } from "@/lib/constants";
 import { formatter } from "@/lib/format";
-import { BUILT_IN_PLANS } from "@/lib/pricing";
 import { REVIEW_REASONS, type ReviewReason } from "@/lib/review-reasons";
 import { STOP_REASONS, isStopReason } from "@/lib/stop-reasons";
 import { DEAL_ACTIONS, greekDay } from "@/lib/member-deals";
@@ -88,7 +88,7 @@ function labelText(row: HistoryRow): string | undefined {
   const label = row.details?.label;
   if (!label || !row.action.startsWith("price.")) return label;
   const [tier, plan] = label.split(" ");
-  return `${TIER_NAME[tier as keyof typeof TIER_NAME] ?? tier}, ${BUILT_IN_PLANS.find((p) => p.id === plan)?.labelEl ?? plan}`;
+  return `${TIER_NAME[tier as keyof typeof TIER_NAME] ?? tier}, ${STORED_PLANS[plan as StoredPlan] ?? plan} μήνες`;
 }
 
 export default function HistoryTab({ rows, area, page, categoryNames }: { rows: HistoryRow[]; area: string | null; page: number; categoryNames: Record<string, string> }) {

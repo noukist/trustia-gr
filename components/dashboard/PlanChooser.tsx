@@ -1,7 +1,9 @@
 // =============================================================
 // components/dashboard/PlanChooser.tsx
 // =============================================================
-// Client component — the professional picks a 3, 6 or 12-month plan.
+// Client component — the professional picks a 6 or 12-month plan.
+// The old plan of 3 months stays as it is for whoever chose it, until they
+// pick another one or renew.
 //
 // Used in the subscription tab of the dashboard:
 //   • before the first payment, to change the plan picked at sign-up
@@ -23,6 +25,7 @@ import { useFormat } from "@/lib/format";
 import { useRouter }      from "next/navigation";
 import { createClient }   from "@/lib/supabase/client";
 import type { PlanOption } from "@/lib/pricing";
+import type { StoredPlan } from "@/lib/constants";
 import { useSay }         from "@/lib/say";
 import Button             from "@/components/ui/Button";
 
@@ -32,14 +35,14 @@ interface PlanChooserProps {
   tier:    "light" | "trades" | "specialists";
   plans:   PlanOption[];
   /** The plan already saved, or null when a new period must be started */
-  current: PlanId | null;
+  current: StoredPlan | null;
 }
 
 export default function PlanChooser({ tier, plans, current }: PlanChooserProps) {
   const say    = useSay();
   const { price } = useFormat();
   const router = useRouter();
-  const [picked, setPicked] = useState<PlanId>(current ?? "annual");
+  const [picked, setPicked] = useState<PlanId>(plans.find((p) => p.id === current)?.id ?? "annual");
   const [saving, setSaving] = useState(false);
   const [error,  setError]  = useState("");
 
@@ -67,6 +70,12 @@ export default function PlanChooser({ tier, plans, current }: PlanChooserProps) 
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "0.875rem" }}>
+      {current === "monthly" && (
+        <p style={{ fontSize: "0.875rem", color: "var(--color-text)", margin: 0 }}>
+          {say("Έχεις διαλέξει 3 μήνες και ισχύει κανονικά. Αν θέλεις, το αλλάζεις σε 6 ή 12. Τους 3 μήνες δεν τους δίνουμε πια, οπότε μετά δεν γυρίζεις πίσω.",
+            "You chose 3 months and that still stands. If you like, change it to 6 or 12. We no longer offer 3 months, so you cannot change back.")}
+        </p>
+      )}
       <div
         role="radiogroup"
         aria-label={say("Πλάνο συνδρομής", "Subscription plan")}

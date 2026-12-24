@@ -16,5 +16,5 @@ export default function PlansProvider({ plans, children }: { plans: PlanOption[]
   return <Plans.Provider value={plans}>{children}</Plans.Provider>;
 }
 
-/** The three plans, shortest first */
+/** The plans on offer, shortest first */
 export const usePlans = () => useContext(Plans);

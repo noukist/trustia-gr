@@ -112,7 +112,7 @@ export default async function ProfessionalsPage({ params }: { params: Promise<{ 
           </section>
         </div>
 
-        {/* ── 5. Prices ── one per group; 3, 6 or 12 months are on /professionals/pricing */}
+        {/* ── 5. Prices ── one per group; 6 or 12 months are on /professionals/pricing */}
         <section id="pricing" className="for-pros-prices">
           <h2 className="title-section">{t("costTitle")}</h2>
           <p>{t("pricingBanner")}</p>

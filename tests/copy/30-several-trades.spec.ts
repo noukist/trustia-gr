@@ -343,9 +343,9 @@ test.describe("the price", () => {
     // The plans there have the sum too, and choosing another one is accepted
     await anna.goto("/dashboard?tab=subscription");
     await expect(anna.getByRole("main")).toContainText(/117\s€ με ΦΠΑ/);
-    await anna.getByRole("radio", { name: /3 Μήνες/ }).check();
+    await anna.getByRole("radio", { name: /6 Μήνες/ }).check();
     await anna.getByRole("button", { name: "Επιλογή αυτού του πλάνου" }).click();
-    await expect.poll(async () => (await annasPrice()).total_amount).toBe(42);
+    await expect.poll(async () => (await annasPrice()).total_amount).toBe(70);
   });
 
   test("Ψ12 the sum is the same whichever trade is the main one, and one trade less costs less", async () => {

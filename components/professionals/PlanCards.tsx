@@ -56,6 +56,6 @@ export default function PlanCards() {
         </div>
       ))}
     </div>
-    <Link href="/professionals/pricing" className="quiet-link">{say("Για 3 ή 6 μήνες; Δες όλες τις τιμές", "For 3 or 6 months? See all prices")}</Link>
+    <Link href="/professionals/pricing" className="quiet-link">{say("Για 6 μήνες; Δες όλες τις τιμές", "For 6 months? See all prices")}</Link>
   </>);
 }

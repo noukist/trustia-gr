@@ -34,16 +34,16 @@ export default function PricesTab({ plans, tiers }: { plans: PlanOption[]; tiers
   // Kept here, because the form below starts anew after saving
   const [saved, setSaved] = useState<Tier | null>(null);
   return (
-    <div className="prices">
+    <div className="prices-tab">
       <style>{`
-        .prices h2 { margin: 0 0 0.25rem; font-size: 1.25rem; font-weight: 800; }
-        .prices h3 { margin: 0 0 1rem; font-size: 1rem; font-weight: 700; }
+        .prices-tab h2 { margin: 0 0 0.25rem; font-size: 1.25rem; font-weight: 800; }
+        .prices-tab h3 { margin: 0 0 1rem; font-size: 1rem; font-weight: 700; }
         .prices-hint { margin: 0; font-size: 0.875rem; line-height: 1.5; color: var(--color-text-muted); }
         .prices-box { background: var(--color-bg-elevated); border: 1px solid var(--color-border); border-radius: 12px; padding: 1.25rem; margin: 0 0 1.25rem; }
         .prices-who { margin: 0; padding-left: 1.1rem; list-style: disc; font-size: 0.875rem; line-height: 1.7; }
-        .prices-three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
-        .prices-three small { display: block; min-height: 1.2em; margin-top: 0.375rem; font-size: 0.8125rem; color: var(--color-text-muted); }
-        @media (max-width: 560px) { .prices-three { grid-template-columns: minmax(0, 1fr); gap: 0.75rem; } }
+        .prices-plans { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+        .prices-plans small { display: block; min-height: 1.2em; margin-top: 0.375rem; font-size: 0.8125rem; color: var(--color-text-muted); }
+        @media (max-width: 560px) { .prices-plans { grid-template-columns: minmax(0, 1fr); gap: 0.75rem; } }
         .prices-check { margin-top: 1.25rem; padding: 1rem; border: 1.5px solid var(--color-accent); border-radius: 10px; font-size: 0.9375rem; line-height: 1.6; }
         .prices-check p { margin: 0 0 0.25rem; }
         .prices-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1rem; }
@@ -111,7 +111,7 @@ function TierPrices({ plans, tier, saved: justSaved, onSaved }: { plans: PlanOpt
   return (
     <form onSubmit={look} className="prices-box" noValidate>
       <h3>{TIER_NAME[tier]}</h3>
-      <div className="prices-three">
+      <div className="prices-plans">
         {plans.map((p, i) => {
           const n = next[p.id];
           const saved = i > 0 && next[plans[0].id] ? savedPercent(draft, draft[i], tier) : 0;

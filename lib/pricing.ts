@@ -20,7 +20,7 @@ export const BUILT_IN_PLANS: PlanOption[] = PLAN_OPTIONS;
 interface PriceRow { tier: string; billing_plan: string; months: number; total: number }
 export const PRICE_COLUMNS = "tier,billing_plan,months,total";
 
-/** Database rows as plans, shortest first. If one of the nine prices is missing: the built-in ones. */
+/** Database rows as the plans on offer, shortest first. If one of their prices is missing: the built-in ones. */
 export function toPlans(rows: unknown): PlanOption[] {
   if (!Array.isArray(rows)) return BUILT_IN_PLANS;
   const plans = BUILT_IN_PLANS.map((plan) => {
@@ -61,3 +61,18 @@ export function savedPercent(plans: PlanOption[], plan: PlanOption, tier: TierId
   const full = (shortest.total[tier] / shortest.months) * plan.months;
   return Math.floor((1 - plan.total[tier] / full) * 100);
 }
+
+/**
+ * Today's prices are introductory. No "normal" price is shown beside them,
+ * because none has been decided. What it promises: a paid period is never
+ * charged again (023), and the message goes out 30 days before the end (126).
+ */
+export const INTRO_PRICE: [el: string, en: string] = [
+  "Μπορεί να αλλάξει όταν ανανεώσεις, ποτέ όσο τρέχει η συνδρομή σου. Σου γράφουμε 30 μέρες πριν τελειώσει.",
+  "It may change when you renew, never while your subscription runs. We write to you 30 days before it ends.",
+];
+/** Who is spared: setting locked_price_places (125) */
+export const INTRO_PRICE_KEPT: [el: string, en: string] = [
+  "Οι πρώτοι 100 που θα πληρώσουν την κρατούν όσο υπάρχει το Trustia και ανανεώνουν.",
+  "The first 100 who pay keep it for as long as Trustia runs and they renew.",
+];

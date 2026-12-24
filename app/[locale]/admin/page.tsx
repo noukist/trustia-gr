@@ -49,6 +49,7 @@ import ProfileCases, { type ProfileCase } from "@/components/admin/ProfileCases"
 import AnnouncementsTab  from "@/components/admin/AnnouncementsTab";
 import PricesTab from "@/components/admin/PricesTab";
 import { PRICE_COLUMNS, toPlans, type PlanOption } from "@/lib/pricing";
+import { STORED_PLANS, type StoredPlan } from "@/lib/constants";
 import DemandList, { groupDemand, type DemandRow } from "@/components/admin/DemandList";
 import CategoriesTab, { type CategoryRequest } from "@/components/admin/CategoriesTab";
 import MissingPlaces, { type AddedPlaceRow, type MissingPlaceRow } from "@/components/admin/MissingPlaces";
@@ -813,7 +814,7 @@ export default async function AdminPage({
 
                               {/* Subscription — hidden on mobile */}
                               <td className="hidden md:table-cell" style={{ padding: "0.875rem", color: "var(--color-text-muted)", fontSize: "0.8rem", whiteSpace: "nowrap" }}>
-                                {sub ? `${TIER_NAME[sub.tier as keyof typeof TIER_NAME] ?? sub.tier} · ${sub.billing_plan === "annual" ? "ετήσια" : sub.billing_plan === "monthly" ? "μηνιαία" : sub.billing_plan}` : "—"}
+                                {sub ? `${TIER_NAME[sub.tier as keyof typeof TIER_NAME] ?? sub.tier} · ${STORED_PLANS[sub.billing_plan as StoredPlan]} μήνες` : "—"}
                               </td>
 
                               {/* Payment badge — hidden on mobile */}
