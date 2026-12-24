@@ -44,6 +44,8 @@ import {
 import AdminNav          from "@/components/admin/AdminNav";
 import LicenceChecks     from "@/components/admin/LicenceChecks";
 import ReportsTab        from "@/components/admin/ReportsTab";
+import DangerTab from "@/components/admin/DangerTab";
+import ProfileCases, { type ProfileCase } from "@/components/admin/ProfileCases";
 import AnnouncementsTab  from "@/components/admin/AnnouncementsTab";
 import PricesTab from "@/components/admin/PricesTab";
 import { PRICE_COLUMNS, toPlans, type PlanOption } from "@/lib/pricing";
@@ -235,6 +237,14 @@ export default async function AdminPage({
       .range(from, to)
       .returns<DbProfessionalRow[]>();
   });
+
+  // ── Profiles that wait for a person (migrations 155, 156) ──
+  let cases: ProfileCase[] = [];
+  if (can(access, "pros.status") && (tab === "professionals" || tab === "overview")) {
+    const { data, error } = await supabase.rpc("staff_profile_cases");
+    if (error) console.error("[admin] cases:", error.message);
+    cases = (data ?? []) as ProfileCase[];
+  }
 
   // ── Reports tab data ───────────────────────────────────────
   // About professionals and about bookings; the function knows which ones
@@ -504,6 +514,7 @@ export default async function AdminPage({
                 {[
                   { on: seesInbox, label: "Νέα μηνύματα",       value: newMessages,   accent: "var(--color-primary-text)", icon: <Inbox      size={18} /> },
                   { on: seesPros, label: "Επαγγελματίες",      value: total,         accent: "var(--color-primary-text)", icon: <Users      size={18} /> },
+                  { on: can(access, "pros.status"), label: "Προφίλ που περιμένουν", value: cases.length, accent: "var(--color-warning-text)", icon: <Users size={18} /> },
                   { on: access.global, label: "Πελάτες",             value: customerCount, accent: "var(--color-violet-text)",              icon: <Users      size={18} /> },
                   { on: access.global, label: "Κρατήσεις",           value: bookingCount,  accent: "var(--color-info-text)",              icon: <BookOpen   size={18} /> },
                   { on: can(access, "payments.verify"), label: "Εκκρ. Πληρωμές",     value: pendingCount,  accent: "var(--color-warning-text)",              icon: <Star       size={18} /> },
@@ -607,6 +618,7 @@ export default async function AdminPage({
               </div>
 
               {/* Licences that wait for a check (migrations 035, 037) */}
+              <ProfileCases cases={cases} global={access.global} />
               {can(access, "licences.check") && <LicenceChecks />}
 
               {/* Filter pills */}
@@ -830,6 +842,8 @@ export default async function AdminPage({
           {tab === "reports" && (
             <ReportsTab reports={reports} />
           )}
+
+          {tab === "danger" && <DangerTab categoryNames={Object.fromEntries(everyCategory.map((c) => [c.id, c.name_el]))} />}
 
           {/* ══════════════════════════════════════════════════
               TAB: ANNOUNCEMENTS

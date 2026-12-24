@@ -232,6 +232,18 @@ const PLAIN: Record<string, { picture: string; button: (say: Say) => string; /**
   // Migration 131
   disagreement:        { picture: "general",   button: (say) => say("Δες το ραντεβού", "See the appointment") },
   jobs_cancelled:      { picture: "cancelled", button: (say) => say("Δες τις κρατήσεις σου", "See your bookings") },
+  // Migrations 155 to 158
+  cancelled_by_trustia: { picture: "cancelled", button: (say) => say("Δες άλλους επαγγελματίες", "See other professionals") },
+  requests_paused:    { picture: "general",   button: (say) => say("Πες μας τη δική σου πλευρά", "Tell us your side"), other: true },
+  requests_open:      { picture: "confirmed", button: (say) => say("Δες τον πίνακά σου", "See your dashboard"), other: true },
+  look_needed:        { picture: "general",   button: (say) => say("Δες το και αποφάσισε", "Look and decide"), other: true },
+  profile_stopped:    { picture: "general",   button: (say) => say("Δες το και απάντησε", "See it and answer"), other: true },
+  profile_waits:      { picture: "general",   button: (say) => say("Συμπλήρωσε το προφίλ σου", "Complete your profile"), other: true },
+  profile_visible:    { picture: "confirmed", button: (say) => say("Δες τον πίνακά σου", "See your dashboard"), other: true },
+  objection_answered: { picture: "general",   button: (say) => say("Δες την απάντηση", "See the answer"), other: true },
+  details_decided:    { picture: "general",   button: (say) => say("Δες το προφίλ σου", "See your profile"), other: true },
+  profile_hidden:     { picture: "general",   button: (say) => say("Δες το και αποφάσισε", "Look and decide"), other: true },
+  report_answered:    { picture: "general",   button: (say) => say("Γράψε μας", "Write to us"), other: true },
   service_reminder: { picture: "general",   button: (say) => say("Κλείσε ραντεβού", "Book an appointment"), other: true },
   // Reviews; review_down and review_back come with migration 105
   // To staff (migration 151)

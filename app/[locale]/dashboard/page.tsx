@@ -65,6 +65,7 @@ import PlanChooser          from "@/components/dashboard/PlanChooser";
 import PaymentDemo          from "@/components/payments/PaymentDemo";
 import { PAYMENTS_DEMO }    from "@/lib/payments";
 import EmailTrouble from "@/components/profile/EmailTrouble";
+import ProfileStanding from "@/components/dashboard/ProfileStanding";
 import EmailSettings        from "@/components/profile/EmailSettings";
 import AreasEditor          from "@/components/dashboard/AreasEditor";
 import { useFormat } from "@/lib/format";
@@ -314,8 +315,8 @@ function OverviewTab({
         </div>
       )}
 
-      {/* ── The profile is not public: say so ── */}
-      {pro.status !== "active" && (
+      {/* ── The profile is not public yet. Stopped or waiting for a look: see ProfileStanding ── */}
+      {pro.status === "pending" && (
         <div
           style={{
             backgroundColor: "color-mix(in srgb, var(--color-accent) 10%, transparent)",
@@ -325,9 +326,7 @@ function OverviewTab({
           }}
         >
           <p style={{ fontWeight: 700, color: "var(--color-text)", margin: 0, fontSize: "0.9rem" }}>
-            {pro.status === "pending"
-              ? say("Το προφίλ σου περιμένει έγκριση. Θα εμφανιστεί στις αναζητήσεις μόλις εγκριθεί.", "Your profile is waiting for approval. It will appear in searches once it is approved.")
-              : say("Το προφίλ σου είναι ανενεργό και δεν εμφανίζεται στις αναζητήσεις. Επικοινώνησε μαζί μας.", "Your profile is inactive and does not appear in searches. Please contact us.")}
+            {say("Το προφίλ σου περιμένει έγκριση. Θα εμφανιστεί στις αναζητήσεις μόλις εγκριθεί.", "Your profile is waiting for approval. It will appear in searches once it is approved.")}
           </p>
         </div>
       )}
@@ -1189,6 +1188,7 @@ export default async function DashboardPage({
           {TAB_TITLES[tab] ?? t("tabs.overview")}
         </h2>
 
+        <ProfileStanding />
         <EmailTrouble userId={user.id} email={user.email ?? ""} />
 
         {/* Tab content */}

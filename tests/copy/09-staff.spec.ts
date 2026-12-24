@@ -23,8 +23,8 @@ async function withLightModerator(check: (c: Awaited<ReturnType<typeof dbAs>>) =
 test("Ο1 a moderator of light services pauses a cleaner but not a plumber", async () => {
   const cleaner = await pro("pro3"), plumber = await pro("pro");
   await withLightModerator(async (c) => {
-    expect((await c.rpc("staff_set_professional_status", { p_professional_id: cleaner.id, p_status: "inactive" })).error).toBeNull();
-    expect((await c.rpc("staff_set_professional_status", { p_professional_id: plumber.id, p_status: "inactive" })).error).not.toBeNull();
+    expect((await c.rpc("staff_set_professional_status", { p_professional_id: cleaner.id, p_status: "inactive", p_reason: "false_info" })).error).toBeNull();
+    expect((await c.rpc("staff_set_professional_status", { p_professional_id: plumber.id, p_status: "inactive", p_reason: "false_info" })).error).not.toBeNull();
   });
   const rows = await must(root.from("professionals").select("id, status").in("id", [cleaner.id, plumber.id]));
   await must(root.from("professionals").update({ status: "active" }).eq("id", cleaner.id).select("id"));
@@ -53,7 +53,7 @@ test("Ο2 a moderator cannot get more rights, read messages, or change settings"
 test("Ο3 out of the group, out of the admin at once", async () => {
   await withLightModerator(async () => {});
   const c = await dbAs("customer2");
-  expect((await c.rpc("staff_set_professional_status", { p_professional_id: (await pro("pro3")).id, p_status: "inactive" })).error).not.toBeNull();
+  expect((await c.rpc("staff_set_professional_status", { p_professional_id: (await pro("pro3")).id, p_status: "inactive", p_reason: "false_info" })).error).not.toBeNull();
 });
 
 test("Ο4 the last global admin cannot be removed", async () => {

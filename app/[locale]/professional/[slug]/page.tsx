@@ -93,6 +93,7 @@ interface DbProfessional {
   vacation_start:  string | null;
   vacation_end:    string | null;
   created_at:      string;
+  returned_member?: boolean;
 }
 
 interface DbService {
@@ -298,7 +299,7 @@ export default async function ProfessionalProfilePage({
       "id, slug, first_name, last_name, avatar_url, " +
       "category_id, category_ids, tier, city, bio, price_text, " +
       `${FACTS_EMBED}, ` + "rating, review_count, rank, booking_mode, booking_enabled, " +
-      "vacation_start, vacation_end, created_at",
+      "vacation_start, vacation_end, created_at, returned_member",
     )
     .eq("slug", slug)
     .eq("status", "active")
@@ -808,6 +809,8 @@ export default async function ProfessionalProfilePage({
                 }}
               >
                 {t("memberSince")} {fmt.since(pro.created_at)}
+                {/* Decided by a person when somebody returns after a badly reviewed profile (156) */}
+                {pro.returned_member && <> · {locale === "en" ? "Was a member before" : "Ήταν μέλος και παλιότερα"}</>}
               </span>
             </div>
           </div>

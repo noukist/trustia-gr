@@ -32,6 +32,7 @@ import CategoryLabel from "@/components/ui/CategoryLabel";
 import { IconText } from "@/components/ui/ServiceIcons";
 import React, { useState, useRef, useCallback } from "react";
 import { Check, AlertCircle, Camera, Loader2, Info, TreePalm } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useTranslations }      from "next-intl";
 import { useSay }               from "@/lib/say";
 import { shrinkPhoto } from "@/lib/shrink-photo";
@@ -111,6 +112,7 @@ export default function ProfileEditor({
 }: ProfileEditorProps) {
   const t = useTranslations("dashboard.profile");
   const say = useSay();
+  const router = useRouter();
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const supabase     = createClient();
@@ -281,6 +283,8 @@ export default function ProfileEditor({
 
       if (error) throw error;
       showToast("success");
+      // A new name may wait for a person (migration 156): the note about it is at the top of the page
+      router.refresh();
     } catch (err) {
       console.error("[ProfileEditor] save error:", err);
       showToast("error");
