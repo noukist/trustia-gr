@@ -44,19 +44,24 @@ ALTER TABLE public.notification_requests
   -- Asked by the signed-in owner of the address
   ADD COLUMN IF NOT EXISTS proven         boolean NOT NULL DEFAULT false;
 
-ALTER TABLE public.notification_requests DROP CONSTRAINT IF EXISTS notification_requests_place_check;
-ALTER TABLE public.notification_requests ADD CONSTRAINT notification_requests_place_check CHECK (
-  locale IN ('el', 'en')
-  AND cardinality(area_ids) <= 100 AND length(array_to_string(area_ids, '')) <= 4000
-  AND (lat IS NULL) = (lng IS NULL)
-  AND (lat IS NULL OR (lat BETWEEN -90 AND 90 AND lng BETWEEN -180 AND 180)));
-
--- One address, no spaces or line breaks, no list of addresses
-ALTER TABLE public.notification_requests DROP CONSTRAINT IF EXISTS notification_requests_email_check;
-ALTER TABLE public.notification_requests ADD CONSTRAINT notification_requests_email_check CHECK (
-  length(email) <= 254 AND email ~ '^[^[:space:][:cntrl:]@,;:<>()"\\]+@[^[:space:][:cntrl:]@,;:<>()"\\.]+(\.[^[:space:][:cntrl:]@,;:<>()"\\.]+)+$');
-ALTER TABLE public.notification_requests DROP CONSTRAINT IF EXISTS notification_requests_location_check;
-ALTER TABLE public.notification_requests ADD CONSTRAINT notification_requests_location_check CHECK (length(location) <= 200);
+/* What a request may hold. One place for the table and for the form below */
+CREATE OR REPLACE FUNCTION public.is_valid_request(email text, location text, lat double precision, lng double precision, area_ids text[], locale text)
+RETURNS boolean
+LANGUAGE sql IMMUTABLE
+SET search_path = ''
+AS $$
+  SELECT coalesce(
+    -- One address, no spaces or line breaks, no list of addresses
+    length(email) <= 254 AND email ~ '^[^[:space:][:cntrl:]@,;:<>()"\\]+@[^[:space:][:cntrl:]@,;:<>()"\\.]+(\.[^[:space:][:cntrl:]@,;:<>()"\\.]+)+$'
+    AND length(location) <= 200
+    AND locale IN ('el', 'en')
+    AND cardinality(area_ids) <= 100 AND length(array_to_string(area_ids, '')) <= 4000
+    AND (lat IS NULL) = (lng IS NULL)
+    AND (lat IS NULL OR (lat BETWEEN -90 AND 90 AND lng BETWEEN -180 AND 180)), false);
+$$;
+ALTER TABLE public.notification_requests DROP CONSTRAINT IF EXISTS notification_requests_valid;
+ALTER TABLE public.notification_requests ADD CONSTRAINT notification_requests_valid
+  CHECK (public.is_valid_request(email, location, lat, lng, area_ids, locale));
 
 -- Nobody writes here directly any more: request_alert() below does
 DROP POLICY IF EXISTS notification_requests_insert ON public.notification_requests;
@@ -120,14 +125,22 @@ DECLARE
   v_email    text    := lower(trim(p_email));
   v_location text    := trim(coalesce(p_location, ''));
   v_proven   boolean := EXISTS (SELECT 1 FROM auth.users u WHERE u.id = auth.uid() AND u.email_confirmed_at IS NOT NULL AND lower(u.email) = v_email);
+  v_locale   text    := CASE WHEN p_locale = 'en' THEN 'en' ELSE 'el' END;
+  v_areas    text[]  := coalesce(p_area_ids, '{}');
   v_same     uuid;
 BEGIN
+  -- First of all, before any look at the table: an error that only new
+  -- requests get would tell who is already there
+  IF NOT is_valid_request(v_email, v_location, p_lat, p_lng, v_areas, v_locale) THEN
+    RAISE EXCEPTION 'invalid_request' USING ERRCODE = 'check_violation';
+  END IF;
   IF NOT EXISTS (SELECT 1 FROM categories WHERE id = p_category AND active) THEN
     RAISE EXCEPTION 'unknown_category';
   END IF;
   PERFORM pg_advisory_xact_lock(hashtext('request_alert'));
-  -- For everybody together, so it tells nothing about one address
-  IF (SELECT count(*) FROM notification_requests WHERE created_at > now() - interval '1 hour') >= 200 THEN
+  -- For all unproven ones together, so it tells nothing about one address.
+  -- Somebody who floods the form cannot close it for signed-in people
+  IF NOT v_proven AND (SELECT count(*) FROM notification_requests WHERE NOT proven AND created_at > now() - interval '1 hour') >= 200 THEN
     RAISE EXCEPTION 'too_many_now';
   END IF;
 
@@ -151,7 +164,7 @@ BEGIN
 
   -- The index of migration 018 refuses what was already answered for the same words
   INSERT INTO notification_requests (email, category_id, location, lat, lng, area_ids, locale, proven)
-  VALUES (v_email, p_category, v_location, p_lat, p_lng, coalesce(p_area_ids, '{}'), CASE WHEN p_locale = 'en' THEN 'en' ELSE 'el' END, v_proven)
+  VALUES (v_email, p_category, v_location, p_lat, p_lng, v_areas, v_locale, v_proven)
   ON CONFLICT DO NOTHING;
 END;
 $$;

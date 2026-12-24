@@ -109,6 +109,9 @@ select pg_temp.eq('no address: ' || replace(bad, chr(10), ' '), pg_temp.asks(bad
 from unnest(array['not an email', 'a@x.gr,b@x.gr', 'a@x.gr' || chr(10) || 'Bcc: b@x.gr', 'a@x', 'a b@x.gr', '<a@x.gr>', '@x.gr', 'a@@x.gr']) bad;
 select pg_temp.eq('unknown trade', pg_temp.asks('v@trustia.test', 'nothing', ''), 'P0001');
 select pg_temp.eq('no endless place', pg_temp.asks('long@trustia.test', 'plumber', repeat('x', 201)), '23514');
+-- The same error for somebody who is already there: v@ waits for a plumber in Αθήνα
+select pg_temp.eq('tells nothing: ' || left(q, 40), pg_temp.visitor('select request_alert(p_category => ''plumber'', p_email => ''' || who || '@trustia.test'', ' || q || ')'), '23514')
+from unnest(array['v', 'new', 'stranger']) who, unnest(array['p_location => ''Αθήνα'', p_lat => 999, p_lng => 1', 'p_location => ''Αθήνα'', p_lat => 38', 'p_location => ''Αθήνα,' || repeat('x', 300) || '''', 'p_area_ids => array_fill(''a''::text, array[101])']) q;
 select pg_temp.eq('not straight into the table', pg_temp.visitor($$insert into notification_requests (email, category_id) values ('w@trustia.test', 'plumber')$$), '42501');
 select pg_temp.eq('nobody reads the tokens', pg_temp.visitor('select * from alert_mailboxes'), '42501');
 
@@ -134,6 +137,8 @@ select pg_temp.owner($$select request_alert('other@trustia.test', 'plumber', '')
 select pg_temp.eq('for somebody else it is not', (select string_agg(proven::text, ' ') from notification_requests where email = 'other@trustia.test'), 'false');
 select pg_temp.eq('everybody together: 200 an hour', (select pg_temp.asks('last@trustia.test', 'plumber', '')), 'P0001')
 from (select count(*) from (select 1) x) y where pg_temp.fill() is not null;
+select pg_temp.owner($$select request_alert('stranger@trustia.test', 'electrician', 'Βόλος')$$);
+select pg_temp.eq('but not for a proven one', (select count(*)::text from notification_requests where location = 'Βόλος'), '1');
 
 select pg_temp.eq(f || ' for ' || r, has_function_privilege(r, 'public.' || f || '()', 'execute')::text, 'false')
 from unnest(array['anon', 'authenticated']) r, unnest(array['matched_requests', 'claim_professional_alert', 'run_professional_alerts', 'emails_sent_today']) f;
