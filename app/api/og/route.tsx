@@ -4,9 +4,9 @@
 // Dynamic Open Graph image — 1200×630 px.
 // Returned as a PNG by Next.js ImageResponse (next/og).
 //
-// URL: /api/og                         → default site image
-//      /api/og?title=...&sub=...       → custom title + subtitle
-//      /api/og?locale=en               → English variant
+// URL: /api/og             → Greek
+//      /api/og?locale=en   → English
+// The words are fixed: a picture with our logo says only what we wrote.
 //
 // Used in app/[locale]/layout.tsx openGraph.images
 // =============================================================
@@ -22,15 +22,9 @@ export const runtime = "edge";
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
 
-  const locale = searchParams.get("locale") ?? "el";
-  const title  = searchParams.get("title")  ??
-    (locale === "en"
-      ? "Find the expert for every need"
-      : "Βρες τον ειδικό για κάθε ανάγκη");
-  const sub    = searchParams.get("sub")    ??
-    (locale === "en"
-      ? "Trusted professionals across Greece"
-      : "Αξιόπιστοι επαγγελματίες σε όλη την Ελλάδα");
+  const en    = searchParams.get("locale") === "en";
+  const title = en ? "Find the expert for every need" : "Βρες τον ειδικό για κάθε ανάγκη";
+  const sub   = en ? "Trusted professionals across Greece" : "Αξιόπιστοι επαγγελματίες σε όλη την Ελλάδα";
 
   // CSS variables do not exist in here, so the palette is read directly
   const { vars } = buildTheme((await getThemeColors()) ?? DEFAULT_COLORS);
