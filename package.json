@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "check:all": "node tests/local/check-all.mjs",
+    "check:ai": "playwright test -c playwright.ai.config.ts",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
     "test:e2e:report": "playwright show-report"

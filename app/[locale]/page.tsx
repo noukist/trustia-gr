@@ -10,6 +10,7 @@ import { Suspense } from "react";
 import { setRequestLocale } from "next-intl/server";
 import { activeSeason, isSeason } from "@/lib/graphics";
 import { getGraphics } from "@/lib/graphics-server";
+import { isTriageShown } from "@/lib/ai/settings";
 import EntryDoor       from "@/components/home/EntryDoor";
 import HeroSection     from "@/components/home/HeroSection";
 import BrandStatement  from "@/components/home/BrandStatement";
@@ -37,7 +38,7 @@ export default async function HomePage({
   return (
     <>
       <EntryDoor />
-      <HeroSection />
+      <HeroSection ownWords={await isTriageShown()} />
       <BrandStatement />
       <CategoryGrid />
       <OpeningHouse season={season} />
