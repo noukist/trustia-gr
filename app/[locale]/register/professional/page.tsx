@@ -1235,6 +1235,8 @@ export default function ProfessionalRegistrationPage() {
           style={{
             display:        "flex",
             justifyContent: "space-between",
+            flexWrap:       "wrap", // very large letters: the steps take two lines
+            gap:            "0.5rem 0.25rem",
             marginBottom:   "1.75rem",
             padding:        "0 0.25rem",
           }}

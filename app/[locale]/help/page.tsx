@@ -13,14 +13,15 @@ import WriteToUs from "@/components/help/WriteToUs";
 import PictureGroup from "@/components/three/PictureGroup";
 import { ARTICLES, inLocale, type Audience } from "@/lib/help/articles";
 import { getFill } from "@/lib/help/values";
+import { pageMetadata } from "@/lib/seo";
 
 type PageParams = Promise<{ locale: string }>;
 
 export async function generateMetadata({ params }: { params: PageParams }): Promise<Metadata> {
   const { locale } = await params;
   return locale === "en"
-    ? { title: "Help", description: "Answers about appointments, reviews, accounts and subscriptions on Trustia." }
-    : { title: "Βοήθεια", description: "Απαντήσεις για ραντεβού, κριτικές, λογαριασμούς και συνδρομές στο Trustia." };
+    ? pageMetadata({ locale, path: "/help", title: "Help", description: "Answers about appointments, reviews, accounts and subscriptions on Trustia." })
+    : pageMetadata({ locale, path: "/help", title: "Βοήθεια", description: "Απαντήσεις για ραντεβού, κριτικές, λογαριασμούς και συνδρομές στο Trustia." });
 }
 
 export default async function HelpPage({ params }: { params: PageParams }) {

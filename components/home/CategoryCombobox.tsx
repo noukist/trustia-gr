@@ -27,6 +27,7 @@ import type { SiteCategory } from "@/lib/categories";
 import { normalize } from "@/lib/location";
 import { findService } from "@/app/actions/triage";
 import { ADVICE } from "@/lib/ai/triage/advice";
+import { findDanger } from "@/lib/ai/triage/danger";
 import { MAX_LETTERS } from "@/lib/ai/triage/guard";
 import type { TriageAnswer } from "@/lib/ai/triage/types";
 import { suggestServices } from "@/lib/search-words";
@@ -56,8 +57,10 @@ export default function CategoryCombobox({ value, onChange, locale, ownWords }: 
 
   const chosen  = categories.find((c) => c.id === value);
   const query   = normalize(typed ?? "");
-  const matches = useMemo(() => !query ? categories
-    : suggestServices(query, categories).flatMap((found) => categories.find((c) => c.id === found) ?? []), [query, categories]);
+  // A danger ("μυρίζει αέριο στην κουζίνα") goes to the advice, not to the kitchens the words also fit
+  const danger  = useMemo(() => !!ownWords && !!findDanger(typed ?? ""), [ownWords, typed]);
+  const matches = useMemo(() => !query ? categories : danger ? []
+    : suggestServices(query, categories).flatMap((found) => categories.find((c) => c.id === found) ?? []), [query, categories, danger]);
 
   // The answer to a description. "asking" while it is on its way.
   const [answer, setAnswer] = useState<TriageAnswer | "asking" | "failed" | null>(null);

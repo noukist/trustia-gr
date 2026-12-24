@@ -27,6 +27,8 @@ test("Τ1 closed from the start; the admin tries it, opens it, and a visitor fin
 
   await page.goto("/");
   await field(page).fill("τρέχει νερό κάτω από τον νεροχύτη");
+  await expect(page.getByRole("option", { name: "Υδραυλικός" })).toBeVisible(); // the search knows the word by itself
+  await field(page).fill("δεν έχουμε ζεστό νερό από χθες");
   await expect(page.getByText("Δεν έχουμε αυτή την υπηρεσία")).toBeVisible();
   await expect(offer(page)).toHaveCount(0);
 
@@ -37,7 +39,7 @@ test("Τ1 closed from the start; the admin tries it, opens it, and a visitor fin
   await expect(admin.getByText("Ανοιχτό για όλους")).toBeVisible();
 
   await page.reload();
-  await field(page).fill("τρέχει νερό κάτω από τον νεροχύτη");
+  await field(page).fill("δεν έχουμε ζεστό νερό από χθες");
   await offer(page).click();
   await page.getByRole("option", { name: "Υδραυλικός" }).click();
   await expect(field(page)).toHaveValue("Υδραυλικός");
@@ -53,7 +55,7 @@ test("Τ2 with the keyboard; danger gets advice, nonsense gets a way out, and cl
   await expect(admin.getByText("Ανοιχτό για όλους")).toBeVisible();
 
   await page.goto("/");
-  await field(page).fill("mirizei aerio stin kouzina");
+  await field(page).fill("mirizei aerio stin kouzina"); // the word also fits kitchens: the danger goes first
   await field(page).press("Enter");
   await expect(page.getByRole("alert").filter({ hasText: "Πρώτα η ασφάλεια" })).toContainText("199");
   await field(page).fill("ποιος κέρδισε τον αγώνα");
@@ -62,7 +64,7 @@ test("Τ2 with the keyboard; danger gets advice, nonsense gets a way out, and cl
 
   await admin.getByRole("button", { name: "Κλείσε το" }).click();
   await expect(admin.getByText("Κλειστό για τους επισκέπτες")).toBeVisible();
-  await field(page).fill("τρέχει νερό κάτω από τον νεροχύτη"); // this page was opened while it was on
+  await field(page).fill("δεν έχουμε ζεστό νερό από χθες"); // this page was opened while it was on
   await field(page).press("Enter");
   await expect(page.getByText("Κάτι δεν πήγε καλά")).toBeVisible();
 });

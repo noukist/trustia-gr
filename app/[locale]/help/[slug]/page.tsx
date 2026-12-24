@@ -12,6 +12,7 @@ import Button from "@/components/ui/Button";
 import { Link } from "@/i18n/navigation";
 import { articleBySlug, inLocale, type Block, type Text } from "@/lib/help/articles";
 import { getFill } from "@/lib/help/values";
+import { pageMetadata } from "@/lib/seo";
 
 type PageParams = Promise<{ locale: string; slug: string }>;
 
@@ -20,7 +21,7 @@ export async function generateMetadata({ params }: { params: PageParams }): Prom
   const article = articleBySlug(slug);
   if (!article) return {};
   const fill = await getFill();
-  return { title: inLocale(article.title, locale), description: fill(inLocale(article.short, locale)) };
+  return pageMetadata({ locale, path: `/help/${slug}`, title: inLocale(article.title, locale), description: fill(inLocale(article.short, locale)) });
 }
 
 export default async function HelpArticlePage({ params }: { params: PageParams }) {
