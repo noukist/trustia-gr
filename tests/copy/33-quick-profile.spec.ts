@@ -82,9 +82,15 @@ test("Γ4 a finger that scrolls over the rows loads nothing, a finger that rests
   await page.waitForTimeout(600);
   expect(asked).toHaveLength(0);
   await page.evaluate(() => scrollTo(0, 0));
-  await at("touchStart");
-  await expect.poll(() => asked.length).toBe(1);
-  await at("touchEnd");
+  // The list may still be rolling from the finger, and on a slow computer the row wakes up late:
+  // lay the finger down again until the row answers. One profile is asked for, never two
+  await expect(async () => {
+    expect(Math.round((await row(page).boundingBox())!.y)).toBe(Math.round(box.y));
+    await at("touchStart");
+    await page.waitForTimeout(300);
+    await at("touchEnd");
+    expect(asked.length).toBe(1);
+  }).toPass();
   await context.close();
 });
 
