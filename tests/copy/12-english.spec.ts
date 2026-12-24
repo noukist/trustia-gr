@@ -21,6 +21,8 @@ async function greekOn(page: Page, names: string[]): Promise<string[]> {
     const look = (text: string | null) => {
       let rest = text ?? "";
       for (const name of names) rest = rest.replaceAll(name, "");
+      // The crowd of 29-search-in-database is deleted, but public pages may show it for 5 minutes more (lib/supabase/public.ts)
+      rest = rest.replace(/\S+ Βασιλικός/g, "");
       if (greek.test(rest)) found.push(rest.trim().slice(0, 80));
     };
     look(document.title);
