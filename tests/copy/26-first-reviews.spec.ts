@@ -181,13 +181,13 @@ test("Χ92 an account whose email is not confirmed cannot use the link", async (
   const { id } = await ask("pro3", PEOPLE.newcomer.email);
   const giorgos = await dbAs("newcomer");
   expect((await giorgos.rpc("invitation_state", { p_invitation_id: id })).data).toBe("first");
-  const made = await root.auth.admin.createUser({ email: "akyrotos@trustia.test", password: "Copy-only-2026!", email_confirm: false });
-  try {
-    const other = await ask("pro3", "akyrotos@trustia.test");
-    expect((await giorgos.rpc("invitation_state", { p_invitation_id: other.id })).data).toBe("other_email");
-    const { data } = await visitor().auth.signInWithPassword({ email: "akyrotos@trustia.test", password: "Copy-only-2026!" });
-    expect(data.session).toBeNull(); // no way in before the confirmation
-  } finally { await root.auth.admin.deleteUser(made.data.user!.id); }
+  const email = `akyrotos-${Date.now()}@trustia.test`; // the account stays: deleting it is another story
+  const made = await root.auth.admin.createUser({ email, password: "Copy-only-2026!", email_confirm: false });
+  expect(made.error).toBeNull();
+  const other = await ask("pro3", email);
+  expect((await giorgos.rpc("invitation_state", { p_invitation_id: other.id })).data).toBe("other_email");
+  const { data } = await visitor().auth.signInWithPassword({ email, password: "Copy-only-2026!" });
+  expect(data.session).toBeNull(); // no way in before the confirmation
 });
 
 test("Κ71 from ten reviews from bookings on, the first ones stay but no longer count", async ({ page }) => {
