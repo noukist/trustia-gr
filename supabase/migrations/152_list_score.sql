@@ -35,12 +35,14 @@
 -- ── 1. What a review weighs ──────────────────────────────────
 CREATE OR REPLACE FUNCTION private.review_weight(p_type text)
 RETURNS numeric LANGUAGE sql IMMUTABLE SET search_path = '' AS $$
-  SELECT CASE p_type WHEN 'verified' THEN 2.0 WHEN 'invitation' THEN 1.0 WHEN 'founding' THEN 1.0 ELSE 0.5 END; -- the last: we do not know of a job
+  SELECT CASE p_type WHEN 'verified' THEN 2.0 WHEN 'invitation' THEN 1.0 WHEN 'founding' THEN 1.0
+    WHEN 'phone' THEN 1.0 -- they opened the phone number here: half of a booking (140)
+    ELSE 0.5 END;          -- older ones, with nothing behind them
 $$;
 REVOKE EXECUTE ON FUNCTION private.review_weight(text) FROM PUBLIC, anon, authenticated;
 
--- 140 decides WHICH reviews count: one with nothing behind it does not, a first
--- review only at the start. Until 140 has run, all of them count, as before
+-- 140 decides WHICH reviews count: a first review only at the start.
+-- Until 140 has run, all of them count, as before
 DO $$
 BEGIN
   IF to_regprocedure('private.review_counts(text, uuid)') IS NULL THEN
