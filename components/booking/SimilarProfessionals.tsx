@@ -25,7 +25,8 @@ interface Similar {
 
 export default async function SimilarProfessionals({ bookingId, categoryId, time, locale }: {
   bookingId:  string;
-  categoryId: string;
+  /** null when the professional is hidden: the link then goes to all services */
+  categoryId: string | null;
   /** "10:00", or null for a booking without an hour */
   time:       string | null;
   locale:     string;
@@ -85,10 +86,10 @@ export default async function SimilarProfessionals({ bookingId, categoryId, time
       )}
 
       <Link
-        href={`/services?category=${categoryId}`}
+        href={categoryId ? `/services?category=${categoryId}` : "/services"}
         style={{ display: "inline-block", marginTop: "0.75rem", fontSize: "0.875rem", fontWeight: 600, color: "var(--color-primary-text)" }}
       >
-        {say("Δες όλους της κατηγορίας", "See everyone in this category")}
+        {categoryId ? say("Δες όλους της κατηγορίας", "See everyone in this category") : say("Δες όλους τους επαγγελματίες", "See all professionals")}
       </Link>
     </div>
   );

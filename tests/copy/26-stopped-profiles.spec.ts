@@ -450,6 +450,8 @@ test("Τ14 after a ban the customers hear of complaints only if complaints were 
     const page = await as("customer");
     await page.goto(`/bookings/${b.id}`);
     await expect(page.getByText("Ο επαγγελματίας δεν είναι πια στο Trustia.")).toBeVisible();
+    // "See others near you" must be true: the profile is hidden, the others are offered all the same
+    await expect(page.getByText(/Μπορούν να σε βοηθήσουν κοντά σου|Δεν βρήκαμε άλλον της ίδιας κατηγορίας κοντά/)).toBeVisible();
     await expect(page.locator("main")).not.toContainText(/παράπονα|εξαπάτηση|Μυστική/);
     ok(await decide(id, "active"));
   }

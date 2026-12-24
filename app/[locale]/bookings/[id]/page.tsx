@@ -181,7 +181,8 @@ export default async function BookingPage({ params }: { params: PageParams }) {
   const now      = Date.now();
   const created  = new Date(b.created_at).getTime();
   const halfTime = !!b.response_deadline && now >= created + (new Date(b.response_deadline).getTime() - created) / 2;
-  const offerOthers = isCustomer && !!pro && !started && (
+  // Also when the professional cannot be read any more, as after a ban: then the customer needs others most
+  const offerOthers = isCustomer && !started && (
     ["declined", "expired"].includes(b.status)
     || (b.status === "cancelled" && b.cancelled_by !== "customer")
     || (b.status === "pending" && (halfTime || b.proposed_by === "professional")));
@@ -310,7 +311,7 @@ export default async function BookingPage({ params }: { params: PageParams }) {
         </section>
       )}
 
-      {offerOthers && <SimilarProfessionals bookingId={b.id} categoryId={pro.category_id} time={time} locale={locale} />}
+      {offerOthers && <SimilarProfessionals bookingId={b.id} categoryId={pro?.category_id ?? null} time={time} locale={locale} />}
 
       {/* ── The facts ── */}
       <section style={{ ...card, display: "flex", flexDirection: "column", gap: "0.875rem", fontSize: "0.9375rem", color: "var(--color-text)" }}>
