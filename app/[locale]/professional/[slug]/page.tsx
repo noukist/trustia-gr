@@ -616,7 +616,7 @@ export default async function ProfessionalProfilePage({
           </Link>
 
           {/* Right group: Favorite + Share + Report */}
-          <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+          <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "flex-end", alignItems: "center", gap: "0.5rem", minWidth: 0 }}>
             <FavoriteButton
               professionalId={pro.id}
               customerId={reviewCustomerId}
@@ -910,12 +910,21 @@ export default async function ProfessionalProfilePage({
                 </p>
               ) : (
                 <div style={{ display: "flex", flexDirection: "column", gap: "0" }}>
+                  {/* On a phone the name has its own line, with duration and price under it */}
+                  <style>{`
+                    .svc-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 0.5rem; }
+                    .svc-row > :first-child { overflow-wrap: anywhere; }
+                    @media (max-width: 480px) {
+                      .svc-head { display: none !important; }
+                      .svc-row { grid-template-columns: minmax(0, 1fr) auto; gap: 0.25rem 0.5rem; }
+                      .svc-row > :first-child { grid-column: 1 / -1; }
+                      .svc-row > :nth-child(2) { text-align: left !important; }
+                    }
+                  `}</style>
                   {/* Table header */}
                   <div
+                    className="svc-row svc-head"
                     style={{
-                      display:       "grid",
-                      gridTemplateColumns: "1fr auto auto",
-                      gap:           "0.5rem",
                       padding:       "0.5rem 0",
                       borderBottom:  "2px solid var(--color-border)",
                       fontSize:      "0.75rem",
@@ -934,10 +943,8 @@ export default async function ProfessionalProfilePage({
                   {services.map((svc, idx) => (
                     <div
                       key={svc.id}
+                      className="svc-row"
                       style={{
-                        display:             "grid",
-                        gridTemplateColumns: "1fr auto auto",
-                        gap:                 "0.5rem",
                         padding:             "0.75rem 0",
                         borderBottom:
                           idx < services.length - 1

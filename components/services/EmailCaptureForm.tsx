@@ -128,6 +128,7 @@ export default function EmailCaptureForm({
           disabled={loading}
           style={{
             flex:         "1 1 180px",
+            minWidth:     0,
             padding:      "0.5rem 0.875rem",
             border:       `1.5px solid ${error ? "var(--color-danger-text)" : "var(--color-border)"}`,
             borderRadius: "8px",
