@@ -326,6 +326,7 @@ export default function DashboardNav({
             <button
               key={item.id}
               type="button"
+              aria-current={active ? "page" : undefined}
               onClick={() => navigate(item.id)}
               style={{
                 flex:            "1 1 auto",
@@ -345,7 +346,7 @@ export default function DashboardNav({
               }}
             >
               <Icon size={20} />
-              <span style={{ fontSize: "clamp(0.6rem, 3vw, 0.6875rem)", fontWeight: active ? 700 : 400, lineHeight: 1 }}>
+              <span style={{ fontSize: "0.75rem", fontWeight: active ? 700 : 400, lineHeight: 1 }}>
                 {say(item.shortEl, item.shortEn)}
               </span>
             </button>
@@ -355,6 +356,7 @@ export default function DashboardNav({
         {/* "More ⋯" button — highlighted when active tab is in overflow */}
         <button
           type="button"
+          aria-expanded={moreOpen}
           onClick={() => setMoreOpen((v) => !v)}
           style={{
             flex:            "1 1 auto",
@@ -375,8 +377,9 @@ export default function DashboardNav({
           }}
         >
           <MoreHorizontal size={20} />
-          <span style={{ fontSize: "clamp(0.6rem, 3vw, 0.6875rem)", fontWeight: (moreOpen || activeIsOverflow) ? 700 : 400, lineHeight: 1 }}>
-            {say("Περισσότερα", "More")}
+          <span style={{ fontSize: "0.75rem", fontWeight: (moreOpen || activeIsOverflow) ? 700 : 400, lineHeight: 1 }}>
+            {/* A short word, so that all five are readable on the smallest phone */}
+            {say("Άλλα", "More")}
           </span>
           {/* Dot indicator when active tab is hidden in overflow */}
           {activeIsOverflow && !moreOpen && (
@@ -435,7 +438,8 @@ export default function DashboardNav({
               <button
                 type="button"
                 onClick={() => setMoreOpen(false)}
-                style={{ background: "none", border: "none", cursor: "pointer", color: "var(--color-text-muted)", padding: "0.25rem" }}
+                style={{ background: "none", border: "none", cursor: "pointer", color: "var(--color-text-muted)", padding: "0.75rem", margin: "-0.75rem -0.5rem -0.75rem 0" }}
+                aria-label={say("Κλείσιμο", "Close")}
               >
                 <X size={18} />
               </button>
