@@ -403,6 +403,10 @@ function LanguageSwitcher() {
   const router   = useRouter();
   const pathname = usePathname();
 
+  // <html lang> is written by the server and stays when only the page changes.
+  // Without this a screen reader reads the Greek page with English sounds.
+  useEffect(() => { document.documentElement.lang = locale; }, [locale]);
+
   const switchTo = (newLocale: string) => {
     // Keep the search: category, place and filters live in the query string
     router.push(pathname + window.location.search, { locale: newLocale });

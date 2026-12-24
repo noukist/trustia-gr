@@ -49,7 +49,29 @@ export async function proxy(request: NextRequest) {
     intlResponse.cookies.set(cookie);
   });
 
+  // ── 4. Only a page the person opens may remember its language ─
+  if (!opensPage(request)) forgetLanguage(intlResponse.headers);
+
   return intlResponse;
+}
+
+/**
+ * Next.js fetches the pages behind the links in advance. After a change from
+ * English to Greek, the English links that were still on the screen came last and
+ * wrote NEXT_LOCALE=en over the choice, so the next click opened English again.
+ * Next.js hides its own prefetch headers from this file, so we ask the browser's:
+ * a real visit says "document". A browser too old to say anything keeps the old way.
+ */
+const opensPage = (request: NextRequest) => (request.headers.get("sec-fetch-dest") ?? "document") === "document";
+
+/** Takes the language cookie out of an answer. cookies.delete() would tell the browser to delete it. */
+function forgetLanguage(headers: Headers) {
+  const kept = headers.getSetCookie().filter((cookie) => !cookie.startsWith("NEXT_LOCALE="));
+  headers.delete("set-cookie");
+  kept.forEach((cookie) => headers.append("set-cookie", cookie));
+  // Next.js carries the cookies a second time for the page itself
+  headers.delete("x-middleware-set-cookie");
+  if (kept.length) headers.set("x-middleware-set-cookie", kept.join(","));
 }
 
 // Run on every route except static assets, API routes, the sign-in callback,
