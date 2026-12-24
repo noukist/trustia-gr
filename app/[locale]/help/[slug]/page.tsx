@@ -7,6 +7,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { setRequestLocale } from "next-intl/server";
+import PictureSteps from "@/components/help/PictureSteps";
 import WriteToUs from "@/components/help/WriteToUs";
 import Button from "@/components/ui/Button";
 import { Link } from "@/i18n/navigation";
@@ -37,6 +38,7 @@ export default async function HelpArticlePage({ params }: { params: PageParams }
     "h" in b ? <h2 key={i} style={{ fontSize: "1.1875rem", fontWeight: 700, lineHeight: 1.3, margin: "1.75rem 0 0.625rem" }}>{show(b.h)}</h2>
     : "p" in b ? <p key={i} style={{ margin: "0 0 1rem" }}>{show(b.p)}</p>
     : "steps" in b ? <ol key={i} style={{ ...list, listStyle: "decimal" }}>{b.steps.map((t, n) => <li key={n}>{show(t)}</li>)}</ol>
+    : "pictures" in b ? <PictureSteps key={i} steps={b.pictures} locale={locale} />
     : <ul key={i} style={{ ...list, listStyle: "disc" }}>{b.list.map((t, n) => <li key={n}>{show(t)}</li>)}</ul>;
 
   return (

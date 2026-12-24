@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240" font-family="-apple-system, 'Segoe UI', Roboto, Arial, sans-serif">
+<defs><clipPath id="s"><rect x="34" y="18" width="252" height="258" rx="24"/></clipPath></defs>
+<rect width="320" height="240" fill="#eaf4f3"/><rect x="28" y="12" width="264" height="270" rx="30" fill="#111827" />
+<g clip-path="url(#s)"><rect x="34" y="18" width="252" height="270" rx="0" fill="#fff" /><rect x="34" y="0" width="252" height="240" rx="0" fill="#f7f8fa" /><rect x="204" y="28" width="70" height="40" rx="20" fill="#2A8F8F" />
+    <text x="239" y="46" font-size="14" font-weight="600" fill="#fff" text-anchor="middle">Add</text><text x="239" y="60" font-size="10" font-weight="600" fill="#fff" text-anchor="middle">Προσθήκη</text><rect x="199" y="23" width="80" height="50" rx="25" fill="none" stroke="#D4A039" stroke-width="5"/>
+    <g transform="translate(52 84) scale(0.9166666666666666)"><rect x="0" y="0" width="48" height="48" rx="11" fill="#fff" stroke="#d7dde2"/><path d="M9 25 24 12l15 13v13H9z" fill="#2A8F8F"/><path d="M20 38V28h8v10z" fill="#D4A039"/></g><text x="110" y="104" font-size="15" font-weight="600" fill="#1f2937" text-anchor="start">Trustia</text><text x="110" y="121" font-size="12" font-weight="500" fill="#6b7280" text-anchor="start">trustia.gr</text>
+    <rect x="46" y="146" width="228" height="56" rx="14" fill="#fff" /><text x="58" y="171" font-size="13" font-weight="600" fill="#1f2937" text-anchor="start">Open as Web App</text><text x="58" y="188" font-size="10" font-weight="500" fill="#6b7280" text-anchor="start">Άνοιγμα ως εφαρμογής Ιστού</text>
+    <rect x="220" y="160" width="44" height="27" rx="13.5" fill="#34a853" /><circle cx="250" cy="173.500" r="11" fill="#fff"/></g>
+</svg>

@@ -15,13 +15,16 @@
 //   - A slug is an address that people have saved. Do not rename it.
 // =============================================================
 
+import { IPHONE_ICON, SILENT_PHONE, type PictureStep } from "./iphone-guide";
+
 /** [Greek, English] */
 export type Text = readonly [string, string];
 export type Block =
   | { p: Text }        // paragraph
   | { h: Text }        // small heading
   | { steps: Text[] }  // numbered
-  | { list: Text[] };  // bullets
+  | { list: Text[] }   // bullets
+  | { pictures: PictureStep[] }; // numbered, a picture for each
 
 export type Audience = "customer" | "pro" | "all";
 
@@ -195,19 +198,32 @@ export const ARTICLES: Article[] = [
     body: [
       { h: ["Στο κινητό", "On your phone"] },
       { p: ["Είναι ειδοποίηση, σαν μήνυμα. Δεν κατεβάζεις εφαρμογή. Άνοιξε το Trustia από το κινητό, πήγαινε στις κρατήσεις σου και άνοιξε τις «Ειδοποιήσεις σε αυτή τη συσκευή». Κάθε συσκευή ανοίγει ξεχωριστά.", "It is a notification, like a message. There is no app to download. Open Trustia on your phone, go to your bookings and switch on “Notifications on this device”. Each device is switched on separately."] },
+      { h: ["Σε Android", "On Android"] },
+      { p: ["Ανοίγεις τον διακόπτη, πατάς ναι στην ερώτηση του κινητού και τελείωσες.", "Turn on the switch, say yes when the phone asks, and you are done."] },
       { h: ["Σε iPhone", "On an iPhone"] },
-      { steps: [
-        ["Χρειάζεται iOS 16.4 ή νεότερο. Άνοιξε το Trustia στο Safari.", "You need iOS 16.4 or later. Open Trustia in Safari."],
-        ["Πάτα «Κοινή χρήση» και πιο κάτω στη λίστα «Προσθήκη στην οθόνη Αφετηρίας». Άφησε ανοιχτό το «Άνοιγμα ως εφαρμογής Ιστού» και πάτα «Προσθήκη».", "Press “Share” and, further down the list, “Add to Home Screen”. Leave “Open as Web App” on and press “Add”."],
-        ["Άνοιξε το Trustia από το νέο εικονίδιο και εκεί άνοιξε τις ειδοποιήσεις.", "Open Trustia from the new icon and switch the notifications on there."],
-      ] },
+      { p: ["Χρειάζεται iOS 16.4 ή νεότερο, και πρώτα το εικονίδιο του Trustia στην οθόνη Αφετηρίας. Έχουμε οδηγό με εικόνες, πάτημα πάτημα.", "You need iOS 16.4 or later, and first the Trustia icon on the Home Screen. We have a guide with pictures, tap by tap."] },
       { h: ["Δεν έρχονται", "They do not arrive"] },
       { p: ["Αν γράφει ότι είναι κλειστές από τη συσκευή, άνοιξέ τες στις ρυθμίσεις του κινητού, για το Trustia ή για τον browser σου. Μετά πάτα «Στείλε μου μία δοκιμαστική».", "If it says they are off on the device, allow them in the settings of the phone, for Trustia or for your browser. Then press “Send me a test”."] },
+      { p: SILENT_PHONE },
       { h: ["Email", "Emails"] },
       { p: ["Στο προφίλ σου υπάρχει διακόπτης για τα email των κρατήσεων. Καλύτερα να μένει ανοιχτός, αλλιώς μπορεί να χάσεις κάποια απάντηση. Τα νέα και οι προσφορές έρχονται μόνο αν τα έχεις ζητήσει.", "Your profile has a switch for the emails about bookings. It is better to keep it on, or you may miss an answer. News and offers come only if you asked for them."] },
     ],
-    links: [{ href: "/profile", label: ["Το Προφίλ μου", "My Profile"] }],
+    links: [{ href: "/help/iphone-icon", label: ["Οδηγός για iPhone", "Guide for iPhone"] }, { href: "/profile", label: ["Το Προφίλ μου", "My Profile"] }],
     words: ["ειδοποίηση notification push κινητό iphone android ήχος χτυπάει μήνυμα newsletter διαφημίσεις σταματήσω unsubscribe ενημέρωση", "push alert iphone android sound newsletter unsubscribe stop emails marketing"],
+  },
+  {
+    slug: "iphone-icon",
+    for: "all",
+    title: ["Πώς βάζω το Trustia στην οθόνη του iPhone;", "How do I put Trustia on my iPhone's Home Screen?"],
+    short: ["Σε πέντε βήματα, από το Safari. Δεν κατεβάζεις τίποτα, και μετά μπορείς να ανοίξεις τις ειδοποιήσεις.", "Five steps in Safari. There is nothing to download, and then you can turn on notifications."],
+    body: [
+      { pictures: IPHONE_ICON },
+      { h: ["Και μετά;", "And then?"] },
+      { p: SILENT_PHONE },
+      { p: ["Σε Android δεν χρειάζεται τίποτα από αυτά: ανοίγεις τις ειδοποιήσεις από τις κρατήσεις σου.", "On Android none of this is needed: you turn on notifications in your bookings."] },
+    ],
+    links: [{ href: "/help/notifications", label: ["Όλα για τις ειδοποιήσεις", "All about notifications"] }],
+    words: ["iphone ios safari εικονίδιο οθόνη αφετηρίας αρχική app εφαρμογή κατεβάσω εγκατάσταση appstore share home screen γραμμούλες web app pwa ειδοποιήσεις", "iphone ios safari icon home screen app download install app store share three lines web app pwa notifications"],
   },
   {
     slug: "delete-account",
@@ -394,6 +410,6 @@ export const inLocale = (text: Text, locale: string) => text[locale === "en" ? 1
 
 /** All the text of the body, for the search */
 export function bodyText(article: Article, locale: string): string {
-  return article.body.flatMap((b) => ("p" in b ? [b.p] : "h" in b ? [b.h] : "steps" in b ? b.steps : b.list))
+  return article.body.flatMap((b) => ("p" in b ? [b.p] : "h" in b ? [b.h] : "steps" in b ? b.steps : "list" in b ? b.list : b.pictures.flatMap((s) => (s.more ? [s.press, s.more] : [s.press]))))
     .map((t) => inLocale(t, locale)).join(" ");
 }

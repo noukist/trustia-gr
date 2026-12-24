@@ -21,10 +21,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { BellRing, Share, SquarePlus, Smartphone } from "lucide-react";
+import { BellRing } from "lucide-react";
+import { useLocale } from "next-intl";
+import PictureSteps from "@/components/help/PictureSteps";
 import Button from "@/components/ui/Button";
 import { type PushState, isInstalled, isPhone, pushState, sendTestPush, turnPushOff, turnPushOn } from "@/lib/push";
-import { type Say, useSay } from "@/lib/say";
+import { IPHONE_ICON, SILENT_PHONE } from "@/lib/help/iphone-guide";
+import { useSay } from "@/lib/say";
 
 const NOT_NOW      = "trustia_push_not_now";
 const NOT_NOW_MS   = 30 * 86_400_000;
@@ -83,16 +86,14 @@ function Note({ note }: { note: { bad: boolean; text: string } | null }) {
   return <p role="status" style={{ ...muted, color: note?.bad ? "var(--color-danger)" : "var(--color-text)", display: note ? "block" : "none" }}>{note?.text}</p>;
 }
 
-/** iPhone: the icon on the Home Screen comes first. Words as in Apple's own guide, in both languages */
-function IosSteps({ say }: { say: Say }) {
-  const step: React.CSSProperties = { display: "flex", gap: "0.625rem", alignItems: "flex-start" };
-  const icon = { size: 18, "aria-hidden": true, style: { flexShrink: 0, marginTop: "0.1rem", color: "var(--color-primary)" } } as const;
+/** iPhone: the icon on the Home Screen comes first. Each press with a picture */
+function IosSteps() {
+  const locale = useLocale();
   return (
-    <ol style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: "0.625rem", fontSize: "0.9rem", lineHeight: 1.5, color: "var(--color-text)" }}>
-      <li style={step}><Share {...icon} /><span>{say("Άνοιξε το Trustia στο Safari και πάτα «Κοινή χρήση». Αν δεν τη βλέπεις, είναι μέσα στο κουμπί μενού, δίπλα στη διεύθυνση.", "Open Trustia in Safari and tap Share. If you do not see it, it is inside the menu button next to the address.")}</span></li>
-      <li style={step}><SquarePlus {...icon} /><span>{say("Πιο κάτω στη λίστα διάλεξε «Προσθήκη στην οθόνη Αφετηρίας». Άφησε ανοιχτό το «Άνοιγμα ως εφαρμογής Ιστού» και πάτα «Προσθήκη».", "Further down the list, choose Add to Home Screen. Leave Open as Web App on and tap Add.")}</span></li>
-      <li style={step}><Smartphone {...icon} /><span>{say("Άνοιξε το Trustia από το νέο εικονίδιο. Ίσως χρειαστεί να συνδεθείς ξανά. Εκεί πάτα «Ναι, ειδοποίησέ με».", "Open Trustia from its new icon. You may have to sign in again. There, press “Yes, notify me”.")}</span></li>
-    </ol>
+    <>
+      <PictureSteps steps={IPHONE_ICON} locale={locale} />
+      <p style={muted}>{SILENT_PHONE[locale === "en" ? 1 : 0]}</p>
+    </>
   );
 }
 
@@ -125,7 +126,7 @@ export function PushSetting() {
         )}
       </label>
       {state === "ios-install" ? (
-        <><p style={muted}>{say("Δεν κατεβάζεις τίποτα. Στο iPhone όμως χρειάζεται πρώτα το εικονίδιο του Trustia στην οθόνη Αφετηρίας (iOS 16.4 ή νεότερο):", "There is nothing to download. An iPhone does need the Trustia icon on the Home Screen first (iOS 16.4 or later):")}</p><IosSteps say={say} /></>
+        <><p style={muted}>{say("Δεν κατεβάζεις τίποτα. Στο iPhone όμως χρειάζεται πρώτα το εικονίδιο του Trustia στην οθόνη Αφετηρίας (iOS 16.4 ή νεότερο):", "There is nothing to download. An iPhone does need the Trustia icon on the Home Screen first (iOS 16.4 or later):")}</p><IosSteps /></>
       ) : (
         <p style={muted}>
           {{
@@ -197,7 +198,7 @@ export function PushInvite({ reason = "news", inApp = false }: {
             </p>
           </div>
         )}
-        {showHow && state === "ios-install" && <IosSteps say={say} />}
+        {showHow && state === "ios-install" && <IosSteps />}
         <Note note={note} />
         {state !== "on" && (
           <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>

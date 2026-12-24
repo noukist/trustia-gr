@@ -1,7 +1,18 @@
 // The question about phone notifications: nobody should think that they
 // download an app, or that the phone rings like a call.
-import { devices } from "@playwright/test";
+import { devices, type Locator } from "@playwright/test";
+import { searchHelp } from "../../lib/help/search";
 import { test, expect, cleanSlate, makeBooking, signIn, watch, PEOPLE } from "./lib";
+
+/** Five pictures, and every one arrives */
+async function seePictures(where: Locator) {
+  const pictures = where.getByRole("img");
+  await expect(pictures).toHaveCount(5);
+  for (const picture of await pictures.all()) {
+    await picture.scrollIntoViewIfNeeded();
+    await expect.poll(() => picture.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
+  }
+}
 
 const ON = [
   { on: "iPhone",   as: devices["iPhone 13"], says: "βάζεις πρώτα το εικονίδιο του Trustia στην οθόνη Αφετηρίας", en: "you first put the Trustia icon on the Home Screen" },
@@ -29,8 +40,10 @@ for (const { on, as, says, en } of ON)
     await expect(box).not.toContainText(/χτυπ/i);
     if (on === "iPhone") {
       await box.getByRole("button", { name: "Δείξε μου πώς" }).click();
-      await expect(box.getByRole("listitem")).toHaveCount(3);
-      await expect(box).toContainText("πάτα «Προσθήκη»");
+      await expect(box.getByRole("listitem")).toHaveCount(5);
+      await expect(box).toContainText("Add to Home Screen");
+      await expect(box).toContainText("στο αθόρυβο");
+      await seePictures(box);
     }
     if (process.env.WORDS_PICTURES) { await box.scrollIntoViewIfNeeded(); await page.screenshot({ path: `${process.env.WORDS_PICTURES}/${on}.png` }); }
 
@@ -42,3 +55,23 @@ for (const { on, as, says, en } of ON)
     if (process.env.WORDS_PICTURES) { await box2.scrollIntoViewIfNeeded(); await page.screenshot({ path: `${process.env.WORDS_PICTURES}/${on}-en.png` }); }
     await context.close();
   });
+
+test("Μ11 the guide for iPhone in the help: names of the buttons in both languages, nothing wider than the phone", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto("/help/notifications");
+  await page.getByRole("link", { name: "Οδηγός για iPhone" }).click();
+  await expect(page).toHaveURL(/iphone-icon/);
+  // Found by the words people use, in the search of the help
+  expect(searchHelp("πως βάζω εικονίδιο στην οθόνη του iphone", "el", 1)[0]?.slug).toBe("iphone-icon");
+  expect(searchHelp("add to home screen iphone", "en", 1)[0]?.slug).toBe("iphone-icon");
+
+  for (const [path, title] of [["/help/iphone-icon", "Πώς βάζω το Trustia στην οθόνη του iPhone;"], ["/en/help/iphone-icon", "How do I put Trustia on my iPhone's Home Screen?"]]) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
+    const steps = page.locator("main article ol");
+    for (const name of ["Κοινή χρήση", "Share", "Προσθήκη στην οθόνη Αφετηρίας", "Add to Home Screen", "Άνοιγμα ως εφαρμογής Ιστού", "Open as Web App"])
+      await expect(steps).toContainText(name);
+    await seePictures(steps);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  }
+});

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240" font-family="-apple-system, 'Segoe UI', Roboto, Arial, sans-serif">
+<defs><clipPath id="s"><rect x="34" y="18" width="252" height="258" rx="24"/></clipPath></defs>
+<rect width="320" height="240" fill="#eaf4f3"/><rect x="28" y="12" width="264" height="270" rx="30" fill="#111827" />
+<g clip-path="url(#s)"><rect x="34" y="18" width="252" height="270" rx="0" fill="#fff" /><rect x="34" y="0" width="252" height="240" rx="0" fill="#cfe6e4" /><rect x="54" y="44" width="42" height="42" rx="11" fill="#fff" opacity=".6"/><rect x="110" y="44" width="42" height="42" rx="11" fill="#fff" opacity=".6"/><rect x="166" y="44" width="42" height="42" rx="11" fill="#fff" opacity=".6"/><rect x="222" y="44" width="42" height="42" rx="11" fill="#fff" opacity=".6"/>
+    <rect x="54" y="112" width="42" height="42" rx="11" fill="#fff" opacity=".6"/><rect x="166" y="112" width="42" height="42" rx="11" fill="#fff" opacity=".6"/><rect x="222" y="112" width="42" height="42" rx="11" fill="#fff" opacity=".6"/><g transform="translate(107 109) scale(1)"><rect x="0" y="0" width="48" height="48" rx="11" fill="#fff" stroke="#d7dde2"/><path d="M9 25 24 12l15 13v13H9z" fill="#2A8F8F"/><path d="M20 38V28h8v10z" fill="#D4A039"/></g>
+    <text x="131" y="176" font-size="13" font-weight="600" fill="#1f2937" text-anchor="middle">Trustia</text><rect x="98" y="100" width="66" height="84" rx="18" fill="none" stroke="#D4A039" stroke-width="5"/></g>
+</svg>
