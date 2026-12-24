@@ -47,6 +47,7 @@ import ReportsTab        from "@/components/admin/ReportsTab";
 import AnnouncementsTab  from "@/components/admin/AnnouncementsTab";
 import PricesTab from "@/components/admin/PricesTab";
 import { PRICE_COLUMNS, toPlans, type PlanOption } from "@/lib/pricing";
+import DemandList, { groupDemand, type DemandRow } from "@/components/admin/DemandList";
 import CategoriesTab, { type CategoryRequest } from "@/components/admin/CategoriesTab";
 import type { MissingServiceRow } from "@/components/admin/MissingServices";
 import AppearanceTab     from "@/components/admin/AppearanceTab";
@@ -269,16 +270,22 @@ export default async function AdminPage({
   // ── Categories tab data ────────────────────────────────────
   let categoryRequests: CategoryRequest[] = [];
   let missingServices: MissingServiceRow[] = [];
+  let demand: ReturnType<typeof groupDemand> | null = null; // only a Global admin may read the requests
   const prosPerCategory: Record<string, number> = {};
   if (tab === "categories") {
-    const [counts, requests, missing] = await Promise.all([
+    const [counts, requests, missing, wanted] = await Promise.all([
       supabase.rpc("staff_category_counts"),
       supabase.from("contact_messages").select("id, name, message, created_at")
         .eq("subject", CATEGORY_REQUEST_SUBJECT).neq("status", "closed").order("created_at", { ascending: false }).limit(30),
       supabase.rpc("staff_missing_services"),
+      access.global
+        ? supabase.from("notification_requests").select("category_id, location, email, notified_at").order("created_at", { ascending: false }).limit(1000)
+        : null,
     ]);
     if (missing.error) console.error("[admin] missing services:", missing.error.message);
     missingServices = (missing.data ?? []) as MissingServiceRow[];
+    if (wanted?.error) console.error("[admin] demand not read:", wanted.error.message);
+    else if (wanted) demand = groupDemand(wanted.data as DemandRow[]);
     categoryRequests = (requests.data ?? []) as CategoryRequest[];
     for (const c of (counts.data ?? []) as { category_id: string; professionals: number }[]) prosPerCategory[c.category_id] = Number(c.professionals);
   }
@@ -828,7 +835,10 @@ export default async function AdminPage({
           )}
 
           {tab === "categories" && (
+            <>
+            {demand && <DemandList {...demand} names={Object.fromEntries(everyCategory.map((c) => [c.id, c.name_el]))} />}
             <CategoriesTab rows={everyCategory.filter((c) => canIn(access, "categories.edit", c))} canAdd={canEverywhere(access, "categories.edit")} canMoveTier={access.global} counts={prosPerCategory} requests={categoryRequests} missing={missingServices} />
+            </>
           )}
 
           {tab === "prices" && (plans

@@ -460,11 +460,16 @@ function ZeroResults({
   categoryName,
   categoryId,
   location,
+  lat,
+  lng,
   nearbyPros,
 }: {
   categoryName: string;
   categoryId:   string;
   location:     string;
+  /** null when the search has only the name of the place */
+  lat:          number | null;
+  lng:          number | null;
   nearbyPros:   ProfessionalWithDistance[];
 }) {
   const locale = useLocale();
@@ -518,7 +523,9 @@ function ZeroResults({
       )}
 
       {/* Email capture (PRD §9) — extracted to a Client Component
-          so the parent Server Component doesn't have event handlers */}
+          so the parent Server Component doesn't have event handlers.
+          A search by text alone has no category to wait for. */}
+      {categoryId && (
       <div
         style={{
           backgroundColor: "var(--color-primary-bg)",
@@ -549,8 +556,9 @@ function ZeroResults({
         >
           {categoryId ? t("notifySub", { catName: categoryName }) : t("notifySubAny")}{location ? ` (${placeName(location, locale)})` : ""}.
         </p>
-        <EmailCaptureForm categoryName={categoryName} categoryId={categoryId} location={location} />
+        <EmailCaptureForm categoryName={categoryName} categoryId={categoryId} location={location} lat={lat} lng={lng} />
       </div>
+      )}
 
       {/* Pro recruitment CTA */}
       <p style={{ fontSize: "0.875rem", color: "var(--color-text-muted)" }}>
@@ -1155,6 +1163,8 @@ export default async function ServicesPage({
               categoryName={catDispName}
               categoryId={categoryId}
               location={location}
+              lat={hasLocation ? userLat : null}
+              lng={hasLocation ? userLng : null}
               nearbyPros={nearbyPros}
             />
           )}

@@ -1008,5 +1008,15 @@
     "invalidTitle": "Link unavailable",
     "invalidHint": "This invitation link has expired, reached its usage limit, or is no longer valid. Ask the professional to send you a new link.",
     "goHome": "Go to homepage"
+  },
+  "stopAlerts": {
+    "title": "Stop these emails?",
+    "text": "We will not write to you again about professionals who joined Trustia, and we will delete the searches still waiting with this email address.",
+    "button": "Stop them",
+    "busy": "One moment…",
+    "done": "Done. We will not write to you again.",
+    "doneHint": "If you change your mind, sign in with the same email address and ask again.",
+    "failed": "Something went wrong. Please try again.",
+    "home": "Home page"
   }
 }

@@ -11,7 +11,8 @@
 //   email_status = 'pending' (025). Right after an action that causes
 //   one, the site calls this function (lib/email/notifications.ts). The
 //   clock of the database does it too, through the site (031). It
-//   takes every recent pending notification, sends it, notes the result.
+//   asks the database for one waiting notification after the other, sends
+//   it and notes the result. What did not leave is tried again (070).
 //
 // WHO GETS NONE
 //   • anyone who switched the emails off (a row in email_unsubscribes)
@@ -38,8 +39,8 @@ const SITE_IS_DEMO = true;
 
 const SITE        = "https://www.trustia.gr";
 const SENDER      = "Trustia <info@trustia.gr>"; // trustia.gr is verified at Resend
-const PER_RUN     = 20;              // the free plan allows 100 a day
-const MAX_AGE_MS  = 24 * 3600_000;   // an older notification is no longer news
+const PER_RUN     = 20;              // the limit of a day is in migration 070
+const MAX_TRIES   = 5;               // as in migration 070
 
 // Vercel's public keys and what its token must say. The project id never
 // changes and cannot be chosen by others, unlike the names.
@@ -50,6 +51,7 @@ const VERCEL_PROJECT = "prj_i4783yYXbLiBJRtsV7E6J4GchdJc";
 interface Row {
   id: string; user_id: string; title: string; body: string; link: string | null;
   kind: string | null; booking_id: string | null; // migration 027
+  attempts: number;                               // this one included (070)
 }
 interface Booking {
   booking_date: string; start_time: string | null; services: { name?: string }[] | null; customer_name: string | null;
@@ -113,40 +115,43 @@ async function keyFromSite(req: Request): Promise<string | null> {
   }
 }
 
-/** Sends what is waiting, one after the other */
+type Result = "sent" | "failed" | "skipped"
+  | "again"   // did not leave this time: the database gives it out again later
+  | "stop";   // no more emails for now: nothing else will leave either
+
+/** Sends what is waiting, one after the other. Which one, and how often it is tried: migration 070 */
 async function sendWaiting(supabase: SupabaseClient, key: string) {
-  const { data: waiting, error } = await supabase
-    .from("notifications")
-    .select("id")
-    .eq("email_status", "pending")
-    .gte("created_at", new Date(Date.now() - MAX_AGE_MS).toISOString())
-    .order("created_at")
-    .limit(PER_RUN);
-  if (error) throw new Error(error.message);
+  for (let i = 0; i < PER_RUN; i++) {
+    const { data, error } = await supabase.rpc("claim_notification_email");
+    if (error) throw new Error(error.message);
+    const row = (data as Row[])[0];
+    if (!row) return;
 
-  for (const { id } of waiting ?? []) {
-    // Take it first: if two calls run at once, only one gets the row back
-    const { data: row, error: takeError } = await supabase
-      .from("notifications")
-      .update({ email_status: "sending" })
-      .eq("id", id)
-      .eq("email_status", "pending")
-      .select("id, user_id, title, body, link, kind, booking_id")
-      .maybeSingle<Row>();
-    if (takeError) throw new Error(takeError.message);
-    if (!row) continue;
-
-    const status = await sendOne(supabase, row, key).catch((err) => {
+    const result = await sendOne(supabase, row, key).catch((err): Result => {
       console.error("[email] not sent:", err instanceof Error ? err.message : err);
-      return "failed" as const;
+      return "again";
     });
-    await supabase.from("notifications").update({ email_status: status }).eq("id", id);
+    const { error: noteError } = await supabase.from("notifications").update(
+      result === "stop" ? { email_status: "pending", email_attempts: row.attempts - 1 } // not the fault of this email
+        : { email_status: result !== "again" ? result : row.attempts < MAX_TRIES ? "pending" : "failed" },
+    ).eq("id", row.id);
+    // It stays "sending", and is tried again: Resend knows its key and sends no second one
+    if (noteError) console.error("[email] result not written:", noteError.message);
+    if (result === "stop") return;
   }
+}
+
+/** What an answer of Resend other than "yes" means. The names: resend.com/docs/api-reference/errors */
+function whatNow(status: number, name: string): Result {
+  if (name === "daily_quota_exceeded" || name === "monthly_quota_exceeded") return "stop";
+  if (name === "invalid_idempotent_request") return "sent"; // it left before, with slightly other words
+  // 400 and 422: the email itself is wrong, and will be the next time too
+  return status === 400 || status === 422 ? "failed" : "again";
 }
 
 async function sendOne(
   supabase: SupabaseClient, row: Row, key: string,
-): Promise<"sent" | "failed" | "skipped"> {
+): Promise<Result> {
   const [account, off, customer, details] = await Promise.all([
     supabase.auth.admin.getUserById(row.user_id),
     supabase.from("email_unsubscribes").select("id").eq("user_id", row.user_id).limit(1),
@@ -156,27 +161,68 @@ async function sendOne(
   // Unsure whether the person said no: do not send
   if (off.error) throw new Error(off.error.message);
 
+  if (account.error && account.error.status !== 404) throw new Error(account.error.message);
+
   const to = account.data.user?.email;
   if (!to || to.endsWith(".invalid") || off.data.length > 0) return "skipped";
 
+  return post(key, `notification/${row.id}`, to,
+    notificationEmail({ ...row, details }, customer.data?.language === "en", { site: SITE, demo: SITE_IS_DEMO }));
+}
+
+/** Hands one email to Resend. `once`: a repeated call with it sends no second email */
+async function post(key: string, once: string, to: string, email: { subject: string; text: string; html: string }): Promise<Result> {
   const res = await fetch("https://api.resend.com/emails", {
     method:  "POST",
-    headers: {
-      Authorization:     `Bearer ${key}`,
-      "Content-Type":    "application/json",
-      "Idempotency-Key": `notification/${row.id}`, // a repeated call sends no second email
-    },
-    body: JSON.stringify({
-      from: SENDER,
-      to:   [to],
-      ...notificationEmail({ ...row, details }, customer.data?.language === "en", { site: SITE, demo: SITE_IS_DEMO }),
-    }),
-    signal: AbortSignal.timeout(10_000),
+    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json", "Idempotency-Key": once },
+    body:    JSON.stringify({ from: SENDER, to: [to], ...email }),
+    signal:  AbortSignal.timeout(10_000),
   });
   if (res.ok) return "sent";
   // The answer of the service names the reason; the address stays out of the log
-  console.error("[email] Resend answered", res.status, (await res.text()).slice(0, 200).replaceAll(to, "…"));
-  return "failed";
+  const reason = await res.text();
+  console.error("[email] Resend answered", res.status, reason.slice(0, 200).replaceAll(to, "…"));
+  let name = "";
+  try { name = JSON.parse(reason).name ?? ""; } catch { /* not from Resend itself, e.g. a page of its network */ }
+  return whatNow(res.status, name);
+}
+
+interface Alert {
+  id: string; email: string; category_id: string; name_el: string; name_en: string | null;
+  location: string; lat: number | null; lng: number | null; locale: string; attempts: number;
+  stop_token: string; // for the link that stops these emails
+}
+
+/** "Notify me when one joins": people without an account, so not from notifications (migration 071) */
+async function sendAlerts(supabase: SupabaseClient, key: string) {
+  for (let i = 0; i < PER_RUN; i++) {
+    const { data, error } = await supabase.rpc("claim_professional_alert");
+    if (error) throw new Error(error.message);
+    const a = (data as Alert[])[0];
+    if (!a) return;
+
+    // The search they made. The place is their own text, so it is only in the
+    // address of the button: the words of the email are all ours
+    const en     = a.locale === "en";
+    const search = new URLSearchParams({ category: a.category_id });
+    if (a.location) search.set("location", a.location);
+    if (a.lat !== null && a.lng !== null) { search.set("lat", String(a.lat)); search.set("lng", String(a.lng)); }
+    const email = notificationEmail({
+      title: "", body: "", kind: "professional_found", link: `/services?${search}`,
+      details: { service: (en && a.name_en) || a.name_el }, stop: `/stop/${a.stop_token}`,
+    }, en, { site: SITE, demo: SITE_IS_DEMO });
+
+    const result = await post(key, `alert/${a.id}`, a.email, email).catch((err): Result => {
+      console.error("[alert] not sent:", err instanceof Error ? err.message : err);
+      return "again";
+    });
+    if (result === "again") continue; // the database gives it out again later
+    const change = result === "sent" ? { notified_at: new Date().toISOString() }
+      : { email_attempts: result === "stop" ? a.attempts - 1 : MAX_TRIES }; // no fault of this one, or refused for good
+    const { error: noteError } = await supabase.from("notification_requests").update(change).eq("id", a.id);
+    if (noteError) console.error("[alert] result not written:", noteError.message);
+    if (result === "stop") return;
+  }
 }
 
 Deno.serve(async (req) => {
@@ -206,6 +252,7 @@ Deno.serve(async (req) => {
   if (!key) return answer({ ready: false });
   try {
     await sendWaiting(supabase, key);
+    await sendAlerts(supabase, key);
   } catch (err) {
     console.error("[email] run stopped:", err instanceof Error ? err.message : err);
     return answer({ error: "Not sent" }, 500);
