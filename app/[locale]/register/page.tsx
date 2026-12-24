@@ -30,11 +30,12 @@
 "use client";
 
 import { FACEBOOK_SIGN_IN } from "@/lib/auth/providers";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useRouter } from "@/i18n/navigation";
 import { safeNextPath } from "@/lib/auth/next-path";
 import KeepEarlyTyping from "@/components/ui/KeepEarlyTyping";
 import { useNextQuery } from "@/lib/auth/use-next-query";
+import { useSay } from "@/lib/say";
 import Logo from "@/components/ui/Logo";
 import ObjectPicture from "@/components/three/ObjectPicture";
 import { useLocale, useTranslations } from "next-intl";
@@ -80,6 +81,7 @@ function FacebookIcon() {
 export default function RegisterPage() {
   const t      = useTranslations("auth");
   const locale = useLocale();
+  const say    = useSay();
   const router = useRouter();
 
   // Form fields
@@ -104,6 +106,11 @@ export default function RegisterPage() {
   // success = "verify" | "redirect" — drives the success card
   const [success,         setSuccess]         = useState<"verify" | "redirect" | null>(null);
   const [successEmail,    setSuccessEmail]     = useState("");
+  // The button is at the bottom of a long form and the answer is short:
+  // on a phone the person would be left looking at the footer
+  useEffect(() => { if (success) window.scrollTo({ top: 0 }); }, [success]);
+  // Sent here at the end of the registration of a professional
+  const forPro = nextQuery === `?next=${encodeURIComponent("/register/professional")}`;
 
   // ── Helpers ─────────────────────────────────────────────────
 
@@ -365,7 +372,7 @@ export default function RegisterPage() {
               {t("registerTitle")}
             </h1>
             <p style={{ fontSize: "0.875rem", color: "var(--color-text-muted)", margin: 0 }}>
-              {t("registerSubCustomer")}
+              {forPro ? say("Το τελευταίο βήμα, για να ανέβει το προφίλ σου", "The last step, and your profile goes up") : t("registerSubCustomer")}
             </p>
           </div>
 
@@ -627,8 +634,8 @@ export default function RegisterPage() {
 
           {/* ── Footer ── */}
           <div style={{ marginTop: "1.75rem", display: "flex", flexDirection: "column", gap: "0.75rem", alignItems: "center", textAlign: "center" }}>
-            {/* Professional registration CTA */}
-            <p style={{ fontSize: "0.875rem", color: "var(--color-text-muted)", margin: 0 }}>
+            {/* Professional registration CTA. Not to someone who comes from there */}
+            {!forPro && <p style={{ fontSize: "0.875rem", color: "var(--color-text-muted)", margin: 0 }}>
               {t("proRegisterCta")}{" "}
               <Link
                 href="/register/professional"
@@ -636,7 +643,7 @@ export default function RegisterPage() {
               >
                 {t("proRegisterLink")}
               </Link>
-            </p>
+            </p>}
 
             {/* Login link */}
             <p style={{ fontSize: "0.875rem", color: "var(--color-text-muted)", margin: 0 }}>

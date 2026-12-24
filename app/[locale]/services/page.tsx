@@ -374,19 +374,28 @@ function ProfessionalCard({ pro }: { pro: ProfessionalWithDistance }) {
             marginBottom:   "0.875rem",
           }}
         >
-          <Stars locale={locale} rating={pro.rating} />
-          <span
-            style={{
-              fontSize:   "0.8125rem",
-              fontWeight: 600,
-              color:      "var(--color-text)",
-            }}
-          >
-            {pro.rating.toFixed(1)}
-          </span>
-          <span style={{ fontSize: "0.775rem", color: "var(--color-text-muted)" }}>
-            ({pro.review_count} {t("reviews")})
-          </span>
+          {/* Empty stars and 0.0 read as a bad grade, not as no grade yet */}
+          {pro.review_count === 0 ? (
+            <span style={{ fontSize: "0.8125rem", fontWeight: 600, color: "var(--color-text-muted)" }}>
+              {locale === "en" ? "New on Trustia" : "Νέο στο Trustia"}
+            </span>
+          ) : (
+            <>
+              <Stars locale={locale} rating={pro.rating} />
+              <span
+                style={{
+                  fontSize:   "0.8125rem",
+                  fontWeight: 600,
+                  color:      "var(--color-text)",
+                }}
+              >
+                {pro.rating.toFixed(1)}
+              </span>
+              <span style={{ fontSize: "0.775rem", color: "var(--color-text-muted)" }}>
+                ({pro.review_count} {t("reviews")})
+              </span>
+            </>
+          )}
         </div>
         {fact && (
           <p style={{ display: "flex", alignItems: "center", gap: "0.375rem", margin: "-0.375rem 0 0.875rem", fontSize: "0.8125rem", color: "var(--color-text)" }}>

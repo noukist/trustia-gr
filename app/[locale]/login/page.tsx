@@ -27,6 +27,7 @@ import { Link, useRouter } from "@/i18n/navigation";
 import { safeNextPath } from "@/lib/auth/next-path";
 import KeepEarlyTyping from "@/components/ui/KeepEarlyTyping";
 import { useNextQuery } from "@/lib/auth/use-next-query";
+import { useSay } from "@/lib/say";
 import Logo from "@/components/ui/Logo";
 import ObjectPicture from "@/components/three/ObjectPicture";
 import { useTranslations } from "next-intl";
@@ -79,6 +80,9 @@ export default function LoginPage() {
 
   // Loading flags — separate per button to show the right spinner
   const nextQuery = useNextQuery();
+  const say       = useSay();
+  // Sent here at the end of the registration of a professional: most of them are new
+  const forPro    = nextQuery === `?next=${encodeURIComponent("/register/professional")}`;
   const [loadingGoogle,   setLoadingGoogle]   = useState(false);
   const [loadingFacebook, setLoadingFacebook] = useState(false);
   const [loadingEmail,    setLoadingEmail]    = useState(false);
@@ -239,8 +243,16 @@ export default function LoginPage() {
               {t("loginTitle")}
             </h1>
             <p style={{ fontSize: "0.875rem", color: "var(--color-text-muted)", margin: 0 }}>
-              {t("loginSub")}
+              {forPro ? say("Οι απαντήσεις σου είναι κρατημένες σε αυτή τη συσκευή.", "Your answers are kept on this device.") : t("loginSub")}
             </p>
+            {forPro && (
+              <Link
+                href={`/register${nextQuery}`}
+                style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: "48px", marginTop: "1rem", padding: "0.625rem 1rem", borderRadius: "10px", backgroundColor: "var(--color-primary-fill)", color: "#fff", fontSize: "0.9375rem", fontWeight: 700, textDecoration: "none" }}
+              >
+                {say("Πρώτη φορά εδώ; Φτιάξε λογαριασμό", "First time here? Create an account")}
+              </Link>
+            )}
           </div>
 
           {/* ── Error banner ── */}

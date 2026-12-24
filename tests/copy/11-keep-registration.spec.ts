@@ -54,7 +54,7 @@ test("Ζ20 the answers survive signing in", async ({ page }) => {
 test("Ζ21 the answers survive a new account, with the email opened in another tab", async ({ page, context }) => {
   const email = `kainourgios.${Date.now()}@trustia.test`, start = Date.now() - 1000;
   await fillEverything(page, "2100000021");
-  await page.locator('a[href*="/register?next="]').click();
+  await page.getByRole("link", { name: "Πρώτη φορά εδώ; Φτιάξε λογαριασμό" }).click();
   await page.waitForURL(/\/register\?next=/);
   await page.locator("input[type=email]").fill(email);
   for (const field of await page.locator("input[type=password]").all()) await field.fill(PASSWORD);

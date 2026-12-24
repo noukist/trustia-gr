@@ -787,13 +787,22 @@ export default async function ProfessionalProfilePage({
                 marginBottom: "0.875rem",
               }}
             >
-              <Stars locale={locale} rating={pro.rating} size="lg" />
-              <span style={{ fontWeight: 700, fontSize: "1.125rem", color: "var(--color-text)" }}>
-                {pro.rating.toFixed(1)}
-              </span>
-              <span style={{ fontSize: "0.875rem", color: "var(--color-text-muted)" }}>
-                {t("ratingCount", { count: pro.review_count })}
-              </span>
+              {/* Empty stars and 0.0 read as a bad grade, not as no grade yet */}
+              {pro.review_count === 0 ? (
+                <span style={{ fontSize: "0.875rem", fontWeight: 600, color: "var(--color-text-muted)" }}>
+                  {say("Νέο στο Trustia, χωρίς κριτικές ακόμα", "New on Trustia, no reviews yet")}
+                </span>
+              ) : (
+                <>
+                  <Stars locale={locale} rating={pro.rating} size="lg" />
+                  <span style={{ fontWeight: 700, fontSize: "1.125rem", color: "var(--color-text)" }}>
+                    {pro.rating.toFixed(1)}
+                  </span>
+                  <span style={{ fontSize: "0.875rem", color: "var(--color-text-muted)" }}>
+                    {t("ratingCount", { count: pro.review_count })}
+                  </span>
+                </>
+              )}
             </div>
 
             {/* Badges */}
@@ -939,13 +948,9 @@ export default async function ProfessionalProfilePage({
               </Section>
             )}
 
-            {/* Services catalog (PRD §17) */}
+            {/* Services catalog (PRD §17). Left out while empty */}
+            {services.length > 0 && (
             <Section title={t("servicesSection", { count: services.length })}>
-              {services.length === 0 ? (
-                <p style={{ fontSize: "0.875rem", color: "var(--color-text-muted)", margin: 0 }}>
-                  {t("noServices")}
-                </p>
-              ) : (
                 <div style={{ display: "flex", flexDirection: "column", gap: "0" }}>
                   {/* On a phone the name has its own line, with duration and price under it */}
                   <style>{`
@@ -1024,28 +1029,12 @@ export default async function ProfessionalProfilePage({
                     </div>
                   ))}
                 </div>
-              )}
             </Section>
+            )}
 
-            {/* Portfolio gallery (PRD §16) */}
+            {/* Portfolio gallery (PRD §16). Left out while empty */}
+            {portfolio.length > 0 && (
             <Section title={t("portfolioSection", { count: portfolio.length })}>
-              {portfolio.length === 0 ? (
-                <div
-                  style={{
-                    display:        "flex",
-                    flexDirection:  "column",
-                    alignItems:     "center",
-                    gap:            "0.5rem",
-                    padding:        "2rem 0",
-                    color:          "var(--color-text-muted)",
-                  }}
-                >
-                  <ObjectPicture name="camera" size={88} />
-                  <p style={{ margin: 0, fontSize: "0.875rem" }}>
-                    {t("noPortfolio")}
-                  </p>
-                </div>
-              ) : (
                 <div
                   style={{
                     display:             "grid",
@@ -1112,11 +1101,11 @@ export default async function ProfessionalProfilePage({
                     ),
                   )}
                 </div>
-              )}
             </Section>
+            )}
 
             {/* Reviews section (PRD §38) */}
-            <Section title={t("reviewsSection", { count: pro.review_count })}>
+            <Section title={pro.review_count > 0 ? t("reviewsSection", { count: pro.review_count }) : say("Κριτικές", "Reviews")}>
               <p style={{ margin: "0 0 1rem", fontSize: "0.8125rem" }}>
                 <Link href="/reviews-policy" style={{ color: "var(--color-primary-text)", fontWeight: 600 }}>{say("Πώς λειτουργούν οι κριτικές;", "How do reviews work?")}</Link>
               </p>
