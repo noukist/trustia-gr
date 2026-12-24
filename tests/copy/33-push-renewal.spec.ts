@@ -3,30 +3,10 @@
 // nobody was told. A browser without a window has no push service, so a
 // pretend one stands in for it here; the database and the page are real.
 import { type BrowserContext } from "@playwright/test";
+import { pretendPush } from "./pretend-push";
 import { test, expect, root, must, cleanSlate, dbAs, signIn, watch, PEOPLE } from "./lib";
 
 const TITLE = "Ειδοποιήσεις σε αυτή τη συσκευή";
-
-/** Remembers its address like a browser does, and gives a new one after "unsubscribe" */
-const pretend = (context: BrowserContext) => context.addInitScript(() => {
-  const at = "test_push_address", allowed = "test_push_permission";
-  if (!localStorage.getItem(allowed)) localStorage.setItem(allowed, "granted");
-  Object.defineProperty(Notification, "permission", { get: () => localStorage.getItem(allowed) });
-  Notification.requestPermission = async () => { localStorage.setItem(allowed, "granted"); return "granted"; };
-  const now = () => {
-    const n = localStorage.getItem(at);
-    return n && {
-      endpoint: `https://fcm.googleapis.com/fcm/send/copy-${n}`,
-      toJSON: () => ({ endpoint: `https://fcm.googleapis.com/fcm/send/copy-${n}`, keys: { p256dh: "A".repeat(87), auth: "b".repeat(22) } }),
-      unsubscribe: async () => { localStorage.removeItem(at); return true; },
-    };
-  };
-  PushManager.prototype.getSubscription = async () => now() as never;
-  PushManager.prototype.subscribe = async () => {
-    if (!localStorage.getItem(at)) localStorage.setItem(at, crypto.randomUUID());
-    return now() as never;
-  };
-});
 
 const uid = async () => (await dbAs("customer")).uid;
 const devices = async () => must(root.from("push_devices").select("id, endpoint").eq("user_id", await uid()));
@@ -49,7 +29,7 @@ test.beforeEach(async ({ browser, baseURL }) => {
   await cleanSlate(); await clean();
   await must(root.from("push_keys").upsert({ one: true, public_key: "B".repeat(87), private_key: "copy" }, { onConflict: "one", ignoreDuplicates: true }).select("one"));
   context = await browser.newContext({ baseURL, locale: "el-GR", timezoneId: "Europe/Athens" });
-  await pretend(context);
+  await pretendPush(context);
 });
 test.afterEach(async () => { await context.close(); await clean(); });
 

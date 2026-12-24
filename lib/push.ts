@@ -76,6 +76,17 @@ export const pushWasLost = () => wantedBy() !== null;
 /** "Not now" after they stopped: do not keep asking */
 export const letPushGo = () => setWanted(null);
 
+/** All switches and questions on the page look again */
+export const PUSH_CHANGED = "trustia-push-changed";
+const tellThePage = () => { window.dispatchEvent(new Event(PUSH_CHANGED)); };
+
+/** On, on another device of this person. On an iPhone that is the icon, seen from Safari */
+export async function pushOnElsewhere(): Promise<boolean> {
+  const here = "serviceWorker" in navigator ? await currentSubscription().catch(() => null) : null;
+  const { data } = await createClient().rpc("push_on_elsewhere", { p_endpoint: here?.endpoint ?? null });
+  return data === true; // no answer: we ask, as before
+}
+
 /** Tells the database that this device belongs to the person signed in. "gone": the address is dead (migration 119) */
 async function save(subscription: PushSubscription): Promise<"saved" | "gone"> {
   const { endpoint, keys } = subscription.toJSON();
@@ -127,6 +138,7 @@ export async function turnPushOn(): Promise<PushState> {
   const answer = await Notification.requestPermission(); // first, before anything slow
   if (answer !== "granted") return answer === "denied" ? "blocked" : "off";
   await inTurn(subscribeAndSave);
+  tellThePage();
   return "on";
 }
 
@@ -139,6 +151,7 @@ export const turnPushOff = () => inTurn(async () => {
     await subscription.unsubscribe();
   }
   setWanted(null);
+  tellThePage();
 });
 
 /** What became of the test. "slow": no answer yet, it may still come */
@@ -204,9 +217,6 @@ export const refreshPushDevice = (userId: string) => inTurn(async () => {
   } catch (err) {
     console.warn("[push] not renewed:", err instanceof Error ? err.message : err); // tried again at the next page
   } finally {
-    window.dispatchEvent(new Event(PUSH_CHANGED));
+    tellThePage();
   }
 });
-
-/** The switch on the page looks again */
-export const PUSH_CHANGED = "trustia-push-changed";

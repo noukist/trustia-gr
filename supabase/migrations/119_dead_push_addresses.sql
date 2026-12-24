@@ -13,6 +13,9 @@
 --                            then asks the browser for a new address
 --   4. send_test_push()      a test that never left does not make the
 --                            person wait 30 seconds for the next one
+--   5. push_on_elsewhere()   yes or no: are they on, on another device of
+--                            mine? On an iPhone the icon and Safari know
+--                            nothing of each other, so Safari kept asking
 --
 -- Needs 038. Works with the code that is live: there "gone_address" only
 -- means that the old address is not saved. Deletes nothing. Safe to run again.
@@ -113,3 +116,11 @@ END;
 $$;
 REVOKE EXECUTE ON FUNCTION public.send_test_push() FROM PUBLIC, anon;
 GRANT  EXECUTE ON FUNCTION public.send_test_push() TO authenticated;
+
+-- ── 5. On, but on another device ──────────────────────────────
+-- Only yes or no, and only about oneself. p_endpoint: this device, if it has one
+CREATE OR REPLACE FUNCTION public.push_on_elsewhere(p_endpoint text DEFAULT NULL)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public
+AS $$ SELECT EXISTS (SELECT 1 FROM push_devices WHERE user_id = auth.uid() AND endpoint IS DISTINCT FROM p_endpoint) $$;
+REVOKE EXECUTE ON FUNCTION public.push_on_elsewhere(text) FROM PUBLIC, anon;
+GRANT  EXECUTE ON FUNCTION public.push_on_elsewhere(text) TO authenticated;

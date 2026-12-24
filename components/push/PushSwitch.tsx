@@ -8,7 +8,10 @@
 //                            on, off, a test, and why it does not work
 //   <PushInvite reason="…">  a friendly question where it helps, e.g.
 //                            while waiting for an answer. Gone once it is
-//                            on, and for 30 days after "Not now"
+//                            on, and for 30 days after "Not now".
+//                            Then one quiet line says that they are on
+//
+// They all look again as soon as one of them changes something.
 //
 // The words never say "ring": people read a call, or an app to download.
 // It is a notification, nothing is downloaded, and on an iPhone the icon
@@ -25,7 +28,8 @@ import { BellRing } from "lucide-react";
 import { useLocale } from "next-intl";
 import PictureSteps from "@/components/help/PictureSteps";
 import Button from "@/components/ui/Button";
-import { PUSH_CHANGED, type PushState, isInstalled, isPhone, letPushGo, pushState, pushWasLost, sendTestPush, turnPushOff, turnPushOn } from "@/lib/push";
+import { Link } from "@/i18n/navigation";
+import { PUSH_CHANGED, type PushState, isInstalled, isPhone, letPushGo, pushOnElsewhere, pushState, pushWasLost, sendTestPush, turnPushOff, turnPushOn } from "@/lib/push";
 import { IPHONE_ICON, SILENT_PHONE } from "@/lib/help/iphone-guide";
 import { useSay } from "@/lib/say";
 
@@ -37,14 +41,20 @@ const muted: React.CSSProperties = { margin: 0, fontSize: "0.875rem", lineHeight
 function usePush() {
   const say = useSay();
   const [state, setState] = useState<PushState | null>(null);
+  const [elsewhere, setElsewhere] = useState(false); // on, on another device of this person
   const [busy,  setBusy]  = useState(false);
   const [note,  setNote]  = useState<{ bad: boolean; text: string } | null>(null);
   const [broken, setBroken] = useState(false); // a test did not get through, even with a new address
 
   useEffect(() => {
     let open = true;
-    const look = () => { pushState().then((s) => { if (open) setState(s); }).catch(() => { if (open) setState("unsupported"); }); };
-    look();
+    const look = async () => {
+      const here = await pushState().catch(() => "unsupported" as const);
+      // Known before the question appears, so that it does not come and go
+      const there = here === "on" ? false : await pushOnElsewhere().catch(() => false);
+      if (open) { setElsewhere(there); setState(here); }
+    };
+    void look();
     // Back from the settings of the phone, or switched on elsewhere on the page
     window.addEventListener("focus", look);
     window.addEventListener(PUSH_CHANGED, look); // renewed or lost by itself
@@ -90,7 +100,7 @@ function usePush() {
     }[result];
   });
 
-  return { state, busy, note, broken, turnOn, turnOff, test };
+  return { state, elsewhere, busy, note, broken, turnOn, turnOff, test };
 }
 
 function Note({ note }: { note: { bad: boolean; text: string } | null }) {
@@ -112,7 +122,11 @@ function IosSteps() {
 // ── In the settings ──────────────────────────────────────────
 export function PushSetting() {
   const say = useSay();
-  const { state, busy, note, broken, turnOn, turnOff, test } = usePush();
+  const { state, elsewhere, busy, note, broken, turnOn, turnOff, test } = usePush();
+  // It appears after the page, so a link to it finds nothing to go to yet
+  const ready = state !== null;
+  useEffect(() => { if (ready && window.location.hash === "#phone-notifications") document.getElementById("phone-notifications")?.scrollIntoView(); }, [ready]);
+
   if (!state) return null;
   const canSwitch = state === "on" || state === "off";
   const lost = state === "off" && pushWasLost();
@@ -138,12 +152,19 @@ export function PushSetting() {
           />
         )}
       </label>
+      {elsewhere && !lost && (
+        <p style={{ ...muted, color: "var(--color-text)", fontWeight: 600 }}>
+          {state === "ios-install"
+            ? say("Οι ειδοποιήσεις σου είναι ήδη ανοιχτές σε άλλη συσκευή ή στο εικονίδιο του Trustia.", "Your notifications are already on, on another device or in the Trustia icon.")
+            : say("Οι ειδοποιήσεις σου είναι ήδη ανοιχτές σε άλλη συσκευή.", "Your notifications are already on, on another device.")}
+        </p>
+      )}
       {state === "ios-install" ? (
         <><p style={muted}>{say("Δεν κατεβάζεις τίποτα. Στο iPhone όμως χρειάζεται πρώτα το εικονίδιο του Trustia στην οθόνη Αφετηρίας (iOS 16.4 ή νεότερο):", "There is nothing to download. An iPhone does need the Trustia icon on the Home Screen first (iOS 16.4 or later):")}</p><IosSteps /></>
       ) : (
         <p style={muted}>
           {{
-            on:          say("Μαθαίνεις αμέσως τα νέα για τα ραντεβού σου, ακόμα και με κλειστό το Trustia.", "You hear at once about your appointments, even when Trustia is closed."),
+            on:          say("Είναι ανοιχτές. Μαθαίνεις αμέσως τα νέα για τα ραντεβού σου, ακόμα και με κλειστό το Trustia.", "They are on. You hear at once about your appointments, even when Trustia is closed."),
             off:         lost
               ? say("Σταμάτησαν σε αυτή τη συσκευή χωρίς να τις κλείσεις εσύ. Άνοιξέ τις ξανά με ένα πάτημα.", "They stopped on this device without you turning them off. Turn them on again with one press.")
               : say("Άνοιξέ τις για να μαθαίνεις αμέσως τα νέα για τα ραντεβού σου. Δεν κατεβάζεις τίποτα. Είναι δωρεάν, και μόνο για ό,τι σε αφορά.", "Turn them on to hear at once about your appointments. Nothing to download. Free, and only about your own bookings."),
@@ -176,7 +197,7 @@ export function PushInvite({ reason = "news", inApp = false }: {
   inApp?:  boolean;
 }) {
   const say = useSay();
-  const { state, busy, note, turnOn } = usePush();
+  const { state, elsewhere, busy, note, turnOn } = usePush();
   const [hidden,  setHidden]  = useState(true);
   const [showHow, setShowHow] = useState(false);
 
@@ -193,8 +214,32 @@ export function PushInvite({ reason = "news", inApp = false }: {
     setHidden(true);
   }
 
-  // Once it is on, only the "Done!" of this very press stays
-  if (hidden || !(state === "off" || state === "ios-install" || (state === "on" && note))) return null;
+  // Already on: say so instead of asking. Not in the layout, where it would
+  // stand on every page, and not when they stopped here by themselves
+  const alsoOn = state !== "on" && elsewhere && !inApp && !pushWasLost();
+  if ((state === "on" && (note || !inApp)) || alsoOn) {
+    return (
+      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "0.25rem 0.75rem", textAlign: "left" }}>
+        <p role="status" style={{ ...muted, color: note?.bad ? "var(--color-danger)" : "var(--color-text-muted)", display: "flex", alignItems: "center", gap: "0.5rem" }}>
+          <BellRing size={16} aria-hidden="true" style={{ color: "var(--color-primary)", flexShrink: 0 }} />
+          <span>
+            {note?.text ?? (!alsoOn
+              ? say("Οι ειδοποιήσεις είναι ανοιχτές σε αυτή τη συσκευή.", "Notifications are on for this device.")
+              : state === "ios-install"
+              ? say("Οι ειδοποιήσεις σου είναι ήδη ανοιχτές σε άλλη συσκευή ή στο εικονίδιο του Trustia.", "Your notifications are already on, on another device or in the Trustia icon.")
+              : say("Οι ειδοποιήσεις σου είναι ήδη ανοιχτές σε άλλη συσκευή.", "Your notifications are already on, on another device."))}
+          </span>
+        </p>
+        {alsoOn && state === "off" && <Button size="sm" variant="ghost" loading={busy} onClick={turnOn}>{say("Άνοιξέ τες και εδώ", "Turn them on here too")}</Button>}
+        {!inApp && (
+          <Link href={`${reason === "requests" ? "/dashboard?tab=bookings" : "/my-bookings"}#phone-notifications`} style={{ fontSize: "0.875rem", fontWeight: 600, color: "var(--color-primary-text)", padding: "0.375rem 0" }}>
+            {say("Ρυθμίσεις ειδοποιήσεων", "Notification settings")}
+          </Link>
+        )}
+      </div>
+    );
+  }
+  if (hidden || !(state === "off" || state === "ios-install")) return null;
 
   return (
     <section
@@ -203,34 +248,30 @@ export function PushInvite({ reason = "news", inApp = false }: {
     >
       <BellRing size={22} aria-hidden="true" style={{ color: "var(--color-primary)", flexShrink: 0, marginTop: "0.125rem" }} />
       <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: "0.625rem" }}>
-        {state !== "on" && (
-          <div>
-            <h2 style={{ margin: 0, fontSize: "1rem", fontWeight: 700, lineHeight: 1.35, color: "var(--color-text)" }}>
-              {{
-                answer:   say("Να σου στείλουμε ειδοποίηση μόλις απαντήσει;", "Want a notification when the answer comes?"),
-                requests: say("Να σου έρχεται ειδοποίηση όταν σε ζητάνε;", "Want a notification when a customer asks for you?"),
-                news:     say("Να μαθαίνεις αμέσως τα νέα σου;", "Want to hear about your bookings right away?"),
-              }[reason]}
-            </h2>
-            <p style={{ ...muted, marginTop: "0.25rem" }}>
-              {!isPhone()
-                ? say("Έρχεται σε αυτόν τον υπολογιστή, όσο ο browser είναι ανοιχτός. Για το κινητό σου, άνοιξε το Trustia από εκεί. Δεν κατεβάζεις τίποτα.", "It comes to this computer while the browser is open. For your phone, open Trustia there. Nothing to download.")
-                : state === "ios-install"
-                ? say("Έρχεται στο κινητό σαν μήνυμα, όχι σαν κλήση. Δεν κατεβάζεις τίποτα, αλλά στο iPhone βάζεις πρώτα το εικονίδιο του Trustia στην οθόνη Αφετηρίας. Δωρεάν, χωρίς διαφημίσεις.", "It appears on your phone like a message, not a call. Nothing to download, but on an iPhone you first put the Trustia icon on the Home Screen. Free, no ads.")
-                : say("Έρχεται στο κινητό σαν μήνυμα, όχι σαν κλήση. Δεν κατεβάζεις τίποτα. Δωρεάν, χωρίς διαφημίσεις.", "It appears on your phone like a message, not a call. Nothing to download. Free, no ads.")}
-            </p>
-          </div>
-        )}
+        <div>
+          <h2 style={{ margin: 0, fontSize: "1rem", fontWeight: 700, lineHeight: 1.35, color: "var(--color-text)" }}>
+            {{
+              answer:   say("Να σου στείλουμε ειδοποίηση μόλις απαντήσει;", "Want a notification when the answer comes?"),
+              requests: say("Να σου έρχεται ειδοποίηση όταν σε ζητάνε;", "Want a notification when a customer asks for you?"),
+              news:     say("Να μαθαίνεις αμέσως τα νέα σου;", "Want to hear about your bookings right away?"),
+            }[reason]}
+          </h2>
+          <p style={{ ...muted, marginTop: "0.25rem" }}>
+            {!isPhone()
+              ? say("Έρχεται σε αυτόν τον υπολογιστή, όσο ο browser είναι ανοιχτός. Για το κινητό σου, άνοιξε το Trustia από εκεί. Δεν κατεβάζεις τίποτα.", "It comes to this computer while the browser is open. For your phone, open Trustia there. Nothing to download.")
+              : state === "ios-install"
+              ? say("Έρχεται στο κινητό σαν μήνυμα, όχι σαν κλήση. Δεν κατεβάζεις τίποτα, αλλά στο iPhone βάζεις πρώτα το εικονίδιο του Trustia στην οθόνη Αφετηρίας. Δωρεάν, χωρίς διαφημίσεις.", "It appears on your phone like a message, not a call. Nothing to download, but on an iPhone you first put the Trustia icon on the Home Screen. Free, no ads.")
+              : say("Έρχεται στο κινητό σαν μήνυμα, όχι σαν κλήση. Δεν κατεβάζεις τίποτα. Δωρεάν, χωρίς διαφημίσεις.", "It appears on your phone like a message, not a call. Nothing to download. Free, no ads.")}
+          </p>
+        </div>
         {showHow && state === "ios-install" && <IosSteps />}
         <Note note={note} />
-        {state !== "on" && (
-          <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
-            {state === "off"
-              ? <Button size="sm" loading={busy} onClick={turnOn}>{say("Ναι, ειδοποίησέ με", "Yes, notify me")}</Button>
-              : !showHow && <Button size="sm" onClick={() => setShowHow(true)}>{say("Δείξε μου πώς", "Show me how")}</Button>}
-            <Button size="sm" variant="ghost" disabled={busy} onClick={notNow}>{say("Όχι τώρα", "Not now")}</Button>
-          </div>
-        )}
+        <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
+          {state === "off"
+            ? <Button size="sm" loading={busy} onClick={turnOn}>{say("Ναι, ειδοποίησέ με", "Yes, notify me")}</Button>
+            : !showHow && <Button size="sm" onClick={() => setShowHow(true)}>{say("Δείξε μου πώς", "Show me how")}</Button>}
+          <Button size="sm" variant="ghost" disabled={busy} onClick={notNow}>{say("Όχι τώρα", "Not now")}</Button>
+        </div>
       </div>
     </section>
   );
