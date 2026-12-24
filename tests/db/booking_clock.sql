@@ -15,9 +15,9 @@
 \set ON_ERROR_STOP on
 \set QUIET on
 begin;
--- An empty start. A copy with made-up people (@trustia.test) may be used too: everything comes back at the end.
+-- An empty start. A copy with made-up people may be used too: everything comes back at the end.
 do $$ begin
-  if exists (select 1 from auth.users where email !~ '\.(test|invalid)$') then raise exception 'Real accounts here: this is not a copy'; end if;
+  if exists (select 1 from auth.users where email !~ '(\.(test|invalid)|@example\.com)$') then raise exception 'Real accounts here: this is not a copy'; end if;
 end $$;
 set local client_min_messages = error;
 set local session_replication_role = replica;

@@ -1,8 +1,9 @@
 // =============================================================
-// tests/copy/80-database-rules.spec.ts: the rules inside the database
+// tests/copy/00-database-rules.spec.ts: the rules inside the database
 // =============================================================
 // Every file of tests/db runs here, so that none of them grows old unseen.
 // Each one works inside a transaction and takes everything back at the end.
+// First of all the stories: some of these files count what the others leave.
 // =============================================================
 
 import { execFileSync } from "node:child_process";
