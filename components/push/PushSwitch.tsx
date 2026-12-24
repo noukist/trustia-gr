@@ -10,6 +10,10 @@
 //                            while waiting for an answer. Gone once it is
 //                            on, and for 30 days after "Not now"
 //
+// The words never say "ring": people read a call, or an app to download.
+// It is a notification, nothing is downloaded, and on an iPhone the icon
+// goes on the Home Screen first (checked at Apple, December 2026).
+//
 // We never let the phone ask by itself: after one "no" it cannot ask
 // again, so the question comes from us first.
 // =============================================================
@@ -19,7 +23,7 @@
 import { useEffect, useState } from "react";
 import { BellRing, Share, SquarePlus, Smartphone } from "lucide-react";
 import Button from "@/components/ui/Button";
-import { type PushState, isInstalled, pushState, sendTestPush, turnPushOff, turnPushOn } from "@/lib/push";
+import { type PushState, isInstalled, isPhone, pushState, sendTestPush, turnPushOff, turnPushOn } from "@/lib/push";
 import { type Say, useSay } from "@/lib/say";
 
 const NOT_NOW      = "trustia_push_not_now";
@@ -60,7 +64,7 @@ function usePush() {
   const turnOn  = () => run(async () => {
     const next = await turnPushOn();
     setState(next);
-    return next === "on" ? say("Έτοιμο! Θα χτυπάει μόλις υπάρχει κάτι νέο.", "Done! It will ring as soon as there is news.") : "";
+    return next === "on" ? say("Έτοιμο! Θα σου έρχεται ειδοποίηση μόλις υπάρχει κάτι νέο.", "Done! You will get a notification as soon as there is news.") : "";
   });
   const turnOff = () => run(async () => {
     await turnPushOff();
@@ -79,15 +83,15 @@ function Note({ note }: { note: { bad: boolean; text: string } | null }) {
   return <p role="status" style={{ ...muted, color: note?.bad ? "var(--color-danger)" : "var(--color-text)", display: note ? "block" : "none" }}>{note?.text}</p>;
 }
 
-/** iPhone: the icon on the Home Screen comes first. Words as on the phone itself */
+/** iPhone: the icon on the Home Screen comes first. Words as in Apple's own guide, in both languages */
 function IosSteps({ say }: { say: Say }) {
   const step: React.CSSProperties = { display: "flex", gap: "0.625rem", alignItems: "flex-start" };
   const icon = { size: 18, "aria-hidden": true, style: { flexShrink: 0, marginTop: "0.1rem", color: "var(--color-primary)" } } as const;
   return (
     <ol style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: "0.625rem", fontSize: "0.9rem", lineHeight: 1.5, color: "var(--color-text)" }}>
-      <li style={step}><Share {...icon} /><span>{say("Πάτα «Κοινή χρήση» στο Safari. Αν δεν τη βλέπεις, είναι μέσα στο κουμπί μενού, δίπλα στη διεύθυνση.", "Tap Share in Safari. If you do not see it, it is inside the menu button next to the address.")}</span></li>
-      <li style={step}><SquarePlus {...icon} /><span>{say("Διάλεξε «Προσθήκη στην οθόνη Αφετηρίας» και άφησε ανοιχτό το «Άνοιγμα ως εφαρμογής Ιστού».", "Choose Add to Home Screen and leave Open as Web App on.")}</span></li>
-      <li style={step}><Smartphone {...icon} /><span>{say("Άνοιξε το Trustia από το νέο εικονίδιο. Ίσως χρειαστεί να συνδεθείς ξανά. Θα σε ρωτήσουμε εκεί.", "Open Trustia from its new icon. You may have to sign in again. We will ask you there.")}</span></li>
+      <li style={step}><Share {...icon} /><span>{say("Άνοιξε το Trustia στο Safari και πάτα «Κοινή χρήση». Αν δεν τη βλέπεις, είναι μέσα στο κουμπί μενού, δίπλα στη διεύθυνση.", "Open Trustia in Safari and tap Share. If you do not see it, it is inside the menu button next to the address.")}</span></li>
+      <li style={step}><SquarePlus {...icon} /><span>{say("Πιο κάτω στη λίστα διάλεξε «Προσθήκη στην οθόνη Αφετηρίας». Άφησε ανοιχτό το «Άνοιγμα ως εφαρμογής Ιστού» και πάτα «Προσθήκη».", "Further down the list, choose Add to Home Screen. Leave Open as Web App on and tap Add.")}</span></li>
+      <li style={step}><Smartphone {...icon} /><span>{say("Άνοιξε το Trustia από το νέο εικονίδιο. Ίσως χρειαστεί να συνδεθείς ξανά. Εκεί πάτα «Ναι, ειδοποίησέ με».", "Open Trustia from its new icon. You may have to sign in again. There, press “Yes, notify me”.")}</span></li>
     </ol>
   );
 }
@@ -121,12 +125,12 @@ export function PushSetting() {
         )}
       </label>
       {state === "ios-install" ? (
-        <><p style={muted}>{say("Στο iPhone χρειάζεται πρώτα το εικονίδιο του Trustia στην οθόνη σου:", "On an iPhone, Trustia needs its icon on your screen first:")}</p><IosSteps say={say} /></>
+        <><p style={muted}>{say("Δεν κατεβάζεις τίποτα. Στο iPhone όμως χρειάζεται πρώτα το εικονίδιο του Trustia στην οθόνη Αφετηρίας (iOS 16.4 ή νεότερο):", "There is nothing to download. An iPhone does need the Trustia icon on the Home Screen first (iOS 16.4 or later):")}</p><IosSteps say={say} /></>
       ) : (
         <p style={muted}>
           {{
             on:          say("Μαθαίνεις αμέσως τα νέα για τα ραντεβού σου, ακόμα και με κλειστό το Trustia.", "You hear at once about your appointments, even when Trustia is closed."),
-            off:         say("Άνοιξέ τις για να μαθαίνεις αμέσως τα νέα για τα ραντεβού σου. Είναι δωρεάν, και μόνο για ό,τι σε αφορά.", "Turn them on to hear at once about your appointments. Free, and only about your own bookings."),
+            off:         say("Άνοιξέ τις για να μαθαίνεις αμέσως τα νέα για τα ραντεβού σου. Δεν κατεβάζεις τίποτα. Είναι δωρεάν, και μόνο για ό,τι σε αφορά.", "Turn them on to hear at once about your appointments. Nothing to download. Free, and only about your own bookings."),
             blocked:     say("Είναι κλειστές από τις ρυθμίσεις της συσκευής. Άνοιξε εκεί τις ειδοποιήσεις για το Trustia ή τον browser σου και γύρνα εδώ.", "They are blocked in the settings of your device. Allow notifications there for Trustia or your browser, then come back."),
             "in-app":    say("Άνοιξε το Trustia στο Safari ή στο Chrome. Μέσα από άλλη εφαρμογή δεν γίνεται.", "Open Trustia in Safari or Chrome. It cannot be done from inside another app."),
             unsupported: say("Αυτός ο browser δεν τις υποστηρίζει. Σε iPhone χρειάζεται iOS 16.4 ή νεότερο.", "This browser does not support them. An iPhone needs iOS 16.4 or later."),
@@ -179,15 +183,17 @@ export function PushInvite({ reason = "news", inApp = false }: {
           <div>
             <h2 style={{ margin: 0, fontSize: "1rem", fontWeight: 700, lineHeight: 1.35, color: "var(--color-text)" }}>
               {{
-                answer:   say("Να σου χτυπήσουμε μόλις απαντήσει;", "Want your phone to ring when the answer comes?"),
-                requests: say("Να χτυπάει το κινητό σου όταν σε ζητάνε;", "Want your phone to ring when a customer asks for you?"),
+                answer:   say("Να σου στείλουμε ειδοποίηση μόλις απαντήσει;", "Want a notification when the answer comes?"),
+                requests: say("Να σου έρχεται ειδοποίηση όταν σε ζητάνε;", "Want a notification when a customer asks for you?"),
                 news:     say("Να μαθαίνεις αμέσως τα νέα σου;", "Want to hear about your bookings right away?"),
               }[reason]}
             </h2>
             <p style={{ ...muted, marginTop: "0.25rem" }}>
-              {reason === "requests"
-                ? say("Για να απαντάς όσο ο πελάτης περιμένει ακόμα. Δωρεάν, χωρίς διαφημίσεις.", "So that you answer while the customer is still waiting. Free, no ads.")
-                : say("Μία ειδοποίηση στο κινητό, μόνο για τα ραντεβού σου. Χωρίς διαφημίσεις.", "A notification on your phone, only about your appointments. No ads.")}
+              {!isPhone()
+                ? say("Έρχεται σε αυτόν τον υπολογιστή, όσο ο browser είναι ανοιχτός. Για το κινητό σου, άνοιξε το Trustia από εκεί. Δεν κατεβάζεις τίποτα.", "It comes to this computer while the browser is open. For your phone, open Trustia there. Nothing to download.")
+                : state === "ios-install"
+                ? say("Έρχεται στο κινητό σαν μήνυμα, όχι σαν κλήση. Δεν κατεβάζεις τίποτα, αλλά στο iPhone βάζεις πρώτα το εικονίδιο του Trustia στην οθόνη Αφετηρίας. Δωρεάν, χωρίς διαφημίσεις.", "It appears on your phone like a message, not a call. Nothing to download, but on an iPhone you first put the Trustia icon on the Home Screen. Free, no ads.")
+                : say("Έρχεται στο κινητό σαν μήνυμα, όχι σαν κλήση. Δεν κατεβάζεις τίποτα. Δωρεάν, χωρίς διαφημίσεις.", "It appears on your phone like a message, not a call. Nothing to download. Free, no ads.")}
             </p>
           </div>
         )}

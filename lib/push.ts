@@ -30,6 +30,9 @@ const isIos = () =>
   /iPhone|iPad|iPod/.test(navigator.userAgent)
   || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1); // an iPad says it is a Mac
 
+/** On a computer the notification comes to that computer, not to the phone */
+export const isPhone = () => isIos() || /Android|Mobile/.test(navigator.userAgent);
+
 /** Opened from the icon on the Home Screen, not in a browser tab */
 export const isInstalled = () =>
   window.matchMedia("(display-mode: standalone)").matches

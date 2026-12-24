@@ -194,11 +194,11 @@ export const ARTICLES: Article[] = [
     short: ["Του κινητού ανοίγουν στις κρατήσεις σου. Τα email τα ρυθμίζεις στο προφίλ σου.", "Phone notifications are turned on in your bookings. Emails are set in your profile."],
     body: [
       { h: ["Στο κινητό", "On your phone"] },
-      { p: ["Άνοιξε το Trustia από το κινητό, πήγαινε στις κρατήσεις σου και άνοιξε τις «Ειδοποιήσεις σε αυτή τη συσκευή». Κάθε συσκευή ανοίγει ξεχωριστά.", "Open Trustia on your phone, go to your bookings and switch on “Notifications on this device”. Each device is switched on separately."] },
+      { p: ["Είναι ειδοποίηση, σαν μήνυμα. Δεν κατεβάζεις εφαρμογή. Άνοιξε το Trustia από το κινητό, πήγαινε στις κρατήσεις σου και άνοιξε τις «Ειδοποιήσεις σε αυτή τη συσκευή». Κάθε συσκευή ανοίγει ξεχωριστά.", "It is a notification, like a message. There is no app to download. Open Trustia on your phone, go to your bookings and switch on “Notifications on this device”. Each device is switched on separately."] },
       { h: ["Σε iPhone", "On an iPhone"] },
       { steps: [
         ["Χρειάζεται iOS 16.4 ή νεότερο. Άνοιξε το Trustia στο Safari.", "You need iOS 16.4 or later. Open Trustia in Safari."],
-        ["Πάτα «Κοινή χρήση» και «Προσθήκη στην οθόνη Αφετηρίας».", "Press “Share” and then “Add to Home Screen”."],
+        ["Πάτα «Κοινή χρήση» και πιο κάτω στη λίστα «Προσθήκη στην οθόνη Αφετηρίας». Άφησε ανοιχτό το «Άνοιγμα ως εφαρμογής Ιστού» και πάτα «Προσθήκη».", "Press “Share” and, further down the list, “Add to Home Screen”. Leave “Open as Web App” on and press “Add”."],
         ["Άνοιξε το Trustia από το νέο εικονίδιο και εκεί άνοιξε τις ειδοποιήσεις.", "Open Trustia from the new icon and switch the notifications on there."],
       ] },
       { h: ["Δεν έρχονται", "They do not arrive"] },
