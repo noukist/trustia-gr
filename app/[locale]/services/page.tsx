@@ -27,6 +27,7 @@
 // =============================================================
 
 import CategoryLabel from "@/components/ui/CategoryLabel";
+import DemoLabel from "@/components/ui/DemoLabel";
 import { ModeLabel } from "@/components/ui/ServiceIcons";
 import React, { use } from "react";
 import { Link }  from "@/i18n/navigation";     // locale-aware Link (auto-prepends /en/ etc.)
@@ -304,12 +305,14 @@ function ProfessionalCard({ pro }: { pro: ProfessionalWithDistance }) {
                 fontWeight:   700,
                 fontSize:     "1rem",
                 color:        "var(--color-text)",
-                whiteSpace:   "nowrap",
-                overflow:     "hidden",
-                textOverflow: "ellipsis",
+                display:      "flex",
+                alignItems:   "center",
+                gap:          "0.1rem 0.4rem",
+                flexWrap:     "wrap",
               }}
             >
-              {name}
+              <span style={{ maxWidth: "100%", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{name}</span>
+              <DemoLabel id={pro.id} />
             </p>
             {cat && (
               <p

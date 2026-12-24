@@ -12,6 +12,7 @@ import { placeName } from "@/lib/places";
 import ObjectPicture from "@/components/three/ObjectPicture";
 import BeforeAfterSlider from "@/components/ui/BeforeAfterSlider";
 import CategoryLabel from "@/components/ui/CategoryLabel";
+import DemoLabel from "@/components/ui/DemoLabel";
 import type { Metadata }                        from "next";
 import { notFound }                             from "next/navigation";
 import { Link }                                 from "@/i18n/navigation";
@@ -189,7 +190,8 @@ export default async function BusinessPage({ params }: { params: PageParams }) {
             padding:    "0 1.5rem",
             display:    "flex",
             alignItems: "flex-end",
-            gap:        "1.25rem",
+            flexWrap:   "wrap",
+            gap:        "0.5rem 1.25rem",
             position:   "relative",
             paddingBottom: "1.25rem",
           }}
@@ -217,7 +219,7 @@ export default async function BusinessPage({ params }: { params: PageParams }) {
             {!bp.logo_url && <ObjectPicture name={cat?.picture ?? "home"} size={64} />}
           </div>
 
-          <div style={{ paddingTop: "0.75rem" }}>
+          <div style={{ paddingTop: "0.75rem", flex: "1 1 200px", minWidth: 0, overflowWrap: "anywhere" }}>
             <h1
               style={{
                 fontSize:      "clamp(1.25rem, 4vw, 1.625rem)",
@@ -227,7 +229,7 @@ export default async function BusinessPage({ params }: { params: PageParams }) {
                 letterSpacing: "-0.025em",
               }}
             >
-              {bp.business_name}
+              {bp.business_name} <DemoLabel id={pro.id} />
             </h1>
             <div style={{ display: "flex", alignItems: "center", gap: "0.625rem", flexWrap: "wrap" }}>
               <span style={{ fontSize: "0.875rem", color: "var(--color-text-muted)" }}>
@@ -253,8 +255,8 @@ export default async function BusinessPage({ params }: { params: PageParams }) {
             </div>
           </div>
 
-          {/* CTA button */}
-          <div style={{ marginLeft: "auto", paddingTop: "0.75rem" }}>
+          {/* CTA button: goes under the name when there is no room beside it */}
+          <div style={{ paddingTop: "0.75rem" }}>
             <Link
               href={`/professional/${proSlug}`}
               style={{

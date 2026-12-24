@@ -14,6 +14,7 @@ import { Star } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 import { createClient } from "@/lib/supabase/server";
 import Button from "@/components/ui/Button";
+import DemoLabel from "@/components/ui/DemoLabel";
 import SendToAnotherButton from "./SendToAnotherButton";
 
 interface Similar {
@@ -57,7 +58,7 @@ export default async function SimilarProfessionals({ bookingId, categoryId, time
             >
               <Link href={`/professional/${pro.slug}`} style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: "0.25rem", textDecoration: "none", color: "var(--color-text)" }}>
                 <span>
-                  <strong style={{ display: "block", fontSize: "0.9rem", color: "var(--color-primary-text)" }}>{pro.first_name} {pro.last_name}</strong>
+                  <strong style={{ display: "block", fontSize: "0.9rem", color: "var(--color-primary-text)" }}>{pro.first_name} {pro.last_name} <DemoLabel id={pro.id} /></strong>
                   <span style={{ display: "inline-flex", alignItems: "center", gap: "0.25rem", fontSize: "0.8rem", color: "var(--color-text-muted)" }}>
                     {!!pro.review_count && (
                       <>
