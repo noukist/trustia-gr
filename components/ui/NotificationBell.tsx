@@ -4,7 +4,9 @@
 // Bell icon with unread count badge + dropdown for the logged-in user.
 //
 // FLOW
-//   • Fetches the 10 most recent notifications on mount.
+//   • Fetches the 10 most recent notifications on every page, and when
+//     the person comes back to the tab.
+//   • The page of a booking shows its news, so opening it marks them read.
 //   • Shows a red badge with unread count.
 //   • Opening the dropdown marks all visible notifications as read.
 //   • Clicking a notification navigates to its `link` (locale-aware).
@@ -21,7 +23,7 @@ import { useSay, type Say } from "@/lib/say";
 import ObjectPicture from "@/components/three/ObjectPicture";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { Bell }               from "lucide-react";
-import { useRouter }          from "@/i18n/navigation";
+import { usePathname, useRouter } from "@/i18n/navigation";
 import { createClient }       from "@/lib/supabase/client";
 import type { User }          from "@supabase/supabase-js";
 
@@ -49,6 +51,7 @@ function relTime(iso: string, say: Say): string {
 function NotificationBellInner() {
   const say = useSay();
   const router         = useRouter();
+  const pathname       = usePathname();
   const containerRef   = useRef<HTMLDivElement>(null);
   const [open,          setOpen]          = useState(false);
   const [notifications, setNotifications] = useState<DbNotification[]>([]);
@@ -67,11 +70,25 @@ function NotificationBellInner() {
       .eq("user_id", session.user.id) // an admin may read everybody's
       .order("created_at", { ascending: false })
       .limit(10);
-    if (data) setNotifications(data as DbNotification[]);
+    if (data) {
+      let news = data as DbNotification[];
+      const seen = pathname.startsWith("/bookings/") ? news.filter((n) => !n.read && n.link?.endsWith(pathname)).map((n) => n.id) : [];
+      if (seen.length > 0) {
+        const { error } = await supabase.from("notifications").update({ read: true }).in("id", seen);
+        if (!error) news = news.map((n) => (seen.includes(n.id) ? { ...n, read: true } : n));
+      }
+      setNotifications(news);
+    }
     setLoading(false);
-  }, []);
+  }, [pathname]);
 
-  useEffect(() => { fetchNotifications(); }, [fetchNotifications]);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the answer comes later, from the database
+    fetchNotifications();
+    const back = () => { if (document.visibilityState === "visible") fetchNotifications(); };
+    document.addEventListener("visibilitychange", back);
+    return () => document.removeEventListener("visibilitychange", back);
+  }, [fetchNotifications]);
 
   // ── Mark all as read ──────────────────────────────────────
   async function markAllRead() {

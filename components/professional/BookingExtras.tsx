@@ -4,6 +4,7 @@
 // Parts shared by the two booking forms (DateBookingForm and
 // FullCalendarBookingForm):
 //   • DemoBookingNote   the site is a demo, nobody will come
+//   • NameField         the customer's name, only when the account has none
 //   • PhoneField        the customer's phone, for the professional
 //   • useCustomerPhone  fills it in from the customer's profile
 //   • BookingTerms      one line at the send button: whom the job is agreed with
@@ -63,6 +64,62 @@ export function BookingTerms() {
         {say("Όροι Χρήσης", "Terms of Use")}
       </Link>
     </p>
+  );
+}
+
+/**
+ * An account made with an email has no name, and the professional read "Customer".
+ * Asked once, at the first booking, and kept in the profile.
+ */
+export function useCustomerName() {
+  const [missing, setMissing] = useState(false);
+  const [name, setName] = useState("");
+  useEffect(() => {
+    let open = true;
+    (async () => {
+      const supabase = createClient();
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user || user.user_metadata?.full_name) return;
+      const { data, error } = await supabase.from("customers").select("display_name").eq("user_id", user.id).maybeSingle();
+      if (open && !error && !data?.display_name?.trim()) setMissing(true);
+    })();
+    return () => { open = false; };
+  }, []);
+  return { missing, name, setName };
+}
+
+export const isNameOk = (name: string) => name.trim().length >= 2;
+
+export const nameError = (say: Say) =>
+  say("Γράψε το όνομά σου, για να ξέρει ο επαγγελματίας ποιος τον ζητά.", "Write your name, so that the professional knows who is asking.");
+
+export function NameField({ value, onChange, disabled }: {
+  value:     string;
+  onChange:  (name: string) => void;
+  disabled?: boolean;
+}) {
+  const say = useSay();
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: "0.375rem" }}>
+      <label htmlFor="booking-name" style={{ fontSize: "0.8125rem", fontWeight: 600, color: "var(--color-text)" }}>
+        {say("Πώς σε λένε; *", "Your name *")}
+      </label>
+      <input
+        id="booking-name"
+        type="text"
+        autoComplete="name"
+        maxLength={80}
+        aria-required="true"
+        value={value}
+        disabled={disabled}
+        onChange={(e) => onChange(e.target.value)}
+        style={{
+          padding: "0.625rem 0.875rem", border: "1.5px solid var(--color-border)", borderRadius: "8px",
+          fontSize: "1rem", fontFamily: "inherit", color: "var(--color-text)", backgroundColor: "var(--color-bg-elevated)",
+          width: "100%", boxSizing: "border-box",
+        }}
+      />
+    </div>
   );
 }
 

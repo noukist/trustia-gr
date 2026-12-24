@@ -17,3 +17,8 @@ export function useNextQuery(): string {
   const next = safeNextPath(new URLSearchParams(useSyncExternalStore(never, () => window.location.search, () => "")).get("next"));
   return next ? `?next=${encodeURIComponent(next)}` : "";
 }
+
+/** Google or Facebook sent them back without a sign-in, e.g. after "Cancel" (app/auth/callback/route.ts) */
+export function useCameBackEmpty(): boolean {
+  return new URLSearchParams(useSyncExternalStore(never, () => window.location.search, () => "")).has("error");
+}

@@ -70,7 +70,7 @@ export async function signInWithEmail(email: string, password: string) {
  * Supabase sends a verification email. With our template its link opens
  * /auth/confirm; Supabase's own template comes back to /auth/callback.
  */
-export async function signUpWithEmail(email: string, password: string, wantsOffers: boolean, locale: string) {
+export async function signUpWithEmail(email: string, password: string, wantsOffers: boolean, locale: string, next: string | null = null) {
   const supabase = createClient();
   return supabase.auth.signUp({
     email,
@@ -83,6 +83,9 @@ export async function signUpWithEmail(email: string, password: string, wantsOffe
       data: {
         marketing_consent: wantsOffers, consent_text: OFFERS_TEXT.id, locale,
         ...(locale === "en" && { english: true }),
+        // The page that asked for the account, e.g. a painter's profile. The email may be
+        // opened on another device, so it travels with the account. ConfirmEmail.tsx uses and removes it.
+        ...(next && { came_from: next }),
       },
     },
   });

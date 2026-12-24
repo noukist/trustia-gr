@@ -37,6 +37,7 @@ import KeepEarlyTyping from "@/components/ui/KeepEarlyTyping";
 import { useNextQuery } from "@/lib/auth/use-next-query";
 import ObjectPicture from "@/components/three/ObjectPicture";
 import { useLocale, useTranslations } from "next-intl";
+import { whyFailed } from "@/lib/auth/why-failed";
 import { Mail, Lock, Eye, EyeOff, Loader2, AlertCircle, Check } from "lucide-react";
 import {
   signInWithGoogle,
@@ -154,13 +155,13 @@ export default function RegisterPage() {
 
     setLoadingEmail(true);
 
-    const { data, error: signUpError } = await signUpWithEmail(email.trim(), password, marketingAccepted, locale);
+    const { data, error: signUpError } = await signUpWithEmail(email.trim(), password, marketingAccepted, locale, safeNextPath(new URLSearchParams(window.location.search).get("next")));
 
     if (signUpError) {
       if (signUpError.message.toLowerCase().includes("already registered")) {
         setError(t("errors.alreadyRegistered"));
       } else {
-        setError(signUpError.message);
+        setError(t(`errors.${whyFailed(signUpError)}`));
       }
       setLoadingEmail(false);
       return;

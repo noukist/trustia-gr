@@ -40,7 +40,7 @@ import { nowInGreece }                              from "@/lib/open-today";
 import { freeSlots, minToTime, timeToMin }          from "@/lib/slots";
 import { PhotoPicker, useNewPhotos } from "@/components/booking/PhotoPicker";
 import { addBookingPhotos } from "@/lib/booking-photos";
-import { DemoBookingNote, BookingSent, BookingTerms, refusalText, type AgainBooking, type SentBooking, PhoneField, isPhoneOk, useCustomerPhone, phoneError, JobPlaceField, useJobPlace } from "@/components/professional/BookingExtras";
+import { DemoBookingNote, BookingSent, BookingTerms, refusalText, type AgainBooking, type SentBooking, NameField, isNameOk, nameError, useCustomerName, PhoneField, isPhoneOk, useCustomerPhone, phoneError, JobPlaceField, useJobPlace } from "@/components/professional/BookingExtras";
 import { useFormat } from "@/lib/format";
 
 // ── Types ─────────────────────────────────────────────────────
@@ -101,6 +101,7 @@ export default function FullCalendarBookingForm({
   const say = useSay();
   const fmt = useFormat();
   const [phone,            setPhone]            = useCustomerPhone();
+  const who = useCustomerName();
   const [jobPlace, setJobPlace, searchedPlace] = useJobPlace();
   const [submitting,       setSubmitting]       = useState(false);
   const [sent,             setSent]             = useState<SentBooking | null>(null);
@@ -189,6 +190,11 @@ export default function FullCalendarBookingForm({
   // ── Submit ────────────────────────────────────────────────
   async function handleSubmit() {
     setError("");
+    if (who.missing && !isNameOk(who.name)) {
+      setError(nameError(say));
+      document.getElementById("booking-name")?.focus();
+      return;
+    }
     if (!isPhoneOk(phone)) {
       setError(phoneError(say));
       return;
@@ -217,8 +223,14 @@ export default function FullCalendarBookingForm({
       if (existing) {
         customerId    = existing.id;
         customerName  = existing.display_name ?? null;
+        if (!customerName && who.name.trim()) {
+          customerName = who.name.trim();
+          // For the next booking. This one goes even if the profile did not take it
+          const { error: nameNotSaved } = await supabase.from("customers").update({ display_name: customerName }).eq("id", customerId);
+          if (nameNotSaved) console.error("[booking] name not saved:", nameNotSaved.message);
+        }
       } else {
-        const nameFromMeta = user.user_metadata?.full_name ?? null;
+        const nameFromMeta = user.user_metadata?.full_name ?? (who.name.trim() || null);
         const { data: created, error: createErr } = await supabase
           .from("customers")
           .insert({
@@ -645,6 +657,8 @@ export default function FullCalendarBookingForm({
         <div style={{ marginBottom: "1.25rem" }}>
           <PhotoPicker value={newPhotos} disabled={submitting} />
         </div>
+
+        {who.missing && <div style={{ marginBottom: "1.25rem" }}><NameField value={who.name} onChange={(v) => { who.setName(v); setError(""); }} disabled={submitting} /></div>}
 
         <div style={{ marginBottom: "1.25rem" }}>
           <PhoneField value={phone} onChange={(v) => { setPhone(v); setError(""); }} disabled={submitting} />

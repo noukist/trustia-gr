@@ -83,7 +83,10 @@ function story(b: Booking, side: BookingSide, other: string, ask: boolean, revie
       : [say("Σε περιμένουν. Μπορείς;", "They are waiting for you. Can you?"),
          say(`Απάντησε έως: ${until}. Μετά το αίτημα κλείνει μόνο του.`, `Answer by: ${until}. After that the request closes by itself.`)];
     // Never "was the job done?": Trustia is not the middleman, it offers the review
-    case "confirmed": return ask
+    case "confirmed": if (b.proposed_by && b.proposed_by !== side && !hasStarted(b.booking_date, b.start_time)) return [
+        say("Μπορείς άλλη ώρα;", "Can you do another time?"),
+        say("Ζητήθηκε να αλλάξει η ώρα του ραντεβού. Εσύ αποφασίζεις.", "The other side asks to move the appointment. It is up to you.")];
+      return ask
       ? customer
         ? reviewed
           ? [say("Το ραντεβού πέρασε", "The appointment has passed"), say("Έχεις ήδη γράψει κριτική. Μπορείς να την αλλάξεις στο προφίλ του επαγγελματία.", "You have already written a review. You can change it on the professional's profile.")]
@@ -155,7 +158,11 @@ export default async function BookingPage({ params }: { params: PageParams }) {
   if (!b || !side) notFound();
 
   const isCustomer = side === "customer";
-  const pro        = b.professionals;
+  // A stopped profile cannot be read, but the appointment stands: only the name (migration 176)
+  const { data: hidden } = isCustomer && !b.professionals
+    ? await supabase.rpc("my_hidden_professionals").eq("professional_id", b.professional_id).maybeSingle<{ first_name: string; last_name: string; category_id: string }>()
+    : { data: null };
+  const pro        = b.professionals ?? (hidden && { ...hidden, user_id: null, slug: null });
   const proName    = pro ? `${pro.first_name} ${pro.last_name}` : say("Επαγγελματίας", "Professional");
   const other      = isCustomer ? proName : b.customer_name?.trim() || say("Πελάτης", "Customer");
   // Empty when the professional has several trades and we do not know which one it was
@@ -296,7 +303,7 @@ export default async function BookingPage({ params }: { params: PageParams }) {
         )}
         <BookingActions
           bookingId={b.id} side={side} status={b.status} started={started} canSayDone={canSayDone} answered={answered} booking={b}
-          playable={SITE_IS_DEMO && !!pro && (!pro.user_id || isDemoProfessional(b.professional_id))}
+          playable={SITE_IS_DEMO && !!b.professionals && (!b.professionals.user_id || isDemoProfessional(b.professional_id))}
         />
       </section>
 

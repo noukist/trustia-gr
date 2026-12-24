@@ -123,6 +123,8 @@ function IosSteps() {
 export function PushSetting() {
   const say = useSay();
   const { state, elsewhere, busy, note, broken, turnOn, turnOff, test } = usePush();
+  // Five steps with pictures are longer than the bookings above them: only on request
+  const [showHow, setShowHow] = useState(false);
   // It appears after the page, so a link to it finds nothing to go to yet
   const ready = state !== null;
   useEffect(() => { if (ready && window.location.hash === "#phone-notifications") document.getElementById("phone-notifications")?.scrollIntoView(); }, [ready]);
@@ -160,7 +162,8 @@ export function PushSetting() {
         </p>
       )}
       {state === "ios-install" ? (
-        <><p style={muted}>{say("Δεν κατεβάζεις τίποτα. Στο iPhone όμως χρειάζεται πρώτα το εικονίδιο του Trustia στην οθόνη Αφετηρίας (iOS 16.4 ή νεότερο):", "There is nothing to download. An iPhone does need the Trustia icon on the Home Screen first (iOS 16.4 or later):")}</p><IosSteps /></>
+        <><p style={muted}>{say("Δεν κατεβάζεις τίποτα. Στο iPhone όμως χρειάζεται πρώτα το εικονίδιο του Trustia στην οθόνη Αφετηρίας (iOS 16.4 ή νεότερο).", "There is nothing to download. An iPhone does need the Trustia icon on the Home Screen first (iOS 16.4 or later).")}</p>
+        {showHow ? <IosSteps /> : <div><Button size="sm" variant="outline" onClick={() => setShowHow(true)}>{say("Δείξε μου πώς", "Show me how")}</Button></div>}</>
       ) : (
         <p style={muted}>
           {{

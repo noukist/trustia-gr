@@ -67,12 +67,16 @@ test("Σ12 the professional switches to an exact hour: only new bookings change"
   expect(await minutes(before.id), "another time keeps the promise").toBe(120);
 });
 
-test("Σ13 hairdressers and lessons keep the exact hour, a day without an hour has none", async () => {
+test("Σ13 hairdressers and lessons keep the exact hour, a day without an hour shows none", async ({ as }) => {
   const exact = (await must(root.from("categories").select("id").eq("arrival_window", false))) as { id: string }[];
   expect(exact.map((c) => c.id)).toEqual(expect.arrayContaining(["hairdresser", "tutoring", "babysitting"]));
   expect(exact.map((c) => c.id)).not.toEqual(expect.arrayContaining(["plumber"]));
   const b = await makeBooking("customer", "pro2");
-  expect((await must(root.from("bookings").select("arrival_minutes").eq("id", b.id).single())).arrival_minutes).toBeNull();
+  // The rule is known from the request on, for a proposal of another time (176). The page speaks of no hours
+  const page = await as("customer");
+  await page.goto(`/bookings/${b.id}`);
+  await expect(page.getByRole("heading", { name: /^Στάλθηκε/ })).toBeVisible();
+  await expect(page.getByText(/Άφιξη/)).toHaveCount(0);
 });
 
 test("Σ14 the trade of the job decides, the choice of the professional comes first", async () => {

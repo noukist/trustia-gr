@@ -10,8 +10,9 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { AlertCircle, CheckCircle2, Loader2 } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
+import { safeNextPath } from "@/lib/auth/next-path";
 import { loadDraft } from "@/lib/registration-draft";
 import { createClient } from "@/lib/supabase/client";
 
@@ -26,15 +27,23 @@ const second: React.CSSProperties = { ...button, backgroundColor: "transparent",
 
 export default function ConfirmEmail() {
   const t = useTranslations("auth.confirm");
+  const locale = useLocale();
   const [state, setState] = useState<State>("checking");
+  const [cameFrom, setCameFrom] = useState<string | null>(null);
   const started = useRef(false); // the token works once, so it must not be sent twice
 
   const confirm = useCallback(async (): Promise<State> => {
     const token = new URLSearchParams(window.location.search).get("token_hash");
     if (!token) return "invalid";
     try {
-      const { error } = await createClient().auth.verifyOtp({ type: "email", token_hash: token });
-      if (!error) return "ok";
+      const { auth } = createClient();
+      const { data, error } = await auth.verifyOtp({ type: "email", token_hash: token });
+      if (!error) {
+        // Back to what they were doing before we asked for an account. Used once, then forgotten
+        const from = safeNextPath(data.user?.user_metadata?.came_from);
+        if (from) { setCameFrom(from); void auth.updateUser({ data: { came_from: null } }); }
+        return "ok";
+      }
       return error.code === "otp_expired" ? "invalid" : "error";
     } catch {
       return "error";
@@ -47,6 +56,9 @@ export default function ConfirmEmail() {
     void confirm().then(setState);
   }, [confirm]);
 
+  // The answers of a half-finished registration are kept in this browser, whatever the account remembers
+  const goOn = cameFrom ?? (state === "ok" && loadDraft() ? `${locale === "en" ? "/en" : ""}/register/professional` : null);
+  const toRegistration = goOn?.split("?")[0].endsWith("/register/professional");
   const Icon = state === "ok" ? CheckCircle2 : state === "checking" ? Loader2 : AlertCircle;
 
   return (
@@ -71,11 +83,12 @@ export default function ConfirmEmail() {
               {t(`${state}Desc`)}
             </p>
             <div style={{ display: "flex", flexWrap: "wrap", gap: "0.75rem", justifyContent: "center" }}>
-              {state === "ok" && (
+              {/* A plain link: the path already has its language, and the page must see the new sign-in */}
+              {state === "ok" && goOn && <a href={goOn} style={button}>{t(toRegistration ? "goOnRegistration" : "goOn")}</a>}
+              {state === "ok" && !goOn && (
                 <>
-                  {/* Half-way through the professional registration: that one is the main button */}
-                  <Link href="/services" style={loadDraft() ? { ...second, order: 1 } : button}>{t("okButton")}</Link>
-                  <Link href="/register/professional" style={loadDraft() ? button : second}>{t("okPro")}</Link>
+                  <Link href="/services" style={button}>{t("okButton")}</Link>
+                  <Link href="/register/professional" style={second}>{t("okPro")}</Link>
                 </>
               )}
               {state === "invalid" && (

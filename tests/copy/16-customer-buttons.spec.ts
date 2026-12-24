@@ -117,6 +117,10 @@ test("Π46 in English from the start: sign up, the email, book, cancel", async (
   await page.locator("main").getByRole("button", { name: /date|book/i }).first().click();
   await page.locator("#booking-date").fill(day(3));
   await page.locator("#booking-desc").fill("The lights went out");
+  // This account was made with an email and has no name: asked here, once
+  await page.getByRole("button", { name: /^(Send|Submit)/ }).click();
+  await expect(page.getByText(/Write your name/)).toBeVisible();
+  await page.getByLabel(/Your name/).fill("Emma Stone");
   await page.getByRole("button", { name: /^(Send|Submit)/ }).click();
   await expect(page.getByText(/request.*(sent|submitted)/i).first()).toBeVisible();
   await page.goto("/en/my-bookings");

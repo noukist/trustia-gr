@@ -33,6 +33,7 @@ import type { Metadata } from "next";
 import { setRequestLocale, getLocale, getTranslations } from "next-intl/server";
 import { useTranslations, useLocale } from "next-intl"; // useLocale for cat name locale-switch
 
+import { longWord } from "@/lib/long-word";
 import { createClient }  from "@/lib/supabase/server";
 import { pageMetadata }  from "@/lib/seo";
 import { isCategoryListed } from "@/lib/areaPages";
@@ -563,7 +564,7 @@ export default async function ServicesPage({
       {/* ── What was asked, and its object ── */}
       <div className="wall-in" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "1rem", paddingBlock: "0.75rem 1.25rem" }}>
         <div style={{ minWidth: 0 }}>
-          <h1 className="title-page">{cat && !headerObject ? <CategoryLabel id={cat.id} size={24}>{pageTitle}</CategoryLabel> : pageTitle}</h1>
+          <h1 className="title-page" style={longWord(pageTitle)}>{cat && !headerObject ? <CategoryLabel id={cat.id} size={24}>{pageTitle}</CategoryLabel> : pageTitle}</h1>
           <Link href="/services" className="quiet-link">{t("otherService")}</Link>
         </div>
         {headerObject && <Travels name={`object-${headerObject}`}><div style={{ flexShrink: 0 }}><CategoryObject key={headerObject} name={headerObject} /></div></Travels>}

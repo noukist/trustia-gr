@@ -31,10 +31,17 @@ export async function GET(request: NextRequest) {
   const wanted   = safeNextPath(url.searchParams.get("next"))
     ?? safeNextPath(request.cookies.get(NEXT_COOKIE)?.value);
   const origin   = url.origin;
+  // Also when they press "cancel" at Google: the sign-in page says so, and still knows where they were going
+  const failed = (why: string) => {
+    const login = new URL("/login", origin);
+    login.searchParams.set("error", why);
+    if (wanted) login.searchParams.set("next", wanted);
+    return NextResponse.redirect(login);
+  };
 
   // No code → something went wrong upstream; send to login with error
   if (!code) {
-    return NextResponse.redirect(new URL("/login?error=no_code", origin));
+    return failed("no_code");
   }
 
   const supabase = await createClient();
@@ -44,7 +51,7 @@ export async function GET(request: NextRequest) {
 
   if (sessionError) {
     console.error("[auth/callback] exchangeCodeForSession error:", sessionError.message);
-    return NextResponse.redirect(new URL("/login?error=exchange", origin));
+    return failed("exchange");
   }
 
   // ── Step 2: Identify the authenticated user ───────────────────
@@ -55,7 +62,7 @@ export async function GET(request: NextRequest) {
 
   if (userError || !user) {
     console.error("[auth/callback] getUser error:", userError?.message);
-    return NextResponse.redirect(new URL("/login?error=user", origin));
+    return failed("user");
   }
 
   // ── Step 3: Create a customer record for brand-new users ─────

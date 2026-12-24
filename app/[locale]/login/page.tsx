@@ -26,10 +26,11 @@ import { useState } from "react";
 import { Link, useRouter } from "@/i18n/navigation";
 import { safeNextPath } from "@/lib/auth/next-path";
 import KeepEarlyTyping from "@/components/ui/KeepEarlyTyping";
-import { useNextQuery } from "@/lib/auth/use-next-query";
+import { useCameBackEmpty, useNextQuery } from "@/lib/auth/use-next-query";
 import { useSay } from "@/lib/say";
 import ObjectPicture from "@/components/three/ObjectPicture";
 import { useTranslations } from "next-intl";
+import { whyFailed } from "@/lib/auth/why-failed";
 import OAuthTermsNote from "@/components/auth/OAuthTermsNote";
 import { Mail, Lock, Eye, EyeOff, Loader2, AlertCircle } from "lucide-react";
 import {
@@ -87,7 +88,9 @@ export default function LoginPage() {
   const [loadingEmail,    setLoadingEmail]    = useState(false);
 
   // Error / feedback
-  const [error, setError] = useState<string | null>(null);
+  const [ownError, setError] = useState<string | null>(null);
+  const cameBackEmpty = useCameBackEmpty();
+  const error = ownError ?? (cameBackEmpty ? t("errors.googleFailed") : null);
 
   // Forgot-password inline panel
   const [resetMode,    setResetMode]    = useState(false);
@@ -150,7 +153,7 @@ export default function LoginPage() {
       } else if (err.message.toLowerCase().includes("email not confirmed")) {
         setError(t("errors.emailNotConfirmed"));
       } else {
-        setError(err.message);
+        setError(t(`errors.${whyFailed(err)}`));
       }
       setLoadingEmail(false);
       return;

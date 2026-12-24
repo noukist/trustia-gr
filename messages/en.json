@@ -380,6 +380,9 @@
     "loginWithEmail": "Log In with Email",
     "registerFreeLink": "Register free →",
     "errors": {
+      "noConnection": "There is no internet connection. Try again in a moment.",
+      "tooMany": "Too many attempts. Wait a few minutes and try again.",
+      "tryAgain": "Something went wrong. Please try again.",
       "invalidCredentials": "The email or the password is not right. Please try again.",
       "emailNotConfirmed": "First press the link we sent to your email.",
       "googleFailed": "Signing in with Google did not work. Please try again.",
@@ -388,6 +391,8 @@
       "alreadyRegistered": "There is already an account with this email. Log in, or ask for a new password."
     },
     "confirm": {
+      "goOn": "Continue where you were",
+      "goOnRegistration": "Continue your registration",
       "pageTitle": "Activate account",
       "checking": "Activating your account…",
       "okTitle": "Your account is ready",

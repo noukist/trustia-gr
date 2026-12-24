@@ -75,6 +75,7 @@ test("Γ32 a reload, a typed address and signing out keep the language", async (
   await inLanguage(page, "el", "typed /profile");
   await page.locator("header button[aria-haspopup]:visible").last().click();
   await page.getByRole("menuitem", { name: /Αποσύνδεση/ }).or(page.getByRole("button", { name: /Αποσύνδεση/ })).first().click();
+  await page.waitForURL((u) => u.pathname === "/"); // the site goes to the home page by itself
   await expect(page.getByRole("link", { name: "Σύνδεση" }).first()).toBeVisible();
   await inLanguage(page, "el", "signed out");
   await page.goto("/profile"); // sends to sign-in

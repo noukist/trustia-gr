@@ -33,7 +33,7 @@ import { useSay }            from "@/lib/say";
 import { nowInGreece }       from "@/lib/open-today";
 import { PhotoPicker, useNewPhotos } from "@/components/booking/PhotoPicker";
 import { addBookingPhotos } from "@/lib/booking-photos";
-import { DemoBookingNote, BookingSent, BookingTerms, refusalText, type AgainBooking, type SentBooking, PhoneField, isPhoneOk, useCustomerPhone, phoneError, JobPlaceField, useJobPlace } from "@/components/professional/BookingExtras";
+import { DemoBookingNote, BookingSent, BookingTerms, refusalText, type AgainBooking, type SentBooking, NameField, isNameOk, nameError, useCustomerName, PhoneField, isPhoneOk, useCustomerPhone, phoneError, JobPlaceField, useJobPlace } from "@/components/professional/BookingExtras";
 
 // ── Props ──────────────────────────────────────────────────────
 interface DateBookingFormProps {
@@ -65,6 +65,7 @@ export default function DateBookingForm({
   const [date,        setDate]        = useState("");
   const [description, setDescription] = useState(again?.description ?? "");
   const [phone,       setPhone]       = useCustomerPhone();
+  const who = useCustomerName();
   const [jobPlace, setJobPlace, searchedPlace] = useJobPlace();
   const say = useSay();
   const [submitting,  setSubmitting]  = useState(false);
@@ -93,6 +94,11 @@ export default function DateBookingForm({
       return;
     }
 
+    if (who.missing && !isNameOk(who.name)) {
+      setError(nameError(say));
+      document.getElementById("booking-name")?.focus();
+      return;
+    }
     if (!isPhoneOk(phone)) {
       setError(phoneError(say));
       return;
@@ -122,9 +128,15 @@ export default function DateBookingForm({
       if (existing) {
         customerId    = existing.id;
         customerName  = existing.display_name ?? null;
+        if (!customerName && who.name.trim()) {
+          customerName = who.name.trim();
+          // For the next booking. This one goes even if the profile did not take it
+          const { error: nameNotSaved } = await supabase.from("customers").update({ display_name: customerName }).eq("id", customerId);
+          if (nameNotSaved) console.error("[booking] name not saved:", nameNotSaved.message);
+        }
       } else {
         // Create customer row (happens when a professional books someone else's service)
-        const nameFromMeta = user.user_metadata?.full_name ?? null;
+        const nameFromMeta = user.user_metadata?.full_name ?? (who.name.trim() || null);
         const { data: created, error: createErr } = await supabase
           .from("customers")
           .insert({
@@ -371,6 +383,8 @@ export default function DateBookingForm({
               <JobPlaceField value={jobPlace} start={searchedPlace} onChange={setJobPlace} />
 
               <PhotoPicker value={newPhotos} disabled={submitting} />
+
+              {who.missing && <NameField value={who.name} onChange={(v) => { who.setName(v); setError(""); }} disabled={submitting} />}
 
               <PhoneField value={phone} onChange={(v) => { setPhone(v); setError(""); }} disabled={submitting} />
 

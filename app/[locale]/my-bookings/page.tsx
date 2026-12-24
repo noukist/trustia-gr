@@ -73,6 +73,8 @@ interface DbBooking extends Proposal {
   end_time:     string | null;
   total_price:  number | null;
   arrival_minutes: number | null;
+  /** The profile was stopped: only the name is known */
+  hidden?: boolean;
   services:     Array<{ name: string; duration: number; price: number | null }> | null;
   created_at:   string;
   response_deadline: string | null;
@@ -101,7 +103,7 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
 
   // ── Auth ───────────────────────────────────────────────────
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user) redirect(`/${locale}/login`);
+  if (!user) redirect(`/${locale}/login?next=${locale === "en" ? "/en" : ""}/my-bookings`);
 
   // ── Resolve customer row ───────────────────────────────────
   const { data: customer, error: customerError } = await supabase
@@ -131,6 +133,15 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
     mustRead("own bookings", error);
     if (data) {
       rows.push(...(data as unknown as DbBooking[]));
+      // A stopped profile cannot be read, but the appointment stands: only the name (migration 176)
+      if (rows.some((b) => !b.professionals)) {
+        const { data: hidden } = await supabase.rpc("my_hidden_professionals");
+        const names = new Map(((hidden ?? []) as { professional_id: string; first_name: string; last_name: string; category_id: string }[]).map((p) => [p.professional_id, p]));
+        for (const b of rows) {
+          const known = b.professionals ? null : names.get(b.professional_id);
+          if (known) { b.professionals = { ...known, user_id: null, slug: null, avatar_url: null }; b.hidden = true; }
+        }
+      }
     }
   }
 
@@ -191,7 +202,7 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
             const label  = style.label;
             const isPending = booking.status === "pending";
             // Nobody will answer for a made-up profile, so the customer can play it
-            const canTryAnswer = SITE_IS_DEMO && isPending && !!pro && (!pro.user_id || isDemoProfessional(booking.professional_id));
+            const canTryAnswer = SITE_IS_DEMO && isPending && !!pro && !booking.hidden && (!pro.user_id || isDemoProfessional(booking.professional_id));
             const started = hasStarted(booking.booking_date, booking.start_time);
             // A "no" or no answer at all, and there is still time to ask someone else
             const neverCame    = booking.status === "no_show" && booking.cancel_reason === "professional_absent";

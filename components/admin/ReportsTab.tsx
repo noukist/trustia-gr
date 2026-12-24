@@ -128,7 +128,7 @@ export default function ReportsTab({ reports: initial }: ReportsTabProps) {
             Αναφορές Χρηστών
           </h2>
           <p style={{ color: "var(--color-text-muted)", fontSize: "0.875rem", margin: 0 }}>
-            {reports.filter((r) => r.status === "pending").length} εκκρεμείς αναφορές
+            {((n) => (n === 1 ? "1 αναφορά περιμένει" : `${n} αναφορές περιμένουν`))(reports.filter((r) => r.status === "pending").length)}
           </p>
         </div>
 

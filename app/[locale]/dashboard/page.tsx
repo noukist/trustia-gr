@@ -20,6 +20,7 @@
 //   subscriptions row (latest, for the professional)
 // =============================================================
 
+import { callName } from "@/lib/greeting";
 import { placeName } from "@/lib/places";
 import { useSay } from "@/lib/say";
 import ObjectPicture from "@/components/three/ObjectPicture";
@@ -370,7 +371,7 @@ function OverviewTab({
       {/* ── Greeting ── */}
       <div>
         <h1 className="title-page">
-          {t("overview.greeting", { name: pro.first_name })}
+          {t("overview.greeting", { name: callName(pro.first_name, en ? "en" : "el") })}
         </h1>
         <p style={{ color: "var(--color-text-muted)", margin: "0.25rem 0 0", fontSize: "0.875rem" }}>
           <CategoryLabel id={cat?.id}>{en ? cat?.nameEn : cat?.nameEl}{pro.city ? ` · ${placeName(pro.city, en ? "en" : "el")}` : ""}</CategoryLabel>
@@ -394,10 +395,11 @@ function OverviewTab({
         <StatCard icon={Star}     label={t("overview.stats.rating")}   value={pro.review_count}   sub={pro.rating > 0 ? `★ ${fmt.rating(pro.rating)}` : "—"} />
       </div>
 
-      <PushInvite reason="requests" />
+      {/* Nobody can ask for a stopped profile, and its code would open an empty page */}
+      {pro.status !== "banned" && pro.status !== "inactive" && <PushInvite reason="requests" />}
 
       {/* ── The code for cards and for sending: only once the profile can be seen ── */}
-      {pro.profile_complete && pro.slug && <ProfileQr slug={pro.slug} />}
+      {pro.profile_complete && pro.slug && pro.status === "active" && <ProfileQr slug={pro.slug} />}
 
       {/* ── What the profile still needs, then the first reviews ── */}
       <ProfileSteps pro={pro} en={en} />
@@ -1024,7 +1026,8 @@ export default async function DashboardPage({
   const supabase = await createClient();
 
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user) redirect(`/${locale}/login`);
+  // Back to the tab they asked for, e.g. from the link of an email
+  if (!user) redirect(`/${locale}/login?next=${encodeURIComponent(`${locale === "en" ? "/en" : ""}/dashboard${tab === "overview" ? "" : `?tab=${encodeURIComponent(tab)}`}`)}`);
 
   // ── Professional check ────────────────────────────────────
   const { data: proRaw, error: proError } = await supabase

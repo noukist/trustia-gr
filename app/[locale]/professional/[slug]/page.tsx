@@ -23,6 +23,7 @@
 //   Extra bottom padding ensures content is never hidden behind bar.
 // =============================================================
 
+import { longWord } from "@/lib/long-word";
 import { placeName } from "@/lib/places";
 import { jsonLdText } from "@/lib/json-ld";
 import DemoLabel from "@/components/ui/DemoLabel";
@@ -561,7 +562,7 @@ export default async function ProfessionalProfilePage({
         {/* ── Who it is: on the wall, with the object of their trade ── */}
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "1rem", marginBottom: "1.25rem" }}>
           <div style={{ minWidth: 0 }}>
-            <h1 className="title-page">{name} <DemoLabel id={pro.id} /></h1>
+            <h1 className="title-page" style={longWord(name)}>{name} <DemoLabel id={pro.id} /></h1>
             <p style={{ margin: "0.5rem 0 0", fontSize: "var(--type-3)", lineHeight: 1.35, color: "var(--color-text)" }}>
               {pro.category_ids.map(tradeName).join(", ")}{pro.city && <>, <span>{placeName(pro.city, locale)}</span></>}
             </p>
