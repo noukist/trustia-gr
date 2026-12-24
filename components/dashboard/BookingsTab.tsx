@@ -16,6 +16,7 @@
 //   as on the page of each booking (bookings/[id]).
 // =============================================================
 
+import CustomerFact, { type Fact } from "@/components/booking/CustomerFact";
 import { User, Phone, Mail } from "lucide-react";
 import ObjectPicture from "@/components/three/ObjectPicture";
 import { IconText } from "@/components/ui/ServiceIcons";
@@ -85,7 +86,9 @@ export default async function BookingsTab({
     .order("booking_date", { ascending: false })
     .limit(open ? 500 : 50);
 
-  const [open, past] = await Promise.all([read(true), read(false)]);
+  // One fact about each customer who waits; the list works without it
+  const [open, past, facts] = await Promise.all([read(true), read(false), supabase.rpc("customer_facts")]);
+  const factOf = new Map(((facts.data ?? []) as Fact[]).map((f) => [f.booking_id, f]));
   mustRead("bookings of the professional", open.error ?? past.error); // not "no bookings yet"
 
   const rows = [...(open.data ?? []), ...(past.data ?? [])] as unknown as DbBooking[];
@@ -274,6 +277,7 @@ export default async function BookingsTab({
                 {booking.customer_name && (
                   <IconText icon={User}>{booking.customer_name}</IconText>
                 )}
+                <CustomerFact fact={factOf.get(booking.id)} en={locale === "en"} />
                 {booking.customer_phone && (
                   <a
                     href={`tel:${booking.customer_phone}`}

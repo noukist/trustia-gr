@@ -229,7 +229,7 @@ test("Χ41 a stopped professional cannot start again by deleting, and a deleted 
 
 test("Ε22 deleting and registering again continues the free period, it does not start another", async () => {
   const trial = async (userId: string, email: string) => {
-    const made = await must(root.from("professionals").insert({ user_id: userId, first_name: "Ξανά", last_name: "Εδώ", phone: `21${String(Math.floor(Math.random() * 1e8)).padStart(8, "0")}`,
+    const made = await must(root.from("professionals").insert({ user_id: userId, first_name: "Ξανά", last_name: "Εδώ", phone: "2107777777",
       email, category_id: "plumber", tier: "trades", status: "active" }).select("id").single());
     const year = new Date(Date.now() + 365 * 864e5).toISOString();
     return must(root.from("subscriptions").insert({ professional_id: made.id, tier: "trades", billing_plan: "annual", monthly_price: 1, total_amount: 12,

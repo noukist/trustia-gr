@@ -12,6 +12,7 @@ const FIRST: string[][] = [
   ["personal_info"],
 ];
 
+
 /** 0 is the most urgent */
 export function urgency(reason: string): number {
   const step = FIRST.findIndex((reasons) => reasons.includes(reason));

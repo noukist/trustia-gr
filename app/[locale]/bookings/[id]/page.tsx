@@ -30,6 +30,7 @@ import RefreshWhileWaiting from "@/components/booking/RefreshWhileWaiting";
 import ReviewButton from "@/components/booking/ReviewButton";
 import ServiceReminder from "@/components/booking/ServiceReminder";
 import Button from "@/components/ui/Button";
+import CustomerFact, { type Fact } from "@/components/booking/CustomerFact";
 import SimilarProfessionals from "@/components/booking/SimilarProfessionals";
 import { createClient } from "@/lib/supabase/server";
 import { findCategory } from "@/lib/categories";
@@ -160,7 +161,7 @@ export default async function BookingPage({ params }: { params: PageParams }) {
   // After an air conditioning or heating job: "remind me next year"
   const offersReminder = isCustomer && b.status === "completed" && !!pro && Object.hasOwn(SEASONS, pro.category_id);
 
-  const [{ data: phone }, { data: reviews }, { data: reminder }, { data: standing }] = await Promise.all([
+  const [{ data: phone }, { data: reviews }, { data: reminder }, { data: standing }, { data: fact }] = await Promise.all([
     isCustomer && b.status === "confirmed" ? supabase.rpc("booking_phone", { p_booking_id: b.id }) : { data: null },
     b.status === "completed" || (b.status === "confirmed" && started)
       ? supabase.from("reviews").select("id").eq("customer_id", b.customer_id).eq("professional_id", b.professional_id).is("deleted_at", null).limit(1)
@@ -170,6 +171,7 @@ export default async function BookingPage({ params }: { params: PageParams }) {
       : { data: null },
     // Has this professional stopped the requests of the customer, or reported them? (157)
     isCustomer ? { data: null } : supabase.rpc("customer_standing", { p_booking_id: b.id }).maybeSingle<{ blocked: boolean; reported: boolean }>(),
+    isCustomer ? { data: null } : supabase.rpc("customer_facts", { p_booking_id: b.id }).maybeSingle<Fact>(),
   ]);
   const reviewed = !!reviews?.length;
   const ask      = b.status === "confirmed" && started && answered === null;
@@ -318,7 +320,7 @@ export default async function BookingPage({ params }: { params: PageParams }) {
         <div>
           <h2 style={{ fontSize: "1.0625rem", fontWeight: 700, margin: 0 }}>
             {isCustomer && pro?.slug ? <Link href={`/professional/${pro.slug}`} style={link}>{other}</Link> : <IconText icon={User}>{other}</IconText>}{" "}
-            {isCustomer && <DemoLabel id={b.professional_id} />}
+            {isCustomer ? <DemoLabel id={b.professional_id} /> : <CustomerFact fact={fact} en={en} />}
           </h2>
           {isCustomer && category && (
             <p style={{ margin: "0.25rem 0 0", fontSize: "0.875rem", color: "var(--color-text-muted)" }}>
