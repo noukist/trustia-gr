@@ -25,6 +25,7 @@ import { FACEBOOK_SIGN_IN } from "@/lib/auth/providers";
 import { useState } from "react";
 import { Link, useRouter } from "@/i18n/navigation";
 import { safeNextPath } from "@/lib/auth/next-path";
+import KeepEarlyTyping from "@/components/ui/KeepEarlyTyping";
 import { useNextQuery } from "@/lib/auth/use-next-query";
 import Logo from "@/components/ui/Logo";
 import ObjectPicture from "@/components/three/ObjectPicture";
@@ -423,6 +424,7 @@ export default function LoginPage() {
           ) : (
             /* ── Email / password form ── */
             <form onSubmit={handleEmailLogin}>
+              <KeepEarlyTyping />
               {/* Email */}
               <div style={{ marginBottom: "1rem" }}>
                 <label
