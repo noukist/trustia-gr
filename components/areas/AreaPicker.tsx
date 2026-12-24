@@ -10,7 +10,8 @@
 //   • Typing finds one place at once, in Greek or Latin letters.
 //   • When nothing is chosen yet, the side of their own base is offered.
 // Only areas are kept; a side is a quick way to press many of them.
-// The places are in lib/regions.ts.
+// The places are in lib/regions.ts, and the villages the admin added later
+// in the table service_areas.
 // =============================================================
 
 "use client";
@@ -19,10 +20,11 @@ import { useId, useMemo, useState } from "react";
 import { useLocale } from "next-intl";
 import { Check, ChevronDown, MapPin, Minus, Plus, Search } from "lucide-react";
 import { useSay } from "@/lib/say";
-import { findAreas, whereIs } from "@/lib/area-choice";
+import { useAddedAreas } from "@/components/areas/useAddedAreas";
+import { findAreas, tabsWith } from "@/lib/area-choice";
 import { areasOfPlace } from "@/lib/areas";
 import { placeName } from "@/lib/places";
-import { areasIn, REGIONS, type Area, type Municipality } from "@/lib/regions";
+import { areasIn, type Area } from "@/lib/regions";
 
 interface Props {
   chosen:   Set<string>;
@@ -33,28 +35,21 @@ interface Props {
   short?:   boolean;
 }
 
-/** One row of the list: a side of a big city, or a whole smaller city */
-interface Part { id: string; name: string; municipalities: Municipality[] }
-interface Tab { id: string; name: string; parts: Part[] }
-
-const BIG = REGIONS.filter((r) => r.sides.length > 0);
-const TABS: Tab[] = [
-  ...BIG.map((r) => ({ id: r.id, name: r.name, parts: r.sides })),
-  { id: "other", name: "Άλλες πόλεις", parts: REGIONS.filter((r) => r.sides.length === 0) },
-];
-
 export default function AreaPicker({ chosen, onChange, base, short = false }: Props) {
   const say    = useSay();
   const locale = useLocale();
   const uid    = useId();
   const name   = (text: string) => placeName(text, locale);
 
+  const added  = useAddedAreas();
+  const TABS   = useMemo(() => tabsWith(added), [added]);
+
   /** The row that the base of the professional lies in */
   const home = useMemo(() => {
     const [first] = base ? areasOfPlace({ name: base.city ?? "", lat: base.lat, lng: base.lng }) : [];
     return TABS.flatMap((tab) => tab.parts.map((part) => ({ tab, part })))
       .find(({ part }) => areasIn(part).some((a) => a.id === first));
-  }, [base]);
+  }, [base, TABS]);
 
   const [pickedTab, setPickedTab] = useState<string | null>(null);
   const [open, setOpen]           = useState<string | null>(null);
@@ -64,16 +59,16 @@ export default function AreaPicker({ chosen, onChange, base, short = false }: Pr
   // Until they press a tab: where they have areas already, else where they are based
   const withAreas = TABS.find((t) => t.parts.some((p) => areasIn(p).some((a) => chosen.has(a.id))));
   const tab   = TABS.find((t) => t.id === pickedTab) ?? withAreas ?? home?.tab ?? TABS[0];
-  const found = findAreas(typed);
+  const found = findAreas(typed, added);
 
   /** Adds or removes several areas at once */
-  function set(areas: Area[], on: boolean) {
+  function set(areas: Pick<Area, "id">[], on: boolean) {
     const next = new Set(chosen);
     for (const { id } of areas) if (on) next.add(id); else next.delete(id);
     onChange(next);
   }
 
-  const chip = (area: Area, where?: string) => {
+  const chip = (area: Pick<Area, "id" | "name">, where?: string) => {
     const on = chosen.has(area.id);
     return (
       <button key={area.id} type="button" aria-pressed={on} className="area-chip" onClick={() => set([area], !on)}>
@@ -102,7 +97,7 @@ export default function AreaPicker({ chosen, onChange, base, short = false }: Pr
       </label>
       {typed.trim().length > 1 && (
         <div className="area-chips" role="group" aria-label={say("Αποτελέσματα", "Results")}>
-          {found.map((f) => chip(f.area, f.side ? name(f.side.name) : whereIs(f, locale)))}
+          {found.map((f) => chip(f.area, name(f.where)))}
           {found.length === 0 && (
             <p role="status" className="area-note">
               {say("Δεν έχουμε ακόμα αυτή την περιοχή στη λίστα.", "We do not have this area in the list yet.")}

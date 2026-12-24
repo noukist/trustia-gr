@@ -27,7 +27,7 @@ import Button from "@/components/ui/Button";
 import { createClient }      from "@/lib/supabase/client";
 import { useSay }            from "@/lib/say";
 import { nowInGreece }       from "@/lib/open-today";
-import { DemoBookingNote, BookingSent, refusalText, type SentBooking, PhoneField, isPhoneOk, useCustomerPhone } from "@/components/professional/BookingExtras";
+import { DemoBookingNote, BookingSent, refusalText, type SentBooking, PhoneField, isPhoneOk, useCustomerPhone, JobPlaceField, useJobPlace } from "@/components/professional/BookingExtras";
 
 // ── Props ──────────────────────────────────────────────────────
 interface DateBookingFormProps {
@@ -53,6 +53,7 @@ export default function DateBookingForm({
   const [date,        setDate]        = useState("");
   const [description, setDescription] = useState("");
   const [phone,       setPhone]       = useCustomerPhone();
+  const [jobPlace, setJobPlace, searchedPlace] = useJobPlace();
   const say = useSay();
   const [submitting,  setSubmitting]  = useState(false);
   const [sent,        setSent]        = useState<SentBooking | null>(null);
@@ -133,6 +134,7 @@ export default function DateBookingForm({
           booking_date:    date,
           booking_mode:    "date",
           description:     description.trim() || null,
+          area_id:         jobPlace?.id ?? null, // where the job is
           status:          "pending",
         })
         .select("id, response_deadline")
@@ -338,6 +340,7 @@ export default function DateBookingForm({
                 />
               </div>
 
+              <JobPlaceField value={jobPlace} start={searchedPlace} onChange={setJobPlace} />
               <PhoneField value={phone} onChange={(v) => { setPhone(v); setError(""); }} disabled={submitting} />
 
               {/* Submit */}

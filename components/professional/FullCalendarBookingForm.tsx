@@ -32,7 +32,7 @@ import Button from "@/components/ui/Button";
 import { useSay } from "@/lib/say";
 import { createClient }                             from "@/lib/supabase/client";
 import { nowInGreece }                              from "@/lib/open-today";
-import { DemoBookingNote, BookingSent, refusalText, type SentBooking, PhoneField, isPhoneOk, useCustomerPhone } from "@/components/professional/BookingExtras";
+import { DemoBookingNote, BookingSent, refusalText, type SentBooking, PhoneField, isPhoneOk, useCustomerPhone, JobPlaceField, useJobPlace } from "@/components/professional/BookingExtras";
 
 // ── Types ─────────────────────────────────────────────────────
 
@@ -120,6 +120,7 @@ export default function FullCalendarBookingForm({
   const [description,      setDescription]      = useState("");
   const say = useSay();
   const [phone,            setPhone]            = useCustomerPhone();
+  const [jobPlace, setJobPlace, searchedPlace] = useJobPlace();
   const [submitting,       setSubmitting]       = useState(false);
   const [sent,             setSent]             = useState<SentBooking | null>(null);
   const [error,            setError]            = useState("");
@@ -329,6 +330,7 @@ export default function FullCalendarBookingForm({
           services:        servicesPayload,
           total_price:     totalPrice,
           description:     description.trim() || null,
+          area_id:         jobPlace?.id ?? null, // where the job is
         })
         .select("id, response_deadline")
         .single<SentBooking>();
@@ -691,6 +693,7 @@ export default function FullCalendarBookingForm({
         </div>
 
         <div style={{ marginBottom: "1.25rem" }}>
+          <JobPlaceField value={jobPlace} start={searchedPlace} onChange={setJobPlace} />
           <PhoneField value={phone} onChange={(v) => { setPhone(v); setError(""); }} disabled={submitting} />
         </div>
 

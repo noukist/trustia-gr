@@ -21,11 +21,12 @@
 
 import { useLocale } from "next-intl";
 import { useSay } from "@/lib/say";
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import { createClient }  from "@/lib/supabase/client";
 import AreaPicker from "@/components/areas/AreaPicker";
+import { useAddedAreas } from "@/components/areas/useAddedAreas";
 import { describeChoice } from "@/lib/area-choice";
-import { Check, Loader2, AlertCircle, MapPin } from "lucide-react";
+import { ArrowDown, Check, Loader2, AlertCircle, MapPin } from "lucide-react";
 
 export default function AreasEditor({
   professionalId,
@@ -37,6 +38,7 @@ export default function AreasEditor({
 }) {
   const say = useSay();
   const locale = useLocale();
+  const added  = useAddedAreas();
   // Set of area IDs currently selected
   const [selected, setSelected]   = useState<Set<string>>(new Set());
   const [loading,  setLoading]    = useState(true);
@@ -60,6 +62,18 @@ export default function AreasEditor({
   }, [professionalId]);
 
   useEffect(() => { load(); }, [load]);
+
+  // ── Is there more of the list under the bar? ─────────────────
+  // The bar at the bottom covers the list, so it must say that it goes on
+  const end = useRef<HTMLDivElement>(null);
+  const [more, setMore] = useState(false);
+  useEffect(() => {
+    if (loading || !end.current) return;
+    // The bar and the menu under it take about 150 points of a phone
+    const watch = new IntersectionObserver(([e]) => setMore(!e.isIntersecting && e.boundingClientRect.top > 0), { rootMargin: "0px 0px -150px 0px" });
+    watch.observe(end.current);
+    return () => watch.disconnect();
+  }, [loading, loadFailed]);
 
   // ── Save ─────────────────────────────────────────────────────
   async function handleSave() {
@@ -129,11 +143,12 @@ export default function AreasEditor({
       >
         <MapPin size={16} style={{ color: "var(--color-primary-text)", flexShrink: 0, marginTop: "2px" }} />
         <p style={{ fontSize: "0.8375rem", color: "var(--color-primary-text)", margin: 0, lineHeight: 1.5 }}>
-          {say("Επίλεξε τις περιοχές που εξυπηρετείς. Σε αυτή τη λίστα εμφανίζεσαι μόνο όπου επιλέγεις, ακόμα κι αν η έδρα σου είναι μακριά. Αν δεν επιλέξεις καμία, εμφανίζεσαι έως 60 χλμ. από την έδρα σου.", "Choose the areas you serve. Within this list you appear only where you choose, even if you are based far away. If you choose none, you appear up to 60 km from your base.")}
+          {say("Επίλεξε τις περιοχές που εξυπηρετείς. Εμφανίζεσαι εκεί, ακόμα κι αν η έδρα σου είναι μακριά. Λίγο πιο έξω σε δείχνουμε μόνο όταν δεν υπάρχουν αρκετοί άλλοι, και γράφουμε στον πελάτη πόσο μακριά είναι. Αν δεν επιλέξεις καμία, εμφανίζεσαι έως 60 χλμ. από την έδρα σου.", "Choose the areas you serve. You appear there even if you are based far away. A little further out we show you only when there are not enough others, and we tell the customer how far it is. If you choose none, you appear up to 60 km from your base.")}
         </p>
       </div>
 
       <AreaPicker chosen={selected} onChange={(next) => { setSelected(next); setStatus("idle"); }} base={base} />
+      <div ref={end} aria-hidden="true" style={{ height: "1px", marginTop: "-1.25rem" }} />
 
       {/* ── Status banners ── */}
       {status === "success" && (
@@ -149,8 +164,13 @@ export default function AreasEditor({
 
       {/* ── What is chosen, and save: always in sight, the list is long ── */}
       <div className="areas-save" style={{ position: "sticky", zIndex: 1, display: "flex", flexWrap: "wrap", alignItems: "center", gap: "0.625rem 1rem", padding: "0.75rem 0", borderTop: "1px solid var(--color-border)", backgroundColor: "var(--color-bg-light)" }}>
+        {more && (
+          <button type="button" className="areas-more" onClick={() => window.scrollBy({ top: window.innerHeight * 0.55, behavior: "smooth" })}>
+            {say("Κι άλλες περιοχές", "More areas")} <ArrowDown size={15} aria-hidden="true" />
+          </button>
+        )}
         <p aria-live="polite" style={{ flex: "1 1 14rem", margin: 0, fontSize: "0.875rem", lineHeight: 1.45, color: "var(--color-text-muted)", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>
-          {selected.size > 0 ? describeChoice(selected, locale) : say("Καμία επιλογή: έως 60 χλμ. από την έδρα σου", "Nothing chosen: up to 60 km from your base")}
+          {selected.size > 0 ? describeChoice(selected, locale, added) : say("Καμία επιλογή: έως 60 χλμ. από την έδρα σου", "Nothing chosen: up to 60 km from your base")}
         </p>
       <button
         type="button"
@@ -186,6 +206,9 @@ export default function AreasEditor({
       <style>{`
         @keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
         .areas-save { bottom: 0; }
+        /* The list fades out under the bar instead of being cut in half */
+        .areas-save:has(.areas-more)::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 56px; pointer-events: none; background: linear-gradient(to bottom, transparent, var(--color-bg-light)); }
+        .areas-more { position: absolute; left: 50%; bottom: calc(100% + 6px); transform: translateX(-50%); display: inline-flex; align-items: center; gap: 0.375rem; min-height: 36px; padding: 0 0.875rem; border: 1px solid var(--color-border-strong); border-radius: 99px; background: var(--color-bg-elevated); box-shadow: var(--shadow-lg); font: inherit; font-size: 0.875rem; font-weight: 600; white-space: nowrap; color: var(--color-primary-text); cursor: pointer; }
         @media (max-width: 768px) { .areas-save { bottom: 58px; } } /* above the bar at the bottom */
       `}</style>
     </div>

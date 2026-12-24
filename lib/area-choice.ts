@@ -6,12 +6,38 @@
 // registration and the place field of the search.
 // =============================================================
 
-import { areasIn, REGIONS, type Area, type Region, type Side } from "@/lib/regions";
+import { areasIn, REGIONS, type Area, type Municipality, type Region, type Side } from "@/lib/regions";
 import { cityAreas, pointOfPlace } from "@/lib/areas";
 import { placeName } from "@/lib/places";
 import { soundWords } from "@/lib/search-words";
 
 export interface FoundArea { area: Area; side?: Side; region: Region }
+
+/** A village the admin added (service_areas, migration 121) */
+export interface AddedArea { id: string; region: string; side: string | null; name: string; place: string | null; lat: number; lng: number }
+
+/** One row of the picker: a side of a big city, a whole smaller city, or a municipality elsewhere */
+export interface Part { id: string; name: string; municipalities: Municipality[] }
+export interface Tab { id: string; name: string; parts: Part[] }
+
+/** What a professional can choose from: our own list, and the added villages each in its place */
+export function tabsWith(added: AddedArea[]): Tab[] {
+  /** Added villages by municipality */
+  const groups = (list: AddedArea[]): Municipality[] => [...new Set(list.map((a) => a.place ?? ""))].sort().map((place) => ({
+    id: `added-${place}`, name: place || "Άλλα χωριά", nameEn: place ? placeName(place, "en") : "Other villages", regionId: list[0].region,
+    areas: list.filter((a) => (a.place ?? "") === place).map((a) => ({ id: a.id, name: a.name, municipalityId: `added-${place}`, lat: Number(a.lat), lng: Number(a.lng), also: [] })),
+  }));
+  const extend = (part: Part, list: AddedArea[]): Part => (list.length === 0 ? part : { ...part, municipalities: [...part.municipalities, ...groups(list)] });
+  const big = REGIONS.filter((r) => r.sides.length > 0), small = REGIONS.filter((r) => r.sides.length === 0);
+  const elsewhere = added.filter((a) => !REGIONS.some((r) => r.id === a.region));
+  return [
+    ...big.map((r) => ({ id: r.id, name: r.name, parts: r.sides.map((s) => extend(s, added.filter((a) => a.side === s.id))) })),
+    { id: "other", name: "Άλλες πόλεις", parts: [
+      ...small.map((r) => extend(r, added.filter((a) => a.region === r.id))),
+      ...groups(elsewhere).map((m) => ({ id: m.id, name: m.name, municipalities: [m] })),
+    ] },
+  ];
+}
 
 const sound = (text: string) => soundWords(text).join(" ");
 
@@ -31,14 +57,15 @@ function best<T extends { sounds: string[] }>(list: T[], text: string, max: numb
 }
 
 /** Areas whose name, or a word of it, starts with what was typed. Best matches first. */
-export function findAreas(text: string, max = 8): FoundArea[] {
-  return best(ALL, text, max);
+export function findAreas(text: string, added: AddedArea[] = [], max = 8): { area: Pick<Area, "id" | "name">; where: string }[] {
+  const own = ALL.map((f) => ({ area: f.area as Pick<Area, "id" | "name">, where: f.side?.name ?? whereIs(f, "el"), sounds: f.sounds }));
+  return best([...own, ...added.map((a) => ({ area: a, where: a.place ?? "", sounds: [sound(a.name)] }))], text, max);
 }
 
 export interface FoundPlace { id: string; name: string; where: string; lat: number; lng: number }
 
 /** Cities, their sides and all areas, for a customer who types where they are. Names in Greek. */
-const EVERYWHERE: (FoundPlace & { sounds: string[] })[] = [
+export const EVERYWHERE: (FoundPlace & { sounds: string[] })[] = [
   ...REGIONS.map((r) => {
     const name = r.id === "attiki" ? "Αθήνα" : r.name;
     const { lat, lng } = cityAreas(r)[0];
@@ -60,10 +87,9 @@ export function whereIs({ side, region }: FoundArea, locale: string): string {
 }
 
 /** "Δυτική Θεσσαλονίκη (όλη), Θέρμη και χωριά (3 από 14)" */
-export function describeChoice(chosen: Set<string>, locale: string): string {
+export function describeChoice(chosen: Set<string>, locale: string, added: AddedArea[] = []): string {
   const en = locale === "en";
-  const parts = REGIONS.flatMap((r): (Side | Region)[] => (r.sides.length > 0 ? r.sides : [r]));
-  return parts.flatMap((part) => {
+  return tabsWith(added).flatMap((t) => t.parts).flatMap((part) => {
     const areas = areasIn(part), here = areas.filter((a) => chosen.has(a.id));
     if (here.length === 0) return [];
     const name = placeName(part.name, locale);

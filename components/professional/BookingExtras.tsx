@@ -6,6 +6,8 @@
 //   • DemoBookingNote   the site is a demo, nobody will come
 //   • PhoneField        the customer's phone, for the professional
 //   • useCustomerPhone  fills it in from the customer's profile
+//   • JobPlaceField     where the job is, for the professional
+//   • useJobPlace       fills it in from the search (?place=…)
 //   • refusalText       why the database refused it
 //   • BookingSent       after sending: until when, and where to follow it
 // =============================================================
@@ -21,6 +23,9 @@ import { momentLabel } from "@/lib/bookings";
 import { createClient } from "@/lib/supabase/client";
 import { SITE_IS_DEMO } from "@/lib/demo";
 import { useSay, type Say } from "@/lib/say";
+import LocationAutocomplete from "@/components/ui/LocationAutocomplete";
+import { placeName } from "@/lib/places";
+import type { FoundPlace } from "@/lib/area-choice";
 
 /** Shown before anything is filled in, so nobody waits for a real visit */
 export function DemoBookingNote() {
@@ -96,6 +101,52 @@ export function PhoneField({ value, onChange, disabled }: {
       />
       <span id="booking-phone-hint" style={{ fontSize: "0.75rem", color: "var(--color-text-muted)" }}>
         {say("Το βλέπει μόνο ο επαγγελματίας, για να σε πάρει αν χρειαστεί.", "Only the professional sees it, to call you if needed.")}
+      </span>
+    </div>
+  );
+}
+
+export interface JobPlace { id: string; name: string }
+
+/** The place they searched, which the results page put in the address of the profile */
+export function useJobPlace() {
+  const locale = useLocale();
+  const [place, setPlace] = useState<JobPlace | null>(null);
+  /** What the field starts with. Apart from the choice, so that typing does not start it anew */
+  const [start, setStart] = useState("");
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("place");
+    if (!id) return;
+    let open = true;
+    fetch(`/api/villages?id=${encodeURIComponent(id)}`).then((r) => r.json()).then(({ places: [found] }: { places: FoundPlace[] }) => {
+      if (!open || !found) return;
+      const name = placeName([found.name, found.where].filter(Boolean).join(", "), locale);
+      setPlace({ id: found.id, name });
+      setStart(name);
+    }).catch(() => {}); // the field stays empty and can be filled in by hand
+    return () => { open = false; };
+  }, [locale]);
+  return [place, setPlace, start] as const;
+}
+
+/** Only a place from the list is kept, never what was typed: an address belongs in the description, if at all */
+export function JobPlaceField({ value, start, onChange }: { value: JobPlace | null; start: string; onChange: (place: JobPlace | null) => void }) {
+  const say = useSay();
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: "0.375rem" }}>
+      <span style={{ fontSize: "0.8125rem", fontWeight: 600, color: "var(--color-text)" }}>
+        {say("Σε ποια περιοχή; (προαιρετικό)", "Which area? (optional)")}
+      </span>
+      <LocationAutocomplete
+        key={start} // the place of the search arrives a moment after the field
+        ownOnly
+        defaultValue={start}
+        placeholder={say("Χωριό ή περιοχή", "Village or area")}
+        onTextChange={() => { if (value) onChange(null); }}
+        onSelect={(p) => onChange({ id: p.placeId.replace(/^own-/, ""), name: p.displayName })}
+      />
+      <span style={{ fontSize: "0.75rem", color: "var(--color-text-muted)" }}>
+        {say("Για να ξέρει ο επαγγελματίας πόσο μακριά είναι.", "So that the professional knows how far it is.")}
       </span>
     </div>
   );

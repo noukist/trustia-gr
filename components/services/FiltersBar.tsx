@@ -229,6 +229,7 @@ export default function FiltersBar({ hasLocation, serviceQ = "" }: FiltersBarPro
         ) : (
           /* Location autocomplete input */
           <LocationAutocomplete
+            nearMe
             onSelect={setLocation}
             placeholder={t("filterLocationPlaceholder")}
           />

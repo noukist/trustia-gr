@@ -166,6 +166,9 @@ export default function Footer() {
           <span>&copy; {new Date().getFullYear()} Trustia.gr</span>
           <span aria-hidden="true" style={{ margin: "0 0.25rem" }}>·</span>
           <span>{t("madeWith")}</span>
+          {/* The licence of the list of villages (lib/settlements) asks for its name */}
+          <span aria-hidden="true" style={{ margin: "0 0.25rem" }}>·</span>
+          <span>{t("placesFrom")} <a href="https://www.geonames.org" target="_blank" rel="noopener noreferrer" style={{ color: "inherit" }}>GeoNames</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer" style={{ color: "inherit" }}>CC BY 4.0</a>)</span>
         </div>
         <div style={{ display: "flex", justifyContent: "center", marginTop: "0.625rem" }}>
           <ThemeSwitch onDark />

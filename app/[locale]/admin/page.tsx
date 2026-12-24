@@ -44,6 +44,8 @@ import LicenceChecks     from "@/components/admin/LicenceChecks";
 import ReportsTab        from "@/components/admin/ReportsTab";
 import AnnouncementsTab  from "@/components/admin/AnnouncementsTab";
 import CategoriesTab, { type CategoryRequest } from "@/components/admin/CategoriesTab";
+import MissingPlaces, { type AddedPlaceRow, type MissingPlaceRow } from "@/components/admin/MissingPlaces";
+import { settlementById } from "@/lib/settlements";
 import AppearanceTab     from "@/components/admin/AppearanceTab";
 import { DEFAULT_COLORS } from "@/lib/theme";
 import { getThemeColors, THEME_SETTING_KEY } from "@/lib/theme-server";
@@ -251,12 +253,22 @@ export default async function AdminPage({
   // ── Categories tab data ────────────────────────────────────
   let categoryRequests: CategoryRequest[] = [];
   const prosPerCategory: Record<string, number> = {};
+  let missingPlaces: MissingPlaceRow[] = [];
+  let addedPlaces: AddedPlaceRow[] = [];
   if (tab === "categories") {
-    const [counts, requests] = await Promise.all([
+    const [counts, requests, villages, added] = await Promise.all([
       supabase.rpc("staff_category_counts"),
       supabase.from("contact_messages").select("id, name, message, created_at")
         .eq("subject", CATEGORY_REQUEST_SUBJECT).neq("status", "closed").order("created_at", { ascending: false }).limit(30),
+      supabase.rpc("staff_missing_places"),
+      supabase.from("service_areas").select("id, name, place").not("name", "is", null).order("name").limit(500),
     ]);
+    // The names are in our own list; a number that is no village is passed over
+    missingPlaces = ((villages.data ?? []) as { settlement_id: number; times: number; last_at: string; hidden: boolean }[]).flatMap((row) => {
+      const village = settlementById(`gn-${row.settlement_id}`);
+      return village ? [{ id: row.settlement_id, name: village.name, where: village.where, times: row.times, last_at: row.last_at, hidden: row.hidden }] : [];
+    });
+    addedPlaces = (added.data ?? []).map((a) => ({ id: Number(a.id.slice(3)), name: a.name as string, where: (a.place as string | null) ?? "" }));
     categoryRequests = (requests.data ?? []) as CategoryRequest[];
     for (const c of (counts.data ?? []) as { category_id: string; professionals: number }[]) prosPerCategory[c.category_id] = Number(c.professionals);
   }
@@ -776,6 +788,8 @@ export default async function AdminPage({
             />
           )}
 
+          {/* The right to change categories everywhere also covers the areas: the database checks it */}
+          {tab === "categories" && canEverywhere(access, "categories.edit") && <MissingPlaces wanted={missingPlaces} added={addedPlaces} />}
           {tab === "categories" && (
             <CategoriesTab rows={everyCategory.filter((c) => canIn(access, "categories.edit", c))} canAdd={canEverywhere(access, "categories.edit")} canMoveTier={access.global} counts={prosPerCategory} requests={categoryRequests} />
           )}

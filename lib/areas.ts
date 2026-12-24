@@ -10,6 +10,8 @@
 //     searched, listed only if they chose an area there, however far
 //     their base is. Elsewhere the list cannot say, so the base decides.
 //   • A city or a side of it stands for all its areas: one of them is enough.
+//   • A village that is not in our list, or an area that few have chosen:
+//     also those who go close to it, with the distance (lib/nearby.ts).
 //
 // Used by /services, the map of the home page and the landing pages
 // category × area, so that all three count the same people. The database
@@ -22,6 +24,8 @@ import { placeKey } from "@/lib/places";
 
 /** An address further than this from every centre of the list is not covered by it */
 const REACH_KM = 5;
+/** A village this close to the centre of an area is the same place for a professional */
+const NEXT_TO_KM = 1.5;
 /** Besides the nearest area count those almost as near: addresses lie between two of them */
 const ALMOST_KM = 1;
 /** The same name further away is another place: Αμπελόκηποι exists in Athens and in Thessaloniki */
@@ -31,6 +35,10 @@ interface Place { name: string; lat: number | null; lng: number | null }
 
 const ALL_AREAS = REGIONS.flatMap(areasIn);
 const ids = (areas: Area[]) => areas.map((a) => a.id);
+const BY_ID = new Map(ALL_AREAS.map((a) => [a.id, a]));
+/** An area of our list by its id */
+export const areaById = (id: string): Area | null => BY_ID.get(id) ?? null;
+export const listedAreas = (): readonly Area[] => ALL_AREAS;
 const kmTo = (area: Area, lat: number, lng: number) => kmBetween(lat, lng, area.lat, area.lng);
 
 /**
@@ -88,6 +96,18 @@ export function areasOfPlace({ name, lat, lng }: Place): string[] {
 }
 
 /**
+ * The areas of our list that a village outside it belongs to: the one with
+ * its name, or one whose centre is next to it. Empty: professionals cannot
+ * choose this village yet (lib/nearby.ts then looks for the closest).
+ */
+export function areasOfVillage({ name, lat, lng }: { name: string; lat: number; lng: number }): string[] {
+  const same = ALL_AREAS.filter((a) => kmTo(a, lat, lng) <= REACH_KM && [a.name, ...a.also].some((n) => placeKey(n) === placeKey(name)));
+  if (same.length > 0) return ids(same);
+  const nearest = Math.min(...ALL_AREAS.map((a) => kmTo(a, lat, lng)));
+  return nearest > NEXT_TO_KM ? [] : ids(ALL_AREAS.filter((a) => kmTo(a, lat, lng) <= nearest + ALMOST_KM / 2));
+}
+
+/**
  * Coordinates of a place that was typed without picking a suggestion, so
  * that "Κάτω Σχολάρι" also finds those who are based near it and chose no
  * areas. null: not in our list, or a name that stands for several places.
@@ -111,4 +131,15 @@ export function pointOfPlace(name: string): { lat: number; lng: number } | null 
 export function servesPlace(chosen: string[], placeAreas: string[]): boolean | null {
   if (chosen.length === 0 || placeAreas.length === 0) return null;
   return chosen.some((id) => placeAreas.includes(id));
+}
+
+/** A new village this close to an area of our list belongs to the same side of the city */
+const SAME_SIDE_KM = 15;
+
+/** The region and side of the closest area, for a village the admin adds. null: it is on its own */
+export function nearestListed({ lat, lng }: { lat: number; lng: number }): { region: string; side: string | null } | null {
+  const area = ALL_AREAS.reduce((a, b) => (kmTo(b, lat, lng) < kmTo(a, lat, lng) ? b : a));
+  if (kmTo(area, lat, lng) > SAME_SIDE_KM) return null;
+  const region = REGIONS.find((r) => areasIn(r).includes(area))!;
+  return { region: region.id, side: region.sides.find((s) => areasIn(s).includes(area))?.id ?? null };
 }

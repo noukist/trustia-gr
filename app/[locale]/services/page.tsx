@@ -45,7 +45,10 @@ import { findCategory } from "@/lib/categories";
 import { getCategories } from "@/lib/categories-server";
 import { ANY_DISTANCE, DEFAULT_RADIUS_KM, boundingBox, kmBetween } from "@/lib/location";
 import { isSamePlace, placeName } from "@/lib/places";
-import { areasOfPlace, pointOfPlace, servesPlace } from "@/lib/areas";
+import { servesPlace } from "@/lib/areas";
+import { closestChosen, ENOUGH, idsWithin, nearLimit, NEAR_SETTING, searchedPlace, type Near } from "@/lib/nearby";
+import { fullName } from "@/lib/settlements";
+import MissingPlace from "@/components/services/MissingPlace";
 import { findServices } from "@/lib/search-words";
 import FiltersBar        from "@/components/services/FiltersBar";
 import SortSelect        from "@/components/services/SortSelect";
@@ -89,6 +92,8 @@ interface ProfessionalWithDistance extends DbProfessional {
   parsedPrice: number | null;
   /** Based far away, but chose this area in the dashboard */
   comesHere?:  boolean;
+  /** Did not choose this place, but goes this close to it (lib/nearby.ts) */
+  near?:       Near | null;
   /** Has working hours left today */
   openToday:   boolean;
 }
@@ -203,7 +208,8 @@ const MODE_COLOR: Record<string, string> = {
 };
 
 // ── Professional card ─────────────────────────────────────────
-function ProfessionalCard({ pro }: { pro: ProfessionalWithDistance }) {
+/** place: the searched area or village, so that a booking can say where the job is */
+function ProfessionalCard({ pro, place }: { pro: ProfessionalWithDistance; place: string | null }) {
   const t        = useTranslations("services");
   const locale   = useLocale();
   const name     = `${pro.first_name} ${pro.last_name}`;
@@ -218,7 +224,7 @@ function ProfessionalCard({ pro }: { pro: ProfessionalWithDistance }) {
     full:    t("modeFull"),
   };
   const modeMeta = { color: MODE_COLOR[pro.booking_mode] ?? MODE_COLOR.contact, label: modeLabel[pro.booking_mode] ?? pro.booking_mode };
-  const href     = pro.slug ? `/professional/${pro.slug}` : "#";
+  const href     = pro.slug ? `/professional/${pro.slug}${place ? `?place=${place}` : ""}` : "#";
 
   return (
     <Link
@@ -329,7 +335,7 @@ function ProfessionalCard({ pro }: { pro: ProfessionalWithDistance }) {
               >
                 <MapPin size={11} />
                 {placeName(pro.city, locale)}
-                {pro.distanceKm !== null && (
+                {(pro.near || pro.distanceKm !== null) && (
                   <span
                     style={{
                       marginLeft:      "0.25rem",
@@ -342,11 +348,13 @@ function ProfessionalCard({ pro }: { pro: ProfessionalWithDistance }) {
                       fontWeight:      600,
                     }}
                   >
-                    {pro.comesHere
+                    {pro.near
+                      ? t("goesNear", { place: placeName(pro.near.name, locale), km: Math.max(1, Math.round(pro.near.km)) })
+                      : pro.comesHere
                       ? t("comesHere")
-                      : pro.distanceKm < 1
+                      : pro.distanceKm! < 1
                         ? "<1 km"
-                        : `${Math.round(pro.distanceKm)} km`}
+                        : `${Math.round(pro.distanceKm!)} km`}
                   </span>
                 )}
               </p>
@@ -447,11 +455,13 @@ function ZeroResults({
   categoryName,
   categoryId,
   location,
+  place,
   nearbyPros,
 }: {
   categoryName: string;
   categoryId:   string;
   location:     string;
+  place:        string | null;
   nearbyPros:   ProfessionalWithDistance[];
 }) {
   const locale = useLocale();
@@ -498,7 +508,7 @@ function ZeroResults({
           </p>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(260px, 100%), 1fr))", gap: "0.875rem" }}>
             {nearbyPros.slice(0, 6).map((pro) => (
-              <ProfessionalCard key={pro.id} pro={pro} />
+              <ProfessionalCard key={pro.id} pro={pro} place={place} />
             ))}
           </div>
         </div>
@@ -720,7 +730,6 @@ export default async function ServicesPage({
   const reviewsOnly = str("reviews") === "1";
   const maxDistRaw  = str("distance");
   const availToday  = str("available") === "1";
-  const sortBy      = str("sort") || "reviews";
   /** Free-text service name search (matches name_el OR name_en) */
   const serviceQ    = str("q").trim();
 
@@ -731,9 +740,13 @@ export default async function ServicesPage({
   let hasLocation =
     Number.isFinite(userLat ?? NaN) && Number.isFinite(userLng ?? NaN) &&
     !(userLat === 0 && userLng === 0);
-  // Typed without picking a suggestion: our own list knows where Ταγαράδες is
-  const listed = !hasLocation && location ? pointOfPlace(location) : null;
-  if (listed) { userLat = listed.lat; userLng = listed.lng; hasLocation = true; }
+  // The areas and the village it stands for; a place typed without picking a
+  // suggestion gets its coordinates here (lib/nearby.ts)
+  const place = searchedPlace({ name: location, lat: hasLocation ? userLat : null, lng: hasLocation ? userLng : null, placeId: str("placeId") });
+  if (location && place.point) { userLat = place.point.lat; userLng = place.point.lng; hasLocation = true; }
+  /** Nobody can have chosen this village, so the closest come first */
+  const unlisted = location ? place.village : null;
+  const sortBy   = str("sort") || (unlisted ? "nearest" : "reviews");
 
   // Radius in km, or null for "any distance". A searched place always gets one
   // by default, otherwise "Αθήνα" would also list people from Thessaloniki.
@@ -786,13 +799,20 @@ export default async function ServicesPage({
   // ── Areas chosen by the professionals (lib/areas.ts) ─────
   // Whoever chose the searched area is listed even when their base is
   // outside the radius, so they are looked up by area first.
-  const placeAreas = location && maxKm !== null
-    ? areasOfPlace({ name: location, lat: hasLocation ? userLat : null, lng: hasLocation ? userLng : null })
-    : [];
-  const { data: chosenHere } = placeAreas.length === 0 ? { data: [] } : await fetchAll((from, to) => supabase
+  const placeAreas = location && maxKm !== null ? place.areas : [];
+  // Also those who go close to it: how close is a setting of the admin
+  const lookNear = location !== "" && maxKm !== null && place.point !== null;
+  const [{ data: setting }, { data: added }] = !lookNear ? [{ data: null }, { data: [] }] : await Promise.all([
+    supabase.from("platform_settings").select("value").eq("key", NEAR_SETTING).maybeSingle(),
+    supabase.from("service_areas").select("id").like("id", "gn-%"), // villages the admin added
+  ]);
+  const nearKm    = lookNear ? nearLimit(setting?.value) : 0;
+  const askedIds  = [...new Set([...placeAreas, ...(nearKm > 0 ? idsWithin(place.point!, nearKm, (added ?? []).map((a) => a.id as string)) : [])])];
+  const isMissing = unlisted !== null && !(added ?? []).some((a) => a.id === unlisted.id);
+  const { data: chosenHere } = askedIds.length === 0 ? { data: [] } : await fetchAll((from, to) => supabase
     .from("professional_areas")
     .select("professional_id")
-    .in("area_id", placeAreas)
+    .in("area_id", askedIds)
     .order("professional_id").order("area_id")
     .range(from, to));
   const servingIds = [...new Set(chosenHere.map((row) => row.professional_id as string))];
@@ -923,11 +943,19 @@ export default async function ServicesPage({
   // A distance picked by the customer always counts: they may want to go there.
   if (location && maxKm !== null) {
     const pickedDistance = maxDistRaw !== "";
-    results = results.flatMap((p) => {
-      const serves = servesPlace((p.professional_areas ?? []).map((a) => a.area_id), placeAreas);
-      const near   = p.distanceKm !== null ? p.distanceKm <= maxKm : isSamePlace(p.city, location);
-      if (serves === false || !(near || (serves && !pickedDistance))) return [];
-      return [{ ...p, comesHere: !near }];
+    results = results.flatMap((p): ProfessionalWithDistance[] => {
+      const chosen = (p.professional_areas ?? []).map((a) => a.area_id);
+      const inside = p.distanceKm !== null ? p.distanceKm <= maxKm : isSamePlace(p.city, location);
+      const serves = servesPlace(chosen, placeAreas);
+      if (serves || (serves === null && (chosen.length === 0 || !place.point))) {
+        return inside || (serves && !pickedDistance) ? [{ ...p, comesHere: !inside }] : [];
+      }
+      // They chose other places: do they go close to this one?
+      if (pickedDistance && !inside) return [];
+      // Nobody could choose a place outside our list, so there the base counts as well
+      if ((unlisted || placeAreas.length === 0) && p.distanceKm !== null && p.distanceKm <= nearKm) return [{ ...p, near: null }];
+      const near = nearKm > 0 && place.point ? closestChosen(chosen, place.point) : null;
+      return near && near.km <= nearKm ? [{ ...p, near }] : [];
     });
   }
 
@@ -940,10 +968,23 @@ export default async function ServicesPage({
       (a, b) => (a.parsedPrice ?? Infinity) - (b.parsedPrice ?? Infinity),
     );
   } else if (sortBy === "nearest" && hasLocation) {
-    results.sort(
-      (a, b) => (a.distanceKm ?? Infinity) - (b.distanceKm ?? Infinity),
-    );
+    const km = (p: ProfessionalWithDistance) => p.near?.km ?? p.distanceKm ?? Infinity;
+    results.sort((a, b) => km(a) - km(b));
   }
+
+  // Whoever comes here goes before whoever only goes close. In a village
+  // outside our list there is one group, by distance; elsewhere those nearby
+  // are a second one, and only while few come here.
+  if (unlisted) {
+    const choseIt = (p: ProfessionalWithDistance) => (p.professional_areas ?? []).some((a) => a.area_id === unlisted.id);
+    results = [...results.filter(choseIt), ...results.filter((p) => !choseIt(p))];
+  } else {
+    const here = results.filter((p) => !p.near);
+    const close = here.length < ENOUGH ? results.filter((p) => p.near).sort((a, b) => a.near!.km - b.near!.km) : [];
+    results = [...here, ...close];
+  }
+  /** The first one of the second group, where its heading stands */
+  const firstNear = unlisted ? undefined : results.find((p) => p.near)?.id;
 
   const pages = Math.ceil(results.length / PER_PAGE);
   const page  = currentPage(str("page"), pages);
@@ -953,6 +994,13 @@ export default async function ServicesPage({
     const q = new URLSearchParams();
     for (const key of Object.keys(p)) if (!["page", "q", "category"].includes(key) && str(key)) q.set(key, str(key));
     q.set("category", id);
+    return `/services?${q}`;
+  };
+  /** The same search in one of the villages that share the typed name */
+  const placeHref = (v: { id: string; name: string; where: string; lat: number; lng: number }) => {
+    const q = new URLSearchParams();
+    for (const key of Object.keys(p)) if (key !== "page" && str(key)) q.set(key, str(key));
+    for (const [key, value] of Object.entries({ location: fullName(v), placeId: v.id, lat: v.lat, lng: v.lng })) q.set(key, String(value));
     return `/services?${q}`;
   };
   /** This search on another page */
@@ -1093,6 +1141,13 @@ export default async function ServicesPage({
               }))}
             />
           )}
+          {place.several.length > 1 && (
+            <DidYouMean
+              label={t("whichPlace")}
+              options={place.several.map((v) => ({ id: v.id, name: placeName(fullName(v), locale), href: placeHref(v) }))}
+            />
+          )}
+          {isMissing && <MissingPlace id={unlisted.id} name={placeName(unlisted.name, locale)} />}
           {results.length > 0 ? (
             <>
               {/* Sort bar */}
@@ -1109,7 +1164,7 @@ export default async function ServicesPage({
                 <p style={{ fontSize: "0.875rem", color: "var(--color-text-muted)", margin: 0 }}>
                   {t("resultsCount", { count: results.length })}
                 </p>
-                <SortSelect hasLocation={hasLocation} />
+                <SortSelect hasLocation={hasLocation} byDefault={unlisted ? "nearest" : "reviews"} />
               </div>
 
               {/* Professional cards grid */}
@@ -1121,7 +1176,15 @@ export default async function ServicesPage({
                 }}
               >
                 {shown.map((pro) => (
-                  <ProfessionalCard key={pro.id} pro={pro} />
+                  <React.Fragment key={pro.id}>
+                    {pro.id === firstNear && (
+                      <div style={{ gridColumn: "1 / -1", marginTop: results[0].near ? 0 : "0.75rem" }}>
+                        <h2 style={{ margin: 0, fontSize: "1.0625rem", fontWeight: 700, color: "var(--color-text)" }}>{t("nearTitle")}</h2>
+                        <p style={{ margin: "0.25rem 0 0", fontSize: "0.875rem", lineHeight: 1.5, color: "var(--color-text-muted)" }}>{t("nearSub")}</p>
+                      </div>
+                    )}
+                    <ProfessionalCard pro={pro} place={place.id} />
+                  </React.Fragment>
                 ))}
               </div>
               <Pager
@@ -1137,6 +1200,7 @@ export default async function ServicesPage({
               categoryName={catDispName}
               categoryId={categoryId}
               location={location}
+              place={place.id}
               nearbyPros={nearbyPros}
             />
           )}

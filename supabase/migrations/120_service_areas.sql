@@ -79,8 +79,8 @@ INSERT INTO public.service_areas (id, region, side, lat, lng) VALUES
   ('agia-paraskevi-thermis', 'thessaloniki', 'thermi-choria', 40.481, 23.049),
   ('souroti', 'thessaloniki', 'thermi-choria', 40.473, 23.092),
   ('agios-antonios', 'thessaloniki', 'thermi-choria', 40.437, 23.093),
-  ('lakkia', 'thessaloniki', 'thermi-choria', 40.442, 23.14),
-  ('livadi', 'thessaloniki', 'thermi-choria', 40.531, 23.236),
+  ('lakkia', 'thessaloniki', 'thermi-choria', 40.515, 23.109),
+  ('livadi', 'thessaloniki', 'thermi-choria', 40.523, 23.222),
   ('peristera', 'thessaloniki', 'thermi-choria', 40.549, 23.165),
   ('peraia', 'thessaloniki', 'thermaikos', 40.499, 22.926),
   ('nei-epivates', 'thessaloniki', 'thermaikos', 40.499, 22.912),
@@ -290,19 +290,22 @@ SET search_path = public
 AS $$
   WITH asked AS (
     SELECT b.booking_date, b.start_time, b.end_time, coalesce(b.repeat_of, b.id) AS root,
-           p.id AS pro_id, p.category_id, p.city, p.lat, p.lng
+           p.id AS pro_id, p.category_id, p.city, p.lat, p.lng,
+           (SELECT s.id FROM service_areas s WHERE s.id = b.area_id) AS job_area
     FROM bookings b
     JOIN customers c     ON c.id = b.customer_id AND c.user_id = auth.uid()
     JOIN professionals p ON p.id = b.professional_id
     WHERE b.id = p_booking_id
   ),
-  -- Where the job is. We know only who was asked first: the areas they
-  -- chose, or the ones around their base
+  -- Where the job is, if the customer said so. Otherwise we know only who
+  -- was asked first: the areas they chose, or the ones around their base
   place AS (
-    SELECT pa.area_id FROM asked a JOIN professional_areas pa ON pa.professional_id = a.pro_id
+    SELECT a.job_area AS area_id FROM asked a WHERE a.job_area IS NOT NULL
+    UNION
+    SELECT pa.area_id FROM asked a JOIN professional_areas pa ON pa.professional_id = a.pro_id WHERE a.job_area IS NULL
     UNION
     SELECT n.area_id FROM asked a CROSS JOIN LATERAL areas_near(a.lat, a.lng) n(area_id)
-    WHERE NOT EXISTS (SELECT 1 FROM professional_areas pa WHERE pa.professional_id = a.pro_id)
+    WHERE a.job_area IS NULL AND NOT EXISTS (SELECT 1 FROM professional_areas pa WHERE pa.professional_id = a.pro_id)
   ),
   near AS (
     SELECT p.*, a.booking_date, a.start_time AS from_time, a.end_time AS to_time,

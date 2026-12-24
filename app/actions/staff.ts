@@ -13,6 +13,8 @@
 
 import { revalidatePath } from "next/cache";
 import type { Grant } from "@/lib/access/permissions";
+import { nearestListed } from "@/lib/areas";
+import { settlementById } from "@/lib/settlements";
 import { createClient } from "@/lib/supabase/server";
 
 export type StaffResult = { ok: true } | { ok: false; message: string };
@@ -22,6 +24,7 @@ const REASONS: Record<string, string> = {
   not_allowed:       "Δεν έχεις δικαίωμα για αυτό.",
   own_profile:       "Είναι το δικό σου προφίλ. Πρέπει να το κάνει κάποιος άλλος.",
   not_pending:       "Η πληρωμή έχει ήδη αλλάξει. Άνοιξε ξανά τη σελίδα.",
+  area_chosen:       "Την έχουν ήδη διαλέξει επαγγελματίες, οπότε δεν βγαίνει.",
   not_found:         "Δεν βρέθηκε. Άνοιξε ξανά τη σελίδα.",
   bad_name:          "Γράψε όνομα ομάδας, έως 40 γράμματα.",
   name_taken:        "Υπάρχει ήδη ομάδα με αυτό το όνομα.",
@@ -82,4 +85,24 @@ export async function removeMember(userId: string, groupId: string): Promise<Sta
 
 export async function cancelInvitation(id: string): Promise<StaffResult> {
   return (await call("cancel_staff_invitation", { p_id: id })).failed ?? { ok: true };
+}
+
+// ── Villages that customers searched for (migration 121) ──────
+/** Into the areas professionals choose from. Name and position come from our list, not from the browser. */
+export async function addArea(settlementId: number): Promise<StaffResult> {
+  const village = settlementById(`gn-${settlementId}`);
+  if (!village) return { ok: false, message: REASONS.not_found };
+  const next = nearestListed(village); // it appears in the picker beside the areas around it
+  return (await call("staff_add_area", {
+    p_settlement_id: settlementId, p_name: village.name, p_place: village.where || null,
+    p_region: next?.region ?? "ellada", p_side: next?.side ?? null, p_lat: village.lat, p_lng: village.lng,
+  })).failed ?? { ok: true };
+}
+
+export async function removeArea(settlementId: number): Promise<StaffResult> {
+  return (await call("staff_remove_area", { p_settlement_id: settlementId })).failed ?? { ok: true };
+}
+
+export async function hideMissingPlace(settlementId: number, hidden: boolean): Promise<StaffResult> {
+  return (await call("staff_hide_missing_place", { p_settlement_id: settlementId, p_hidden: hidden })).failed ?? { ok: true };
 }
