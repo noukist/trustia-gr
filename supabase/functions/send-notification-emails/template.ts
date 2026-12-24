@@ -40,6 +40,8 @@ export interface Details {
   date?:    string | null;
   /** 10:00, only for bookings with a time */
   time?:    string | null;
+  /** The professional arrives within so many minutes after `time` (migration 132) */
+  arrival?: number | null;
   service?: string | null;
   /** The reader is the professional: the link to the settings is another one */
   toProfessional?: boolean;
@@ -279,6 +281,15 @@ function escapeHtml(text: string): string {
   return text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 }
 
+/** "16:00", or "16:00 με 18:00" (as arrivalEnd() of lib/bookings.ts: never past midnight) */
+function hours(d: Details, say: Say): string {
+  const start = d.time?.slice(0, 5) ?? "";
+  if (!start || !d.arrival) return start;
+  const [h, m] = start.split(":").map(Number);
+  const end = Math.min(h * 60 + m + d.arrival, 23 * 60 + 59);
+  return `${start} ${say("με", "to")} ${String(Math.floor(end / 60)).padStart(2, "0")}:${String(end % 60).padStart(2, "0")}`;
+}
+
 /** The lines of the box. A fact that is missing leaves no empty line */
 function facts(d: Details, say: Say, en: boolean, kind: string): { label: string; value: string }[] {
   const day = d.date ? new Date(`${d.date.slice(0, 10)}T00:00:00Z`) : null;
@@ -296,7 +307,7 @@ function facts(d: Details, say: Say, en: boolean, kind: string): { label: string
     { label: say("Με", "With"),          value: d.person ?? "" },
     { label: say("Υπηρεσία", "Service"), value: d.service ?? "" },
     { label: say("Ημέρα", "Day"),        value: when },
-    { label: say("Ώρα", "Time"),         value: d.time?.slice(0, 5) ?? "" },
+    { label: d.arrival ? say("Άφιξη", "Arrival") : say("Ώρα", "Time"), value: hours(d, say) },
     { label: say("Απάντηση", "Answer"), value: by && !Number.isNaN(by.getTime())
       ? `${say("έως ", "by ")}${by.toLocaleDateString(en ? "en-GB" : "el-GR", { weekday: "long", day: "numeric", month: "long", ...zone })}, ${by.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", ...zone })}` : "" },
     { label: say("Λόγος", "Reason"), value: why ? say(...why) : "" },

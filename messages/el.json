@@ -504,7 +504,7 @@
       "durationLabel": "Διάρκεια",
       "priceLabel": "Τιμή (€)",
       "pricePlaceholder": "π.χ. 20",
-      "priceFreeHint": "Άδειο = Δωρεάν",
+      "priceFreeHint": "Κενό: κατόπιν συνεννόησης. 0: δωρεάν.",
       "free": "Δωρεάν",
       "saveBtn": "Αποθήκευση",
       "cancelBtn": "Ακύρωση",

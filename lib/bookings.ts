@@ -127,8 +127,46 @@ export function dayLabel(date: string, en: boolean): string {
 }
 
 /** "Τρίτη 12 Ιανουαρίου, 10:00", or only the day */
-export function timeLabel(date: string, start: string | null, en: boolean): string {
-  return dayLabel(date, en) + (start ? `, ${start.slice(0, 5)}` : "");
+export function timeLabel(date: string, start: string | null, en: boolean, arrival: number | null = null): string {
+  if (!start) return dayLabel(date, en);
+  return `${dayLabel(date, en)}, ${start.slice(0, 5)}${arrival ? (en ? " to " : " με ") + arrivalEnd(start, arrival) : ""}`;
+}
+
+/** 16:00 and 120 minutes: "18:00". Never past midnight, as in write_arrival() of migration 132 */
+export function arrivalEnd(start: string, minutes: number): string {
+  const [h, m] = start.split(":").map(Number);
+  const end = Math.min(h * 60 + m + minutes, 23 * 60 + 59);
+  return `${String(Math.floor(end / 60)).padStart(2, "0")}:${String(end % 60).padStart(2, "0")}`;
+}
+
+/** The hour of a booking: "16:00 – 17:00", or "Άφιξη 16:00 με 18:00" for trades whose jobs run over */
+export function hourText(b: { start_time: string | null; end_time: string | null; arrival_minutes: number | null }, say: Say): string {
+  if (!b.start_time) return "";
+  const start = b.start_time.slice(0, 5);
+  if (b.arrival_minutes) {
+    const end = arrivalEnd(start, b.arrival_minutes);
+    return say(`Άφιξη ${start} με ${end}`, `Arrival ${start} to ${end}`);
+  }
+  return start + (b.end_time ? ` – ${b.end_time.slice(0, 5)}` : "");
+}
+
+/** Should the professional have been there by now? Before that nobody can say "it did not happen" */
+export function arrivalOver(b: { booking_date: string; start_time: string | null; arrival_minutes: number | null }): boolean {
+  return hasStarted(b.booking_date, b.start_time && b.arrival_minutes ? `${arrivalEnd(b.start_time, b.arrival_minutes)}:00` : b.start_time);
+}
+
+/** The price of a service. null: by agreement. 0: free */
+export function priceText(price: number | null, say: Say): string {
+  if (price === null) return say("Κατόπιν συνεννόησης", "By agreement");
+  return Number(price) === 0 ? say("Δωρεάν", "Free") : `€${Number(price).toFixed(2)}`;
+}
+
+/** The total of several services, some of them perhaps without a price */
+export function totalText(services: { price: number | null }[], say: Say): string {
+  const known = services.filter((s) => s.price !== null);
+  if (known.length === 0) return priceText(null, say);
+  const sum = priceText(known.reduce((total, s) => total + Number(s.price), 0), say);
+  return known.length === services.length ? sum : `${sum} + ${say("κατόπιν συνεννόησης", "by agreement")}`;
 }
 
 /** "Τρίτη 12/1, 10:00", for a moment such as the deadline */

@@ -29,7 +29,7 @@
 import ObjectPicture from "@/components/three/ObjectPicture";
 import CategoryLabel from "@/components/ui/CategoryLabel";
 import { IconText } from "@/components/ui/ServiceIcons";
-import React, { useState, useRef, useCallback } from "react";
+import React, { useState, useRef, useCallback, useEffect } from "react";
 import { Check, AlertCircle, Camera, Loader2, Info, TreePalm } from "lucide-react";
 import { useTranslations }      from "next-intl";
 import { useSay }               from "@/lib/say";
@@ -178,6 +178,13 @@ export default function ProfileEditor({
   });
 
   // ── UI states ─────────────────────────────────────────────
+  // Arrival within two hours instead of an exact hour: how it stands now, and what they chose here
+  const [arrivalNow,     setArrivalNow]     = useState<boolean | null>(null);
+  const [arrivalChosen,  setArrivalChosen]  = useState<boolean | null>(null);
+  useEffect(() => {
+    createClient().rpc("arrival_minutes", { p_professional_id: professionalId })
+      .then(({ data, error }) => { if (!error) setArrivalNow(data !== null); });
+  }, [professionalId]);
   const [isSaving,       setIsSaving]       = useState(false);
   const [isUploading,    setIsUploading]    = useState(false);
   const [uploadError,    setUploadError]    = useState<string | null>(null);
@@ -321,6 +328,8 @@ export default function ProfileEditor({
           bio:              form.bio.trim() || null,
           price_text:       form.price_text.trim() || null,
           booking_mode:     form.booking_mode,
+          // Only a choice they made: otherwise the category decides (migration 132)
+          ...(arrivalChosen !== null && { arrival_window: arrivalChosen }),
           avatar_url:       form.avatar_url,
           profile_complete: isComplete,
           // Store null in DB when the field is blank (means "no vacation")
@@ -861,6 +870,22 @@ export default function ProfileEditor({
                 );
               })}
             </div>
+
+            {/* Only the calendar books an hour. Hidden until we know how it stands */}
+            {form.booking_mode === "full" && arrivalNow !== null && (
+              <label style={{ display: "flex", alignItems: "flex-start", gap: "0.75rem", marginTop: "1rem", padding: "0.875rem 1rem", borderRadius: "12px", backgroundColor: "var(--color-bg-light)", cursor: "pointer" }}>
+                <input
+                  type="checkbox"
+                  checked={arrivalChosen ?? arrivalNow}
+                  onChange={(e) => setArrivalChosen(e.target.checked)}
+                  style={{ width: "20px", height: "20px", marginTop: "2px", accentColor: "var(--color-primary)", flexShrink: 0 }}
+                />
+                <span style={{ fontSize: "0.875rem", lineHeight: 1.5, color: "var(--color-text)" }}>
+                  <strong>{say("Άφιξη μέσα σε δύο ώρες", "Arrival within two hours")}</strong><br />
+                  {say("Ο πελάτης βλέπει «16:00 με 18:00» αντί για ακριβή ώρα. Έτσι, αν η προηγούμενη δουλειά αργήσει, είσαι ακόμα στην ώρα σου.", "The customer sees “16:00 to 18:00” instead of an exact hour. If the job before takes longer, you are still on time.")}
+                </span>
+              </label>
+            )}
           </div>
 
           {/* ── Vacation mode ── */}

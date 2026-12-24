@@ -21,7 +21,7 @@ import { nowInGreece } from "@/lib/open-today";
 import { useSay } from "@/lib/say";
 import { createClient } from "@/lib/supabase/client";
 
-interface Job { id: string; booking_date: string; start_time: string | null; status: string; customer_name: string | null }
+interface Job { id: string; booking_date: string; start_time: string | null; arrival_minutes: number | null; status: string; customer_name: string | null }
 
 export default function HolidayJobs({ professionalId, from, to }: { professionalId: string; from: string; to: string }) {
   const say = useSay();
@@ -34,7 +34,7 @@ export default function HolidayJobs({ professionalId, from, to }: { professional
     if (!days) return;
     let old = false;
     const today = nowInGreece().date;
-    createClient().from("bookings").select("id, booking_date, start_time, status, customer_name")
+    createClient().from("bookings").select("id, booking_date, start_time, arrival_minutes, status, customer_name")
       .eq("professional_id", professionalId).in("status", ["pending", "confirmed"]).is("deleted_at", null)
       .gte("booking_date", from > today ? from : today).lte("booking_date", to)
       .order("booking_date").order("start_time").limit(50)
@@ -64,7 +64,7 @@ export default function HolidayJobs({ professionalId, from, to }: { professional
               <li key={job.id}>
                 {/* A new tab: the dates in this form may not be saved yet */}
                 <Link href={`/bookings/${job.id}`} target="_blank" style={{ display: "block", padding: "0.5rem 0", color: "var(--color-primary-text)", fontWeight: 600, overflowWrap: "anywhere" }}>
-                  {timeLabel(job.booking_date, job.start_time, en)}, {job.customer_name?.trim() || say("Πελάτης", "Customer")} ({statusLabel(job.status, say)})
+                  {timeLabel(job.booking_date, job.start_time, en, job.arrival_minutes)}, {job.customer_name?.trim() || say("Πελάτης", "Customer")} ({statusLabel(job.status, say)})
                 </Link>
               </li>
             ))}

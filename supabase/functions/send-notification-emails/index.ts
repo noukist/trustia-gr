@@ -56,7 +56,7 @@ interface Row {
   attempts: number;                               // this one included (070)
 }
 interface Booking {
-  booking_date: string; start_time: string | null; services: { name?: string }[] | null; customer_name: string | null;
+  booking_date: string; start_time: string | null; arrival_minutes: number | null; /* 132 */ services: { name?: string }[] | null; customer_name: string | null;
   status: string; proposed_by: string | null; response_deadline: string | null; confirmed_at: string | null;
   decline_reason: string | null; cancel_reason: string | null;
   customers: { display_name: string | null } | null;
@@ -68,7 +68,7 @@ async function bookingDetails(supabase: SupabaseClient, row: Row): Promise<Detai
   if (!row.booking_id) return null;
   const { data: b, error } = await supabase
     .from("bookings")
-    .select("booking_date, start_time, services, customer_name, status, proposed_by, response_deadline, confirmed_at, decline_reason, cancel_reason, " +
+    .select("booking_date, start_time, arrival_minutes, services, customer_name, status, proposed_by, response_deadline, confirmed_at, decline_reason, cancel_reason, " +
       "customers(display_name), professionals(user_id, first_name, last_name)")
     .eq("id", row.booking_id)
     .maybeSingle<Booking>();
@@ -84,6 +84,7 @@ async function bookingDetails(supabase: SupabaseClient, row: Row): Promise<Detai
     person:  toProfessional ? b.customer_name?.trim() || b.customers?.display_name : pro,
     date:    b.booking_date,
     time:    b.start_time,
+    arrival: b.arrival_minutes,
     service: services.join(", "),
     toProfessional,
     status:      b.status,

@@ -484,7 +484,7 @@
       "durationLabel": "Duration",
       "priceLabel": "Price (€)",
       "pricePlaceholder": "e.g. 20",
-      "priceFreeHint": "Empty = Free",
+      "priceFreeHint": "Empty: by agreement. 0: free.",
       "free": "Free",
       "saveBtn": "Save",
       "cancelBtn": "Cancel",

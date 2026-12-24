@@ -93,7 +93,8 @@ interface DbService {
   name_el:          string;
   name_en:          string | null;   // optional English name for bilingual display
   duration_minutes: number;
-  price:            number;
+  /** null: by agreement (migration 132) */
+  price:            number | null;
   sort_order:       number;
 }
 
@@ -141,7 +142,8 @@ function formatDuration(minutes: number, locale: string): string {
 }
 
 /** Format a price number — €0 → "Free" (EN) or "Δωρεάν" (EL) */
-function formatPrice(price: number, locale: string): string {
+function formatPrice(price: number | null, locale: string): string {
+  if (price === null) return locale === "en" ? "By agreement" : "Κατόπιν συνεννόησης";
   if (price === 0) return locale === "en" ? "Free" : "Δωρεάν";
   return `€${price % 1 === 0 ? price : price.toFixed(2)}`;
 }
@@ -574,6 +576,7 @@ export default async function ProfessionalProfilePage({
   const modeLabel = bookingLabels[pro.booking_mode] ?? pro.booking_mode;
 
   const worksToday = pro.booking_mode === "full" && (await openToday(supabase, pro.id)).has(pro.id);
+  const { data: arrival } = pro.booking_mode === "full" ? await supabase.rpc("arrival_minutes", { p_professional_id: pro.id }) : { data: null };
 
   // Is professional currently on vacation?
   const today    = new Date();
@@ -1036,7 +1039,7 @@ export default async function ProfessionalProfilePage({
                           fontWeight: 700,
                           color:      svc.price === 0 ? "var(--color-success-text)" : "var(--color-text)",
                           textAlign:  "right",
-                          whiteSpace: "nowrap",
+                          whiteSpace: svc.price === null ? "normal" : "nowrap",
                         }}
                       >
                         {formatPrice(svc.price, locale)}
@@ -1271,6 +1274,7 @@ export default async function ProfessionalProfilePage({
               bookingEnabled={pro.booking_enabled}
               proName={name}
               services={services}
+              arrival={arrival}
               again={again}
               wide
             />
@@ -1285,6 +1289,7 @@ export default async function ProfessionalProfilePage({
             bookingEnabled={pro.booking_enabled}
             proName={name}
             services={services}
+            arrival={arrival}
             again={again}
           />
         </div>

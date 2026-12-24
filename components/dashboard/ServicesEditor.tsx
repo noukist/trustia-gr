@@ -30,6 +30,7 @@
 "use client";
 
 import { useSay, type Say } from "@/lib/say";
+import { priceText } from "@/lib/bookings";
 import ObjectPicture from "@/components/three/ObjectPicture";
 import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { Plus, Pencil, Trash2, Check, X, Loader2, AlertCircle } from "lucide-react";
@@ -75,11 +76,6 @@ function formatDuration(minutes: number, say: Say): string {
   return say(`${h}:${String(m).padStart(2, "0")} ώρα`, `${h} h ${m} min`);
 }
 
-// ── Format a price: null or 0 shows freeLabel ────────────────
-function formatPrice(price: number | null, freeLabel: string): string {
-  if (price === null || price === 0) return freeLabel;
-  return `€${price.toFixed(2)}`;
-}
 
 // =============================================================
 // MAIN COMPONENT
@@ -113,14 +109,14 @@ export default function ServicesEditor({ professionalId }: ServicesEditorProps) 
   // The price field that is open now (only one form is open at a time)
   const priceInput = useRef<HTMLInputElement>(null);
 
-  /** The price to save: empty means free (0), null means that it is not a price */
-  function readPrice(text: string): number | null {
-    // The browser hands over "" for letters too: without this they would be saved as free
-    if (priceInput.current?.validity.badInput) return null;
-    const price = text === "" ? 0 : Number(text);
-    return price >= 0 ? price : null;
+  /** The price to save: empty means by agreement (null), 0 free, undefined that it is not a price */
+  function readPrice(text: string): number | null | undefined {
+    // The browser hands over "" for letters too: without this they would be saved as "by agreement"
+    if (priceInput.current?.validity.badInput) return undefined;
+    if (text === "") return null;
+    return Number(text) >= 0 ? Number(text) : undefined;
   }
-  const priceError = say("Γράψε την τιμή με αριθμό, π.χ. 20. Αν είναι δωρεάν, άφησέ την κενή.", "Write the price as a number, e.g. 20. If it is free, leave it empty.");
+  const priceError = say("Γράψε την τιμή με αριθμό, π.χ. 20. Αν θέλεις πρώτα να μιλήσετε, άφησέ την κενή.", "Write the price as a number, e.g. 20. If you want to talk first, leave it empty.");
 
   // Delete-confirmation state
   const [deleteId, setDeleteId] = useState<string | null>(null);
@@ -144,7 +140,7 @@ export default function ServicesEditor({ professionalId }: ServicesEditorProps) 
   async function handleAdd() {
     if (!addName.trim()) return;
     const price = readPrice(addPrice);
-    if (price === null) { setGlobalError(priceError); return; }
+    if (price === undefined) { setGlobalError(priceError); return; }
     setAddSaving(true);
     setGlobalError("");
 
@@ -194,7 +190,7 @@ export default function ServicesEditor({ professionalId }: ServicesEditorProps) 
   async function handleSaveEdit() {
     if (!editName.trim() || !editId) return;
     const price = readPrice(editPrice);
-    if (price === null) { setGlobalError(priceError); return; }
+    if (price === undefined) { setGlobalError(priceError); return; }
     setEditSaving(true);
     setGlobalError("");
 
@@ -603,7 +599,7 @@ export default function ServicesEditor({ professionalId }: ServicesEditorProps) 
                     textAlign:  "right",
                   }}
                 >
-                  {formatPrice(svc.price, t("services.free"))}
+                  {priceText(svc.price, say)}
                 </span>
 
                 {/* Actions */}
