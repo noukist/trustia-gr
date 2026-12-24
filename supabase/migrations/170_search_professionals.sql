@@ -92,15 +92,16 @@ open_now AS (
     AND NOT EXISTS (SELECT 1 FROM public.availability_slots b
       WHERE b.professional_id = w.professional_id AND b.is_blocked AND b.blocked_date = clock.here::date)
 ),
-fits AS (
-  SELECT p.id, p.rating, p.review_count, p.list_score, p.created_at, public.first_number(p.price_text) AS price, d.km,
+-- MATERIALIZED and OFFSET 0: the distance is worked out once for each person, not at every mention
+fits AS MATERIALIZED (
+  SELECT p.id, p.rating, p.review_count, p.list_score, p.created_at, CASE WHEN p_sort = 'price' THEN public.first_number(p.price_text) END AS price, d.km,
          coalesce(CASE WHEN d.km IS NOT NULL THEN d.km <= p_km ELSE p.city = ANY (p_cities) END, false) AS inside,
          c.has_chosen, c.serves, c.village, c.near_km, c.near_id,
          p.booking_mode = 'full' AND p.id IN (SELECT o.professional_id FROM open_now o) AS open_today
   FROM public.professionals p
   CROSS JOIN clock
   CROSS JOIN LATERAL (SELECT CASE WHEN p_lat IS NOT NULL AND p_lng IS NOT NULL AND p.lat IS NOT NULL AND p.lng IS NOT NULL
-    THEN public.km_between(p_lat, p_lng, p.lat::float8, p.lng::float8) END AS km) d
+    THEN public.km_between(p_lat, p_lng, p.lat::float8, p.lng::float8) END AS km OFFSET 0) d
   -- What they chose themselves: is it the place, and which is the closest to it. Looked up person by person:
   -- as a list of everybody it was added up again for each one (5 seconds with 10,000 people)
   CROSS JOIN LATERAL (
