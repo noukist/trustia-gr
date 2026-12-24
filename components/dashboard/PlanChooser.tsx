@@ -13,7 +13,7 @@
 // for, and the page then shows the payment button.
 //
 // The prices are the person's own (my_subscription_prices, migration 042):
-// a founding member keeps those of the day they joined.
+// a kept price or a discount is already in them (migration 125).
 // =============================================================
 
 "use client";
