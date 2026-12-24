@@ -4,7 +4,7 @@ The rules behind migrations 125 and 126. Ordinary cases follow a rule. Exception
 
 ## The price of one payment
 
-1. **Start with the list price.** Today's, or the one the member keeps from an earlier day, whichever is lower.
+1. **Start with the list price.** Today's, or the one the member keeps from an earlier day, whichever is lower. With migration 163, somebody with trades in several price groups pays the sum of those groups, each by this rule.
 2. **Take off the personal discount**, if there is one. Both apply together.
 3. **A free place costs nothing.** While it lasts there is nothing to pay and nothing to choose.
 
