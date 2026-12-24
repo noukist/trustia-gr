@@ -24,6 +24,7 @@
 // =============================================================
 
 import { placeName } from "@/lib/places";
+import { formatDuration, formatEuro } from "@/lib/service-format"; // shared with the booking form
 import { jsonLdText } from "@/lib/json-ld";
 import DemoLabel from "@/components/ui/DemoLabel";
 import { IconText } from "@/components/ui/ServiceIcons";
@@ -121,26 +122,10 @@ interface DbReview {
 
 // ── Helper functions ──────────────────────────────────────────
 
-/** Convert minutes to a locale-aware duration string */
-function formatDuration(minutes: number, locale: string): string {
-  if (locale === "en") {
-    if (minutes < 60) return `${minutes} min`;
-    const h = Math.floor(minutes / 60);
-    const m = minutes % 60;
-    if (m === 0) return h === 1 ? "1 hour" : `${h} hours`;
-    return `${h}h ${m}m`;
-  }
-  if (minutes < 60) return `${minutes} λεπτά`;
-  const h = Math.floor(minutes / 60);
-  const m = minutes % 60;
-  if (m === 0) return h === 1 ? "1 ώρα" : `${h} ώρες`;
-  return `${h} ώρ. ${m} λεπτ.`;
-}
-
 /** Format a price number — €0 → "Free" (EN) or "Δωρεάν" (EL) */
 function formatPrice(price: number, locale: string): string {
   if (price === 0) return locale === "en" ? "Free" : "Δωρεάν";
-  return `€${price % 1 === 0 ? price : price.toFixed(2)}`;
+  return formatEuro(price);
 }
 
 /** Relative date formatted for the active locale */
@@ -934,12 +919,17 @@ export default async function ProfessionalProfilePage({
               )}
             </Section>
 
-            {/* What we checked and what we did not. Left out when it could not be read. */}
-            {!licenceResult?.error && (
+            {/* What we checked and what we did not. A trade with a licence rule has something to
+                tell; for the others it is one quiet line. Left out when it could not be read. */}
+            {!licenceResult?.error && (licenceRule(pro.category_id) ? (
               <Section title={say("Τι έχουμε ελέγξει", "What we have checked")}>
                 <WhatWeChecked categoryId={pro.category_id} licence={licenceResult?.data ?? null} />
               </Section>
-            )}
+            ) : (
+              <div className="part">
+                <WhatWeChecked categoryId={pro.category_id} licence={null} />
+              </div>
+            ))}
 
           </div>
 

@@ -100,7 +100,7 @@ interface ProfessionalWithDistance extends DbProfessional {
 }
 
 /** Cards per page of results */
-const PER_PAGE = 24;
+const PER_PAGE = 12;
 /** Up to this many names need no filters and no sorting on a phone */
 const FEW = 8;
 /** The filters in the address; once one is on, its button must stay in reach */

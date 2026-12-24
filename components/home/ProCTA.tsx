@@ -9,6 +9,7 @@
 import { getTranslations } from "next-intl/server";
 import Button from "@/components/ui/Button";
 import ObjectPicture from "@/components/three/ObjectPicture";
+import Travels from "@/components/ui/Travels";
 import { Link } from "@/i18n/navigation";
 
 export default async function ProCTA() {
@@ -19,14 +20,15 @@ export default async function ProCTA() {
         <div className="sheet pro-sheet">
           <style>{`
             .pro-sheet { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.5rem 1rem; align-items: center; padding: 1.5rem 1.25rem; }
-            .pro-sheet > p, .pro-sheet > div { grid-column: 1 / -1; }
+            .pro-sheet > p, .pro-go { grid-column: 1 / -1; }
             .pro-sheet > p { margin: 0 0 0.75rem; max-width: 60ch; font-size: var(--type-2); line-height: 1.55; color: var(--color-text); }
             @media (min-width: 768px) { .pro-sheet { padding: 2.5rem; } }
           `}</style>
           <h2 className="title-section">{t("proCtaTitle")}</h2>
-          <ObjectPicture name="toolbox" size={96} />
+          <Travels name="object-for-professionals"><div><ObjectPicture name="toolbox" size={96} /></div></Travels>
           <p>{t("proSub")}</p>
-          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "0.25rem 1.25rem" }}>
+          <p><b>{t("proNewTitle")}</b> {t("proNewText")}</p>
+          <div className="pro-go" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "0.25rem 1.25rem" }}>
             <Button size="lg" href="/register/professional">{t("proBtn")}</Button>
             <Link href="/professionals" className="quiet-link">{t("proMore")}</Link>
           </div>

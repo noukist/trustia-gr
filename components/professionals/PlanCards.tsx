@@ -5,6 +5,13 @@
 // One choice holds for all three cards, so they can be compared, and
 // it travels to the registration (?plan=...).
 //
+// `choose={false}` (the page /professionals): no choice of months. Somebody
+// who is still deciding whether to join at all was shown nine radio buttons
+// before a single customer. There each card says one thing: what a month
+// costs once the free months are over, with the yearly plan the registration
+// starts from anyway. The full choice stays on /professionals/pricing, one
+// link away.
+//
 // Prices come from the database, see lib/pricing.ts.
 // Used on /professionals and /professionals/pricing.
 // =============================================================
@@ -20,7 +27,7 @@ import ObjectPicture from "@/components/three/ObjectPicture";
 import { usePlans } from "@/components/PlansProvider";
 import { TIERS, euros, savedPercent, type PlanOption } from "@/lib/pricing";
 
-export default function PlanCards() {
+export default function PlanCards({ choose = true }: { choose?: boolean }) {
   const t   = useTranslations("professionals");
   const say = useSay();
   const categories = useCategories();
@@ -29,11 +36,14 @@ export default function PlanCards() {
   const plans = usePlans();
   const plan = plans.find((p) => p.id === chosen)!;
 
-  return (
-    <div className="plans">
+  return (<>
+    <div className={choose ? "plans" : "plans short"}>
       <style>{`
         .plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 1.25rem; margin-bottom: 2rem; }
-        .plan-card { position: relative; display: flex; flex-direction: column; gap: 1.25rem; padding: 1.75rem; border-radius: 16px; background: var(--color-bg-elevated); border: 2px solid var(--color-border); }
+        .plan-card { position: relative; display: flex; flex-direction: column; gap: 1.25rem; padding: 1.75rem; border-radius: var(--corner); background: var(--color-bg-elevated); border: 2px solid var(--color-border); }
+        .plans.short .plan-card { gap: 0.75rem; padding: 1.5rem 1.25rem; border-color: transparent; }
+        .plans.short { margin-bottom: 0.25rem; }
+        .plans.short h2 { margin-top: 0; }
         .plan-card.top { border-color: var(--color-primary); }
         .plan-tag { position: absolute; top: -2px; right: 1.25rem; padding: 0.25rem 0.875rem; border-radius: 0 0 8px 8px; background: var(--color-primary-fill); color: #fff; font-size: 0.75rem; font-weight: 700; }
         .plan-card h2 { margin: 0.5rem 0 0.25rem; font-size: 1.125rem; font-weight: 800; color: var(--color-text); }
@@ -56,11 +66,11 @@ export default function PlanCards() {
       `}</style>
 
       {TIERS.map((tier) => (
-        <div key={tier.id} className={tier.popular ? "plan-card top" : "plan-card"}>
-          {tier.popular && <span className="plan-tag">{t("pricingPopular")}</span>}
+        <div key={tier.id} className={choose && tier.popular ? "plan-card top" : "plan-card"}>
+          {choose && tier.popular && <span className="plan-tag">{t("pricingPopular")}</span>}
 
           <div>
-            <ObjectPicture name={tier.picture} size={88} />
+            {choose && <ObjectPicture name={tier.picture} size={88} />}
             <h2>{t(tier.label)}</h2>
             <p className="plan-small plan-examples">{t(tier.examples)}</p>
             <Link href={`/professionals/pricing#${tier.id}`} className="plan-count">
@@ -72,28 +82,35 @@ export default function PlanCards() {
           <div aria-live="polite">
             <p className="plan-price">{euros(plan.perMonth[tier.id])} <span>{t("pricingPerMonth")}</span></p>
             <p className="plan-small">
-              {say(`${euros(plan.total[tier.id])} συνολικά για ${plan.months} μήνες, με ΦΠΑ`, `${euros(plan.total[tier.id])} in total for ${plan.months} months, VAT included`)}
+              {choose
+                ? say(`${euros(plan.total[tier.id])} συνολικά για ${plan.months} μήνες, με ΦΠΑ`, `${euros(plan.total[tier.id])} in total for ${plan.months} months, VAT included`)
+                // Without the choice: say when the price starts to count
+                : say(`Όταν τελειώσουν οι δωρεάν μήνες: ${euros(plan.total[tier.id])} για ${plan.months} μήνες, με ΦΠΑ`, `Once the free months are over: ${euros(plan.total[tier.id])} for ${plan.months} months, VAT included`)}
             </p>
           </div>
 
-          <fieldset className="plan-options">
-            <legend className="sr-only">{say("Διάρκεια", "Duration")}: {t(tier.label)}</legend>
-            {plans.map((option) => {
-              const saved = savedPercent(plans, option, tier.id);
-              return (
-                <label key={option.id} className="plan-option">
-                  <input type="radio" name={`plan-${tier.id}`} value={option.id} checked={option.id === chosen} onChange={() => setChosen(option.id)} />
-                  {say(`${option.months} μήνες`, `${option.months} months`)}
-                  {saved > 0 && <span className="plan-save">−{saved}%</span>}
-                  <b>{euros(option.total[tier.id])}</b>
-                </label>
-              );
-            })}
-          </fieldset>
+          {choose && (
+            <fieldset className="plan-options">
+              <legend className="sr-only">{say("Διάρκεια", "Duration")}: {t(tier.label)}</legend>
+              {plans.map((option) => {
+                const saved = savedPercent(plans, option, tier.id);
+                return (
+                  <label key={option.id} className="plan-option">
+                    <input type="radio" name={`plan-${tier.id}`} value={option.id} checked={option.id === chosen} onChange={() => setChosen(option.id)} />
+                    {say(`${option.months} μήνες`, `${option.months} months`)}
+                    {saved > 0 && <span className="plan-save">−{saved}%</span>}
+                    <b>{euros(option.total[tier.id])}</b>
+                  </label>
+                );
+              })}
+            </fieldset>
+          )}
 
-          <Link href={`/register/professional?plan=${chosen}`} className="plan-go">{t("pricingStartFree")}</Link>
+          {choose && <Link href={`/register/professional?plan=${chosen}`} className="plan-go">{t("pricingStartFree")}</Link>}
         </div>
       ))}
     </div>
-  );
+    {/* Without the choice: one link to the page that has it, for all three */}
+    {!choose && <Link href="/professionals/pricing" className="quiet-link">{say("Για 3 ή 6 μήνες; Δες όλες τις τιμές", "For 3 or 6 months? See all prices")}</Link>}
+  </>);
 }

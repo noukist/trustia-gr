@@ -4,7 +4,7 @@
 // "use client" — owns form state, loading, GDPR checkboxes.
 //
 // Sections:
-//   1. Logo + title
+//   1. Title (the logo is in the header)
 //   2. Google OAuth button
 //   3. Facebook OAuth button
 //   4. "ή με email" divider
@@ -35,7 +35,6 @@ import { Link, useRouter } from "@/i18n/navigation";
 import { safeNextPath } from "@/lib/auth/next-path";
 import KeepEarlyTyping from "@/components/ui/KeepEarlyTyping";
 import { useNextQuery } from "@/lib/auth/use-next-query";
-import Logo from "@/components/ui/Logo";
 import ObjectPicture from "@/components/three/ObjectPicture";
 import { useLocale, useTranslations } from "next-intl";
 import { Mail, Lock, Eye, EyeOff, Loader2, AlertCircle, Check } from "lucide-react";
@@ -331,42 +330,15 @@ export default function RegisterPage() {
         .spin { animation: spin 0.9s linear infinite; }
       `}</style>
 
-      {/* Full-height centred wrapper — brand gradient fills the background */}
-      <div
-        style={{
-          minHeight: "calc(100vh - 64px)",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          padding: "2rem 1rem",
-          background: [
-            "radial-gradient(ellipse 70% 50% at 70% 20%, color-mix(in srgb, var(--color-primary) 10%, transparent) 0%, transparent 70%)",
-            "radial-gradient(ellipse 60% 50% at 15% 85%, color-mix(in srgb, var(--color-accent) 8%, transparent) 0%, transparent 65%)",
-            "var(--color-bg-light)",
-          ].join(", "),
-        }}
-      >
-        <div
-          style={{
-            width: "100%",
-            maxWidth: "440px",
-            backgroundColor: "var(--color-bg-elevated)",
-            borderRadius: "20px",
-            boxShadow: "0 4px 32px rgba(0,0,0,0.09)",
-            padding: "2.5rem 2rem",
-            border: "1px solid var(--color-border)",
-          }}
-        >
-          {/* ── Logo ── */}
-          <div style={{ textAlign: "center", marginBottom: "1.75rem" }}>
-            <Logo size="lg" />
-            <div style={{ display: "flex", justifyContent: "center", marginTop: "0.75rem" }}><ObjectPicture name="home" size={88} /></div>
-            <h1 style={{ fontSize: "1.25rem", fontWeight: 700, color: "var(--color-text)", margin: "0.5rem 0 0.25rem", letterSpacing: "-0.02em" }}>
-              {t("registerTitle")}
-            </h1>
-            <p style={{ fontSize: "0.875rem", color: "var(--color-text-muted)", margin: 0 }}>
-              {t("registerSubCustomer")}
-            </p>
+      {/* One white sheet on the wall: .entry in globals.css */}
+      <div className="wall entry">
+        <div className="sheet">
+          <div className="entry-head">
+            <div>
+              <h1 className="title-section">{t("registerTitle")}</h1>
+              <p>{t("registerSubCustomer")}</p>
+            </div>
+            <div style={{ flexShrink: 0 }}><ObjectPicture name="home" size={88} /></div>
           </div>
 
           {/* ── Error banner ── */}
@@ -597,6 +569,9 @@ export default function RegisterPage() {
                 <span>{locale === "en" ? OFFERS_TEXT.en : OFFERS_TEXT.el}</span>
               </label>
             </div>
+
+            {/* Who judges whom, said once and in plain words; the terms say the rest */}
+            <p className="entry-note">{t("youJudge")}</p>
 
             {/* ── Submit ── */}
             <button
