@@ -15,6 +15,7 @@ The free start (6 months, 12 for the first 150) stays as it is for everybody.
 - A place is taken when a payment above €0 is confirmed. Registering, the free start and a free place take none. Made-up professionals never count.
 - What is kept is the price the member saw when they chose that plan, for all three plans.
 - A place that was taken stays taken, also when the member leaves. Only a refund of the only payment gives it back.
+- A payment that is taken back (failed or refunded) takes its months back too. Paid renewals behind it move forward and keep their full length.
 - Setting: `locked_price_places` (100). Whoever was a founding member under the old rule (first 50 to register) keeps that promise and holds a place.
 - Wording: "for as long as Trustia runs and you renew", never "for life".
 
@@ -50,3 +51,7 @@ A deal with an end date still ends on that date. A pause does not move it.
 | `deals.give` | That without a limit, and give, change or stop deals |
 
 Global admins have both. Nobody decides about their own profile, not even a Global admin. Every decision needs a few words of reason and is in the history with who and when.
+
+## A deleted account
+
+The deals and their reasons go. The history keeps what was decided and when, without the name and the reason. A place that was taken stays taken.

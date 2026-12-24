@@ -91,7 +91,7 @@ SET search_path = ''
 AS $$
   SELECT greatest(private.free_until(p_professional_id), (
     SELECT max(s.ends_at) FROM public.subscriptions s
-    WHERE s.professional_id = p_professional_id AND s.deleted_at IS NULL AND s.payment_status::text IN ('pending', 'verified')));
+    WHERE s.professional_id = p_professional_id AND s.deleted_at IS NULL));
 $$;
 
 CREATE OR REPLACE FUNCTION private.on_time_until(p_professional_id uuid)
@@ -422,15 +422,56 @@ END;
 $$;
 
 -- The only payment was given back: so is the place
-CREATE OR REPLACE FUNCTION private.payment_undone()
+-- A payment that is taken back takes its months back too: ends_at always
+-- says what they really have, whatever the state of the payment.
+CREATE OR REPLACE FUNCTION private.take_months_back()
 RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER
 SET search_path = ''
 AS $$
 BEGIN
+  -- An end that somebody sets by hand in the same step stays
+  IF NEW.ends_at IS NOT DISTINCT FROM OLD.ends_at THEN
+    NEW.ends_at := OLD.ends_at - make_interval(months => coalesce((SELECT sp.months FROM public.subscription_prices sp
+      WHERE sp.tier = OLD.tier::text AND sp.billing_plan = OLD.billing_plan::text), 0));
+    NEW.starts_at := least(NEW.starts_at, NEW.ends_at);
+  END IF;
+  NEW.payment_verified_at := NULL;
+  NEW.payment_verified_by := NULL;
+  RETURN NEW;
+END;
+$$;
+DROP TRIGGER IF EXISTS trg_take_months_back ON public.subscriptions;
+CREATE TRIGGER trg_take_months_back BEFORE UPDATE OF payment_status ON public.subscriptions
+  FOR EACH ROW WHEN (OLD.payment_status = 'verified' AND NEW.payment_status IS DISTINCT FROM 'verified')
+  EXECUTE FUNCTION private.take_months_back();
+
+CREATE OR REPLACE FUNCTION private.payment_undone()
+RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  later public.subscriptions%ROWTYPE;
+  till  timestamptz := NEW.ends_at;
+  start timestamptz;
+BEGIN
   UPDATE private.member_terms t SET locked_day = NULL, locked_at = NULL
   WHERE t.professional_id = NEW.professional_id AND t.locked_day = NEW.created_at
     AND NOT EXISTS (SELECT 1 FROM public.subscriptions s WHERE s.professional_id = NEW.professional_id AND s.payment_status::text = 'verified');
+
+  -- Renewals that were waiting behind these months move forward. Paid ones
+  -- keep their full length; an unpaid one (start = end) gives nothing.
+  FOR later IN
+    SELECT * FROM public.subscriptions s
+    WHERE s.professional_id = NEW.professional_id AND s.id <> NEW.id AND s.deleted_at IS NULL AND s.starts_at >= OLD.ends_at
+    ORDER BY s.starts_at, s.created_at
+  LOOP
+    start := least(later.starts_at, CASE WHEN later.ends_at = later.starts_at THEN till
+                                         ELSE greatest(till, now(), private.free_until(NEW.professional_id)) END);
+    UPDATE public.subscriptions SET starts_at = start, ends_at = start + (later.ends_at - later.starts_at) WHERE id = later.id;
+    till := greatest(till, start + (later.ends_at - later.starts_at));
+  END LOOP;
   RETURN NULL;
 END;
 $$;
@@ -438,6 +479,32 @@ DROP TRIGGER IF EXISTS trg_payment_undone ON public.subscriptions;
 CREATE TRIGGER trg_payment_undone AFTER UPDATE OF payment_status ON public.subscriptions
   FOR EACH ROW WHEN (OLD.payment_status = 'verified' AND NEW.payment_status IS DISTINCT FROM 'verified')
   EXECUTE FUNCTION private.payment_undone();
+-- Payments taken back before this migration. Afterwards payment_verified_at is
+-- empty on such rows, so a second run finds none.
+UPDATE public.subscriptions s
+SET ends_at = s.ends_at - make_interval(months => sp.months), starts_at = least(s.starts_at, s.ends_at - make_interval(months => sp.months)),
+    payment_verified_at = NULL, payment_verified_by = NULL
+FROM public.subscription_prices sp
+WHERE sp.tier = s.tier::text AND sp.billing_plan = s.billing_plan::text
+  AND s.payment_status::text IN ('failed', 'refunded') AND s.payment_verified_at IS NOT NULL;
+
+-- An account that is deleted (046) leaves no name and no reason with the staff
+CREATE OR REPLACE FUNCTION private.forget_deals()
+RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER
+SET search_path = ''
+AS $$
+BEGIN
+  DELETE FROM private.member_deals WHERE professional_id = NEW.id;
+  UPDATE public.audit_log SET details = (details - 'label') #- '{after,note}' WHERE target_type = 'deal' AND target_id = NEW.id;
+  DELETE FROM public.notifications WHERE kind = 'deal_decision' AND link = '/admin?tab=deals&pro=' || NEW.id;
+  RETURN NULL;
+END;
+$$;
+DROP TRIGGER IF EXISTS trg_forget_deals ON public.professionals;
+CREATE TRIGGER trg_forget_deals AFTER UPDATE OF deleted_at ON public.professionals
+  FOR EACH ROW WHEN (OLD.deleted_at IS NULL AND NEW.deleted_at IS NOT NULL)
+  EXECUTE FUNCTION private.forget_deals();
 
 -- As in 042, with everybody's own price
 CREATE OR REPLACE FUNCTION private.price_changed()
@@ -465,7 +532,6 @@ AS $$
   WITH over AS (
     SELECT s.professional_id AS id FROM subscriptions s
     WHERE s.deleted_at IS NULL AND s.professional_id IS NOT NULL
-      AND s.payment_status::text IN ('pending', 'verified')
     GROUP BY s.professional_id
     HAVING max(s.ends_at) < now() - make_interval(days => private.setting_int('grace_period_days', 7)))
   SELECT o.id FROM over o
@@ -804,7 +870,7 @@ BEGIN
       'madeUp', private.is_made_up(p), 'own', coalesce(p.user_id = auth.uid(), false),
       'coveredUntil', nullif(x.covered, 'infinity'), 'noEnd', coalesce(x.covered = 'infinity', false),
       -- Where a new deal starts counting
-      'subscriptionUntil', (SELECT max(s.ends_at) FROM public.subscriptions s WHERE s.professional_id = p.id AND s.deleted_at IS NULL AND s.payment_status::text IN ('pending', 'verified')),
+      'subscriptionUntil', (SELECT max(s.ends_at) FROM public.subscriptions s WHERE s.professional_id = p.id AND s.deleted_at IS NULL),
       'paid', (SELECT jsonb_build_object('times', count(*), 'total', coalesce(sum(s.total_amount), 0)) FROM public.subscriptions s
                WHERE s.professional_id = p.id AND s.payment_status::text = 'verified' AND s.deleted_at IS NULL),
       'brought', (SELECT to_jsonb(b) FROM private.brought_by(p.id) b),
@@ -843,7 +909,7 @@ REVOKE EXECUTE ON FUNCTION
   private.setting_int(text, int), private.is_made_up(public.professionals), private.free_until(uuid), private.covered_until(uuid),
   private.on_time_until(uuid), private.is_late(uuid), private.discount_of(uuid), private.member_price(uuid, text, text, timestamptz),
   private.reprice(uuid), private.tell_member(uuid, text, text, text, text, text), private.tell_deciders(uuid, text, text),
-  private.day_text(timestamptz), private.pro_name(uuid), private.pause_if_late(uuid), private.payment_undone(), private.price_changed(),
+  private.day_text(timestamptz), private.pro_name(uuid), private.pause_if_late(uuid), private.payment_undone(), private.take_months_back(), private.forget_deals(), private.price_changed(),
   private.late_days(uuid), private.deal_member(uuid, boolean), private.clean_reason(text), private.deal_facts(private.member_deals),
   private.end_deal(uuid), private.brought_by(uuid), private.require_deals()
 FROM PUBLIC;

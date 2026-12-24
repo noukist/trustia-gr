@@ -60,6 +60,32 @@ SAVEPOINT refund;
   SELECT coalesce((SELECT count(*) = 0 FROM private.member_terms WHERE locked_day IS NOT NULL), false) AS r1 \gset
 ROLLBACK TO refund;
 SELECT pg_temp.ok('a refund of the only payment gives the place back', :'r1');
+-- Money given back takes the months back (nikos: 175 free days left, then a paid year)
+SAVEPOINT back;
+  UPDATE subscriptions SET payment_status = 'failed' WHERE professional_id = (SELECT nikos FROM me);
+  SELECT coalesce(pg_temp.covered(nikos) BETWEEN 173 AND 177, false) AS b1 FROM me \gset
+  UPDATE subscriptions SET payment_status = 'pending' WHERE professional_id = (SELECT nikos FROM me);
+  SELECT coalesce(pg_temp.covered(nikos) BETWEEN 173 AND 177, false) AS b2 FROM me \gset
+  SELECT pg_temp.pay(nikos) FROM me;
+  SELECT coalesce(pg_temp.covered(nikos) BETWEEN 538 AND 542, false) AS b3 FROM me \gset
+  -- Near the end they open a renewal without paying it; then the year is refunded
+  SELECT pg_temp.ago(nikos, 520) FROM me;
+  SELECT pg_temp.as_('nikos.ydravlikos@trustia.test');
+  SELECT choose_subscription_plan('annual', (SELECT total FROM my_subscription_prices() WHERE tier = 'trades' AND billing_plan = 'annual'));
+  SELECT pg_temp.as_(NULL);
+  SAVEPOINT paid;
+    UPDATE subscriptions SET payment_status = 'refunded' WHERE professional_id = (SELECT nikos FROM me) AND payment_status = 'verified';
+    SELECT coalesce(pg_temp.covered(nikos) < -300 AND nikos IN (SELECT expired_professional_ids()), false) AS b4 FROM me \gset
+  ROLLBACK TO paid;
+  SELECT pg_temp.pay(nikos) FROM me;
+  UPDATE subscriptions SET payment_status = 'refunded' WHERE id = (SELECT id FROM subscriptions, me WHERE professional_id = nikos ORDER BY created_at LIMIT 1);
+  SELECT coalesce(pg_temp.covered(nikos) BETWEEN 364 AND 367, false) AS b5 FROM me \gset
+ROLLBACK TO back;
+SELECT pg_temp.ok('a payment taken back takes its year back', :'b1');
+SELECT pg_temp.ok('choosing a plan again does not return it', :'b2');
+SELECT pg_temp.ok('paying again does, once', :'b3');
+SELECT pg_temp.ok('nor does an unpaid renewal; the profile is hidden', :'b4');
+SELECT pg_temp.ok('the next paid year moves forward, in full', :'b5');
 SAVEPOINT places;
   UPDATE platform_settings SET value = '1' WHERE key = 'locked_price_places';
   SELECT pg_temp.pay(eleni) FROM me;
@@ -194,6 +220,20 @@ ROLLBACK TO small;
 SELECT pg_temp.ok('a helper forgives 20 days', :'r7');
 SELECT pg_temp.ago(nikos, 20) FROM me;
 SELECT pg_temp.ok('but not 40', pg_temp.try(format('SELECT staff_decide_late(%L, true, ''το ξέχασε'')', nikos)) = 'too_late_for_helper') FROM me;
+-- A deleted account (nikos is late here, so the staff was told with the name)
+SAVEPOINT gone;
+  SELECT pg_temp.as_('admin.kopias@trustia.test');
+  SELECT staff_give_deal(nikos, 10, 12, 'Κάτι προσωπικό', NULL) FROM me;
+  SELECT coalesce((SELECT count(*) > 0 FROM audit_log, me WHERE target_type = 'deal' AND target_id = nikos AND details::text LIKE '%προσωπικό%')
+    AND (SELECT count(*) > 0 FROM notifications, me WHERE kind = 'deal_decision' AND link LIKE '%' || nikos), false) AS g1 \gset
+  UPDATE professionals SET deleted_at = now() WHERE id = (SELECT nikos FROM me);
+  SELECT coalesce(NOT EXISTS (SELECT 1 FROM audit_log, me WHERE target_type = 'deal' AND target_id = nikos AND (details ? 'label' OR details::text LIKE '%προσωπικό%'))
+    AND EXISTS (SELECT 1 FROM audit_log, me WHERE target_type = 'deal' AND target_id = nikos)
+    AND NOT EXISTS (SELECT 1 FROM private.member_deals, me WHERE professional_id = nikos)
+    AND NOT EXISTS (SELECT 1 FROM notifications, me WHERE kind = 'deal_decision' AND link LIKE '%' || nikos), false) AS g2 \gset
+ROLLBACK TO gone;
+SELECT pg_temp.ok('a deleted account leaves no name and no reason with the staff', :'g1'::boolean AND :'g2'::boolean);
+SELECT pg_temp.as_('petros.pelatis@trustia.test');
 -- People brought: only real ones, by their own link
 INSERT INTO referrals (referrer_id, referred_id, referral_code) SELECT nikos, anna, 'T1' FROM me UNION ALL SELECT nikos, (SELECT id FROM professionals WHERE user_id IS NULL LIMIT 1), 'T2' FROM me;
 SELECT pg_temp.ok('made-up profiles are not "people brought"', (SELECT people = 1 FROM private.brought_by(nikos))) FROM me;
