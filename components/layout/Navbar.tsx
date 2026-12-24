@@ -32,7 +32,7 @@ import { Menu, X, LogIn, LayoutDashboard, LogOut, ChevronDown, User as UserIcon,
 import type { User } from "@supabase/supabase-js";
 import Logo              from "@/components/ui/Logo";
 import Button            from "@/components/ui/Button";
-import ThemeSwitch, { ThemeButton } from "@/components/ui/ThemeSwitch";
+import { ThemeButton } from "@/components/ui/ThemeSwitch";
 import { withSession }   from "@/lib/supabase/on-demand";
 import { useSay }        from "@/lib/say";
 import { loadDraft }     from "@/lib/registration-draft";
@@ -360,8 +360,9 @@ export default function Navbar() {
           <div style={{ padding: "0.9rem 1.25rem", borderBottom: "1px solid var(--color-bg-light)" }}>
             <LanguageSwitcher />
           </div>
-          <div className="drawer-theme" style={{ padding: "0.5rem 0.625rem" }}>
-            <ThemeSwitch />
+          {/* One row: turns the page to the other of light and dark */}
+          <div style={{ padding: "0.5rem 0.625rem" }}>
+            <ThemeButton withLabel />
           </div>
         </nav>
 

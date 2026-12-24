@@ -70,7 +70,9 @@ export default function ActionPanel({
 
   // The number is empty until the server hands it over (see handlePhoneClick)
   const [phone,         setPhone]        = useState("");
-  const [phoneState,    setPhoneState]   = useState<"idle" | "loading" | "revealed" | "error" | "limit">("idle");
+  const [phoneState,    setPhoneState]   = useState<"idle" | "loading" | "revealed" | "error" | "limit" | "confirm">("idle");
+  // The number was given to an account whose email is not confirmed yet
+  const [confirmFirst,  setConfirmFirst] = useState(false);
   const [copied,        setCopied]       = useState(false);
   const [modal,         setModal]        = useState<"login-phone" | "login-booking" | "booking" | null>(null);
 
@@ -103,7 +105,12 @@ export default function ActionPanel({
       return;
     }
     setPhone(result.phone);
+    setConfirmFirst(result.confirmFirst === true);
     setPhoneState("revealed");
+
+    // Signed up but not confirmed yet: there is no session to count with,
+    // and the database has already counted this one (migration 165).
+    if (result.confirmFirst) return;
 
     // Fire-and-forget: increment phone_reveals counter via SECURITY DEFINER RPC.
     // Non-fatal — UI is never blocked by this call.
@@ -114,6 +121,24 @@ export default function ActionPanel({
         if (error) console.warn("[ActionPanel] phone reveal track:", error.message);
       });
   }
+
+  // Arriving straight from the sign-up page (…?phone=open): the person
+  // pressed "Phone" before signing up, so the number opens without a second
+  // press. Once, and the mark leaves the address so that a reload or a
+  // shared link does not repeat it.
+  useEffect(() => {
+    const here = new URL(window.location.href);
+    if (here.searchParams.get("phone") !== "open") return;
+    // The page mounts this panel twice (sidebar and phone bar), each with its
+    // own state, so the mark is taken away a moment later: both must see it.
+    // The second request for the same number costs nothing (migration 165).
+    here.searchParams.delete("phone");
+    window.setTimeout(() => {
+      window.history.replaceState(null, "", here.pathname + here.search + here.hash);
+      void handlePhoneClick();
+    }, 0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- on arrival only
+  }, []);
 
   async function handleBookClick() {
     const session = await getSession();
@@ -174,6 +199,17 @@ export default function ActionPanel({
     borderRadius:    "6px",
   };
 
+  // Signed up, not confirmed yet: the number is here, and one line says what
+  // the email is still needed for. No button: the link is in their mailbox.
+  const confirmNote = confirmFirst && (
+    <p style={{ margin: "0 0 0.75rem", fontSize: "0.8125rem", lineHeight: 1.45, textAlign: "center", color: "var(--color-text-muted)" }}>
+      {say("Σου στείλαμε ένα email. Πάτησε τον σύνδεσμό του όταν θελήσεις ραντεβού ή κριτική.",
+           "We sent you an email. Press its link when you want an appointment or a review.")}
+    </p>
+  );
+  const confirmToSeeMore = say("Για άλλα τηλέφωνα, πάτησε πρώτα τον σύνδεσμο στο email που σου στείλαμε.",
+                               "For more numbers, first press the link in the email we sent you.");
+
   // After a call the site knows nothing, so the customer says where they
   // come from, and the professional knows to send them a link for a review
   const sentMe = (
@@ -220,6 +256,7 @@ export default function ActionPanel({
         </div>
 
         <div style={{ margin: "0.75rem 0" }}>{sentMe}</div>
+        {confirmNote}
 
         {/* Mobile call button */}
         <a
@@ -239,9 +276,9 @@ export default function ActionPanel({
           <Phone size={17} />
           {t("actionCall")}
         </button>
-        {(phoneState === "error" || phoneState === "limit") && (
+        {(phoneState === "error" || phoneState === "limit" || phoneState === "confirm") && (
           <p role="alert" style={{ margin: "0.5rem 0 0", fontSize: "0.8125rem", color: "var(--color-danger-text)" }}>
-            {t(phoneState === "limit" ? "phoneLimit" : "phoneError")}
+            {phoneState === "confirm" ? confirmToSeeMore : t(phoneState === "limit" ? "phoneLimit" : "phoneError")}
           </p>
         )}
       </>
@@ -373,7 +410,7 @@ export default function ActionPanel({
             style={{ ...primaryBtn, flex: 1, padding: "0.75rem" }}
           >
             <Phone size={16} />
-            {phoneState === "limit" ? t("phoneLimit") : phoneState === "error" ? t("phoneError") : t("phoneBtn")}
+            {phoneState === "limit" ? t("phoneLimit") : phoneState === "error" ? t("phoneError") : phoneState === "confirm" ? say("Πρώτα το email", "Email first") : t("phoneBtn")}
           </button>
           {bookingContent && (
             <button

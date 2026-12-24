@@ -33,6 +33,8 @@ import { FACEBOOK_SIGN_IN } from "@/lib/auth/providers";
 import { useState } from "react";
 import { Link, useRouter } from "@/i18n/navigation";
 import { safeNextPath } from "@/lib/auth/next-path";
+import { profileWithPhoneOpen } from "@/lib/auth/pending-account";
+import { rememberPendingAccount } from "@/app/actions/pending-account";
 import KeepEarlyTyping from "@/components/ui/KeepEarlyTyping";
 import { useNextQuery } from "@/lib/auth/use-next-query";
 import Logo from "@/components/ui/Logo";
@@ -85,9 +87,7 @@ export default function RegisterPage() {
   // Form fields
   const [email,            setEmail]            = useState("");
   const [password,         setPassword]         = useState("");
-  const [confirmPassword,  setConfirmPassword]  = useState("");
   const [showPassword,     setShowPassword]     = useState(false);
-  const [showConfirm,      setShowConfirm]      = useState(false);
 
   // GDPR checkboxes (PRD §4.6)
   const [gdprAccepted,    setGdprAccepted]    = useState(false);
@@ -109,7 +109,6 @@ export default function RegisterPage() {
 
   function validatePassword(): string | null {
     if (password.length < 8)          return t("passwordTooShort");
-    if (password !== confirmPassword)  return t("passwordMismatch");
     return null;
   }
 
@@ -205,7 +204,16 @@ export default function RegisterPage() {
       return;
     }
 
-    // Standard case: email confirmation required
+    // Standard case: email confirmation required, so there is no session yet.
+    // The person who came from a profile wanted its phone number: remember the
+    // new account on this device (httpOnly cookie) and go back there with the
+    // number open. The email link is still needed for everything else.
+    if (data.user) {
+      const back = profileWithPhoneOpen(safeNextPath(new URLSearchParams(window.location.search).get("next")));
+      const kept = await rememberPendingAccount(data.user.id).catch(() => ({ ok: false }));
+      if (back && kept.ok) { window.location.assign(back); return; }
+    }
+
     setSuccess("verify");
     setLoadingEmail(false);
   }
@@ -510,35 +518,9 @@ export default function RegisterPage() {
               </div>
             </div>
 
-            {/* Confirm password */}
-            <div style={{ marginBottom: "1.5rem" }}>
-              <label htmlFor="confirmPassword" style={{ display: "block", fontSize: "0.875rem", fontWeight: 600, color: "var(--color-text)", marginBottom: "0.375rem" }}>
-                {t("passwordConfirmLabel")}
-              </label>
-              <div style={{ position: "relative" }}>
-                <Lock size={16} style={{ position: "absolute", left: "0.875rem", top: "50%", transform: "translateY(-50%)", color: "var(--color-text-muted)", pointerEvents: "none" }} />
-                <input
-                  id="confirmPassword"
-                  type={showConfirm ? "text" : "password"}
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  placeholder="••••••••"
-                  required
-                  autoComplete="new-password"
-                  className="auth-input"
-                  style={{ ...inputStyle, paddingLeft: "2.5rem", paddingRight: "2.75rem" }}
-                />
-                <button
-                  type="button"
-                  aria-label={showConfirm ? t("hideConfirm") : t("showConfirm")}
-                  onClick={() => setShowConfirm((v) => !v)}
-                  style={{ position: "absolute", right: "0.25rem", top: "50%", transform: "translateY(-50%)", display: "flex", background: "none", border: "none", cursor: "pointer", color: "var(--color-text-muted)", padding: "0.625rem" }}
-                >
-                  {showConfirm ? <EyeOff size={16} /> : <Eye size={16} />}
-                </button>
-              </div>
-            </div>
-
+            {/* One password field. The eye button shows what was typed, and a
+                wrong password is repaired by "forgot my password"; a second field
+                was one more thing to type on a phone. */}
             {/* ── GDPR checkboxes (PRD §4.6) ── */}
             <div style={{ display: "flex", flexDirection: "column", gap: "0.875rem", marginBottom: "1.75rem" }}>
 

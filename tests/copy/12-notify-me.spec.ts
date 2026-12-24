@@ -9,7 +9,7 @@ const clean   = async () => { await root.from("notification_requests").delete().
 test.beforeEach(clean);
 test.afterAll(clean);
 
-for (const [prefix, button, done, locale] of [["", "Ειδοποίηση", "Θα σας ειδοποιήσουμε μόλις", "el"], ["/en", "Notify me", "We will email you as soon as", "en"]] as const)
+for (const [prefix, button, done, locale] of [["", "Ειδοποίηση", "Θα σε ειδοποιήσουμε μόλις", "el"], ["/en", "Notify me", "We will email you as soon as", "en"]] as const)
   test(`Ε30 the form of an empty search is saved (${locale})`, async ({ page }) => {
     await page.goto(`${prefix}/services?category=${EMPTY}&location=${encodeURIComponent("Πανόραμα")}&lat=40.586&lng=23.031`);
     await page.locator('input[placeholder="email@example.com"]').first().fill(ADDRESS);

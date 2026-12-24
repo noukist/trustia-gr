@@ -60,7 +60,6 @@ export async function registerCustomer(
   await page.goto("/register");
   await page.getByLabel("Email", { exact: true }).fill(email);
   await page.getByLabel("Κωδικός").fill(password);
-  await page.getByLabel("Επιβεβαίωση κωδικού").fill(password);
   // Accept terms (required)
   await page.getByRole("checkbox").first().check();
   await page.getByRole("button", { name: "Εγγραφή" }).click();

@@ -99,7 +99,6 @@ test("Σ7 nonsense in the forms is refused with words", async ({ page }) => {
   await page.goto("/register");
   await page.locator("#email").fill("δεν-είναι-email");
   await page.locator("#password").fill("1");
-  await page.locator("#confirmPassword").fill("2");
   await page.getByRole("checkbox").first().check();
   await page.locator("form button[type=submit]").click();
   await expect(page).toHaveURL(/register/);

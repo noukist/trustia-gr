@@ -6,7 +6,6 @@
 // after setRequestLocale() is called in the locale layout.
 // =============================================================
 
-import ThemeSwitch from "@/components/ui/ThemeSwitch";
 import Logo from "@/components/ui/Logo";
 import React from "react";
 import { Link } from "@/i18n/navigation";
@@ -167,9 +166,6 @@ export default function Footer() {
           <span>&copy; {new Date().getFullYear()} Trustia.gr</span>
           <span aria-hidden="true" style={{ margin: "0 0.25rem" }}>·</span>
           <span>{t("madeWith")}</span>
-        </div>
-        <div style={{ display: "flex", justifyContent: "center", marginTop: "0.625rem" }}>
-          <ThemeSwitch onDark />
         </div>
       </div>
     </footer>

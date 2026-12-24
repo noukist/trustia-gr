@@ -20,7 +20,6 @@ test("duplicate email shows 'already registered' error — not a success screen"
   await page.goto("/register");
   await page.getByLabel("Email", { exact: true }).fill(dupEmail);
   await page.getByLabel("Κωδικός").fill("TestPass123!");
-  await page.getByLabel("Επιβεβαίωση κωδικού").fill("TestPass123!");
   await page.getByRole("checkbox").first().check();
   await page.getByRole("button", { name: "Εγγραφή" }).click();
 
@@ -30,7 +29,6 @@ test("duplicate email shows 'already registered' error — not a success screen"
   await page.goto("/register");
   await page.getByLabel("Email", { exact: true }).fill(dupEmail);
   await page.getByLabel("Κωδικός").fill("TestPass123!");
-  await page.getByLabel("Επιβεβαίωση κωδικού").fill("TestPass123!");
   await page.getByRole("checkbox").first().check();
   await page.getByRole("button", { name: "Εγγραφή" }).click();
 
@@ -103,7 +101,7 @@ test("full-calendar professional profile shows 3-step booking form", async ({ pa
     // A modal / form should open — either login gate or booking form
     const hasModal = await page.getByRole("dialog").isVisible({ timeout: 5_000 }).catch(() => false);
     const hasForm  = await page.locator("input[type='date']").isVisible({ timeout: 3_000 }).catch(() => false);
-    const hasLogin = await page.getByText("Απαιτείται Σύνδεση").isVisible({ timeout: 3_000 }).catch(() => false);
+    const hasLogin = await page.getByText("Σύνδεση ή δωρεάν εγγραφή").isVisible({ timeout: 3_000 }).catch(() => false);
 
     expect(hasModal || hasForm || hasLogin).toBeTruthy();
     await expect(page).not.toHaveTitle(/500|error/i);

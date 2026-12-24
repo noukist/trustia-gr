@@ -9,7 +9,6 @@ test("Π1 sign up with email, open the link of the email, be signed in", async (
   await page.goto("/register");
   await page.locator("#email").fill(email);
   await page.locator("#password").fill(PASSWORD);
-  await page.locator("#confirmPassword").fill(PASSWORD);
   await page.getByRole("checkbox").first().check();
   await page.locator("form button[type=submit]").click();
   const mail = await newestEmail(email, start);

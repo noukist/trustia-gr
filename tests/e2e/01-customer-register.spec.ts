@@ -32,7 +32,6 @@ test.describe("Customer registration", () => {
     await page.goto("/register");
     await page.getByLabel("Email", { exact: true }).fill(`short.${Date.now()}@example.invalid`);
     await page.getByLabel("Κωδικός").fill("abc");
-    await page.getByLabel("Επιβεβαίωση κωδικού").fill("abc");
     await page.getByRole("checkbox").first().check();
     await page.getByRole("button", { name: "Εγγραφή" }).click();
 
@@ -49,24 +48,10 @@ test.describe("Customer registration", () => {
     await expect(page.getByText("Έλεγξε το email σου")).not.toBeVisible();
   });
 
-  test("mismatched passwords shows error", async ({ page }) => {
-    await page.goto("/register");
-    await page.getByLabel("Email", { exact: true }).fill(`mismatch.${Date.now()}@example.invalid`);
-    await page.getByLabel("Κωδικός").fill("TestPass123!");
-    await page.getByLabel("Επιβεβαίωση κωδικού").fill("DifferentPass123!");
-    await page.getByRole("checkbox").first().check();
-    await page.getByRole("button", { name: "Εγγραφή" }).click();
-
-    // Use .first() — Next.js route announcer also has role="alert"
-    await expect(page.getByRole("alert").first()).toBeVisible({ timeout: 5_000 });
-    await expect(page.getByText("Έλεγξε το email σου")).not.toBeVisible();
-  });
-
   test("terms not accepted blocks submission", async ({ page }) => {
     await page.goto("/register");
     await page.getByLabel("Email", { exact: true }).fill(`terms.${Date.now()}@example.invalid`);
     await page.getByLabel("Κωδικός").fill(PASSWORD);
-    await page.getByLabel("Επιβεβαίωση κωδικού").fill(PASSWORD);
     // Do NOT check the terms checkbox
     await page.getByRole("button", { name: "Εγγραφή" }).click();
 
