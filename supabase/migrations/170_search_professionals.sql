@@ -53,7 +53,7 @@ CREATE OR REPLACE FUNCTION public.search_professionals(
   p_open_today   boolean DEFAULT false,
   p_sort         text    DEFAULT 'reviews', -- reviews (our own order), rating, price, nearest
   p_page         integer DEFAULT 1,     -- a page that does not exist gives the nearest one that does
-  p_per_page     integer DEFAULT 12
+  p_per_page     integer DEFAULT 12     -- from 1 to 50, whatever is asked
 ) RETURNS jsonb
 LANGUAGE sql STABLE SET search_path = '' AS $$
 WITH
@@ -67,7 +67,9 @@ rules AS (
     coalesce((SELECT CASE WHEN jsonb_typeof(s.value) = 'number' THEN (s.value #>> '{}')::numeric END
       FROM public.platform_settings s WHERE s.key = 'new_member_every'), 5) AS every,
     -- Our own order, not one that the visitor asked for
-    p_sort NOT IN ('price', 'rating') AND NOT (p_sort = 'nearest' AND p_lat IS NOT NULL) AS own_order
+    p_sort NOT IN ('price', 'rating') AND NOT (p_sort = 'nearest' AND p_lat IS NOT NULL) AS own_order,
+    -- Anybody can call this directly: 0 would divide by zero, a huge number would send everybody at once
+    least(greatest(p_per_page, 1), 50) AS per_page
 ),
 -- Whose free or paid period is over
 expired AS (SELECT e.id FROM public.expired_professional_ids() AS e(id)),
@@ -177,8 +179,8 @@ found AS (
   WHERE NOT c.apart OR c.all_fresh + c.all_others < 3 -- ENOUGH in lib/nearby.ts
 ),
 shown AS (
-  SELECT f.* FROM found f
-  WHERE ceil(f.place / p_per_page) = least(greatest(p_page, 1), ceil(f.total::numeric / p_per_page))
+  SELECT f.* FROM found f CROSS JOIN rules
+  WHERE ceil(f.place / rules.per_page) = least(greatest(p_page, 1), ceil(f.total::numeric / rules.per_page))
 )
 SELECT jsonb_build_object(
   'total', coalesce((SELECT f.total FROM found f LIMIT 1), 0),
