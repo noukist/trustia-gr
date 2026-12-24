@@ -206,8 +206,7 @@ export default function ReferralsTab({ proId, proSlug }: ReferralsTabProps) {
             key={label}
             style={{
               backgroundColor: "var(--color-bg-elevated)",
-              border:          "1.5px solid var(--color-border)",
-              borderRadius:    "14px",
+              borderRadius:    "var(--corner)",
               padding:         "1.125rem 1.25rem",
             }}
           >
@@ -232,8 +231,7 @@ export default function ReferralsTab({ proId, proSlug }: ReferralsTabProps) {
           <div
             style={{
               backgroundColor: "var(--color-bg-elevated)",
-              border:          "1.5px solid var(--color-border)",
-              borderRadius:    "14px",
+              borderRadius:    "var(--corner)",
               padding:         "2.5rem",
               textAlign:       "center",
               color:           "var(--color-text-muted)",
@@ -264,8 +262,7 @@ export default function ReferralsTab({ proId, proSlug }: ReferralsTabProps) {
           <div
             style={{
               backgroundColor: "var(--color-bg-elevated)",
-              border:          "1.5px solid var(--color-border)",
-              borderRadius:    "14px",
+              borderRadius:    "var(--corner)",
               overflow:        "hidden",
             }}
           >
@@ -344,8 +341,7 @@ export default function ReferralsTab({ proId, proSlug }: ReferralsTabProps) {
       <div
         style={{
           backgroundColor: "var(--color-bg-elevated)",
-          border:          "1.5px solid var(--color-border)",
-          borderRadius:    "14px",
+          borderRadius:    "var(--corner)",
           padding:         "1.25rem 1.5rem",
         }}
       >

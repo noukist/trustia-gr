@@ -345,7 +345,7 @@ export default function BusinessPageEditor({
       </div>
 
       {/* ── Section 1: Basic info ── */}
-      <div style={{ backgroundColor: "var(--color-bg-elevated)", border: "1.5px solid var(--color-border)", borderRadius: "14px", padding: "1.5rem", display: "flex", flexDirection: "column", gap: "1rem" }}>
+      <div style={{ backgroundColor: "var(--color-bg-elevated)", borderRadius: "var(--corner)", padding: "1.5rem", display: "flex", flexDirection: "column", gap: "1rem" }}>
         <h3 style={{ fontWeight: 700, fontSize: "0.9375rem", color: "var(--color-text)", margin: 0 }}>{say("Βασικά στοιχεία", "Basics")}</h3>
 
         {/* Business name */}
@@ -415,7 +415,7 @@ export default function BusinessPageEditor({
       </div>
 
       {/* ── Section 2: Media ── */}
-      <div style={{ backgroundColor: "var(--color-bg-elevated)", border: "1.5px solid var(--color-border)", borderRadius: "14px", padding: "1.5rem", display: "flex", flexDirection: "column", gap: "1.25rem" }}>
+      <div style={{ backgroundColor: "var(--color-bg-elevated)", borderRadius: "var(--corner)", padding: "1.5rem", display: "flex", flexDirection: "column", gap: "1.25rem" }}>
         <h3 style={{ fontWeight: 700, fontSize: "0.9375rem", color: "var(--color-text)", margin: 0 }}>{say("Εικόνες", "Pictures")}</h3>
 
         {/* Cover photo */}
@@ -483,7 +483,7 @@ export default function BusinessPageEditor({
       </div>
 
       {/* ── Section 3: Team members ── */}
-      <div style={{ backgroundColor: "var(--color-bg-elevated)", border: "1.5px solid var(--color-border)", borderRadius: "14px", padding: "1.5rem", display: "flex", flexDirection: "column", gap: "1rem" }}>
+      <div style={{ backgroundColor: "var(--color-bg-elevated)", borderRadius: "var(--corner)", padding: "1.5rem", display: "flex", flexDirection: "column", gap: "1rem" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
           <h3 style={{ fontWeight: 700, fontSize: "0.9375rem", color: "var(--color-text)", margin: 0, display: "flex", alignItems: "center", gap: "0.5rem" }}>
             <Users size={16} style={{ color: "var(--color-primary-text)" }} />

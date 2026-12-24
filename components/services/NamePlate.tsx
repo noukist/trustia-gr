@@ -6,6 +6,7 @@
 // (hours, prices, way of booking) is on the profile, one press away.
 // =============================================================
 
+import type { ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { isSamePlace, placeName } from "@/lib/places";
@@ -32,7 +33,7 @@ export interface Plate {
 /** What people typed themselves stays Greek on the English pages: screen readers and the browser's translation need to know */
 const languageOf = (text: string) => /[\u0370-\u03ff]/.test(text) ? "el" : undefined;
 
-export default function NamePlate({ pro, trade, here, said, fact }: {
+export default function NamePlate({ pro, trade, here, said, fact, foot }: {
   pro:    Plate;
   /** Only when the list mixes trades; otherwise the title says it */
   trade?: string;
@@ -42,6 +43,8 @@ export default function NamePlate({ pro, trade, here, said, fact }: {
   said?:  string;
   /** What most customers confirmed, such as "kept the price: 3 of 3" */
   fact?:  Fact | null;
+  /** One more button under the row, such as "remove" in the saved list */
+  foot?:  ReactNode;
 }) {
   const t      = useTranslations("services");
   const locale = useLocale();
@@ -74,6 +77,7 @@ export default function NamePlate({ pro, trade, here, said, fact }: {
 
       <CallBell professionalId={pro.id} name={name} />
       {said && <p lang={languageOf(said)} className="plate-said">«{said}»</p>}
+      {foot && <div className="plate-foot">{foot}</div>}
     </article>
   );
 }

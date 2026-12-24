@@ -55,7 +55,7 @@ export default function DeleteAccount({ forProfessional = false }: { forProfessi
   return (
     <section
       aria-labelledby="delete-account"
-      style={{ marginTop: "1.5rem", padding: "1.25rem", border: "1.5px solid var(--color-border)", borderRadius: "14px", backgroundColor: "var(--color-bg-elevated)", color: "var(--color-text)", fontSize: "0.9rem", lineHeight: 1.55 }}
+      style={{ marginTop: "1.5rem", padding: "1.25rem", borderRadius: "var(--corner)", backgroundColor: "var(--color-bg-elevated)", color: "var(--color-text)", fontSize: "0.9rem", lineHeight: 1.55 }}
     >
       <h2 id="delete-account" style={{ margin: 0, fontSize: "1rem", fontWeight: 700 }}>{say("Διαγραφή λογαριασμού", "Delete my account")}</h2>
       {!open ? (

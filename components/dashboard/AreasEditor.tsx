@@ -172,8 +172,7 @@ export default function AreasEditor({
             key={region.id}
             style={{
               backgroundColor: "var(--color-bg-elevated)",
-              border:          "1.5px solid var(--color-border)",
-              borderRadius:    "14px",
+              borderRadius:    "var(--corner)",
               overflow:        "hidden",
             }}
           >

@@ -87,7 +87,7 @@ export default function LicenceEditor({ professionalId, categoryId, name }: {
   return (
     <section
       id="licence"
-      style={{ backgroundColor: "var(--color-bg-elevated)", border: "1.5px solid var(--color-border)", borderRadius: "14px", padding: "1.5rem", marginTop: "1.25rem" }}
+      style={{ backgroundColor: "var(--color-bg-elevated)", borderRadius: "var(--corner)", padding: "1.5rem", marginTop: "1.25rem" }}
     >
       <h3 style={{ margin: "0 0 0.25rem", fontSize: "1rem", fontWeight: 700, color: "var(--color-text)" }}>
         {say(rule.el, rule.en)}

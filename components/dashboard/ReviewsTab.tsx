@@ -123,8 +123,7 @@ export default async function ReviewsTab({ professionalId }: { professionalId: s
         <div
           style={{
             backgroundColor: "var(--color-bg-elevated)",
-            border:          "1.5px solid var(--color-border)",
-            borderRadius:    "14px",
+            borderRadius:    "var(--corner)",
             padding:         "1.5rem",
           }}
         >
@@ -175,8 +174,7 @@ export default async function ReviewsTab({ professionalId }: { professionalId: s
       <div
         style={{
           backgroundColor: "var(--color-bg-elevated)",
-          border:          "1.5px solid var(--color-border)",
-          borderRadius:    "14px",
+          borderRadius:    "var(--corner)",
           padding:         "1.25rem 1.5rem",
           display:         "flex",
           flexWrap:        "wrap",
@@ -284,8 +282,7 @@ export default async function ReviewsTab({ professionalId }: { professionalId: s
             key={review.id}
             style={{
               backgroundColor: "var(--color-bg-elevated)",
-              border:          "1.5px solid var(--color-border)",
-              borderRadius:    "14px",
+              borderRadius:    "var(--corner)",
               padding:         "1.25rem",
               display:         "flex",
               flexDirection:   "column",

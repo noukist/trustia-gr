@@ -56,6 +56,7 @@ import CategoryObject    from "@/components/three/CategoryObject";
 import PictureGroup      from "@/components/three/PictureGroup";
 import Travels           from "@/components/ui/Travels";
 import NamePlate         from "@/components/services/NamePlate";
+import { newestWords }   from "@/lib/newest-reviews";
 import ObjectPicture     from "@/components/three/ObjectPicture";
 import { getGraphics }   from "@/lib/graphics-server";
 import EmailCaptureForm  from "@/components/services/EmailCaptureForm";
@@ -198,26 +199,6 @@ async function NamePanel({ people, here }: { people: ProfessionalWithDistance[];
       })}
     </div>
   );
-}
-
-/** The newest written review of each, good or bad: choosing the good ones would be advertising */
-async function newestWords(ids: string[]): Promise<Map<string, string>> {
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("professionals")
-    .select("id, reviews(text)")
-    .in("id", ids)
-    .eq("reviews.status", "active")
-    .is("reviews.deleted_at", null)
-    .not("reviews.text", "is", null)
-    .order("created_at", { referencedTable: "reviews", ascending: false })
-    .limit(1, { referencedTable: "reviews" });
-  // The list is worth showing without them
-  if (error) console.error("[services] newest reviews:", error.message);
-  return new Map((data ?? []).flatMap((p) => {
-    const text = p.reviews[0]?.text?.trim();
-    return text ? [[p.id as string, text] as const] : [];
-  }));
 }
 
 // ── Zero Results state ────────────────────────────────────────

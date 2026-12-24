@@ -10,7 +10,7 @@ import { setRequestLocale } from "next-intl/server";
 import ArticleList from "@/components/help/ArticleList";
 import HelpSearch from "@/components/help/HelpSearch";
 import WriteToUs from "@/components/help/WriteToUs";
-import PictureGroup from "@/components/three/PictureGroup";
+import PageHead from "@/components/ui/PageHead";
 import { ARTICLES, inLocale, type Audience } from "@/lib/help/articles";
 import { getFill } from "@/lib/help/values";
 import { pageMetadata } from "@/lib/seo";
@@ -38,20 +38,12 @@ export default async function HelpPage({ params }: { params: PageParams }) {
   ];
 
   return (
-    <div style={{ maxWidth: "760px", margin: "0 auto", padding: "2.5rem 1.25rem 4rem", color: "var(--color-text)" }}>
-      <div className="page-top">
-        <div>
-          <h1 style={{ fontSize: "clamp(1.75rem, 5vw, 2.5rem)", fontWeight: 800, letterSpacing: "-0.02em", lineHeight: 1.15, margin: "0 0 0.625rem" }}>{say("Βοήθεια", "Help")}</h1>
-          <p style={{ margin: 0, lineHeight: 1.6, color: "var(--color-text-muted)" }}>
-            {say("Γράψε με δικά σου λόγια τι ψάχνεις.", "Write what you are looking for in your own words.")}
-          </p>
-        </div>
-        <PictureGroup main="mail" left="phone" right="clock" size={210} />
-      </div>
+    <div className="page">
+      <PageHead title={say("Βοήθεια", "Help")} picture="books">{say("Γράψε με δικά σου λόγια τι ψάχνεις.", "Write what you are looking for in your own words.")}</PageHead>
       <HelpSearch articles={articles.map(({ slug, title, short }) => ({ slug, title, short }))}>
         {groups.map((group) => (
           <section key={group.id} style={{ marginTop: "2rem" }}>
-            <h2 style={{ fontSize: "1.25rem", fontWeight: 700, margin: "0 0 0.75rem" }}>{group.title}</h2>
+            <h2 className="title-section" style={{ marginBottom: "0.75rem" }}>{group.title}</h2>
             <ArticleList articles={articles.filter((a) => a.for === group.id)} />
           </section>
         ))}

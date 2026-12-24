@@ -24,7 +24,7 @@ export default async function StopPage({ params }: { params: PageParams }) {
   const { locale, token } = await params;
   setRequestLocale(locale);
   return (
-    <main style={{ minHeight: "calc(100vh - 72px)", display: "flex", alignItems: "center", justifyContent: "center", padding: "2rem 1rem", backgroundColor: "var(--color-bg-light)" }}>
+    <main style={{ minHeight: "calc(100vh - 72px)", display: "flex", alignItems: "center", justifyContent: "center", padding: "2rem 1rem", backgroundColor: "var(--wall)" }}>
       <StopAlerts token={token} />
     </main>
   );

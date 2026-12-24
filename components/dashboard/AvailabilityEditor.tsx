@@ -326,8 +326,7 @@ export default function AvailabilityEditor({
       <div
         style={{
           backgroundColor: "var(--color-bg-elevated)",
-          border:          "1.5px solid var(--color-border)",
-          borderRadius:    "14px",
+          borderRadius:    "var(--corner)",
           overflow:        "hidden",
         }}
       >
@@ -551,8 +550,7 @@ export default function AvailabilityEditor({
       <div
         style={{
           backgroundColor: "var(--color-bg-elevated)",
-          border:          "1.5px solid var(--color-border)",
-          borderRadius:    "14px",
+          borderRadius:    "var(--corner)",
           overflow:        "hidden",
         }}
       >

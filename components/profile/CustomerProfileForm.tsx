@@ -160,8 +160,7 @@ export default function CustomerProfileForm({
     <div
       style={{
         backgroundColor: "var(--color-bg-elevated)",
-        border: "1.5px solid var(--color-border)",
-        borderRadius: "16px",
+        borderRadius: "var(--corner)",
         padding: "1.5rem",
         marginBottom: isOAuth ? undefined : "1.25rem",
       }}
@@ -286,8 +285,7 @@ export default function CustomerProfileForm({
       <div
         style={{
           backgroundColor: "var(--color-bg-elevated)",
-          border: "1.5px solid var(--color-border)",
-          borderRadius: "16px",
+          borderRadius: "var(--corner)",
           padding: "1.5rem",
         }}
       >

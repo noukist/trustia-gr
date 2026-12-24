@@ -37,7 +37,7 @@ export default async function NotFound() {
         alignItems:      "center",
         justifyContent:  "center",
         padding:         "3rem 1.5rem",
-        backgroundColor: "var(--color-bg-light)",
+        backgroundColor: "var(--wall)",
         textAlign:       "center",
       }}
     >

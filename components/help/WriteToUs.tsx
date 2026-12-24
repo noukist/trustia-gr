@@ -12,7 +12,7 @@ import { useSay } from "@/lib/say";
 export default function WriteToUs() {
   const say = useSay();
   return (
-    <aside style={{ marginTop: "2.5rem", padding: "1.25rem", borderRadius: "14px", backgroundColor: "var(--color-primary-bg)", color: "var(--color-text)", display: "flex", flexWrap: "wrap", alignItems: "center", gap: "1rem" }}>
+    <aside style={{ marginTop: "2.5rem", padding: "1.25rem", borderRadius: "var(--corner)", backgroundColor: "var(--color-bg-elevated)", color: "var(--color-text)", display: "flex", flexWrap: "wrap", alignItems: "center", gap: "1rem" }}>
       <p style={{ flex: "1 1 240px", margin: 0, lineHeight: 1.55 }}>
         <strong style={{ display: "block" }}>{say("Δεν βρήκες αυτό που θέλεις;", "Did not find what you need?")}</strong>
         {say("Σου απαντάει άνθρωπος, συνήθως σε 2 εργάσιμες.", "A person answers you, usually within 2 working days.")}
