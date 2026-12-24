@@ -514,3 +514,7 @@ header:has(nav) { background-color: var(--wall) !important; }
   .profile-tools button > span { display: none; }
 }
 .hero-card input { min-height: 52px; border-color: var(--color-border-strong); border-radius: var(--corner-in); font-size: 1rem; }
+
+/* The loading spinner. Here once, because several components use it without
+   defining it, and an animation without keyframes stands still. */
+@keyframes spin { to { transform: rotate(360deg); } }
