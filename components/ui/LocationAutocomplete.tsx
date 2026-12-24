@@ -17,13 +17,15 @@
 //     - municipality → Δήμος, extracted from address_components
 //
 // Architecture overview:
-//   1. User types → debounce 300 ms → fetch /api/places?input=…
-//      (server proxy keeps the API key off the browser bundle)
+//   1. User types → debounce 150 ms → fetch /api/villages?q=…: our own
+//      areas and every village of Greece. Their placeId is "own-…" for an
+//      area and "gn-…" for a village.
 //
-//   2. Dropdown shows Google's "description" string which already
-//      contains the disambiguated path — no extra formatting needed.
+//   2. Only when that finds nothing, fetch /api/places?input=… (Google,
+//      through our server, which keeps the key off the browser). Without
+//      billing at Google the answer is empty and the typed text counts.
 //
-//   3. User clicks / keyboards a suggestion → fetch
+//   3. User clicks / keyboards a suggestion. For one of Google's → fetch
 //      /api/places?placeId=… to get geometry + address components.
 //
 //   4. onSelect() is called with the resolved LocationResult.
@@ -35,10 +37,6 @@
 //
 // ARIA pattern: combobox (role="combobox") + listbox (role="listbox")
 //   per WAI-ARIA 1.2 combobox pattern.
-//
-// Without an answer from Google (no key, no billing) the suggestions come
-//   from /api/villages: our own areas and every village of Greece. Their
-//   placeId is "own-…" for an area and "gn-…" for a village.
 //
 // "Near me" (nearMe): the browser asks for permission when it is pressed,
 //   never before. The position is rounded to about 1 km, turned into the name
@@ -60,8 +58,11 @@ import React, {
 } from "react";
 import { useLocale } from "next-intl";
 import { LocateFixed, MapPin, Loader2, X } from "lucide-react";
-import { isSamePlace, placeName } from "@/lib/places";
-import type { FoundPlace } from "@/lib/area-choice";
+import { placeName } from "@/lib/places";
+import { sureOf, type FoundPlace } from "@/lib/area-choice";
+
+/** The open list at its longest, in pixels: about four and a half places */
+const LIST_HEIGHT = 280;
 
 // ── Types ──────────────────────────────────────────────────────
 
@@ -245,6 +246,8 @@ export default function LocationAutocomplete({
   const listRef       = useRef<HTMLUListElement>(null);
   const debounceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const abortRef      = useRef<AbortController | null>(null);
+  /** selectPrediction as it is now, for an answer that arrives late */
+  const pick          = useRef<(prediction: Prediction) => Promise<void>>(async () => {});
 
   // ── Stable IDs for ARIA ─────────────────────────────────────
   const uid        = useId();
@@ -284,19 +287,23 @@ export default function LocationAutocomplete({
         return null;
       }
     };
-    // Both at once: waiting for Google first would make every letter slow
+    // Our own list knows every town and village and answers at once. Google is
+    // asked only for what it does not know, such as a street, so that no letter
+    // waits for Google
     const text = encodeURIComponent(input);
-    const [google, ours] = await Promise.all([
-      ownOnly ? null : ask<{ predictions?: Prediction[] }>(`/api/places?input=${text}&language=el`),
-      ask<{ places: FoundPlace[] }>(`/api/villages?q=${text}`),
-    ]);
+    const places = (await ask<{ places: FoundPlace[] }>(`/api/villages?q=${text}`))?.places ?? [];
+    const google = places.length > 0 || ownOnly || signal.aborted ? null : await ask<{ predictions?: Prediction[] }>(`/api/places?input=${text}&language=el`);
     if (signal.aborted) return; // a newer request is on its way
 
-    const preds: Prediction[] = google?.predictions?.length ? google.predictions : (ours?.places ?? []).map((own) => asPrediction(own, locale));
-    setSuggestions(preds);
-    setIsOpen(preds.length > 0);
-    setHighlighted(-1);
     setIsLoading(false);
+    // The answer can come after the person has left the field: then no list
+    // opens over what they do now, and a name typed in full is still chosen
+    const here = document.activeElement === inputRef.current, sure = here ? null : sureOf(places, input);
+    if (sure) return void pick.current(asPrediction(sure, locale));
+    const preds: Prediction[] = places.length > 0 ? places.map((own) => asPrediction(own, locale)) : google?.predictions ?? [];
+    setSuggestions(preds);
+    setIsOpen(here && preds.length > 0);
+    setHighlighted(-1);
   }, [locale, ownOnly]);
 
   // ── Debounce input changes ──────────────────────────────────
@@ -308,7 +315,7 @@ export default function LocationAutocomplete({
     onTextChange?.(val);
 
     if (debounceTimer.current) clearTimeout(debounceTimer.current);
-    debounceTimer.current = setTimeout(() => fetchSuggestions(val), 300);
+    debounceTimer.current = setTimeout(() => fetchSuggestions(val), 150);
   };
 
   // ── Select a suggestion ─────────────────────────────────────
@@ -386,6 +393,8 @@ export default function LocationAutocomplete({
     [onSelect],
   );
 
+  useEffect(() => { pick.current = selectPrediction; }, [selectPrediction]);
+
   // ── Near me ─────────────────────────────────────────────────
   function findMe() {
     setNotFound("");
@@ -426,9 +435,10 @@ export default function LocationAutocomplete({
 
       case "Enter":
         // With nothing highlighted Enter belongs to the form: search for what was typed
-        if (highlighted < 0) { setIsOpen(false); break; }
+        if (highlighted < 0 && e.currentTarget.form) { setIsOpen(false); break; }
         e.preventDefault();
-        selectPrediction(suggestions[highlighted]);
+        // Without a form (the filters) Enter can only mean the first one
+        selectPrediction(suggestions[Math.max(highlighted, 0)]);
         break;
 
       case "Escape":
@@ -445,6 +455,36 @@ export default function LocationAutocomplete({
     const items = listRef.current.querySelectorAll<HTMLLIElement>("[role='option']");
     items[highlighted]?.scrollIntoView({ block: "nearest" });
   }, [highlighted]);
+
+  // ── Keep the open list in sight ─────────────────────────────
+  // On a phone the field often stands low, with the keyboard or a bar of
+  // buttons under it: the list was open and nobody could see it. When it does
+  // not fit, the field goes to the top of the screen, right under the header.
+  useEffect(() => {
+    if (!isOpen) return;
+    const screen = window.visualViewport; // without the keyboard, unlike innerHeight
+    // What scrolls: a window over the page, such as the booking form, or the page
+    let box = inputRef.current?.parentElement ?? null;
+    while (box && !/auto|scroll/.test(getComputedStyle(box).overflowY)) box = box.parentElement;
+    if (box === document.body || box === document.documentElement) box = null;
+    const show = () => {
+      const input = inputRef.current?.getBoundingClientRect(), list = listRef.current;
+      if (!input || !list) return;
+      list.style.maxHeight = `${LIST_HEIGHT}px`;
+      const edge = box?.getBoundingClientRect(), top = Math.max(screen?.offsetTop ?? 0, edge?.top ?? 0);
+      const bottom = Math.min((screen?.offsetTop ?? 0) + (screen?.height ?? innerHeight), edge?.bottom ?? Infinity);
+      const header = (box ?? document).querySelector(box ? "[data-stays-on-top]" : "header")?.getBoundingClientRect().bottom ?? 0;
+      const goal = Math.max(header, top) + 8, isUnder = input.top < goal - 8;
+      if (!isUnder && list.getBoundingClientRect().bottom <= bottom) return;
+      if (isUnder || input.top > goal) (box ?? window).scrollBy({ top: input.top - goal, behavior: "instant" });
+      // Still too long, with the keyboard open: shorter, and it scrolls inside
+      const room = bottom - list.getBoundingClientRect().top - 8;
+      list.style.maxHeight = `${Math.min(LIST_HEIGHT, Math.max(room, 120))}px`;
+    };
+    show();
+    screen?.addEventListener("resize", show); // the keyboard opens after the field is pressed
+    return () => screen?.removeEventListener("resize", show);
+  }, [isOpen, suggestions]);
 
   // ── Close on outside click ──────────────────────────────────
   useEffect(() => {
@@ -513,12 +553,12 @@ export default function LocationAutocomplete({
           onFocus={() => {
             if (suggestions.length > 0) setIsOpen(true);
           }}
-          // Typed in full and left without a pick: when only one place has that
-          // name it is chosen, so that it is saved with its position
+          // Typed in full and left without a pick: when it can only mean one place
+          // that one is chosen, so that it is saved with its position
           onBlur={() => {
             if (hasSelection) return;
-            const same = suggestions.filter((p) => p.own && isSamePlace(p.own.name, query));
-            if (same.length === 1) void selectPrediction(same[0]);
+            const sure = sureOf(suggestions.flatMap((p) => p.own ?? []), query);
+            if (sure) void selectPrediction(asPrediction(sure, locale));
           }}
           autoComplete="off"
           spellCheck={false}
@@ -593,7 +633,7 @@ export default function LocationAutocomplete({
             top:             "calc(100% + 6px)",
             left:            0,
             right:           0,
-            zIndex:          100,
+            zIndex:          110, // above the tabs at the bottom of the dashboard (100)
             background:      "var(--color-bg-elevated)",
             border:          "1.5px solid var(--color-border)",
             borderRadius:    "12px",
@@ -601,7 +641,7 @@ export default function LocationAutocomplete({
             listStyle:       "none",
             margin:          0,
             padding:         "0.375rem",
-            maxHeight:       "280px",
+            maxHeight:       `${LIST_HEIGHT}px`,
             overflowY:       "auto",
           }}
         >
@@ -613,7 +653,9 @@ export default function LocationAutocomplete({
                 id={`${listboxId}-opt-${idx}`}
                 role="option"
                 aria-selected={isHighlighted}
-                onMouseEnter={() => setHighlighted(idx)}
+                // Only a mouse that moves: a list that opens under a still one must
+                // not change what Enter does
+                onMouseMove={() => { if (!isHighlighted) setHighlighted(idx); }}
                 onMouseDown={(e) => {
                   // Prevent input blur before click registers
                   e.preventDefault();

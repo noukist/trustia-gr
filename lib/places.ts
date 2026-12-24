@@ -35,6 +35,9 @@ const ENGLISH = new Map([
 /** "Αθήνα" → "Athens", for the few whose English name is a word of its own */
 export const englishName = (name: string): string | undefined => NAMES[name];
 
+/** "Πειραιάς" → "Peiraias": the letters, also where there is an English name */
+export const latinLetters = (name: string): string => romanize(name);
+
 /** Other ways to type the same place, in Latin letters */
 const ALSO: Record<string, string> = {
   athina: "athens", attiki: "attica", pireas: "piraeus", peiraias: "piraeus", patra: "patras", iraklio: "heraklion",

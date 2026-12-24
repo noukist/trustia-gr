@@ -3,8 +3,7 @@ import { test, expect, press, pro, root, must, cleanSlate, makeBooking, bookingS
 
 test.beforeEach(cleanSlate);
 
-test("Ζ1 register as a professional, with a typed town and no list to pick from", async ({ page }) => {
-  // The suggestions of places cost money and are off on the copy, as they were on live in December 2026
+test("Ζ1 register as a professional, with a typed town and no pick from the list", async ({ page }) => {
   const email = `neos.texnitis.${Date.now()}@trustia.test`;
   const made = await root.auth.admin.createUser({ email, password: PASSWORD, email_confirm: true });
   expect(made.error).toBeNull();
@@ -18,15 +17,17 @@ test("Ζ1 register as a professional, with a typed town and no list to pick from
   await page.getByLabel("Όνομα *").fill("Σάκης");
   await page.getByLabel("Επώνυμο *").fill("Μπογιατζής");
   await page.getByLabel("Τηλέφωνο *").fill("2100000009");
-  const suggestions = page.waitForResponse(/\/api\/places/);
+  // Typed and left: the suggestions come from our own list, but nobody has to press one
   await page.getByPlaceholder("π.χ. Θεσσαλονίκη").fill("Λάρισα");
-  expect((await (await suggestions).json()).predictions).toEqual([]);
+  await expect(page.getByRole("option", { name: /^Λάρισα/ }).first()).toBeVisible();
   await next.click();
   await page.getByRole("checkbox", { name: /ευθύνομαι εγώ/ }).check();
   await page.getByRole("button", { name: "Φτιάξε το προφίλ μου" }).click();
   await expect(page).toHaveURL(/dashboard/);
-  const [row] = await must(root.from("professionals").select("city, category_id").eq("user_id", made.data.user!.id));
-  expect(row).toMatchObject({ city: "Λάρισα", category_id: "painter" });
+  const [row] = await must(root.from("professionals").select("city, category_id, lat").eq("user_id", made.data.user!.id));
+  expect(row).toMatchObject({ category_id: "painter" });
+  expect(row.city).toMatch(/^Λάρισα/);
+  expect(row.lat, "found on the map all the same").toBeCloseTo(39.64, 1);
 });
 
 for (const tab of ["overview", "profile", "bookings", "reviews", "availability", "areas", "business", "referrals", "subscription"])

@@ -593,7 +593,7 @@ export default async function ServicesPage({
               }))}
             />
           )}
-          {place.several.length > 1 && (
+          {place.several.length > 0 && (
             <DidYouMean
               label={t("whichPlace")}
               options={place.several.map((v) => ({ id: v.id, name: placeName(fullName(v), locale), href: placeHref(v) }))}

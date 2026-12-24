@@ -8,7 +8,8 @@
 
 import { areasIn, REGIONS, type Area, type Municipality, type Region, type Side } from "@/lib/regions";
 import { cityAreas, pointOfPlace } from "@/lib/areas";
-import { englishName, placeName } from "@/lib/places";
+import { almost, matching, namesOf, otherReadings, type Names } from "@/lib/place-match";
+import { isSamePlace, placeName } from "@/lib/places";
 import { soundWords } from "@/lib/search-words";
 
 export interface FoundArea { area: Area; side?: Side; region: Region }
@@ -39,47 +40,53 @@ export function tabsWith(added: AddedArea[]): Tab[] {
   ];
 }
 
-const sound = (text: string) => soundWords(text).join(" ");
-/** How a name can sound: in Greek, and in English where that is another word ("Athens") */
-const soundsOf = (names: string[]) => names.flatMap((n) => [n, englishName(n) ?? []].flat()).map(sound);
+/** Every area once, with the ways it can be written (lib/place-match.ts) */
+const ALL = REGIONS.flatMap((region) => (region.sides.length > 0 ? region.sides : [undefined]).flatMap((side) => (side ?? region).municipalities.flatMap((m) =>
+  m.areas.map((area) => ({ area, side, region, names: namesOf(area.name, area.also, [region.name, side?.name ?? "", m.name, side?.inCity && region.id === "attiki" ? "Αθήνα" : ""].flatMap(soundWords)) })))));
 
-/** Every area once, with the ways it can be written, by sound: greeklish and missing accents work too */
-const ALL = REGIONS.flatMap((region) => (region.sides.length > 0 ? region.sides : [undefined]).flatMap((side) =>
-  areasIn(side ?? region).map((area) => ({ area, side, region, sounds: soundsOf([area.name, ...area.also]) }))));
-
-/** 0: a name starts with what was typed, 1: a later word of it does, 2: neither */
-const rank = (sounds: string[], typed: string) =>
-  sounds.some((s) => s.startsWith(typed)) ? 0 : sounds.some((s) => s.includes(` ${typed}`)) ? 1 : 2;
-
-function best<T extends { sounds: string[] }>(list: T[], text: string, max: number): T[] {
-  const typed = sound(text);
-  if (typed.length < 2) return [];
-  return list.map((found) => ({ found, rank: rank(found.sounds, typed) }))
-    .filter((f) => f.rank < 2).sort((a, b) => a.rank - b.rank).slice(0, max).map((f) => f.found);
+/** What the text finds, or when that is nothing the other ways to read the same keys */
+function best<T extends { names: Names }>(list: T[], text: string): { found: T; rank: number }[] {
+  for (const reading of [text, ...otherReadings(text)]) {
+    const found = matching(list, reading);
+    if (found.length > 0) return found;
+  }
+  return [];
 }
 
 /** Areas whose name, or a word of it, starts with what was typed. Best matches first. */
 export function findAreas(text: string, added: AddedArea[] = [], max = 8): { area: Pick<Area, "id" | "name">; where: string }[] {
-  const own = ALL.map((f) => ({ area: f.area as Pick<Area, "id" | "name">, where: f.side?.name ?? whereIs(f, "el"), sounds: f.sounds }));
-  return best([...own, ...added.map((a) => ({ area: a, where: a.place ?? "", sounds: [sound(a.name)] }))], text, max);
+  const own = ALL.map((f) => ({ area: f.area as Pick<Area, "id" | "name">, where: f.side?.name ?? whereIs(f, "el"), names: f.names }));
+  const all = [...own, ...added.map((a) => ({ area: a, where: a.place ?? "", names: namesOf(a.name, [], soundWords(a.place ?? "")) }))];
+  const found = best(all, text).map((f) => f.found);
+  return (found.length > 0 ? found : almost(all, text)).slice(0, max);
 }
 
 export interface FoundPlace { id: string; name: string; where: string; lat: number; lng: number }
 
-/** Cities, their sides and all areas, for a customer who types where they are. Names in Greek. */
-export const EVERYWHERE: (FoundPlace & { sounds: string[] })[] = [
+/** Cities, areas and sides, for a customer who types where they are. Names in Greek. Sides last: "Θέρμη" goes before "Θέρμη και χωριά" */
+export const EVERYWHERE: (FoundPlace & { names: Names })[] = [
   ...REGIONS.map((r) => {
     const name = r.id === "attiki" ? "Αθήνα" : r.name;
     const { lat, lng } = cityAreas(r)[0];
-    return { id: r.id, name, where: "Ελλάδα", lat, lng, sounds: soundsOf([name]) };
+    return { id: r.id, name, where: "Ελλάδα", lat, lng, names: namesOf(name, r.id === "thessaloniki" ? ["Σαλονίκη"] : []) };
   }),
-  ...REGIONS.flatMap((r) => r.sides.map((s) => ({ id: s.id, name: s.name, where: r.name, ...pointOfPlace(s.name)!, sounds: soundsOf([s.name, ...s.also]) }))),
   ...ALL.filter(({ area }) => !area.name.startsWith("Κέντρο ")) // the same as the city
-    .map((f) => ({ id: f.area.id, name: f.area.name, where: whereIs(f, "el"), lat: f.area.lat, lng: f.area.lng, sounds: f.sounds })),
+    .map((f) => ({ id: f.area.id, name: f.area.name, where: whereIs(f, "el"), lat: f.area.lat, lng: f.area.lng, names: f.names })),
+  ...REGIONS.flatMap((r) => r.sides.map((s) => ({ id: s.id, name: s.name, where: r.name, ...pointOfPlace(s.name)!, names: namesOf(s.name, s.also) }))),
 ];
 
-export function findPlaces(text: string, max = 6): FoundPlace[] {
-  return best(EVERYWHERE, text, max);
+export function findPlaces(text: string): { found: FoundPlace; rank: number }[] {
+  return best(EVERYWHERE, text);
+}
+
+/**
+ * The one place that was typed in full, or null when several share the name.
+ * Of several, the only one of our own list wins: the results page reads a
+ * typed name the same way (searchedPlace in lib/nearby.ts).
+ */
+export function sureOf(places: FoundPlace[], typed: string): FoundPlace | null {
+  const same = places.filter((p) => isSamePlace(p.name, typed)), own = same.filter((p) => p.id.startsWith("own-"));
+  return same.length === 1 ? same[0] : own.length === 1 ? own[0] : null;
 }
 
 /** Where a found area is, for the second line: "Θεσσαλονίκη", "Αθήνα" */
