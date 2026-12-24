@@ -36,6 +36,10 @@
 // ARIA pattern: combobox (role="combobox") + listbox (role="listbox")
 //   per WAI-ARIA 1.2 combobox pattern.
 //
+// Without an answer from Google (no key, no billing, no connection) the
+//   suggestions come from our own list, which knows every area of Athens
+//   and Thessaloniki with its coordinates.
+//
 // Styling: matches Input.tsx / globals.css ".ui-field-*" classes so
 //   this component drops in wherever a regular <Input> would go.
 // =============================================================
@@ -50,7 +54,10 @@ import React, {
   useCallback,
   useId,
 } from "react";
+import { useLocale } from "next-intl";
 import { MapPin, Loader2, X } from "lucide-react";
+import { placeName } from "@/lib/places";
+import type { FoundPlace } from "@/lib/area-choice";
 
 // ── Types ──────────────────────────────────────────────────────
 
@@ -79,6 +86,8 @@ interface Prediction {
     main_text:      string; // the local place name
     secondary_text: string; // parent context (municipality, region)
   };
+  /** From our own list (lib/regions.ts), when Google has nothing to say */
+  own?: FoundPlace;
 }
 
 export interface LocationAutocompleteProps {
@@ -197,6 +206,7 @@ export default function LocationAutocomplete({
   className,
 }: LocationAutocompleteProps) {
   const say = useSay();
+  const locale = useLocale();
   // ── State ───────────────────────────────────────────────────
   const [query,       setQuery]       = useState(defaultValue);
   const [suggestions, setSuggestions] = useState<Prediction[]>([]);
@@ -238,31 +248,37 @@ export default function LocationAutocomplete({
     abortRef.current = new AbortController();
 
     setIsLoading(true);
+    let preds: Prediction[] = [];
+    const { signal } = abortRef.current;
     try {
       const res = await fetch(
         `/api/places?input=${encodeURIComponent(input)}&language=el`,
-        { signal: abortRef.current.signal },
+        { signal },
       );
 
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
 
       const data = await res.json();
-      const preds: Prediction[] = data.predictions ?? [];
-
-      setSuggestions(preds);
-      setIsOpen(preds.length > 0);
-      setHighlighted(-1);
+      preds = data.predictions ?? [];
     } catch (err) {
-      if ((err as Error).name !== "AbortError") {
-        // Log for debugging; don't surface API errors to the user
-        // since the input is still usable as a plain text field
-        console.warn("[LocationAutocomplete] fetch error:", err);
-        setSuggestions([]);
-      }
-    } finally {
-      setIsLoading(false);
+      if ((err as Error).name === "AbortError") return; // a newer request is on its way
+      // Log for debugging; our own list answers instead
+      console.warn("[LocationAutocomplete] fetch error:", err);
     }
-  }, []);
+
+    if (preds.length === 0) {
+      const { findPlaces } = await import("@/lib/area-choice"); // loaded only when somebody types
+      preds = findPlaces(input).map((own) => {
+        const main = placeName(own.name, locale), where = placeName(own.where, locale);
+        return { place_id: `own-${own.id}`, description: `${main}, ${where}`, structured_formatting: { main_text: main, secondary_text: where }, own };
+      });
+      if (signal.aborted) return;
+    }
+    setSuggestions(preds);
+    setIsOpen(preds.length > 0);
+    setHighlighted(-1);
+    setIsLoading(false);
+  }, [locale]);
 
   // ── Debounce input changes ──────────────────────────────────
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -294,6 +310,13 @@ export default function LocationAutocomplete({
       setSuggestions([]);
       setIsOpen(false);
       setHasSelection(true);
+
+      if (prediction.own) {
+        // The Greek name goes on, because profiles are saved and compared in Greek
+        const { name, where, lat, lng } = prediction.own;
+        onSelect({ placeId: "", displayName: `${name}, ${where}`, lat, lng, municipality: "" });
+        return;
+      }
       setIsLoading(true);
 
       try {
@@ -359,10 +382,10 @@ export default function LocationAutocomplete({
         break;
 
       case "Enter":
+        // With nothing highlighted Enter belongs to the form: search for what was typed
+        if (highlighted < 0) { setIsOpen(false); break; }
         e.preventDefault();
-        if (highlighted >= 0) {
-          selectPrediction(suggestions[highlighted]);
-        }
+        selectPrediction(suggestions[highlighted]);
         break;
 
       case "Escape":
@@ -586,7 +609,8 @@ export default function LocationAutocomplete({
             );
           })}
 
-          {/* Attribution — required by Google's Terms of Service */}
+          {/* Attribution — required by Google's Terms of Service, for Google's own suggestions */}
+          {!suggestions[0]?.own && (
           <li
             aria-hidden="true"
             style={{
@@ -600,6 +624,7 @@ export default function LocationAutocomplete({
               style={{ height: "14px", opacity: 0.7 }}
             />
           </li>
+          )}
         </ul>
       )}
     </div>

@@ -45,7 +45,7 @@ import { findCategory } from "@/lib/categories";
 import { getCategories } from "@/lib/categories-server";
 import { ANY_DISTANCE, DEFAULT_RADIUS_KM, boundingBox, kmBetween } from "@/lib/location";
 import { isSamePlace, placeName } from "@/lib/places";
-import { areasOfPlace, servesPlace } from "@/lib/areas";
+import { areasOfPlace, pointOfPlace, servesPlace } from "@/lib/areas";
 import { findServices } from "@/lib/search-words";
 import FiltersBar        from "@/components/services/FiltersBar";
 import SortSelect        from "@/components/services/SortSelect";
@@ -724,13 +724,16 @@ export default async function ServicesPage({
   /** Free-text service name search (matches name_el OR name_en) */
   const serviceQ    = str("q").trim();
 
-  const userLat     = latRaw ? parseFloat(latRaw) : null;
-  const userLng     = lngRaw ? parseFloat(lngRaw) : null;
+  let userLat     = latRaw ? parseFloat(latRaw) : null;
+  let userLng     = lngRaw ? parseFloat(lngRaw) : null;
   // LocationAutocomplete sends 0,0 when Google could not resolve the place:
   // that is a point in the Atlantic, not a location.
-  const hasLocation =
+  let hasLocation =
     Number.isFinite(userLat ?? NaN) && Number.isFinite(userLng ?? NaN) &&
     !(userLat === 0 && userLng === 0);
+  // Typed without picking a suggestion: our own list knows where Ταγαράδες is
+  const listed = !hasLocation && location ? pointOfPlace(location) : null;
+  if (listed) { userLat = listed.lat; userLng = listed.lng; hasLocation = true; }
 
   // Radius in km, or null for "any distance". A searched place always gets one
   // by default, otherwise "Αθήνα" would also list people from Thessaloniki.

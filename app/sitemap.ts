@@ -20,7 +20,7 @@ import type { MetadataRoute } from "next";
 import { createClient }       from "@/lib/supabase/server";
 import { fetchAll }           from "@/lib/supabase/fetch-all";
 import { pageLanguages, pageUrl } from "@/lib/seo";
-import { CITY_PLACES, isCategoryListed, isListed, servesAreaPage } from "@/lib/areaPages";
+import { isCategoryListed, isListed, PLACES } from "@/lib/areaPages";
 import { getCategories } from "@/lib/categories-server";
 import { NOT_DEMO_FILTER }    from "@/lib/demo";
 
@@ -66,12 +66,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // ── Dynamic professional profile pages ─────────────────────
   let proEntries: MetadataRoute.Sitemap = [];
   // Real professionals only; the city pages below are counted from them
-  let pros: { slug: string | null; updated_at: string | null; category_id: string; city: string | null; profile_complete: boolean; professional_areas: { area_id: string }[] }[] = [];
+  let pros: { slug: string | null; updated_at: string | null; category_id: string; id: string; city: string | null; lat: number | null; lng: number | null; profile_complete: boolean; professional_areas: { area_id: string }[] }[] = [];
   try {
     const supabase = await createClient();
     const { data: professionals } = await fetchAll((from, to) => supabase
       .from("professionals")
-      .select("slug, updated_at, category_id, city, profile_complete, professional_areas(area_id)")
+      .select("id, slug, updated_at, category_id, city, lat, lng, profile_complete, professional_areas(area_id)")
       .eq("status", "active")
       .is("deleted_at", null)
       .or(NOT_DEMO_FILTER)
@@ -94,14 +94,15 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     .filter((cat) => isCategoryListed(pros.filter((p) => p.category_id === cat.id && p.profile_complete).length))
     .flatMap((cat) => both(`/services?category=${encodeURIComponent(cat.id)}`, 0.8, "weekly"));
 
-  // ── City pages (/plumber/kavala) ──────────────────────────
+  // ── City, side and area pages (/plumber/kavala, /plumber/tagarades) ──
   // Only those with enough real professionals: see lib/areaPages.ts.
-  const cityEntries: MetadataRoute.Sitemap = categories.flatMap((cat) =>
-    CITY_PLACES
-      .filter((place) => isListed(place, pros.filter((p) =>
-        p.category_id === cat.id && p.profile_complete
-        && servesAreaPage({ city: p.city, areas: p.professional_areas.map((a) => a.area_id) }, place)).length))
-      .flatMap((place) => both(`/${cat.id}/${place.id}`, 0.85, "weekly")));
+  const cityEntries: MetadataRoute.Sitemap = categories.flatMap((cat) => {
+    const here = pros.filter((p) => p.category_id === cat.id && p.profile_complete)
+      .map((p) => ({ ...p, areas: p.professional_areas.map((a) => a.area_id) }));
+    if (!isCategoryListed(here.length)) return []; // too few for any page
+    return PLACES.filter((place) => isListed(place, here))
+      .flatMap((place) => both(`/${cat.id}/${place.id}`, place.kind === "city" ? 0.85 : 0.75, "weekly"));
+  });
 
   return [...staticEntries, ...categoryEntries, ...cityEntries, ...proEntries];
 }

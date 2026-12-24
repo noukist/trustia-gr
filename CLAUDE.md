@@ -17,7 +17,8 @@ Customers use the platform for free.
 - **Icons**: Lucide React (mapping in lib/categoryIcons.tsx)
 
 ## Key Files
-- `lib/constants.ts` — All 48 categories, tiers, pricing, regions, areas
+- `lib/constants.ts` — All 48 categories, tiers, pricing
+- `lib/regions.ts` — Cities, their sides, municipalities and areas with coordinates. The rule for who serves what: `lib/areas.ts`. The picker: `components/areas/AreaPicker.tsx`
 - `lib/supabase.ts` — Supabase client (needs server-side client too)
 - `app/globals.css` — Brand colors as CSS variables (--color-primary: #2A8F8F, --color-accent: #D4A039)
 - `supabase/migrations/001_complete_schema.sql` — Full database schema (30 tables, 50+ RLS policies)

@@ -30,7 +30,7 @@ import { sendContactMessage } from "@/app/actions/send-contact-message";
 import { CATEGORY_REQUEST_SUBJECT } from "@/lib/categories";
 import { useCategories } from "@/components/CategoriesProvider";
 import ToolboxProgress from "@/components/professional/ToolboxProgress";
-import React, { useState, useEffect } from "react";
+import React, { useMemo, useState, useEffect } from "react";
 import { Link, useRouter }  from "@/i18n/navigation";
 import { useLocale }        from "next-intl";
 import { useSearchParams }  from "next/navigation";
@@ -43,6 +43,9 @@ import {
 import { createClient }            from "@/lib/supabase/client";
 import { PLAN_OPTIONS } from "@/lib/constants";
 import { LICENCE_ISSUER_MAX, LICENCE_NUMBER_MAX, licenceRule } from "@/lib/licences";
+import { describeChoice }          from "@/lib/area-choice";
+import { pointOfPlace }            from "@/lib/areas";
+import AreaPicker                  from "@/components/areas/AreaPicker";
 import Button                      from "@/components/ui/Button";
 import Input                       from "@/components/ui/Input";
 import LocationAutocomplete, {
@@ -71,6 +74,7 @@ interface WizardData {
   city:          string;   // displayName from LocationAutocomplete
   lat:           number | null;  // with lng: needed for the distance search
   lng:           number | null;
+  areas:         string[];       // ids of lib/regions.ts, the places they serve
   bio:           string;
   priceText:     string;
   licenceNumber: string;   // only in the trades of lib/licences.ts
@@ -92,6 +96,7 @@ const INITIAL_DATA: WizardData = {
   city:             "",
   lat:              null,
   lng:              null,
+  areas:            [],
   bio:              "",
   priceText:        "",
   licenceNumber:    "",
@@ -597,7 +602,9 @@ function Step4({
   onChange: (d: Partial<WizardData>) => void;
 }) {
   const say = useSay();
+  const locale = useLocale();
   const BIO_MAX = 500;
+  const base = useMemo(() => ({ city: data.city, lat: data.lat, lng: data.lng }), [data.city, data.lat, data.lng]);
   const licence = licenceRule(data.categoryId);
 
   function handleLocationSelect(loc: LocationResult) {
@@ -660,10 +667,27 @@ function Step4({
             onSelect={handleLocationSelect}
             // Without a pick from the list the typed place counts. Otherwise nobody
             // could finish the registration while the suggestions are unavailable.
-            onTextChange={(text) => onChange({ city: text, lat: null, lng: null })}
+            // Our own list may know where it is.
+            onTextChange={(text) => onChange({ city: text, lat: null, lng: null, ...pointOfPlace(text) })}
           />
         </div>
       </div>
+
+      {/* Areas served: optional, can be changed later in the dashboard */}
+      <fieldset style={{ margin: "1.25rem 0 0", padding: "1rem", border: "1.5px solid var(--color-border)", borderRadius: "12px", minWidth: 0 }}>
+        <legend style={{ padding: "0 0.375rem", fontWeight: 700, fontSize: "0.9375rem", color: "var(--color-text)" }}>
+          {say("Πού πηγαίνεις για δουλειά; (προαιρετικό)", "Where do you go for work? (optional)")}
+        </legend>
+        <p style={{ margin: "0 0 0.875rem", fontSize: "0.8125rem", lineHeight: 1.5, color: "var(--color-text-muted)" }}>
+          {say("Αν δεν διαλέξεις, σε βρίσκουν έως 60 χλμ. από την πόλη σου. Το αλλάζεις όποτε θέλεις.", "If you choose nothing, customers find you up to 60 km from your city. You can change it any time.")}
+        </p>
+        <AreaPicker short chosen={new Set(data.areas)} onChange={(next) => onChange({ areas: [...next] })} base={base} />
+        {data.areas.length > 0 && (
+          <p aria-live="polite" style={{ margin: "0.875rem 0 0", fontSize: "0.875rem", fontWeight: 600, color: "var(--color-primary-text)" }}>
+            {describeChoice(new Set(data.areas), locale)}
+          </p>
+        )}
+      </fieldset>
 
       {/* Licence — only in the trades that need one. Not required: the
           profile then says that none was declared. */}
@@ -745,6 +769,7 @@ function Step5({
   submitError: string | null;
 }) {
   const say = useSay();
+  const locale = useLocale();
   // Find the selected category and plan for the summary
   const category = useCategories().find((c) => c.id === data.categoryId);
   const plan     = PLAN_OPTIONS.find((p) => p.id === data.billingPlan);
@@ -780,6 +805,7 @@ function Step5({
         </SummaryRow>
         <SummaryRow label={say("Τηλέφωνο", "Phone")}>{data.phone}</SummaryRow>
         <SummaryRow label={say("Πόλη", "City")}>{data.city}</SummaryRow>
+        {data.areas.length > 0 && <SummaryRow label={say("Περιοχές", "Areas")}>{describeChoice(new Set(data.areas), locale)}</SummaryRow>}
         {licenceRule(data.categoryId) && (
           <SummaryRow label={say("Άδεια", "Licence")}>
             {data.licenceNumber.trim() || say("Δεν δηλώθηκε", "Not declared")}
@@ -1078,7 +1104,16 @@ export default function ProfessionalRegistrationPage() {
         if (licenceError) console.error("[register] licence not saved:", licenceError.message);
       }
 
-      // 6. The first months are free (migration 026), so there is no payment step.
+      // 6. The areas they serve. Like the licence: the account exists already,
+      // and the dashboard has the same list if this fails.
+      if (data.areas.length > 0) {
+        const { data: me } = await supabase.from("professionals").select("id").eq("user_id", user.id).single();
+        const { error: areasError } = await supabase.from("professional_areas")
+          .insert(data.areas.map((area_id) => ({ professional_id: me?.id, area_id })));
+        if (areasError) console.error("[register] areas not saved:", areasError.message);
+      }
+
+      // 7. The first months are free (migration 026), so there is no payment step.
       // The plan is paid later from the dashboard.
       void sendWaitingEmails().catch(() => {}); // the welcome that the database just wrote (043)
       router.push("/dashboard?welcome=1");

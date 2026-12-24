@@ -1304,7 +1304,7 @@ export default async function DashboardPage({
         ) : tab === "availability" ? (
           <AvailabilityEditor professionalId={pro.id} />
         ) : tab === "areas" ? (
-          <AreasEditor professionalId={pro.id} />
+          <AreasEditor professionalId={pro.id} base={{ city: pro.city, lat: pro.lat, lng: pro.lng }} />
         ) : tab === "business" ? (
           <BusinessPageEditor professionalId={pro.id} userId={user.id} />
         ) : tab === "referrals" ? (
