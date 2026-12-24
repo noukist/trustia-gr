@@ -19,7 +19,7 @@ import { kmBetween } from "@/lib/location";
 import { placeKey } from "@/lib/places";
 
 /** Centre of each area of REGIONS. A new area there needs a line here too, or a search for the place will miss it. */
-const CENTRES: Record<string, [lat: number, lng: number]> = {
+export const CENTRES: Record<string, [lat: number, lng: number]> = {
   // Θεσσαλονίκη
   "kentro":       [40.636, 22.942], "ano-poli":     [40.644, 22.953], "charilaou":   [40.601, 22.972],
   "toumpa":       [40.613, 22.976], "depo":         [40.594, 22.960], "kalamaria":   [40.583, 22.950],

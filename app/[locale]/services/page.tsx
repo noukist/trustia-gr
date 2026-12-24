@@ -53,6 +53,7 @@ import { areasOfPlace, servesPlace } from "@/lib/areas";
 import { findServices } from "@/lib/search-words";
 import FiltersBar        from "@/components/services/FiltersBar";
 import SearchCounter     from "@/components/services/SearchCounter";
+import AskPlace          from "@/components/services/AskPlace";
 import SortSelect        from "@/components/services/SortSelect";
 import Button            from "@/components/ui/Button";
 import Pager, { currentPage } from "@/components/ui/Pager";
@@ -1101,6 +1102,9 @@ export default async function ServicesPage({
          {headerObject && <CategoryObject key={headerObject} name={headerObject} />}
         </div>
       </div>
+
+      {/* No place yet: ask for it before the list of all Greece. The list stays below for whoever wants it */}
+      {!location && !hasLocation && results.length > 0 && <AskPlace />}
 
       {/* ── Two-column layout ── */}
       {/* Stacked on phones: side by side, the filter button squeezed the cards off-screen */}
