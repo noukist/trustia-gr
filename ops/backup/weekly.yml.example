@@ -1,0 +1,45 @@
+# =============================================================
+# The weekly backup, as a clock on GitHub. NOT ACTIVE HERE.
+# =============================================================
+# This repository is public, so the clock does not live in it. After a
+# yes: a new PRIVATE repository gets this file as
+# .github/workflows/weekly.yml, and the settings below as its secrets.
+#
+# The database password and the service key open everything. They are
+# typed only in the secrets of that private repository.
+# GitHub emails the person who made the clock when a run fails.
+# =============================================================
+name: Weekly backup
+
+on:
+  schedule:
+    - cron: "17 2 * * 1" # Mondays, early morning in Greece
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency: { group: backup }
+
+jobs:
+  backup:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: { repository: noukist/trustia-gr, ref: master, persist-credentials: false }
+      - run: sudo apt-get update -q && sudo apt-get install -yq age
+      - name: Make and lock
+        env:
+          BACKUP_DB_URL:      ${{ secrets.BACKUP_DB_URL }} # Supabase, Connect, "Session pooler" (port 5432)
+          BACKUP_API_URL:     ${{ secrets.BACKUP_API_URL }}
+          BACKUP_SERVICE_KEY: ${{ secrets.BACKUP_SERVICE_KEY }}
+          BACKUP_PUBLIC_KEY:  ${{ secrets.BACKUP_PUBLIC_KEY }}
+        run: node ops/backup/backup.mjs "$RUNNER_TEMP/out"
+      - name: Send away
+        env:
+          AWS_ACCESS_KEY_ID:     ${{ secrets.STORE_KEY_ID }} # a key that can only write, only in this bucket
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.STORE_KEY }}
+          AWS_DEFAULT_REGION:    ${{ secrets.STORE_REGION }}
+          STORE:                 ${{ secrets.STORE_URL }}    # https://s3.<region>.backblazeb2.com
+          BUCKET:                ${{ secrets.STORE_BUCKET }}
+        run: aws s3 cp "$RUNNER_TEMP/out/" "s3://$BUCKET/" --recursive --endpoint-url "$STORE"
