@@ -468,6 +468,18 @@ export default function LocationAutocomplete({
     let box = inputRef.current?.parentElement ?? null;
     while (box && !/auto|scroll/.test(getComputedStyle(box).overflowY)) box = box.parentElement;
     if (box === document.body || box === document.documentElement) box = null;
+    // The page can still be gliding to the field that was just pressed. The browser adds
+    // the rest of that glide to our move, and the field ended up under the header. So for
+    // the next few frames, and no longer, the field is put back where it belongs
+    let frame = 0;
+    const settle = (goal: number, frames: number) => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const off = (inputRef.current?.getBoundingClientRect().top ?? goal) - goal;
+        if (off < -1) (box ?? window).scrollBy({ top: off, behavior: "instant" });
+        if (frames > 1) settle(goal, frames - 1);
+      });
+    };
     const show = () => {
       const input = inputRef.current?.getBoundingClientRect(), list = listRef.current;
       if (!input || !list) return;
@@ -477,14 +489,17 @@ export default function LocationAutocomplete({
       const header = (box ?? document).querySelector(box ? "[data-stays-on-top]" : "header")?.getBoundingClientRect().bottom ?? 0;
       const goal = Math.max(header, top) + 8, isUnder = input.top < goal - 8;
       if (!isUnder && list.getBoundingClientRect().bottom <= bottom) return;
-      if (isUnder || input.top > goal) (box ?? window).scrollBy({ top: input.top - goal, behavior: "instant" });
+      if (isUnder || input.top > goal) {
+        (box ?? window).scrollBy({ top: input.top - goal, behavior: "instant" });
+        settle(goal, 10);
+      }
       // Still too long, with the keyboard open: shorter, and it scrolls inside
       const room = bottom - list.getBoundingClientRect().top - 8;
       list.style.maxHeight = `${Math.min(LIST_HEIGHT, Math.max(room, 120))}px`;
     };
     show();
     screen?.addEventListener("resize", show); // the keyboard opens after the field is pressed
-    return () => screen?.removeEventListener("resize", show);
+    return () => { cancelAnimationFrame(frame); screen?.removeEventListener("resize", show); };
   }, [isOpen, suggestions]);
 
   // ── Close on outside click ──────────────────────────────────
