@@ -13,9 +13,7 @@
 -- "When we know it": the customer came from the search of one trade, or the
 -- professional has only one. Otherwise it stays empty; nobody is asked.
 --
--- One price for all trades today. Should each price group be charged one
--- day, the groups of a person are: SELECT DISTINCT c.tier FROM categories c
--- WHERE c.id = ANY (category_ids). Nothing here has to change for that.
+-- What several trades cost: 163.
 --
 -- Needs 028, 041, 046, 065, 071, 130. If similar_professionals() is defined
 -- again later (120), run this file once more after it. Safe to run twice.

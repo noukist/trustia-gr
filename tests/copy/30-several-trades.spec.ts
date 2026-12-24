@@ -242,7 +242,10 @@ test("Ψ9 other trades are chosen in the registration, and are kept with the oth
   await expect(page.locator("#more-trades"), "only after the main one").toHaveCount(0);
   await page.getByRole("button", { name: "Ελαιοχρωματιστής" }).click();
   await page.locator("#more-trades").selectOption("electrician");
+  const price = page.getByText("Η συνδρομή σου γίνεται");
+  await expect(price, "painter and electrician are in one price group").toHaveCount(0);
   await page.locator("#more-trades").selectOption("house-cleaning");
+  await expect(price).toContainText(/117\s€ για 12 μήνες, αντί για 84\s€/);
   await page.getByRole("button", { name: /^Αφαίρεση: Καθαρ/ }).click();
   const next = page.getByRole("button", { name: "Επόμενο" });
   for (let i = 0; i < 3; i++) await next.click();
@@ -291,4 +294,99 @@ test("Ψ10 a second trade counts wherever people are matched: others for the sam
   } finally {
     await must(root.from("professionals").update(place).eq("id", eleni.id).select("id"));
   }
+});
+
+// ── What it costs (migration 163) ─────────────────────────────
+
+/** The subscription of Anna, cleaner; `change` prepares it */
+const annasPrice = async (change?: object) => {
+  const { id } = await pro("pro3");
+  if (change) await must(root.from("subscriptions").update(change).eq("professional_id", id).select("id"));
+  return await must(root.from("subscriptions").select("payment_status, total_amount, monthly_price").eq("professional_id", id).single());
+};
+const inDays = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString();
+/** The free months, nothing paid yet, 12 months chosen */
+const freeMonths = () => annasPrice({ payment_status: "pending", billing_plan: "annual", starts_at: inDays(-10), ends_at: inDays(170), created_at: inDays(-10) });
+
+test.describe("the price", () => {
+  test.skip(!hasMigration("163"), "the sum comes with migration 163");
+  test.beforeEach(freeMonths);
+  test.afterAll(freeMonths);
+
+  test("Ψ11 a cleaner who adds plumber sees 117 euros before saving, and owes 117; one price group is paid once", async ({ as }) => {
+    const anna = await as("pro3");
+    await anna.goto("/dashboard?tab=profile");
+    const box = anna.locator("#trades"), add = box.getByLabel("Κάνεις και κάτι άλλο;"), line = box.getByText("Η συνδρομή σου γίνεται");
+    await add.selectOption({ label: "Υδραυλικός" });
+    await expect(line).toContainText(/117\s€ για 12 μήνες, αντί για 33\s€\. Στους δωρεάν μήνες δεν πληρώνεις τίποτα\./);
+    // The same price group as the plumber: the same sum. Without both: no line
+    await add.selectOption({ label: "Ηλεκτρολόγος" });
+    await expect(line).toContainText(/117\s€/);
+    await box.getByRole("button", { name: "Αφαίρεση: Ηλεκτρολόγος" }).click();
+    await box.getByRole("button", { name: "Αφαίρεση: Υδραυλικός" }).click();
+    await expect(line).toHaveCount(0);
+    expect(await trades((await pro("pro3")).id)).toEqual(["house-cleaning"]); // only asked, nothing saved
+
+    await add.selectOption({ label: "Υδραυλικός" });
+    await box.getByRole("button", { name: "Αποθήκευση επαγγελμάτων" }).click();
+    await expect(box.getByText("Αποθηκεύτηκε")).toBeVisible();
+    expect(await annasPrice()).toMatchObject({ total_amount: 117, monthly_price: 9.75 });
+
+    // The plans there have the sum too, and choosing another one is accepted
+    await anna.goto("/dashboard?tab=subscription");
+    await expect(anna.getByRole("main")).toContainText("€117.00");
+    await anna.getByRole("radio", { name: /3 Μήνες/ }).check();
+    await anna.getByRole("button", { name: "Επιλογή αυτού του πλάνου" }).click();
+    await expect.poll(async () => (await annasPrice()).total_amount).toBe(42);
+  });
+
+  test("Ψ12 the sum is the same whichever trade is the main one, and one trade less costs less", async () => {
+    const { id } = await pro("pro");
+    await must(root.from("subscriptions").update({ billing_plan: "annual" }).eq("professional_id", id).eq("payment_status", "pending").select("id")); // other tests choose other plans
+    await must((await dbAs("pro")).rpc("set_my_trades", { p_extra: ["house-cleaning"] }).then((r) => ({ data: true, error: r.error })));
+    const plumber = async () => Number((await must(root.from("subscriptions").select("total_amount").eq("professional_id", id).eq("payment_status", "pending").single())).total_amount);
+    expect(await plumber()).toBe(117);
+    await must((await dbAs("pro")).rpc("set_my_trades", { p_extra: [] }).then((r) => ({ data: true, error: r.error })));
+    expect(await plumber()).toBe(84);
+  });
+
+  test("Ψ13 what is paid stays paid: a new price group counts from the renewal", async ({ as }) => {
+    await annasPrice({ payment_status: "verified", total_amount: 33, ends_at: inDays(100) });
+    const anna = await as("pro3"), db = await dbAs("pro3");
+    await anna.goto("/dashboard?tab=profile");
+    const box = anna.locator("#trades");
+    await box.getByLabel("Κάνεις και κάτι άλλο;").selectOption({ label: "Υδραυλικός" });
+    await expect(box.getByText("Η συνδρομή σου γίνεται")).toContainText("Τώρα δεν πληρώνεις τίποτα. Ισχύει από την ανανέωση, στις");
+    await box.getByRole("button", { name: "Αποθήκευση επαγγελμάτων" }).click();
+    await expect(box.getByText("Αποθηκεύτηκε")).toBeVisible();
+    expect(await annasPrice()).toMatchObject({ payment_status: "verified", total_amount: 33 });
+
+    // Close to the end: the renewal is the sum, and the old amount is refused
+    await annasPrice({ ends_at: inDays(5) });
+    expect((await db.rpc("choose_subscription_plan", { p_billing_plan: "annual", p_expected_total: 33 })).error?.message).toBe("price_changed");
+    const made = await must(db.rpc("choose_subscription_plan", { p_billing_plan: "annual", p_expected_total: 117 })) as unknown as string;
+    expect(Number((await must(root.from("subscriptions").select("total_amount").eq("id", made).single())).total_amount)).toBe(117);
+    await must(root.from("subscriptions").delete().eq("id", made).select("id"));
+  });
+
+  test("Ψ14 a price that changes reaches those who have it as a second one, and never raises what somebody chose", async () => {
+    await must((await dbAs("pro3")).rpc("set_my_trades", { p_extra: ["plumber"] }).then((r) => ({ data: true, error: r.error })));
+    const admin = await dbAs("admin");
+    const now = { monthly: 30, semi: 50, annual: 84 };
+    const set = (to: typeof now, seen: typeof now) => must(admin.rpc("staff_set_prices", { p_tier: "trades", p_totals: to, p_seen: seen }).then((r) => ({ data: true, error: r.error })));
+    try {
+      await set({ ...now, annual: 70 }, now);
+      expect((await annasPrice()).total_amount).toBe(103);
+      await set({ ...now, annual: 96 }, { ...now, annual: 70 });
+      expect((await annasPrice()).total_amount).toBe(117);
+    } finally {
+      await must(root.from("subscription_prices").update({ total: 84 }).eq("tier", "trades").eq("billing_plan", "annual").select("tier"));
+    }
+  });
+
+  test("Ψ15 nobody asks for somebody else's price", async () => {
+    expect((await visitor().rpc("my_price_with", { p_extra: ["plumber"] })).error).not.toBeNull();
+    expect(await must((await dbAs("customer")).rpc("my_price_with", { p_extra: ["plumber"] }))).toEqual([]);
+    expect(await must((await dbAs("pro3")).rpc("my_price_with", { p_extra: ["plumber", "no-such-trade"] }))).toMatchObject([{ now_total: 33, new_total: 117, months: 12, paid_until: null }]);
+  });
 });

@@ -36,7 +36,7 @@ import {
 } from "lucide-react";
 
 import { createClient }  from "@/lib/supabase/server";
-import { toPlans, type PlanOption } from "@/lib/pricing";
+import { groupsOf, toPlans, type PlanOption } from "@/lib/pricing";
 import { getPlans } from "@/lib/prices-server";
 import { findCategory } from "@/lib/categories";
 import { getCategories } from "@/lib/categories-server";
@@ -476,6 +476,9 @@ function SubscriptionTab({
     trades:      t("tiers.trades"),
     specialists: t("tiers.specialists"),
   };
+  // Every price group of their trades: each is paid once (migration 163)
+  const groups = groupsOf(use(getCategories()), pro.category_ids);
+  const groupLabel = (tier: string) => [tier, ...groups.filter((g) => g !== tier)].map((g) => TIER_LABEL[g] ?? g).join(" + ");
   const PLAN_LABEL: Record<string, string> = {
     monthly: t("plans.monthly"),
     semi:    t("plans.semi"),
@@ -560,7 +563,7 @@ function SubscriptionTab({
               {t("subscription.tier")}
             </p>
             <p style={{ fontWeight: 700, color: "var(--color-text)", margin: 0, fontSize: "0.9375rem" }}>
-              {TIER_LABEL[sub.tier] ?? sub.tier}
+              {groupLabel(sub.tier)}
             </p>
           </div>
 
@@ -763,7 +766,7 @@ function SubscriptionTab({
           <PaymentDemo
             key={sub.id + sub.billing_plan}
             amount={sub.total_amount}
-            planLabel={`${PLAN_LABEL[sub.billing_plan]}, ${TIER_LABEL[sub.tier]}`}
+            planLabel={`${PLAN_LABEL[sub.billing_plan]}, ${groupLabel(sub.tier)}`}
             until={demoEnd.toLocaleDateString(say("el-GR", "en-GB"), { day: "numeric", month: "long", year: "numeric" })}
           />
         </Card>
@@ -816,7 +819,7 @@ function SubscriptionTab({
                 subscriptionId={sub.id}
                 professionalId={sub.professional_id}
                 amountEuros={sub.total_amount}
-                planLabel={`${PLAN_LABEL[sub.billing_plan]} — ${TIER_LABEL[sub.tier]}`}
+                planLabel={`${PLAN_LABEL[sub.billing_plan]} — ${groupLabel(sub.tier)}`}
               />
             </div>
 

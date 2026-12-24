@@ -8,13 +8,14 @@
 
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Button from "@/components/ui/Button";
 import MoreTrades from "@/components/professional/MoreTrades";
+import TradesPrice, { type TradesPriceProps } from "@/components/professional/TradesPrice";
 import { useCategories } from "@/components/CategoriesProvider";
 import { findCategory } from "@/lib/categories";
-import { saveTrades, type AccountError } from "@/app/actions/account";
+import { priceWithTrades, saveTrades, type AccountError } from "@/app/actions/account";
 import { useSay } from "@/lib/say";
 
 /** The answer of my_trade_finds(): numbers only. No trade = they did not come from a search; no number = fewer than 5 */
@@ -30,6 +31,18 @@ export default function TradesEditor({ trades, finds }: { trades: string[]; find
   const [extra, setExtra] = useState(saved);
   const [state, setState] = useState<"idle" | "saved" | AccountError>("idle");
   const [busy,  start]    = useTransition();
+  const [price, setPrice] = useState<TradesPriceProps | null>(null);
+  const asked = useRef(0);
+
+  /** The price before they save it. Quick ticks: only the last answer counts */
+  async function change(next: string[]) {
+    const mine = ++asked.current;
+    setExtra(next);
+    setState("idle");
+    setPrice(null);
+    const answer = same(next, saved) ? null : await priceWithTrades(next).catch(() => null);
+    if (mine === asked.current) setPrice(answer);
+  }
 
   function save() {
     setState("idle");
@@ -47,7 +60,8 @@ export default function TradesEditor({ trades, finds }: { trades: string[]; find
 
   return (
     <section id="trades" style={{ backgroundColor: "var(--color-bg-elevated)", border: "1.5px solid var(--color-border)", borderRadius: "14px", padding: "1.5rem", marginTop: "1.25rem", scrollMarginTop: "6rem" }}>
-      <MoreTrades main={main} extra={extra} disabled={busy} onChange={(next) => { setExtra(next); setState("idle"); }} />
+      <MoreTrades main={main} extra={extra} disabled={busy} onChange={change} />
+      {price && !same(extra, saved) && <TradesPrice {...price} />}
       <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "0.75rem", marginTop: "0.875rem" }}>
         <Button type="button" loading={busy} disabled={same(extra, saved)} onClick={save}>{say("Αποθήκευση επαγγελμάτων", "Save trades")}</Button>
         <span role="status" style={{ fontSize: "0.875rem", color: state === "saved" || state === "idle" ? "var(--color-primary-text)" : "var(--color-danger-text)" }}>

@@ -12,6 +12,7 @@ import { revalidatePath } from "next/cache";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { sendNotificationEmails } from "@/lib/email/notifications";
+import type { TradesPriceProps } from "@/components/professional/TradesPrice";
 
 export type AccountError = "signed_out" | "staff" | "stopped" | "other_price" | "has_history" | "too_many" | "failed";
 export type AccountResult = { ok: true } | { ok: false; error: AccountError };
@@ -43,6 +44,15 @@ export async function saveTrades(extra: string[]): Promise<AccountResult> {
   if (error) return failure("set_my_trades", error.message);
   revalidatePath("/[locale]/dashboard", "page");
   return { ok: true };
+}
+
+/** What the subscription would cost with these other trades. Changes nothing (migration 163) */
+export async function priceWithTrades(extra: string[]): Promise<TradesPriceProps | null> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("my_price_with", { p_extra: extra })
+    .maybeSingle<{ now_total: number; new_total: number; months: number; paid_until: string | null }>();
+  if (error) console.error("[account] my_price_with:", error.message);
+  return data && { before: Number(data.now_total), after: Number(data.new_total), months: data.months, paidUntil: data.paid_until };
 }
 
 /** Cannot be undone. The page asks first (components/profile/DeleteAccount.tsx) */

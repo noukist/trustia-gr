@@ -50,6 +50,16 @@ export function euros(amount: number): string {
   return `€${Number.isInteger(amount) ? amount : amount.toFixed(2)}`;
 }
 
+/** The price groups of some trades, each once, the group of the first trade first */
+export const groupsOf = (categories: Pick<Category, "id" | "tier">[], ids: string[]): TierId[] =>
+  [...new Set(ids.flatMap((id) => categories.find((c) => c.id === id)?.tier ?? []))];
+
+/** One plan for trades of these groups: every group is paid once, as private.price_for_trades() adds them (163) */
+export function sumOf(plan: PlanOption, groups: TierId[]): { total: number; perMonth: number } {
+  const cents = groups.reduce((sum, tier) => sum + Math.round(plan.total[tier] * 100), 0);
+  return { total: cents / 100, perMonth: Math.round(cents / plan.months) / 100 };
+}
+
 /** How much cheaper a month is than with the shortest period, in whole % */
 export function savedPercent(plans: PlanOption[], plan: PlanOption, tier: TierId): number {
   const shortest = plans.reduce((a, b) => (b.months < a.months ? b : a));

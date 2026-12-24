@@ -31,6 +31,8 @@ import { sendContactMessage } from "@/app/actions/send-contact-message";
 import { CATEGORY_REQUEST_SUBJECT } from "@/lib/categories";
 import { useCategories } from "@/components/CategoriesProvider";
 import MoreTrades from "@/components/professional/MoreTrades";
+import TradesPrice from "@/components/professional/TradesPrice";
+import { groupsOf, sumOf, type TierId } from "@/lib/pricing";
 import ToolboxProgress from "@/components/professional/ToolboxProgress";
 import React, { useEffect, useRef, useState } from "react";
 import { Link, useRouter }  from "@/i18n/navigation";
@@ -167,6 +169,8 @@ function Step1({
 }) {
   const say = useSay();
   const categories = useCategories();
+  const plan = usePlans().find((p) => p.id === data.billingPlan);
+  const priceOf = (ids: string[]) => plan ? sumOf(plan, groupsOf(categories, ids)).total : 0;
   // Categories pre-split by tier so the render stays clean
   const byTier = (tier: Tier) => categories.filter((c) => c.tier === tier);
   const [showOther, setShowOther] = useState(data.categoryId === "other");
@@ -192,6 +196,7 @@ function Step1({
       {data.categoryId && data.categoryId !== "other" && (
         <div style={{ marginBottom: "1.5rem", padding: "1rem", borderRadius: "12px", border: "1.5px solid var(--color-border)", backgroundColor: "var(--color-bg-elevated)" }}>
           <MoreTrades main={data.categoryId} extra={data.extraIds} onChange={(extraIds) => onChange({ extraIds })} />
+          {plan && <TradesPrice before={priceOf([data.categoryId])} after={priceOf([data.categoryId, ...data.extraIds])} months={plan.months} />}
         </div>
       )}
 
@@ -400,11 +405,12 @@ function Step2({
 // =============================================================
 function Step3({
   data,
-  tier,
+  tiers,
   onChange,
 }: {
   data:     WizardData;
-  tier:     Tier;
+  /** The price groups of all their trades, each once */
+  tiers:    TierId[];
   onChange: (d: Partial<WizardData>) => void;
 }) {
   const say = useSay();
@@ -417,7 +423,7 @@ function Step3({
       <p style={{ margin: "0 0 1rem", fontSize: "0.875rem", color: "var(--color-text-muted)" }}>
         {say("Κατηγορία σου:", "Your category:")}{" "}
         <strong style={{ color: "var(--color-primary-text)" }}>
-          {say(TIER_META[tier].labelEl, TIER_META[tier].labelEn)}
+          {tiers.map((tier) => say(TIER_META[tier].labelEl, TIER_META[tier].labelEn)).join(" + ")}
         </strong>
         {" · "}
         <span
@@ -463,8 +469,7 @@ function Step3({
         {plans.map((plan) => {
           const isSelected  = data.billingPlan === plan.id;
           const isAnnual    = plan.id === "annual";
-          const total       = plan.total[tier];
-          const perMo       = plan.perMonth[tier];
+          const { total, perMonth: perMo } = sumOf(plan, tiers);
 
           return (
             <button
@@ -766,7 +771,6 @@ function Step5({
   const category = categories.find((c) => c.id === data.categoryId);
   const extra    = categories.filter((c) => category && data.extraIds.includes(c.id));
   const plan     = usePlans().find((p) => p.id === data.billingPlan);
-  const tier     = category?.tier ?? "trades";
   const modeMeta = BOOKING_MODES.find((m) => m.id === data.bookingMode);
 
   return (
@@ -792,7 +796,7 @@ function Step5({
         </SummaryRow>
         <SummaryRow label={say("Πλάνο", "Plan")}>
           {plan && say(plan.labelEl, `${plan.months} months`)} —{" "}
-          {plan ? fmt(plan.total[tier]) : "—"} {say("με ΦΠΑ (μετά τη δωρεάν περίοδο)", "VAT included (after the free period)")}
+          {plan ? fmt(sumOf(plan, category ? groupsOf(categories, [category.id, ...data.extraIds]) : ["trades"]).total) : "—"} {say("με ΦΠΑ (μετά τη δωρεάν περίοδο)", "VAT included (after the free period)")}
         </SummaryRow>
         <SummaryRow label={say("Όνομα", "Name")}>
           {data.firstName} {data.lastName}
@@ -1142,7 +1146,8 @@ export default function ProfessionalRegistrationPage() {
       forgetAnswers(); // the profile exists now
 
       // What else they do. A service may have closed since the answers were kept.
-      // The account exists already: if this fails, the dashboard has the same list
+      // The account exists already: if this fails, the dashboard has the same list.
+      // The price of the other groups is added here too (163)
       const extra = data.extraIds.filter((id) => categories.some((c) => c.id === id));
       if (extra.length > 0) {
         const { error: tradesError } = await supabase.rpc("set_my_trades", { p_extra: extra });
@@ -1179,9 +1184,9 @@ export default function ProfessionalRegistrationPage() {
     }
   }
 
-  // ── Derive tier from selected category ────────────────────
-  const selectedTier: Tier =
-    (categories.find((c) => c.id === data.categoryId)?.tier as Tier) ?? "trades";
+  // ── The price groups of everything they do ────────────────
+  const known         = groupsOf(categories, [data.categoryId, ...data.extraIds]);
+  const selectedTiers = known.length > 0 ? known : ["trades" as const];
 
   // ── Render: "other" thank-you screen ─────────────────────
   if (thankYou) return <ThankYouOther />;
@@ -1347,7 +1352,7 @@ export default function ProfessionalRegistrationPage() {
           {step === 1 && <Step1 data={data} onChange={update} />}
           {step === 2 && <Step2 data={data} onChange={update} />}
           {step === 3 && (
-            <Step3 data={data} tier={selectedTier} onChange={update} />
+            <Step3 data={data} tiers={selectedTiers} onChange={update} />
           )}
           {step === 4 && <Step4 data={data} onChange={update} />}
           {step === 5 && (
