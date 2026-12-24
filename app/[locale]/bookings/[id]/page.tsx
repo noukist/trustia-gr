@@ -23,12 +23,14 @@ import DemoLabel from "@/components/ui/DemoLabel";
 import { IconText, ModeLabel } from "@/components/ui/ServiceIcons";
 import ShareBox from "@/components/qr/ShareBox";
 import BookingActions from "@/components/booking/BookingActions";
+import CustomerGuard from "@/components/booking/CustomerGuard";
 import BookingPhotos from "@/components/booking/BookingPhotos";
 import { PushInvite } from "@/components/push/PushSwitch";
 import RefreshWhileWaiting from "@/components/booking/RefreshWhileWaiting";
 import ReviewButton from "@/components/booking/ReviewButton";
 import ServiceReminder from "@/components/booking/ServiceReminder";
 import Button from "@/components/ui/Button";
+import CustomerFact, { type Fact } from "@/components/booking/CustomerFact";
 import SimilarProfessionals from "@/components/booking/SimilarProfessionals";
 import { createClient } from "@/lib/supabase/server";
 import { findCategory } from "@/lib/categories";
@@ -107,6 +109,9 @@ function story(b: Booking, side: BookingSide, other: string, ask: boolean, revie
                : say("Ο πελάτης μπορεί να το διορθώσει, αν έγινε τελικά.", "The customer can correct this, if it did happen.")];
     default: if (b.cancelled_by === "admin" && !customer) return [say("Το ραντεβού ακυρώθηκε", "The appointment was cancelled"),
         say("Το ακύρωσε το Trustia και ο πελάτης ειδοποιήθηκε. Μην πας στο ραντεβού.", "Trustia cancelled it and told the customer. Please do not go.")];
+      // The message (155) may say that there were complaints. The page does not repeat it
+      if (b.cancelled_by === "admin") return [say("Το ραντεβού ακυρώθηκε", "The appointment was cancelled"),
+        say("Ο επαγγελματίας δεν είναι πια στο Trustia.", "The professional is no longer on Trustia.")];
       return b.cancelled_by === side
       ? [say("Το ακύρωσες", "You cancelled it"), say("Η άλλη πλευρά ειδοποιήθηκε.", "We have let the other side know.")]
       : [say("Το ραντεβού ακυρώθηκε", "The appointment was cancelled"),
@@ -157,7 +162,7 @@ export default async function BookingPage({ params }: { params: PageParams }) {
   // After an air conditioning or heating job: "remind me next year"
   const offersReminder = isCustomer && b.status === "completed" && !!pro && Object.hasOwn(SEASONS, pro.category_id);
 
-  const [{ data: phone }, { data: reviews }, { data: reminder }] = await Promise.all([
+  const [{ data: phone }, { data: reviews }, { data: reminder }, { data: standing }, { data: fact }] = await Promise.all([
     isCustomer && b.status === "confirmed" ? supabase.rpc("booking_phone", { p_booking_id: b.id }) : { data: null },
     b.status === "completed" || (b.status === "confirmed" && started)
       ? supabase.from("reviews").select("id").eq("customer_id", b.customer_id).eq("professional_id", b.professional_id).is("deleted_at", null).limit(1)
@@ -165,6 +170,9 @@ export default async function BookingPage({ params }: { params: PageParams }) {
     offersReminder
       ? supabase.from("service_reminders").select("next_on").eq("customer_id", b.customer_id).eq("category_id", pro.category_id).maybeSingle()
       : { data: null },
+    // Has this professional stopped the requests of the customer, or reported them? (157)
+    isCustomer ? { data: null } : supabase.rpc("customer_standing", { p_booking_id: b.id }).maybeSingle<{ blocked: boolean; reported: boolean }>(),
+    isCustomer ? { data: null } : supabase.rpc("customer_facts", { p_booking_id: b.id }).maybeSingle<Fact>(),
   ]);
   const reviewed = !!reviews?.length;
   const ask      = b.status === "confirmed" && arrivalOver(b) && answered === null;
@@ -176,7 +184,8 @@ export default async function BookingPage({ params }: { params: PageParams }) {
   const now      = Date.now();
   const created  = new Date(b.created_at).getTime();
   const halfTime = !!b.response_deadline && now >= created + (new Date(b.response_deadline).getTime() - created) / 2;
-  const offerOthers = isCustomer && !!pro && !started && (
+  // Also when the professional cannot be read any more, as after a ban: then the customer needs others most
+  const offerOthers = isCustomer && !started && (
     ["declined", "expired"].includes(b.status)
     || (b.status === "cancelled" && b.cancelled_by !== "customer")
     || (b.status === "pending" && (halfTime || b.proposed_by === "professional")));
@@ -306,14 +315,14 @@ export default async function BookingPage({ params }: { params: PageParams }) {
         </section>
       )}
 
-      {offerOthers && <SimilarProfessionals bookingId={b.id} categoryId={pro.category_id} time={time} locale={locale} />}
+      {offerOthers && <SimilarProfessionals bookingId={b.id} categoryId={pro?.category_id ?? null} time={time} locale={locale} />}
 
       {/* ── The facts ── */}
       <section style={{ ...card, display: "flex", flexDirection: "column", gap: "0.875rem", fontSize: "0.9375rem", color: "var(--color-text)" }}>
         <div>
           <h2 style={{ fontSize: "1.0625rem", fontWeight: 700, margin: 0 }}>
             {isCustomer && pro?.slug ? <Link href={`/professional/${pro.slug}`} style={link}>{other}</Link> : <IconText icon={User}>{other}</IconText>}{" "}
-            {isCustomer && <DemoLabel id={b.professional_id} />}
+            {isCustomer ? <DemoLabel id={b.professional_id} /> : <CustomerFact fact={fact} en={en} />}
           </h2>
           {isCustomer && category && (
             <p style={{ margin: "0.25rem 0 0", fontSize: "0.875rem", color: "var(--color-text-muted)" }}>
@@ -352,6 +361,8 @@ export default async function BookingPage({ params }: { params: PageParams }) {
           {b.repeat_of && isCustomer && <>. <Link href={`/bookings/${b.repeat_of}`} style={link}>{say("Δες το πρώτο αίτημα", "See the first request")}</Link></>}
         </p>
       </section>
+
+      {standing && <CustomerGuard bookingId={b.id} blocked={standing.blocked} reported={standing.reported} />}
     </div>
   );
 }

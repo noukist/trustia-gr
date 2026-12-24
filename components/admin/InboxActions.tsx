@@ -13,6 +13,7 @@ import { answerCustomer, claimMessage, releaseMessage, sendAnswer, setMessageClo
 import ConfirmButton from "@/components/admin/ConfirmButton";
 import Button from "@/components/ui/Button";
 import type { InboxMessage } from "@/lib/inbox";
+import { READY_ANSWERS, answerFor } from "@/lib/ready-answers";
 
 export default function InboxActions({ message, mine }: { message: InboxMessage; mine: boolean }) {
   const [kind,  setKind]  = useState<"out" | "note">("out");
@@ -63,11 +64,27 @@ export default function InboxActions({ message, mine }: { message: InboxMessage;
             ))}
           </div>
         )}
+        {mode === "out" && (
+          <select
+            aria-label="Έτοιμη απάντηση"
+            value=""
+            disabled={busy}
+            onChange={(e) => {
+              const ready = READY_ANSWERS.find((a) => a.id === e.target.value);
+              // Under what is already written: nothing typed is lost
+              if (ready) setText((now) => [now.trim(), answerFor(ready, message.message ?? "")].filter(Boolean).join("\n\n"));
+            }}
+            style={{ display: "block", maxWidth: "100%", marginBottom: "0.625rem", padding: "0.5rem 0.75rem", border: "1.5px solid var(--color-border)", borderRadius: "10px", backgroundColor: "var(--color-bg-elevated)", color: "var(--color-text)", font: "inherit", fontSize: "1rem" }}
+          >
+            <option value="">Έτοιμη απάντηση…</option>
+            {READY_ANSWERS.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
+          </select>
+        )}
         <textarea
           aria-label={mode === "out" ? "Κείμενο απάντησης" : "Κείμενο σημείωσης"}
           value={text}
           onChange={(e) => setText(e.target.value)}
-          rows={5}
+          rows={mode === "out" && text.length > 200 ? 12 : 5}
           maxLength={5000}
           disabled={busy}
           style={{ display: "block", width: "100%", padding: "0.75rem 0.875rem", border: "1.5px solid var(--color-border)", borderRadius: "10px", font: "inherit", fontSize: "1rem", lineHeight: 1.6, resize: "vertical" }}

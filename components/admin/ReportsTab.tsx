@@ -14,11 +14,15 @@
 
 import React, { useState, useTransition } from "react";
 import { setReportStatus } from "@/app/actions/staff";
+import { byUrgency, urgency } from "@/lib/report-order";
 import ReviewStanding from "@/components/admin/ReviewStanding";
 import { Flag, ExternalLink, CheckCircle, XCircle, Eye } from "lucide-react";
 import Link from "next/link";
 
 // ── Types ──────────────────────────────────────────────────────
+/** Kept for 12 months after a report of danger, once the account is deleted (159) */
+export interface KeptPerson { report_id: string; name: string | null; phone: string | null; email: string | null; until: string }
+
 interface Report {
   id:          string;
   reason:      string;
@@ -37,6 +41,7 @@ interface Report {
   review_text?:      string | null;
   /** Why the review is down, or null while it is on the site */
   review_down?:      string | null;
+  kept?:             KeptPerson | null;
 }
 
 interface ReportsTabProps {
@@ -50,6 +55,9 @@ const REASON_LABELS: Record<string, string> = {
   scam:          "Απάτη / Scam",
   spam:          "Spam",
   other:         "Άλλο",
+  customer_danger: "Απειλή ή κίνδυνος από πελάτη",
+  customer_abuse:  "Προσβολές από πελάτη",
+  customer_fake:   "Ψεύτικο αίτημα πελάτη",
   did_it_happen: "Συχνές διαφωνίες αν έγινε η δουλειά",
   not_customer:  "Η δουλειά δεν έγινε ποτέ",
   personal_info: "Προσωπικά στοιχεία",
@@ -98,9 +106,10 @@ export default function ReportsTab({ reports: initial }: ReportsTabProps) {
       : { ...r, review_down: down, status: down !== null && r.status === "pending" ? "resolved" : r.status }));
   }
 
+  // The most urgent first, see lib/report-order.ts
   const visible = filter === "pending"
-    ? reports.filter((r) => r.status === "pending" || touched.includes(r.id))
-    : reports;
+    ? byUrgency(reports.filter((r) => r.status === "pending" || touched.includes(r.id)))
+    : byUrgency(reports);
 
   return (
     <div>
@@ -209,6 +218,9 @@ export default function ReportsTab({ reports: initial }: ReportsTabProps) {
                     >
                       {badge.label}
                     </span>
+                    {report.status === "pending" && urgency(report.reason) === 0 && (
+                      <span style={{ padding: "0.175rem 0.5rem", borderRadius: "99px", fontSize: "0.725rem", fontWeight: 700, backgroundColor: "var(--color-danger-bg)", color: "var(--color-danger-text)" }}>Πρώτα αυτό</span>
+                    )}
                   </div>
 
                   {/* Professional link */}
@@ -234,6 +246,14 @@ export default function ReportsTab({ reports: initial }: ReportsTabProps) {
                   {report.booking_date && (
                     <p style={{ margin: "0 0 0.25rem", fontSize: "0.8375rem", color: "var(--color-text-muted)" }}>
                       Κράτηση: {report.booking_date.split("-").reverse().join("/")}{report.booking_customer && `, πελάτης ${report.booking_customer}`}
+                    </p>
+                  )}
+
+                  {report.kept && (
+                    <p style={{ margin: "0 0 0.25rem", fontSize: "0.8375rem", color: "var(--color-text)", overflowWrap: "anywhere" }}>
+                      Ο λογαριασμός διαγράφηκε. Κρατάμε ως {report.kept.until.split("-").reverse().join("/")}:{" "}
+                      <strong>{[report.kept.name, report.kept.phone, report.kept.email].filter(Boolean).join(", ")}</strong>.
+                      {report.status === "pending" && " Αν η αναφορά δεν ισχύει, πάτα «Απόρριψη» και σβήνονται."}
                     </p>
                   )}
 

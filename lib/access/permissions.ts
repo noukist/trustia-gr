@@ -15,7 +15,7 @@
 // =============================================================
 
 export type PermissionId =
-  | "pros.view" | "pros.status" | "payments.verify" | "reports.handle"
+  | "pros.view" | "pros.status" | "pros.hide" | "payments.verify" | "reports.handle"
   | "categories.edit" | "announcements.edit" | "appearance.edit" | "settings.edit"
   | "inbox.read" | "inbox.reply" | "licences.check" | "prices.edit" | "coverage.view" | "stats.view";
 
@@ -34,6 +34,7 @@ export interface Permission {
 export const PERMISSIONS: Permission[] = [
   { id: "pros.view",          label: "Βλέπει επαγγελματίες",        hint: "Τη λίστα με όνομα, email, κατάσταση και συνδρομή.", scoped: true },
   { id: "pros.status",        label: "Ενεργοποιεί και αποκλείει",   hint: "Αποφασίζει ποιοι φαίνονται στο site.",              scoped: true, needs: "pros.view" },
+  { id: "pros.hide",          label: "Κρύβει ένα επικίνδυνο προφίλ", hint: "Μόνο για κίνδυνο, ώσπου να αποφασίσει ένας Global admin. Δεν βλέπει λίστες, email ή τηλέφωνα.", scoped: false },
   { id: "licences.check",     label: "Ελέγχει άδειες",              hint: "Βλέπει αριθμό άδειας και τηλέφωνο, και τη σημειώνει ως ελεγμένη.", scoped: true, needs: "pros.view" },
   { id: "reports.handle",     label: "Χειρίζεται αναφορές",         hint: "Όσα αναφέρουν οι χρήστες για επαγγελματίες.",       scoped: true },
   { id: "categories.edit",    label: "Αλλάζει κατηγορίες",          hint: "Όνομα, εικονίδιο, ανοιχτή ή κλειστή. Όχι την τιμή.", scoped: true },
@@ -85,7 +86,7 @@ export function canIn(access: StaffAccess, permission: PermissionId, category: {
 
 // ── Pages of the admin ────────────────────────────────────────
 export type AdminTab =
-  | "overview" | "stats" | "inbox" | "professionals" | "coverage" | "categories" | "prices" | "reports" | "announcements"
+  | "overview" | "stats" | "inbox" | "professionals" | "coverage" | "categories" | "prices" | "reports" | "danger" | "announcements"
   | "appearance" | "settings" | "staff" | "history";
 
 /** "any": everyone on the staff. "global": only Global admins. */
@@ -98,6 +99,7 @@ const TAB_NEEDS: Record<AdminTab, PermissionId | "any" | "global"> = {
   categories:    "categories.edit",
   prices:        "prices.edit",
   reports:       "reports.handle",
+  danger:        "pros.hide",
   announcements: "announcements.edit",
   appearance:    "appearance.edit",
   settings:      "settings.edit",

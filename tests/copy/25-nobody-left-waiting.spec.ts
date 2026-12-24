@@ -24,12 +24,13 @@ test("Σ1 a ban shows the coming jobs first; cancelling them tells every custome
     await expect(box).toContainText("1 κλεισμένο ραντεβού");
     await expect(box).toContainText("1 αίτημα που περιμένει κλείνει");
     expect((await statusOf(booked.id)).status, "looking changes nothing").toBe("confirmed");
+    await box.getByLabel("Αιτία").selectOption("false_info");
     await box.getByRole("button", { name: "Απόκλεισε και ακύρωσέ τα" }).click();
     await expect(row.getByRole("button", { name: /^Ενεργοποίηση: / })).toBeVisible();
 
     expect(await statusOf(booked.id)).toEqual({ status: "cancelled", cancelled_by: "admin" });
     expect((await statusOf(asked.id)).status).toBe("declined");
-    expect((await kinds(booked.id)).map((n) => n.kind)).toContain("cancelled_by_professional");
+    expect((await kinds(booked.id)).map((n) => n.kind)).toContain("cancelled_by_trustia");
     expect((await kinds(asked.id)).map((n) => n.kind)).toContain("declined");
     const owner = user_id ?? (await must(root.from("professionals").select("user_id").eq("id", id).single())).user_id;
     const own = await must(root.from("notifications").select("body").eq("user_id", owner).eq("kind", "jobs_cancelled"));
@@ -51,7 +52,7 @@ test("Σ2 a ban may leave the booked jobs, and only the right staff may look or 
   }
   try {
     // Two arguments, as the site before this change calls it
-    await must((await dbAs("admin")).rpc("staff_set_professional_status", { p_professional_id: id, p_status: "banned" }).then((r) => ({ data: true, error: r.error })));
+    await must((await dbAs("admin")).rpc("staff_set_professional_status", { p_professional_id: id, p_status: "banned", p_reason: "false_info" }).then((r) => ({ data: true, error: r.error })));
     expect((await statusOf(booked.id)).status).toBe("confirmed");
   } finally { await activate(id); }
 });

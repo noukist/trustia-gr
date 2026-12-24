@@ -39,25 +39,32 @@ COMMENT ON COLUMN public.professionals.arrival_window IS 'NULL: as the category 
 -- Kept on the booking: what the customer was promised stays, even if the
 -- professional changes the setting later
 ALTER TABLE public.bookings ADD COLUMN IF NOT EXISTS arrival_minutes smallint;
-COMMENT ON COLUMN public.bookings.arrival_minutes IS 'Arrival within so many minutes after start_time. NULL: exactly then. Written by trg_set_arrival only';
+COMMENT ON COLUMN public.bookings.arrival_minutes IS 'Arrival within so many minutes after start_time. NULL: exactly then. Written by trg_w_set_arrival only';
 
--- The one place that knows the rule, for the site too
-CREATE OR REPLACE FUNCTION public.arrival_minutes(p_professional_id uuid)
+-- The one place that knows the rule, for the site too. The choice of the
+-- professional, else the trade of the job, else the main trade: a
+-- hairdresser who also paints comes within two hours to a painting job
+DROP FUNCTION IF EXISTS public.arrival_minutes(uuid); -- one argument more needs a new function
+CREATE OR REPLACE FUNCTION public.arrival_minutes(p_professional_id uuid, p_category_id text DEFAULT NULL)
 RETURNS smallint
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
 SET search_path = public
 AS $$
-  SELECT CASE WHEN coalesce(p.arrival_window, c.arrival_window) THEN 120 END::smallint
-  FROM professionals p LEFT JOIN categories c ON c.id = p.category_id
+  SELECT CASE WHEN coalesce(p.arrival_window, job.arrival_window, main.arrival_window) THEN 120 END::smallint
+  FROM professionals p
+  LEFT JOIN categories job  ON job.id  = p_category_id
+  LEFT JOIN categories main ON main.id = p.category_id
   WHERE p.id = p_professional_id;
 $$;
-REVOKE EXECUTE ON FUNCTION public.arrival_minutes(uuid) FROM PUBLIC;
-GRANT  EXECUTE ON FUNCTION public.arrival_minutes(uuid) TO anon, authenticated, service_role;
+REVOKE EXECUTE ON FUNCTION public.arrival_minutes(uuid, text) FROM PUBLIC;
+GRANT  EXECUTE ON FUNCTION public.arrival_minutes(uuid, text) TO anon, authenticated, service_role;
 
 -- On INSERT it runs after trg_check_new_booking, which takes the hour out
--- of a booking that is only for a day
+-- of a booking that is only for a day, and after trg_trade (160), which
+-- checks the trade: triggers run in the order of their names, hence the w.
+-- bookings.category_id comes with 160. Until then to_jsonb() gives NULL
 CREATE OR REPLACE FUNCTION public.set_arrival()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -68,7 +75,7 @@ BEGIN
   IF NEW.start_time IS NULL THEN
     NEW.arrival_minutes := NULL;
   ELSIF TG_OP = 'INSERT' OR OLD.start_time IS NULL THEN
-    NEW.arrival_minutes := arrival_minutes(NEW.professional_id);
+    NEW.arrival_minutes := arrival_minutes(NEW.professional_id, to_jsonb(NEW) ->> 'category_id');
   ELSE
     NEW.arrival_minutes := OLD.arrival_minutes;
   END IF;
@@ -85,7 +92,8 @@ END;
 $$;
 REVOKE EXECUTE ON FUNCTION public.set_arrival() FROM PUBLIC, anon, authenticated;
 DROP TRIGGER IF EXISTS trg_set_arrival ON public.bookings;
-CREATE TRIGGER trg_set_arrival BEFORE INSERT OR UPDATE ON public.bookings
+DROP TRIGGER IF EXISTS trg_w_set_arrival ON public.bookings;
+CREATE TRIGGER trg_w_set_arrival BEFORE INSERT OR UPDATE ON public.bookings
   FOR EACH ROW EXECUTE FUNCTION public.set_arrival();
 
 -- Notifications: "14/01/2027 στις 16:00" becomes "14/01/2027, άφιξη 16:00

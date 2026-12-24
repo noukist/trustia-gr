@@ -43,7 +43,9 @@ import {
 
 import AdminNav          from "@/components/admin/AdminNav";
 import LicenceChecks     from "@/components/admin/LicenceChecks";
-import ReportsTab        from "@/components/admin/ReportsTab";
+import ReportsTab, { type KeptPerson } from "@/components/admin/ReportsTab";
+import DangerTab from "@/components/admin/DangerTab";
+import ProfileCases, { type ProfileCase } from "@/components/admin/ProfileCases";
 import AnnouncementsTab  from "@/components/admin/AnnouncementsTab";
 import PricesTab from "@/components/admin/PricesTab";
 import { PRICE_COLUMNS, toPlans, type PlanOption } from "@/lib/pricing";
@@ -123,6 +125,7 @@ interface DbReportRow {
   review_rating:     number | null;
   review_text:       string | null;
   review_down:       string | null;
+  kept?:       KeptPerson | null;
 }
 
 interface DbAnnouncement {
@@ -234,6 +237,14 @@ export default async function AdminPage({
       .returns<DbProfessionalRow[]>();
   });
 
+  // ── Profiles that wait for a person (migrations 155, 156) ──
+  let cases: ProfileCase[] = [];
+  if (can(access, "pros.status") && (tab === "professionals" || tab === "overview")) {
+    const { data, error } = await supabase.rpc("staff_profile_cases");
+    if (error) console.error("[admin] cases:", error.message);
+    cases = (data ?? []) as ProfileCase[];
+  }
+
   // ── Reports tab data ───────────────────────────────────────
   // About professionals and about bookings; the function knows which ones
   // this person may handle (migration 028)
@@ -242,6 +253,13 @@ export default async function AdminPage({
     const { data, error } = await supabase.rpc("staff_reports");
     if (error) console.error("[admin] reports:", error.message);
     reports = (data ?? []) as DbReportRow[];
+    // Danger from somebody who then deleted the account: only a Global admin gets rows (159)
+    if (tab === "reports") {
+      const { data: people, error: failed } = await supabase.rpc("staff_danger_people");
+      if (failed) console.error("[admin] danger people:", failed.message);
+      const kept = new Map(((people ?? []) as KeptPerson[]).map((p) => [p.report_id, p]));
+      reports = reports.map((r) => ({ ...r, kept: kept.get(r.id) ?? null }));
+    }
   }
 
   // ── Announcements tab data ─────────────────────────────────
@@ -494,6 +512,7 @@ export default async function AdminPage({
                 {[
                   { on: seesInbox, label: "Νέα μηνύματα",       value: newMessages,   accent: "var(--color-primary-text)", icon: <Inbox      size={18} /> },
                   { on: seesPros, label: "Επαγγελματίες",      value: total,         accent: "var(--color-primary-text)", icon: <Users      size={18} /> },
+                  { on: can(access, "pros.status"), label: "Προφίλ που περιμένουν", value: cases.length, accent: "var(--color-warning-text)", icon: <Users size={18} /> },
                   { on: access.global, label: "Πελάτες",             value: customerCount, accent: "var(--color-violet-text)",              icon: <Users      size={18} /> },
                   { on: access.global, label: "Κρατήσεις",           value: bookingCount,  accent: "var(--color-info-text)",              icon: <BookOpen   size={18} /> },
                   { on: can(access, "payments.verify"), label: "Εκκρ. Πληρωμές",     value: pendingCount,  accent: "var(--color-warning-text)",              icon: <Star       size={18} /> },
@@ -597,6 +616,7 @@ export default async function AdminPage({
               </div>
 
               {/* Licences that wait for a check (migrations 035, 037) */}
+              <ProfileCases cases={cases} global={access.global} />
               {can(access, "licences.check") && <LicenceChecks />}
 
               {/* Filter pills */}
@@ -814,6 +834,8 @@ export default async function AdminPage({
           {tab === "reports" && (
             <ReportsTab reports={reports} />
           )}
+
+          {tab === "danger" && <DangerTab categoryNames={Object.fromEntries(everyCategory.map((c) => [c.id, c.name_el]))} />}
 
           {/* ══════════════════════════════════════════════════
               TAB: ANNOUNCEMENTS

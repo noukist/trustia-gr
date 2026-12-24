@@ -19,11 +19,11 @@ import { SITE_IS_DEMO } from "@/lib/demo";
 import type { BookingAction } from "@/lib/bookings";
 
 export type BookingError = "signed_out" | "not_yours" | "changed_meanwhile" | "too_early" | "too_late" | "failed"
-  | "slot_taken" | "same_time" | "past_time" | "too_far" | "outside_hours" | "too_many";
+  | "slot_taken" | "same_time" | "past_time" | "too_far" | "outside_hours" | "too_many" | "not_for_you";
 export type BookingResult = { ok: true; id?: string } | { ok: false; error: BookingError };
 
 const KNOWN: BookingError[] = ["not_yours", "changed_meanwhile", "too_early", "too_late",
-  "slot_taken", "same_time", "past_time", "too_far", "outside_hours", "too_many"];
+  "slot_taken", "same_time", "past_time", "too_far", "outside_hours", "too_many", "not_for_you"];
 
 /** Calls one function of the database; on success refreshes the pages and sends the emails */
 async function run(fn: string, args: Record<string, unknown>): Promise<BookingResult> {

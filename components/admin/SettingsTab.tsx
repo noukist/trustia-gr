@@ -33,6 +33,9 @@ const KNOWN: Record<string, { label: string; help: string; unit?: string; min?: 
   auto_activate_without_payment: { label: "Το προφίλ βγαίνει αμέσως", help: "Αν το κλείσεις, κάθε νέο προφίλ περιμένει να το ενεργοποιήσει ένας διαχειριστής.", onOff: true },
   grace_period_days:             { label: "Περιθώριο μετά τη λήξη", help: "Πόσες μέρες μένει κάποιος στην αναζήτηση αφού λήξει η συνδρομή του.", unit: "μέρες", min: 0, max: 365 },
   response_deadline_hours:       { label: "Χρόνος για απάντηση σε αίτημα", help: "Μετά το αίτημα κλείνει και ο πελάτης βλέπει άλλους.", unit: "ώρες", min: 1, max: 168 },
+  disagreements_to_pause:        { label: "Πόσες διαφωνίες σε ειδοποιούν αμέσως", help: "Με πόσους διαφορετικούς πελάτες διαφώνησε κάποιος για το αν έγινε η δουλειά. Τότε το βλέπεις πρώτο στη λίστα και αποφασίζεις. Με 0 δεν ειδοποιεί ποτέ.", unit: "πελάτες", min: 0, max: 100 },
+  disagreements_days:            { label: "Σε πόσες μέρες", help: "Μετράνε οι διαφωνίες των τελευταίων ημερών.", unit: "μέρες", min: 1, max: 90 },
+  disagreements_auto_stop:       { label: "Να σταματούν τα αιτήματα μόνα τους", help: "Κλειστό: αποφασίζει πάντα άνθρωπος. Ανοιχτό: τα νέα αιτήματα σταματούν μέχρι να το δεις. Πρόσεξε, μερικοί ψεύτικοι πελάτες θα μπορούσαν να σταματήσουν έναν σωστό επαγγελματία.", onOff: true },
 };
 const UNUSED = new Set([
   "auto_deactivate_enabled", "auto_deactivate_days", "payment_alert_days", "max_categories_per_professional",
