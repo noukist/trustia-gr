@@ -43,8 +43,8 @@ It tells people something? Add a row to `notifications`; the email and the phone
 | Rule | Result | Where it fails |
 |---|---|---|
 | Fixed id | 42 of 42 have a primary key | none |
-| Links and values | Good. Live had no row that breaks a rule | 10 rules and 2 links were only in the pages: migration 098 |
-| Date of last change | 12 of 42 kept by the database before, 18 with migration 098 | Lists that are replaced whole (hours, areas) and history that never changes do not need one |
+| Links and values | Good. Live had no row that breaks a rule | 10 rules and 2 links were only in the pages: migration 171 |
+| Date of last change | 12 of 42 kept by the database before, 18 with migration 171 | Lists that are replaced whole (hours, areas) and history that never changes do not need one |
 | One place for each fact | **The weak one** | Below |
 
 ### Facts that live in two places

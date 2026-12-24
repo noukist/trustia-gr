@@ -1,5 +1,5 @@
 -- =============================================================
--- 098_rules_the_database_keeps.sql: wrong values are refused at the door
+-- 171_rules_the_database_keeps.sql: wrong values are refused at the door
 -- =============================================================
 -- The site already checks these. Here the database does too, so that a
 -- new part, an import or a mistake cannot leave a row that points

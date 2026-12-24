@@ -20,6 +20,3 @@ export function profileHref(pro: { slug: string | null; category_ids: string[] }
   const carried = new URLSearchParams({ ...(trade && { trade }), ...(place && { place }) }).toString();
   return `/professional/${pro.slug}${carried && `?${carried}`}`;
 }
-
-/** For a query: category_ids contains this one. Used inside .or() */
-export const doesTrade = (id: string) => `category_ids.cs.{"${id}"}`;

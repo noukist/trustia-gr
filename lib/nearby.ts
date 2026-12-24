@@ -17,23 +17,15 @@
 //          in a group of their own. Whoever left it out had seen it, so
 //          in the middle of Athens nobody comes up for a side they left out.
 //   Nobody chose anything: up to 60 km from the base, as before.
+//
+// This file understands the place. The rule itself is kept by the database,
+// in search_professionals() (migration 170).
 // =============================================================
 
 import "server-only";
-import { areaById, areasOfPlace, areasOfVillage, listedAreas, pointOfPlace } from "@/lib/areas";
+import { areaById, areasOfPlace, areasOfVillage, pointOfPlace } from "@/lib/areas";
 import { kmBetween } from "@/lib/location";
 import { fullName, settlementById, settlementsNamed, type Settlement } from "@/lib/settlements";
-
-export const NEAR_SETTING = "near_areas_km";
-const NEAR_KM = 10;
-/** With this many who come to an area, the ones nearby are not needed */
-export const ENOUGH = 3;
-
-/** The setting as the admin typed it, or 10 */
-export function nearLimit(value: unknown): number {
-  const km = typeof value === "string" ? parseFloat(value) : value;
-  return typeof km === "number" && Number.isFinite(km) && km >= 0 ? Math.min(km, 60) : NEAR_KM;
-}
 
 export interface SearchedPlace {
   point:   { lat: number; lng: number } | null;
@@ -80,12 +72,6 @@ export function closestChosen(chosen: string[], point: { lat: number; lng: numbe
     if (!best || km < best.km) best = { km, name: place.name };
   }
   return best;
-}
-
-/** Ids of everything one can choose within the limit, to ask the database who chose it */
-export function idsWithin(point: { lat: number; lng: number }, km: number, added: string[]): string[] {
-  const close = (p: { lat: number; lng: number } | null) => p !== null && kmBetween(point.lat, point.lng, p.lat, p.lng) <= km;
-  return [...listedAreas().filter(close).map((a) => a.id), ...added.filter((id) => close(settlementById(id)))];
 }
 
 /** How far a job is from where a professional goes; null when it is inside, or nobody can tell */
