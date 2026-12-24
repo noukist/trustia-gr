@@ -54,3 +54,23 @@ test("Κ33 the profile opens for typing only when it can keep the text", async (
   await page.locator("form button[type=submit]").first().click();
   await expect.poll(async () => (await must(root.from("professionals").select("bio").eq("id", id).single())).bio).toBe("Καινούριο κείμενο από αργό κινητό");
 });
+
+test("Κ34 the bell arrives late: the page does not wait for it", async ({ as }) => {
+  const page = await as("pro2");
+  const id = (await pro("pro2")).id;
+  // Slow is only the file with the bell in it, found by what it asks the database
+  let held = false;
+  await page.route(/_next\/static\/.*\.js/, async (r) => {
+    const file = await r.fetch();
+    if ((await file.text()).includes("id, title, body, link, read, created_at")) { held = true; await new Promise((s) => setTimeout(s, 7000)); }
+    await r.fulfill({ response: file }).catch(() => {}); // the page may be closed by then
+  });
+  await page.goto("/dashboard?tab=profile", { waitUntil: "commit" });
+  await expect.poll(() => held).toBe(true); // from here on the page runs without its bell
+  await page.waitForTimeout(500);
+  const text = `Γραμμένο πριν έρθει το καμπανάκι ${Date.now()}`;
+  await page.locator("form textarea").first().fill(text);
+  await page.locator("form button[type=submit]").first().click();
+  await expect.poll(async () => (await must(root.from("professionals").select("bio").eq("id", id).single())).bio, { timeout: 3000 }).toBe(text);
+  await expect(page.getByText("Το προφίλ ενημερώθηκε!")).toBeVisible({ timeout: 1000 });
+});
