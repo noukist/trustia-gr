@@ -10,6 +10,7 @@
 --   3. a report of danger writes a notification to every member of staff
 --      who can do something about it. It goes to phones and as an email, past
 --      the setting that switches emails off and past the 70 emails a day
+--      The same for `customer_danger`, a professional about a customer (157)
 --   4. the list of the admin begins with danger and shows the email
 --
 -- LIMITS. A first report of danger about somebody is always kept and
@@ -120,7 +121,7 @@ DECLARE
 BEGIN
   -- Two at the same moment are one alert
   PERFORM pg_advisory_xact_lock(hashtextextended('announce_danger', 0));
-  IF EXISTS (SELECT 1 FROM public.reports r WHERE r.target_id = NEW.target_id AND r.reason = 'danger' AND r.id <> NEW.id
+  IF EXISTS (SELECT 1 FROM public.reports r WHERE r.target_id = NEW.target_id AND r.reason = NEW.reason AND r.id <> NEW.id
              AND r.status = 'pending' AND r.created_at > now() - interval '6 hours') THEN
     RETURN NULL;
   END IF;
@@ -134,6 +135,7 @@ BEGIN
   INSERT INTO public.notifications (user_id, title, body, link, kind, email_status)
   SELECT s, 'Αναφορά κινδύνου',
          CASE WHEN v_hour = 10 THEN 'Έρχονται πολλές αναφορές κινδύνου μαζί, και σταματάμε για λίγο τα email. Οι επόμενες φαίνονται στο site και στο κινητό. Άνοιξε τη λίστα τώρα.'
+              WHEN NEW.reason = 'customer_danger' THEN 'Ο επαγγελματίας «' || coalesce(nullif(v_name, ''), 'χωρίς όνομα') || '» έγραψε ότι κινδύνεψε από πελάτη. Δες το τώρα.'
               ELSE 'Κάποιος έγραψε ότι υπάρχει κίνδυνος με το προφίλ «' || coalesce(nullif(v_name, ''), 'χωρίς όνομα') || '». Δες το τώρα.' END,
          '/admin?tab=reports', 'danger_report', CASE WHEN v_hour > 10 THEN 'skipped' ELSE 'pending' END
   FROM private.danger_staff(v_pro) s;
@@ -143,7 +145,7 @@ $$;
 REVOKE EXECUTE ON FUNCTION private.announce_danger() FROM PUBLIC, anon, authenticated;
 DROP TRIGGER IF EXISTS trg_announce_danger ON public.reports;
 CREATE TRIGGER trg_announce_danger AFTER INSERT ON public.reports
-  FOR EACH ROW WHEN (NEW.reason = 'danger') EXECUTE FUNCTION private.announce_danger();
+  FOR EACH ROW WHEN (NEW.reason IN ('danger', 'customer_danger')) EXECUTE FUNCTION private.announce_danger();
 
 -- As in 070, but danger goes first and does not wait for tomorrow
 CREATE OR REPLACE FUNCTION public.claim_notification_email()
@@ -197,7 +199,7 @@ AS $$
   LEFT JOIN public.bookings b ON r.target_type = 'booking' AND b.id = r.target_id
   LEFT JOIN public.reviews  v ON r.target_type = 'review'  AND v.id = r.target_id
   WHERE r.id IN (SELECT private.staff_report_ids())
-  ORDER BY (r.status = 'pending' AND r.reason = 'danger') DESC, r.created_at DESC
+  ORDER BY (r.status = 'pending' AND r.reason IN ('danger', 'customer_danger')) DESC, r.created_at DESC
   LIMIT 200;
 $$;
 REVOKE EXECUTE ON FUNCTION public.staff_reports() FROM PUBLIC, anon;

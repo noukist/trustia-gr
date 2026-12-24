@@ -28,7 +28,7 @@ export default async function ReviewsPolicyPage({ params }: { params: PageParams
     {
       title: say("Τι σημαίνει κάθε κριτική", "What each review means"),
       lines: [
-        say("Επαληθευμένη: το ραντεβού κλείστηκε στο Trustia, και ο πελάτης ή ο επαγγελματίας μάς είπε ότι η δουλειά έγινε. Μετράει διπλά.", "Verified: the appointment was booked on Trustia, and the customer or the professional told us that the job was done. It counts double."),
+        say("Επαληθευμένη: το ραντεβού κλείστηκε στο Trustia και η δουλειά έγινε. Μετράει διπλά.", "Verified: the appointment was booked on Trustia and the job was done. It counts double."),
         say("Με πρόσκληση: ο επαγγελματίας ζήτησε τη γνώμη του πελάτη, συνήθως για δουλειά που έκλεισε με τηλέφωνο. Μετράει μία φορά. Τον πελάτη τον διάλεξε ο επαγγελματίας, γι' αυτό το γράφουμε.", "By invitation: the professional asked the customer, usually for a job agreed by phone. It counts once. They chose whom to ask, which is why we say so."),
         say("Χωρίς σήμα: τη γράφει κάποιος με λογαριασμό, χωρίς να ξέρουμε αν έγινε δουλειά. Μετράει μισή.", "No badge: written by someone with an account, without us knowing if there was a job. It counts half."),
       ],

@@ -30,12 +30,18 @@ select pg_temp.eq('who hears of it', string_agg(w.n::text, ',' order by w.n), '1
 select pg_temp.eq('every Global admin too', count(*)::text, (select count(distinct user_id)::text from user_roles join roles r on r.id = role_id where r.is_system))
 from notifications where kind = 'danger_report' and user_id not in (select id from who);
 
+-- A professional about a customer: reason of migration 157, target is a booking of theirs
+insert into bookings (id, professional_id, customer_name, booking_date) select '00000000-0000-4000-8000-00000000d151', id, 'Πελάτης', current_date from pro;
+insert into reports (reporter_id, target_type, target_id, reason) select id, 'booking', '00000000-0000-4000-8000-00000000d151', 'customer_danger' from who where n = 5;
+select pg_temp.eq('danger from a customer', count(*)::text, '1') from notifications where kind = 'danger_report' and body like '%από πελάτη%' and user_id = (select id from who where n = 1);
+
 -- The 70 emails of the day are gone
 delete from notifications where user_id <> (select id from who where n = 1);
 insert into notifications (user_id, title, body, kind, email_status, email_tried_at) select id, 'sent', 'x', 'booking_new', 'sent', now() from who, generate_series(1, 70) where n = 1;
 insert into notifications (user_id, title, body, kind, created_at) select id, 'older news', 'x', 'booking_new', now() - interval '2 hours' from who where n = 1;
 select pg_temp.eq('the day is full', (emails_sent_today() >= 70)::text, 'true');
 select pg_temp.eq('danger goes out', (select kind from claim_notification_email()), 'danger_report');
+select pg_temp.eq('and the other one', (select kind from claim_notification_email()), 'danger_report');
 select pg_temp.eq('the rest waits', (select kind from claim_notification_email()), null);
 \o
 select 'FAILED ' || name || ': got ' || coalesce(got, 'null') || ', want ' || coalesce(want, 'null') from res where got is distinct from want;
