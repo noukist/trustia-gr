@@ -39,6 +39,7 @@ import { ArrowLeft, Building2, MapPin, Link2, TreePalm, Euro } from "lucide-reac
 
 import { pageMetadata, pageUrl }                from "@/lib/seo";
 import { createClient }                        from "@/lib/supabase/server";
+import { mustRead } from "@/lib/supabase/must-read";
 import { setRequestLocale, getTranslations }   from "next-intl/server";
 import { useTranslations, useLocale }          from "next-intl";
 import { findCategory } from "@/lib/categories";
@@ -323,12 +324,13 @@ export async function generateMetadata({
   const t       = await getTranslations({ locale, namespace: "profile" });
   const supabase = await createClient();
 
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("professionals")
     .select("id, first_name, last_name, category_id, city, rating, review_count")
     .eq("slug", slug)
     .eq("status", "active")
-    .single();
+    .maybeSingle();
+  mustRead("professional title", error);
 
   if (!data) {
     // Layout template appends "| Trustia.gr" — no manual suffix here
@@ -392,9 +394,10 @@ export default async function ProfessionalProfilePage({
     .eq("slug", slug)
     .eq("status", "active")
     .is("deleted_at", null)
-    .single();
+    .maybeSingle();
+  mustRead("professional", proError);
 
-  if (proError || !proRaw) {
+  if (!proRaw) {
     notFound();
   }
 

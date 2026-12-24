@@ -46,6 +46,7 @@ import DashboardNav    from "@/components/dashboard/DashboardNav";
 import Button          from "@/components/ui/Button";
 import ProfileEditor   from "@/components/dashboard/ProfileEditor";
 import ServicesEditor  from "@/components/dashboard/ServicesEditor";
+import { mustRead } from "@/lib/supabase/must-read";
 import PortfolioEditor from "@/components/dashboard/PortfolioEditor";
 import BookingsTab          from "@/components/dashboard/BookingsTab";
 import ProfileQr from "@/components/dashboard/ProfileQr";
@@ -1045,7 +1046,7 @@ export default async function DashboardPage({
   if (!user) redirect(`/${locale}/login`);
 
   // ── Professional check ────────────────────────────────────
-  const { data: proRaw } = await supabase
+  const { data: proRaw, error: proError } = await supabase
     .from("professionals")
     .select(
       "id, slug, first_name, last_name, avatar_url, " +
@@ -1055,6 +1056,8 @@ export default async function DashboardPage({
     )
     .eq("user_id", user.id)
     .maybeSingle();
+
+  mustRead("own professional profile", proError);
 
   // If the user has no professional profile, redirect to home
   if (!proRaw) redirect(locale === "en" ? "/en" : "/");

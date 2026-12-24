@@ -19,6 +19,7 @@ import type { Metadata }                      from "next";
 import { redirect }                          from "next/navigation";
 import { setRequestLocale, getTranslations } from "next-intl/server";
 import { createClient }                      from "@/lib/supabase/server";
+import { mustRead } from "@/lib/supabase/must-read";
 import { Link }                              from "@/i18n/navigation";
 
 type PageParams = Promise<{ locale: string; code: string }>;
@@ -36,9 +37,10 @@ export default async function InvitePage({ params }: { params: PageParams }) {
   // ── 1. Check the code ────────────────────────────────────────
   // No row when it is unknown, used up or expired. The table itself is
   // closed to visitors, or anyone could list all codes (migration 033).
-  const { data: inv } = await supabase
+  const { data: inv, error: invError } = await supabase
     .rpc("open_invitation", { p_code: code })
     .maybeSingle<{ id: string; professional_id: string }>();
+  mustRead("invitation", invError);
 
   // ── 2. Not valid ─────────────────────────────────────────────
   if (!inv) {

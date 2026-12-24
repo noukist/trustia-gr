@@ -40,6 +40,7 @@ import { useTranslations, useLocale }   from "next-intl";
 import { Link }                         from "@/i18n/navigation";
 
 import { createClient }                 from "@/lib/supabase/server";
+import { mustRead } from "@/lib/supabase/must-read";
 import { findCategory } from "@/lib/categories";
 import { getCategories } from "@/lib/categories-server";
 import type { Category }                from "@/lib/constants";
@@ -88,6 +89,8 @@ async function countRealPros(categoryId: string, place: Place): Promise<number> 
     real("id, professional_areas!inner(area_id)").in("professional_areas.area_id", placeAreaIds(place)),
     real("id, professional_areas(area_id)").is("professional_areas", null).or(regionFilter(place.region)),
   ]);
+  // Without an answer the page would tell Google not to list it
+  mustRead("real professionals of the place", chosen.error ?? inRegion.error);
   return (chosen.count ?? 0) + (inRegion.count ?? 0);
 }
 
@@ -312,7 +315,7 @@ export default async function SeoLandingPage({ params }: { params: PageParams })
         .order("review_count", { ascending: false })
         .limit(24),
     ]);
-    for (const { error } of [chosen, inRegion]) if (error) console.error("[SeoLandingPage] Supabase error:", error.message);
+    mustRead("professionals of the place", chosen.error ?? inRegion.error);
 
     professionals = ([...(chosen.data ?? []), ...(inRegion.data ?? [])] as DbProfessional[])
       .sort((a, b) => b.rating - a.rating || b.review_count - a.review_count)

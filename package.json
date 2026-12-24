@@ -6,6 +6,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
+    "check:schema": "node tests/schema/check.mjs",
     "lint": "eslint",
     "check:all": "node tests/local/check-all.mjs",
     "check:ai": "playwright test -c playwright.ai.config.ts",

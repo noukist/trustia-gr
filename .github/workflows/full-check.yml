@@ -35,6 +35,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install chromium --with-deps
+      - run: npm run check:schema # the database can be rebuilt, and is the same as live was
       - run: npm run check:all
       - name: Keep the pictures of what failed
         if: failure()
