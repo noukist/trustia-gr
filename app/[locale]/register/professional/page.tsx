@@ -31,7 +31,7 @@ import { sendContactMessage } from "@/app/actions/send-contact-message";
 import { CATEGORY_REQUEST_SUBJECT } from "@/lib/categories";
 import { useCategories } from "@/components/CategoriesProvider";
 import ToolboxProgress from "@/components/professional/ToolboxProgress";
-import React, { useState, useEffect } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Link, useRouter }  from "@/i18n/navigation";
 import { useLocale }        from "next-intl";
 import { useSearchParams }  from "next/navigation";
@@ -43,6 +43,7 @@ import {
 
 import { createClient }            from "@/lib/supabase/client";
 import { usePlans } from "@/components/PlansProvider";
+import { clearDraft, isMine, leaveForLogin, loadDraft, saveDraft, type RegistrationDraft } from "@/lib/registration-draft";
 import { LICENCE_ISSUER_MAX, LICENCE_NUMBER_MAX, licenceRule } from "@/lib/licences";
 import Button                      from "@/components/ui/Button";
 import Input                       from "@/components/ui/Input";
@@ -923,7 +924,7 @@ export default function ProfessionalRegistrationPage() {
   const searchParams = useSearchParams();
 
   // ?ref= captures the referrer's slug so we can record the referral after sign-up
-  const refSlug = searchParams.get("ref");
+  const [refSlug, setRefSlug] = useState(searchParams.get("ref"));
 
   const categories   = useCategories();
   const plans        = usePlans();
@@ -938,9 +939,43 @@ export default function ProfessionalRegistrationPage() {
   const [submitError,  setSubmitError]  = useState<string | null>(null);
   const [thankYou,     setThankYou]     = useState(false);
 
-  // ── Pre-fill email from the auth session ──────────────────
+  // Signed in? null until we know
+  const [signedIn, setSignedIn] = useState<boolean | null>(null);
+  const [restored, setRestored] = useState(false);
+  /** Something was answered on this visit, so there is something to keep */
+  const touched = useRef(false);
+  /** When the last answer was given, and by which account */
+  const answeredAt = useRef(0);
+  const owner      = useRef<string | null>(null);
+  /** Answers on this device that may belong to somebody else: we ask first */
+  const [found, setFound] = useState<RegistrationDraft<WizardData> | null>(null);
+
+  function restore(draft: RegistrationDraft<WizardData>) {
+    // A category or plan in the address was chosen just now, so it wins
+    // over the kept one, and the person sees the steps from the start
+    const known    = (id?: string) => id === "other" || categories.some((c) => c.id === id);
+    const category = data.categoryId || (known(draft.data.categoryId) ? draft.data.categoryId! : "");
+    const plan     = searchParams.get("plan") ? data.billingPlan : draft.data.billingPlan ?? data.billingPlan;
+    const same     = category !== "" && category === draft.data.categoryId && plan === draft.data.billingPlan;
+    touched.current    = true;
+    answeredAt.current = draft.savedAt;
+    setData((prev) => ({ ...INITIAL_DATA, ...draft.data, email: draft.data.email || prev.email, categoryId: category, billingPlan: plan }));
+    setStep(same ? Math.min(Math.max(1, draft.step), TOTAL_STEPS) : 1);
+    setRefSlug((now) => now ?? draft.ref);
+    setFound(null);
+    setRestored(true);
+  }
+
+  // ── Answers of an earlier visit, and the email of the account ──
   useEffect(() => {
     supabase.auth.getUser().then(({ data: { user } }) => {
+      setSignedIn(user !== null);
+      const draft = touched.current ? null : loadDraft<WizardData>();
+      owner.current = user?.id ?? null;
+      const mine = draft && isMine(draft, owner.current);
+      if (mine === "yes") restore(draft!);
+      else if (mine === "ask") setFound(draft);
+      else if (mine === "no") clearDraft();
       if (user?.email) {
         setData((prev) =>
           prev.email ? prev : { ...prev, email: user.email! },
@@ -950,8 +985,30 @@ export default function ProfessionalRegistrationPage() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // ── Keep the answers on this device (lib/registration-draft.ts) ──
+  useEffect(() => {
+    if (touched.current) saveDraft({ data, step, ref: refSlug, owner: owner.current, savedAt: answeredAt.current });
+  }, [data, step, refSlug]);
+
+  /** The registration is done, or the person wants an empty form */
+  function forgetAnswers() {
+    touched.current = false;
+    clearDraft();
+  }
+
+  function startOver() {
+    forgetAnswers();
+    setData((prev) => ({ ...INITIAL_DATA, email: signedIn ? prev.email : "" }));
+    setStep(1);
+    setRestored(false);
+    setFound(null);
+  }
+
   // ── Partial data update helper ────────────────────────────
   function update(partial: Partial<WizardData>) {
+    touched.current    = true;
+    answeredAt.current = Date.now();
+    setFound(null);
     setData((prev) => ({ ...prev, ...partial }));
   }
 
@@ -1004,7 +1061,10 @@ export default function ProfessionalRegistrationPage() {
     // 1. Verify session
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) {
-      router.push("/login?next=/register/professional");
+      // The answers wait on this device. Not through the router's language, as in the sign-in page
+      const back = `${locale === "en" ? "/en" : ""}/register/professional`;
+      leaveForLogin();
+      router.push(`/login?next=${encodeURIComponent(back)}`);
       return;
     }
 
@@ -1018,7 +1078,7 @@ export default function ProfessionalRegistrationPage() {
         message: `${data.categoryOther.trim()}\n${data.city}, ${data.phone.trim()}`,
         locale,
       }).catch(() => ({ ok: false }));
-      if (sent.ok) setThankYou(true);
+      if (sent.ok) { forgetAnswers(); setThankYou(true); }
       else setSubmitError(say("Το αίτημά σου δεν στάλθηκε. Δοκίμασε ξανά σε λίγο.", "Your request was not sent. Please try again in a while."));
       setIsSubmitting(false);
       return;
@@ -1062,6 +1122,8 @@ export default function ProfessionalRegistrationPage() {
           ? say("Φαίνεται ότι έχεις ήδη λογαριασμό επαγγελματία.", "It looks like you already have a professional account.")
           : say("Σφάλμα εγγραφής. Παρακαλώ δοκιμάστε ξανά.", "Registration failed. Please try again."));
       }
+
+      forgetAnswers(); // the profile exists now
 
       // 4. News and offers. An empty box counts as a no only for someone who
       // has never answered, so an earlier yes is not undone here. The account
@@ -1228,6 +1290,34 @@ export default function ProfessionalRegistrationPage() {
           })}
         </div>
 
+        {/* ── Say early that an account is needed, and that nothing gets lost ── */}
+        {(found || restored || signedIn === false) && (
+          <div role="status" style={styles.notice}>
+            {/* No name here: it may be somebody else's */}
+            {found && (
+              <p style={{ margin: 0 }}>
+                {say("Σε αυτή τη συσκευή υπάρχει μια εγγραφή που δεν τελείωσε. Είναι δική σου;", "There is an unfinished registration on this device. Is it yours?")}{" "}
+                <button type="button" onClick={() => restore(found)} style={styles.noticeButton}>{say("Ναι, συνέχισέ την", "Yes, continue it")}</button>{" "}
+                <button type="button" onClick={startOver} style={styles.noticeButton}>{say("Όχι, σβήσ’ την", "No, delete it")}</button>
+              </p>
+            )}
+            {restored && (
+              <p style={{ margin: 0 }}>
+                {say("Κρατήσαμε τις απαντήσεις σου.", "We kept your answers.")}{" "}
+                <button type="button" onClick={startOver} style={styles.noticeButton}>{say("Ξεκίνα από την αρχή", "Start over")}</button>
+              </p>
+            )}
+            {signedIn === false && (
+              <p style={{ margin: 0 }}>
+                {say(
+                  "Στο τέλος θα χρειαστείς έναν δωρεάν λογαριασμό. Οι απαντήσεις σου μένουν σε αυτή τη συσκευή για 24 ώρες, οπότε δεν θα τις ξαναγράψεις.",
+                  "At the end you will need a free account. Your answers stay on this device for 24 hours, so you will not write them again.",
+                )}
+              </p>
+            )}
+          </div>
+        )}
+
         {/* ── Main card ── */}
         <div style={styles.card}>
           {step === 1 && <Step1 data={data} onChange={update} />}
@@ -1281,7 +1371,9 @@ export default function ProfessionalRegistrationPage() {
                 disabled={!isStepValid(5) || isSubmitting}
                 onClick={handleSubmit}
               >
-                {say("Ολοκλήρωση Εγγραφής", "Complete registration")}
+                {signedIn === false
+                  ? say("Συνέχεια με λογαριασμό", "Continue with an account")
+                  : say("Ολοκλήρωση Εγγραφής", "Complete registration")}
               </Button>
             )}
           </div>
@@ -1313,6 +1405,16 @@ const styles = {
     borderRadius:    "16px",
     padding:         "2rem",
     boxShadow:       "0 2px 24px rgba(0,0,0,0.07)",
+  } satisfies React.CSSProperties,
+
+  notice: {
+    display: "flex", flexDirection: "column" as const, gap: "0.375rem", marginBottom: "1rem", padding: "0.75rem 1rem",
+    borderRadius: "10px", backgroundColor: "var(--color-primary-bg)", color: "var(--color-text)", fontSize: "0.875rem", lineHeight: 1.5,
+  } satisfies React.CSSProperties,
+
+  noticeButton: {
+    padding: 0, border: "none", background: "none", font: "inherit", fontWeight: 600,
+    color: "var(--color-primary-dark)", textDecoration: "underline", cursor: "pointer",
   } satisfies React.CSSProperties,
 
   stepTitle: {

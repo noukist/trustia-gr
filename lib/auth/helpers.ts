@@ -21,6 +21,7 @@
 //   to / or /dashboard based on their role.
 // =============================================================
 
+import { clearDraft } from "@/lib/registration-draft";
 import { rememberNextPath } from "@/lib/auth/next-path";
 import { OFFERS_TEXT } from "@/lib/consent";
 import { forgetPushDevice } from "@/lib/push";
@@ -105,6 +106,7 @@ export async function resetPassword(email: string) {
 /** Sign out the current user and clear all session cookies. */
 export async function signOut() {
   await forgetPushDevice(); // while we still know who it is
+  clearDraft();              // answers with a name and a phone, see lib/registration-draft.ts
   const supabase = createClient();
   return supabase.auth.signOut();
 }

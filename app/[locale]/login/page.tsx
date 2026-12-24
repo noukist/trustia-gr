@@ -25,6 +25,7 @@ import { FACEBOOK_SIGN_IN } from "@/lib/auth/providers";
 import { useState } from "react";
 import { Link, useRouter } from "@/i18n/navigation";
 import { safeNextPath } from "@/lib/auth/next-path";
+import { useNextQuery } from "@/lib/auth/use-next-query";
 import Logo from "@/components/ui/Logo";
 import ObjectPicture from "@/components/three/ObjectPicture";
 import { useTranslations } from "next-intl";
@@ -76,6 +77,7 @@ export default function LoginPage() {
   const [showPassword,  setShowPassword]  = useState(false);
 
   // Loading flags — separate per button to show the right spinner
+  const nextQuery = useNextQuery();
   const [loadingGoogle,   setLoadingGoogle]   = useState(false);
   const [loadingFacebook, setLoadingFacebook] = useState(false);
   const [loadingEmail,    setLoadingEmail]    = useState(false);
@@ -535,7 +537,7 @@ export default function LoginPage() {
           >
             {t("noAccount")}{" "}
             <Link
-              href="/register"
+              href={`/register${nextQuery}`}
               style={{ color: "var(--color-primary-text)", fontWeight: 600, textDecoration: "none" }}
             >
               {t("registerLink")}

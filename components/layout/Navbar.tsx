@@ -35,6 +35,7 @@ import Button            from "@/components/ui/Button";
 import ThemeSwitch, { ThemeButton } from "@/components/ui/ThemeSwitch";
 import { withSession }   from "@/lib/supabase/on-demand";
 import { useSay }        from "@/lib/say";
+import { loadDraft }     from "@/lib/registration-draft";
 import { AVATAR_COLORS } from "@/lib/theme";
 
 // Only people who are signed in need the bell and the sign-out, so both load
@@ -112,6 +113,9 @@ export default function Navbar() {
     document.addEventListener("keydown", onKey);
     return () => { document.body.style.overflow = ""; document.removeEventListener("keydown", onKey); };
   }, [drawerOpen]);
+
+  // Answers of a registration older than a day are deleted, whatever page is opened
+  useEffect(() => { loadDraft(); }, []);
 
   // ── Auth state ─────────────────────────────────────────────
   useEffect(() => withSession((supabase) => {
