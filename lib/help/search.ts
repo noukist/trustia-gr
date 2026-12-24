@@ -12,7 +12,7 @@
 //   3. A word counts more if few articles have it, and more in the title
 //      than in the text.
 //
-// tests/help/ holds 100 questions with the right article, and says how
+// tests/help/ holds 110 questions with the right article, and says how
 // often this finds it. Run them after every change here or in articles.ts.
 // =============================================================
 
