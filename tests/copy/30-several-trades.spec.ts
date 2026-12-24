@@ -99,6 +99,8 @@ test("Ψ4 one press corrects it; without a search nothing shows and nothing is g
   await more(["painter", "electrician"]);
   const { id, slug } = await pro("pro3");
   const c = await dbAs("customer"), c2 = await dbAs("customer2");
+  // Only a number that was opened counts, as the button on the page does it
+  for (const who of [c, c2]) await must(who.rpc("reveal_phone", { p_professional_id: id }));
   await must(c.rpc("increment_phone_reveal", { prof_id: id, p_trade: "painter" }).then((r) => ({ data: true, error: r.error })));
   await must(c2.rpc("increment_phone_reveal", { prof_id: id }).then((r) => ({ data: true, error: r.error }))); // as the older site calls it
 
@@ -145,8 +147,11 @@ test("Ψ5 a booking keeps the trade, and its verified review takes it", async ()
 test("Ψ6 the professional sees how many found them as what, never who, and nobody else sees it", async ({ as }) => {
   await more(["painter"]);
   const { id } = await pro("pro3");
-  for (const [who, trade] of [["customer", "painter"], ["customer2", "painter"], ["customer", "house-cleaning"]] as const)
-    await must((await dbAs(who)).rpc("increment_phone_reveal", { prof_id: id, p_trade: trade }).then((r) => ({ data: true, error: r.error })));
+  for (const [who, trade] of [["customer", "painter"], ["customer2", "painter"], ["customer", "house-cleaning"]] as const) {
+    const db = await dbAs(who);
+    await must(db.rpc("reveal_phone", { p_professional_id: id })); // only a number that was opened counts
+    await must(db.rpc("increment_phone_reveal", { prof_id: id, p_trade: trade }).then((r) => ({ data: true, error: r.error })));
+  }
   // The same day: one line for each person, and the last search counts
   const finds = await must((await dbAs("pro3")).rpc("my_trade_finds")) as { category_id: string; people: number }[];
   expect(Object.fromEntries(finds.map((f) => [f.category_id, f.people]))).toEqual({ painter: 1, "house-cleaning": 1 });

@@ -42,7 +42,7 @@ test("Σ11 book a priced service and one by agreement: no invented total, two ho
     const g = await as(who);
     await g.goto(path);
     await expect(g.getByText(/Άφιξη 11:00 με 13:00/).first(), `${who} ${path}`).toBeVisible();
-    await expect(g.getByText("€40.00 + κατόπιν συνεννόησης").first(), `${who} ${path}`).toBeVisible();
+    await expect(g.getByText("40 € + κατόπιν συνεννόησης").first(), `${who} ${path}`).toBeVisible();
   }
   // The notification says it too; its deadline stays a single hour
   const [note] = (await must(root.from("notifications").select("body").eq("booking_id", b.id).eq("kind", "requested"))) as { body: string }[];
@@ -106,5 +106,5 @@ test("Ρ6 the words: emails, totals, midnight", () => {
   const say = (greek: string) => greek;
   expect(totalText([{ price: 0 }], say)).toBe("Δωρεάν");
   expect(totalText([{ price: null }, { price: null }], say)).toBe("Κατόπιν συνεννόησης");
-  expect(totalText([{ price: 10 }, { price: 5.5 }], say)).toBe("€15.50");
+  expect(totalText([{ price: 10 }, { price: 5.5 }], say)).toBe("15,50\u00a0€");
 });
