@@ -155,7 +155,9 @@ export default function ProfileEditor({
   // ── Helpers ───────────────────────────────────────────────
   function setField<K extends keyof typeof form>(key: K, value: (typeof form)[K]) {
     setForm((prev) => ({ ...prev, [key]: value }));
-    if (errors[key]) setErrors((prev) => { const e = { ...prev }; delete e[key]; return e; });
+    // Either date can put the holidays right, and their message stands under the second
+    const shown = key === "vacation_start" ? "vacation_end" : key;
+    if (errors[shown]) setErrors((prev) => { const e = { ...prev }; delete e[shown]; return e; });
   }
 
   function showToast(type: "success" | "error") {
@@ -172,7 +174,11 @@ export default function ProfileEditor({
     if (!form.phone.trim())       e.phone      = required;
     if (!form.city.trim())        e.city       = t("errorSelectCity");
     if (form.bio.length > 500)    e.bio        = t("errorBioMax");
+    // The database refuses the whole profile then (migration 171): say which dates
+    const datesWrong = !!form.vacation_start && !!form.vacation_end && form.vacation_end < form.vacation_start;
+    if (datesWrong)               e.vacation_end = t("errorVacationDates");
     setErrors(e);
+    if (datesWrong && Object.keys(e).length === 1) document.getElementById("vacation_end")?.focus();
     return Object.keys(e).length === 0;
   }
 
@@ -875,6 +881,8 @@ export default function ProfileEditor({
                   value={form.vacation_end}
                   onChange={(e) => setField("vacation_end", e.target.value)}
                   min={form.vacation_start || undefined}
+                  aria-invalid={!!errors.vacation_end}
+                  aria-describedby={errors.vacation_end ? "vacation_error" : undefined}
                   style={{
                     padding:      "0.5rem 0.75rem",
                     border:       "1.5px solid var(--color-border)",
@@ -911,6 +919,11 @@ export default function ProfileEditor({
                 </button>
               )}
             </div>
+            {errors.vacation_end && (
+              <p id="vacation_error" role="alert" className="ui-field-error-msg" style={{ margin: "0.5rem 0 0" }}>
+                {errors.vacation_end}
+              </p>
+            )}
             {(form.vacation_start || form.vacation_end) && (
               <p style={{ fontSize: "0.75rem", color: "var(--color-text-muted)", margin: "0.5rem 0 0" }}>
                 {t("vacationSaveHint")}

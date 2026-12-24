@@ -186,6 +186,31 @@ test("Κ7 profile: photo, phone and price are saved and stay", async ({ as }) =>
   await must(root.from("professionals").update({ phone, price_text: "Από 30€" }).eq("id", (await pro("pro")).id).select("id"));
 });
 
+test("Κ13 holidays that end before they start: one clear sentence, nothing saved until they are right", async ({ as }) => {
+  const { id } = await pro("pro");
+  const dates = async () => (await must(root.from("professionals").select("vacation_start, vacation_end").eq("id", id)))[0];
+  const old = await dates();
+  try {
+    const nikos = await as("pro");
+    await nikos.goto("/dashboard?tab=profile");
+    await nikos.locator("#vacation_start").fill(day(20));
+    await nikos.locator("#vacation_end").fill(day(10));
+    const save = nikos.getByRole("button", { name: "Αποθήκευση Αλλαγών" });
+    await save.click();
+    const message = nikos.getByText("Οι διακοπές τελειώνουν πριν αρχίσουν");
+    await expect(message).toBeVisible();
+    await expect(nikos.locator("#vacation_end")).toBeFocused();
+    expect(await dates()).toEqual(old);
+
+    await nikos.locator("#vacation_start").fill(day(5)); // the other date puts it right too
+    await expect(message).toHaveCount(0);
+    await save.click();
+    await expect.poll(dates).toEqual({ vacation_start: day(5), vacation_end: day(10) });
+  } finally {
+    await must(root.from("professionals").update(old).eq("id", id).select("id"));
+  }
+});
+
 test("Κ8 a service: change it, change your mind, delete it; the visitor follows", async ({ as, page }) => {
   const { id, slug } = await pro("pro");
   await must(root.from("professional_services").insert({ professional_id: id, name_el: "Δοκιμαστική υπηρεσία", duration_minutes: 30, price: 15 }).select("id"));

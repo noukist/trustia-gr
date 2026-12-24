@@ -662,6 +662,7 @@
       "vacationDesc": "While on vacation you won't appear in search results.",
       "vacationFrom": "From",
       "vacationTo": "Until",
+      "errorVacationDates": "Your holidays end before they start. Please correct the dates.",
       "vacationActive": "Currently on vacation",
       "vacationNone": "No vacation scheduled",
       "vacationClear": "Clear",
