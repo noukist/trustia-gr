@@ -42,7 +42,9 @@ import { AVATAR_COLORS } from "@/lib/theme";
 // with them. See lib/supabase/on-demand.ts.
 // A file that does not arrive must not take the page with it: the menu is
 // outside every error page, so here the bell is simply left out.
-const NotificationBell = dynamic(() => import("@/components/ui/NotificationBell").catch(() => ({ default: () => null })));
+// "loading" is not decoration: without it next/dynamic adds no Suspense boundary, and
+// React then holds back every change on the page, typed text too, until this arrives
+const NotificationBell = dynamic(() => import("@/components/ui/NotificationBell").catch(() => ({ default: () => null })), { loading: () => null });
 
 /** Signing out. On a shared computer it matters to know when it did not work. */
 function useLeave() {
