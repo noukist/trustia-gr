@@ -26,6 +26,7 @@
 import { useDialogFocus } from "@/hooks/useDialogFocus";
 import React, { useState, useEffect, useRef } from "react";
 import dynamic from "next/dynamic";
+import { LANGUAGE_COOKIE } from "@/i18n/routing";
 import { Link, useRouter, usePathname } from "@/i18n/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { Menu, X, LogIn, LayoutDashboard, LogOut, ChevronDown, User as UserIcon, Shield, CalendarDays, Heart } from "lucide-react";
@@ -408,6 +409,8 @@ function LanguageSwitcher() {
   useEffect(() => { document.documentElement.lang = locale; }, [locale]);
 
   const switchTo = (newLocale: string) => {
+    // Remembered for a year. Before the page is asked for, so that proxy.ts agrees
+    document.cookie = `${LANGUAGE_COOKIE}=${newLocale}; path=/; max-age=31536000; samesite=lax`;
     // Keep the search: category, place and filters live in the query string
     router.push(pathname + window.location.search, { locale: newLocale });
   };

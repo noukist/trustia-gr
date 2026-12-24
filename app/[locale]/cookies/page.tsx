@@ -25,7 +25,7 @@ export async function generateMetadata({
 const STORED: { name: string; el: string; en: string; untilEl: string; untilEn: string }[] = [
   { name: "sb-…", el: "Σε κρατά συνδεδεμένο στον λογαριασμό σου. Χωρίς αυτό δεν γίνεται σύνδεση.", en: "Keeps you signed in to your account. Signing in does not work without it.", untilEl: "Μέχρι να αποσυνδεθείς", untilEn: "Until you sign out" },
   { name: "trustia_next", el: "Θυμάται σε ποια σελίδα ήσουν όταν πάτησες «Σύνδεση με Google», για να σε γυρίσει εκεί.", en: "Remembers the page you were on when you chose to sign in with Google, to bring you back there.", untilEl: "10 λεπτά", untilEn: "10 minutes" },
-  { name: "NEXT_LOCALE", el: "Θυμάται αν διάλεξες ελληνικά ή αγγλικά.", en: "Remembers whether you chose Greek or English.", untilEl: "Μέχρι να κλείσεις τον browser", untilEn: "Until you close the browser" },
+  { name: "trustia_lang", el: "Θυμάται αν διάλεξες ελληνικά ή αγγλικά. Μπαίνει μόνο αν πατήσεις τη γλώσσα.", en: "Remembers whether you chose Greek or English. Set only if you press the language.", untilEl: "1 χρόνος", untilEn: "1 year" },
   { name: "trustia_registration", el: "Κρατά τις απαντήσεις σου στην εγγραφή επαγγελματία, για να μην τις ξαναγράψεις μετά τη σύνδεση.", en: "Keeps your answers in the professional registration, so that you do not write them again after signing in.", untilEl: "1 μέρα, ή μέχρι να τελειώσεις την εγγραφή ή να αποσυνδεθείς", untilEn: "1 day, or until you finish the registration or sign out" },
   { name: "theme", el: "Θυμάται αν διάλεξες φωτεινή ή σκούρα εμφάνιση. Μπαίνει μόνο αν την αλλάξεις.", en: "Remembers whether you chose the light or the dark look. Set only if you change it.", untilEl: "1 χρόνος", untilEn: "1 year" },
 ];

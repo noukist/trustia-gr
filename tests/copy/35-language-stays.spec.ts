@@ -4,9 +4,12 @@
 // Reported by the owner on 24 December 2026: from English to Greek, then
 // the profile, and it is English again. No other story could see it,
 // because their browser asks for Greek. Here it asks for English.
-//   Γ30  English browser, change to Greek: every page of the menu is Greek
+// Since then: Greek for everybody, English for whoever presses it.
+//   Γ30  English browser, to English and back to Greek: the whole menu is Greek
 //   Γ31  the other way round, with a Greek browser
 //   Γ32  signing out, a reload and a typed address keep the language too
+//   Γ33  Greek for a new visitor with an English browser, also with the old cookie
+//   Γ34  on /en/services one press on EL is enough, and EN is remembered
 // =============================================================
 import { test, expect, PEOPLE, signIn, type Person } from "./lib";
 import type { Page } from "@playwright/test";
@@ -41,7 +44,12 @@ for (const [who, phone] of [["customer", false], ["customer", true], ["pro", fal
       const page = await context.newPage();
       await signIn(page, PEOPLE[who].email);
       await page.waitForURL((u) => !u.pathname.includes("/login"));
-      await inLanguage(page, to === "el" ? "en" : "el", "before the change");
+      await inLanguage(page, "el", "before the change"); // whatever the browser speaks
+      if (to === "el") {
+        if (phone) await openMenu(page, true);
+        await change(page, "en");
+        await inLanguage(page, "en", "after the first change");
+      }
       await page.waitForLoadState("networkidle"); // the pages behind the links arrive in advance, as for a person who reads a little
       if (phone) await openMenu(page, true);
       await change(page, to);
@@ -67,6 +75,9 @@ test("Γ32 a reload, a typed address and signing out keep the language", async (
   await signIn(page, PEOPLE.customer.email);
   await page.waitForURL((u) => !u.pathname.includes("/login"));
   await page.waitForLoadState("networkidle");
+  await change(page, "en");
+  await inLanguage(page, "en", "after the first change");
+  await page.waitForLoadState("networkidle");
   await change(page, "el");
   await inLanguage(page, "el", "after the change");
   await page.reload();
@@ -82,3 +93,45 @@ test("Γ32 a reload, a typed address and signing out keep the language", async (
   await inLanguage(page, "el", "sign-in");
   await context.close();
 });
+
+test("Γ33 Greek is the first language for everybody, also with an English browser and the old cookie", async ({ browser, baseURL }) => {
+  for (const old of [false, true]) {
+    const context = await browser.newContext({ baseURL, locale: "en-US" });
+    // The site of before wrote this by itself, so it says nothing about what the person wants
+    if (old) await context.addCookies([{ name: "NEXT_LOCALE", value: "en", url: baseURL! }]);
+    const page = await context.newPage();
+    for (const path of ["/", "/services", "/services?category=plumber", "/login", "/register/professional", "/my-bookings"]) {
+      await page.goto(path);
+      await inLanguage(page, "el", `${path}, old cookie: ${old}`);
+    }
+    await context.close();
+  }
+});
+
+for (const phone of [false, true])
+  test(`Γ34 /en/services: one press on EL, and it stays; EN is remembered as well (${phone ? "phone" : "computer"})`, async ({ browser, baseURL }) => {
+    const context = await browser.newContext({ baseURL, locale: "en-US", viewport: phone ? { width: 390, height: 800 } : { width: 1300, height: 850 } });
+    await context.addCookies([{ name: "NEXT_LOCALE", value: "en", url: baseURL! }]);
+    const page = await context.newPage();
+    const press = async (to: Lang) => { if (phone) await openMenu(page, true); await change(page, to); };
+    await page.goto("/en/services?category=plumber");
+    await inLanguage(page, "en", "an English address is English");
+    await page.waitForLoadState("networkidle");
+    await press("el");
+    await inLanguage(page, "el", "one press");
+    expect(new URL(page.url()).search, "the search is kept").toBe("?category=plumber");
+    await page.goto("/services");
+    await inLanguage(page, "el", "typed");
+
+    await press("en");
+    await inLanguage(page, "en", "pressed EN");
+    for (const path of ["/", "/services?category=plumber"]) {
+      await page.goto(path);
+      await inLanguage(page, "en", `typed ${path} after EN`);
+    }
+    await press("el");
+    await inLanguage(page, "el", "back to Greek");
+    await page.goto("/");
+    await inLanguage(page, "el", "typed / after EL");
+    await context.close();
+  });

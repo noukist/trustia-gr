@@ -10,7 +10,7 @@
  *      This never redirects — it only refreshes cookies.
  *
  *   2. next-intl locale routing (createMiddleware)
- *      Detects the locale from the URL path and sets the
+ *      The URL path alone says the language; the browser's is never asked. It sets the
  *      x-next-intl-locale header used by Server Components.
  *      With localePrefix "as-needed", Greek (default) stays at /services
  *      and English is served at /en/services — no redirect for Greek.
@@ -21,9 +21,9 @@
  */
 
 import createIntlMiddleware from "next-intl/middleware";
-import { type NextRequest } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 
-import { routing }       from "@/i18n/routing";
+import { LANGUAGE_COOKIE, routing } from "@/i18n/routing";
 import { updateSession } from "@/lib/supabase/middleware";
 
 // Build the next-intl middleware once (singleton — not recreated per request)
@@ -38,7 +38,12 @@ export async function proxy(request: NextRequest) {
   // ── 2. next-intl locale routing ─────────────────────────────
   // Handles locale detection from the URL and sets the
   // x-next-intl-locale request header consumed by getTranslations().
-  const intlResponse = intlMiddleware(request);
+  // Greek has no prefix, so whoever pressed EN once is sent to the English page.
+  const { pathname } = request.nextUrl;
+  const english = request.cookies.get(LANGUAGE_COOKIE)?.value === "en" && opensPage(request) && !/^\/(en|el)(\/|$)/.test(pathname);
+  const intlResponse = english
+    ? NextResponse.redirect(new URL(`/en${pathname === "/" ? "" : pathname}${request.nextUrl.search}`, request.url))
+    : intlMiddleware(request);
 
   // ── 3. Merge Supabase cookies onto the intl response ────────
   // intlResponse is what we ultimately return. Copy any updated
@@ -49,30 +54,16 @@ export async function proxy(request: NextRequest) {
     intlResponse.cookies.set(cookie);
   });
 
-  // ── 4. Only a page the person opens may remember its language ─
-  if (!opensPage(request)) forgetLanguage(intlResponse.headers);
-
   return intlResponse;
 }
 
 /**
- * Next.js fetches the pages behind the links in advance. After a change from
- * English to Greek, the English links that were still on the screen came last and
- * wrote NEXT_LOCALE=en over the choice, so the next click opened English again.
- * Next.js hides its own prefetch headers from this file, so we ask the browser's:
- * a real visit says "document". A browser too old to say anything keeps the old way.
+ * A page that the person opens (typed, from a bookmark or an email), and not one
+ * that Next.js fetches for a link: links carry their language already. Next.js
+ * hides its own headers from this file, so we ask the browser's: a real visit says
+ * "document". A browser too old to say anything counts as a visit.
  */
-const opensPage = (request: NextRequest) => (request.headers.get("sec-fetch-dest") ?? "document") === "document";
-
-/** Takes the language cookie out of an answer. cookies.delete() would tell the browser to delete it. */
-function forgetLanguage(headers: Headers) {
-  const kept = headers.getSetCookie().filter((cookie) => !cookie.startsWith("NEXT_LOCALE="));
-  headers.delete("set-cookie");
-  kept.forEach((cookie) => headers.append("set-cookie", cookie));
-  // Next.js carries the cookies a second time for the page itself
-  headers.delete("x-middleware-set-cookie");
-  if (kept.length) headers.set("x-middleware-set-cookie", kept.join(","));
-}
+const opensPage = (request: NextRequest) => request.method === "GET" && (request.headers.get("sec-fetch-dest") ?? "document") === "document";
 
 // Run on every route except static assets, API routes, the sign-in callback,
 // (only /auth/callback: /auth/reset-password is a page and needs its language)

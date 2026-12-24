@@ -68,7 +68,7 @@ async function look(page: Page, where: string, found: string[]) {
 
 /** Opens a page and scrolls through it, so that what appears on the way is there */
 async function open(page: Page, path: string) {
-  await page.context().addCookies([{ name: "NEXT_LOCALE", value: path.startsWith("/en") ? "en" : "el", url: test.info().project.use.baseURL! }]);
+  await page.context().addCookies([{ name: "trustia_lang", value: path.startsWith("/en") ? "en" : "el", url: test.info().project.use.baseURL! }]);
   await page.setViewportSize({ width: 320, height: 800 });
   await page.goto(path);
   await page.waitForLoadState("networkidle").catch(() => {});
