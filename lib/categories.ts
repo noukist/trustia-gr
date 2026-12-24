@@ -20,7 +20,12 @@ export type Tier = Category["tier"];
 export interface SiteCategory extends Pick<Category, "id" | "nameEl" | "nameEn" | "tier"> {
   /** Name of its 3D object, see PICTURES in lib/categoryPictures.ts */
   picture: string;
+  /** The switch of the admin: do its professionals take bookings on the site? (migration 180) */
+  booking: boolean;
 }
+
+/** The three ways of professionals.booking_mode */
+export type BookingWay = "contact" | "date" | "full";
 
 /** A row of the table `categories` */
 export interface CategoryRow {
@@ -31,8 +36,9 @@ export interface CategoryRow {
   icon:       string | null;
   active:     boolean;
   sort_order: number | null;
+  online_booking: boolean;
 }
-export const CATEGORY_COLUMNS = "id,name_el,name_en,tier,icon,active,sort_order";
+export const CATEGORY_COLUMNS = "id,name_el,name_en,tier,icon,active,sort_order,online_booking";
 
 export const TIER_ORDER: Tier[] = ["light", "trades", "specialists"];
 /** The price groups as the admin panel names them */
@@ -52,7 +58,7 @@ export function pictureOf(row: Pick<CategoryRow, "id" | "icon">): string {
 }
 
 const builtIn = ({ id, nameEl, nameEn, tier }: Category): SiteCategory =>
-  ({ id, nameEl, nameEn, tier, picture: CATEGORY_PICTURE[id] ?? FALLBACK_PICTURE });
+  ({ id, nameEl, nameEn, tier, picture: CATEGORY_PICTURE[id] ?? FALLBACK_PICTURE, booking: false });
 
 export const BUILT_IN_CATEGORIES: SiteCategory[] = CATEGORIES.map(builtIn);
 
@@ -64,7 +70,7 @@ export function toCategories(rows: unknown): SiteCategory[] {
     .sort((a, b) => TIER_ORDER.indexOf(a.tier as Tier) - TIER_ORDER.indexOf(b.tier as Tier)
       || (a.sort_order ?? 0) - (b.sort_order ?? 0)
       || a.name_el.localeCompare(b.name_el, "el"))
-    .map((r) => ({ id: r.id, nameEl: r.name_el, nameEn: r.name_en || r.name_el, tier: r.tier as Tier, picture: pictureOf(r) }));
+    .map((r) => ({ id: r.id, nameEl: r.name_el, nameEn: r.name_en || r.name_el, tier: r.tier as Tier, picture: pictureOf(r), booking: r.online_booking }));
   return list.length ? list : BUILT_IN_CATEGORIES;
 }
 
@@ -75,6 +81,14 @@ export function toCategories(rows: unknown): SiteCategory[] {
 export function findCategory(list: SiteCategory[], id: string | null | undefined): SiteCategory | undefined {
   return list.find((c) => c.id === id) ?? BUILT_IN_CATEGORIES.find((c) => c.id === id);
 }
+
+/** Is one of these trades open for bookings on the site? The database asks the same (takes_online_booking, migration 180) */
+export const booksOnline = (list: SiteCategory[], trades: string[]): boolean =>
+  list.some((c) => c.booking && trades.includes(c.id));
+
+/** What a professional chose, as far as their trades allow it. Without it there is only the phone */
+export const bookingWay = (list: SiteCategory[], pro: { booking_mode?: BookingWay; category_ids?: string[] }): BookingWay =>
+  pro.booking_mode && booksOnline(list, pro.category_ids ?? []) ? pro.booking_mode : "contact";
 
 /** The homepage cards: the popular ones, topped up when some are switched off */
 export function popularCategories(list: SiteCategory[]): SiteCategory[] {

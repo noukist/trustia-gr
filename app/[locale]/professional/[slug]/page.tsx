@@ -43,7 +43,7 @@ import { pageMetadata, pageUrl }                from "@/lib/seo";
 import { createClient }                        from "@/lib/supabase/server";
 import { mustRead } from "@/lib/supabase/must-read";
 import { setRequestLocale, getTranslations }   from "next-intl/server";
-import { findCategory } from "@/lib/categories";
+import { bookingWay, findCategory } from "@/lib/categories";
 import { tradeOf } from "@/lib/trades";
 import { getCategories } from "@/lib/categories-server";
 import { isDemoProfessional }                  from "@/lib/demo";
@@ -137,6 +137,8 @@ interface DbReview {
   counts: boolean;
   /** From a booking, by somebody who had already written from another one */
   again: boolean;
+  /** The professional put it first (migration 181) */
+  favourite: boolean;
   review_replies: { text: string } | null;
 }
 
@@ -270,11 +272,12 @@ export default async function ProfessionalProfilePage({
       .from("reviews")
       .select(
         "id, rating, text, type, weight, created_at, category_id, edited_at, " +
-        "author_name, professional_disagrees, counts, again, review_replies(text)",
+        "author_name, professional_disagrees, counts, again, favourite, review_replies(text)",
       )
       .eq("professional_id", pro.id)
       .eq("status", "active")
       .is("deleted_at", null)
+      .order("favourite", { ascending: false }) // the one they chose to show first
       .order("created_at", { ascending: false })
       .limit(50),
 
@@ -317,6 +320,8 @@ export default async function ProfessionalProfilePage({
   // Until when they may correct their latest review, or wait after deleting one
   let reviewUntil:              string | null = null;
   let reviewWait:               string | null = null;
+  /** What this person may do with their one review (my_review_state, migration 181) */
+  let reviewRules: { change_from: string | null; can_change: boolean; elsewhere: boolean; months: number } | null = null;
   // All of theirs, the latest first: they may write again after a month (migration 141)
   let reviewOwn:                string[] = [];
   let reviewExisting: { id: string; rating: number; text: string | null; type: string } | null = null;
@@ -383,7 +388,7 @@ export default async function ProfessionalProfilePage({
               .maybeSingle()
           : { data: null },
         supabase.rpc("my_review_down", { p_professional_id: pro.id }),
-        supabase.rpc("my_review_state", { p_professional_id: pro.id }).maybeSingle<{ edit_until: string | null; wait_until: string | null }>(),
+        supabase.rpc("my_review_state", { p_professional_id: pro.id }).maybeSingle<{ edit_until: string | null; wait_until: string | null; change_from: string | null; can_change: boolean; elsewhere: boolean; months: number }>(),
         supabase.rpc("i_saw_phone", { p_professional_id: pro.id }),
       ]);
       const reason = REVIEW_REASONS[downRes.data as ReviewReason]?.author(say);
@@ -400,6 +405,7 @@ export default async function ProfessionalProfilePage({
       reviewSawPhone = phoneRes.data === true;
       reviewUntil = untilRes.data?.edit_until ?? null;
       reviewWait = untilRes.data?.wait_until ?? null;
+      reviewRules = untilRes.data;
       isFavorited = !!favoriteRes.data;
     }
   }
@@ -415,8 +421,10 @@ export default async function ProfessionalProfilePage({
   const catDispName = locale === "en" && cat?.nameEn ? cat.nameEn : cat?.nameEl ?? "";
   const name        = `${pro.first_name} ${pro.last_name}`;
 
-  const worksToday = pro.booking_mode === "full" && (await openToday(supabase, pro.id)).has(pro.id);
-  const { data: arrival } = pro.booking_mode === "full" ? await supabase.rpc("arrival_minutes", { p_professional_id: pro.id, p_category_id: trade ?? undefined }) : { data: null };
+  // Only the phone, unless the admin has opened bookings for one of their trades
+  const way = bookingWay(categories, pro);
+  const worksToday = way === "full" && (await openToday(supabase, pro.id)).has(pro.id);
+  const { data: arrival } = way === "full" ? await supabase.rpc("arrival_minutes", { p_professional_id: pro.id, p_category_id: trade ?? undefined }) : { data: null };
 
   // Is professional currently on vacation?
   const onVacation = isOnVacation(pro);
@@ -598,7 +606,7 @@ export default async function ProfessionalProfilePage({
             </li>
           ) : worksToday && <li><IconText icon={Clock} size={18}>{t("worksToday")}</IconText></li>}
           {pro.price_text && <li><IconText icon={Euro} size={18}>{pro.price_text}</IconText></li>}
-          {pro.booking_mode !== "contact" && <li><IconText icon={CalendarCheck} size={18}>{t("takesBookings")}</IconText></li>}
+          {way !== "contact" && <li><IconText icon={CalendarCheck} size={18}>{t("takesBookings")}</IconText></li>}
         </ul>
 
         {/* ── Two-column body ── */}
@@ -798,7 +806,7 @@ export default async function ProfessionalProfilePage({
                       sawPhone={reviewSawPhone}
                     openNow={reviewNow || inviteState === "normal"}
                     takenDown={takenDown}
-                      until={reviewUntil} wait={reviewWait}
+                      until={reviewUntil} wait={reviewWait} changeFrom={reviewRules?.change_from} canChange={reviewRules?.can_change} elsewhere={reviewRules?.elsewhere} months={reviewRules?.months}
                   />
                 </div>
               ) : (
@@ -852,6 +860,9 @@ export default async function ProfessionalProfilePage({
                         {review.again && <span style={{ fontSize: "0.75rem", fontWeight: 600, color: "var(--color-text-muted)" }}>{say("Έκλεισε ξανά ραντεβού", "Booked again")}</span>}
                       </div>
 
+                      {/* Why it stands first: their choice, not ours (migration 181) */}
+                      {review.favourite && <p style={{ margin: "0 0 0.5rem", fontSize: "0.8125rem", fontWeight: 600, color: "var(--color-text)" }}>{say("Την ξεχώρισε ο επαγγελματίας", "Picked by the professional")}</p>}
+
                       {/* Stars */}
                       <div style={{ marginBottom: review.text ? "0.5rem" : 0 }}>
                         <Stars rating={review.rating} size="0.8rem" />
@@ -900,7 +911,7 @@ export default async function ProfessionalProfilePage({
                       sawPhone={reviewSawPhone}
                       openNow={reviewNow || inviteState === "normal"}
                       takenDown={takenDown}
-                      until={reviewUntil} wait={reviewWait}
+                      until={reviewUntil} wait={reviewWait} changeFrom={reviewRules?.change_from} canChange={reviewRules?.can_change} elsewhere={reviewRules?.elsewhere} months={reviewRules?.months}
                     />
                   </div>
                 </div>
@@ -928,7 +939,7 @@ export default async function ProfessionalProfilePage({
           >
             <ActionPanel
               professionalId={pro.id}
-              bookingMode={pro.booking_mode}
+              bookingMode={way}
               bookingEnabled={pro.booking_enabled}
               proName={name}
               services={services}
@@ -944,7 +955,7 @@ export default async function ProfessionalProfilePage({
         <div className="md:hidden">
           <ActionPanel
             professionalId={pro.id}
-            bookingMode={pro.booking_mode}
+            bookingMode={way}
             bookingEnabled={pro.booking_enabled}
             proName={name}
             services={services}

@@ -75,6 +75,8 @@ interface ProfileEditorProps {
   initialData:    InitialData;
   /** True when the account was created via Google / Facebook OAuth */
   isOAuthAccount: boolean;
+  /** One of their trades takes bookings on the site (migration 180) */
+  canBook: boolean;
 }
 
 // ── Field wrapper ─────────────────────────────────────────────
@@ -109,6 +111,7 @@ export default function ProfileEditor({
   userId,
   initialData,
   isOAuthAccount,
+  canBook,
 }: ProfileEditorProps) {
   const t = useTranslations("dashboard.profile");
   const say = useSay();
@@ -705,8 +708,8 @@ export default function ProfileEditor({
             />
           </div>
 
-          {/* ── Booking mode card ── */}
-          <div
+          {/* ── Booking mode card: only where the admin has opened bookings. What they chose is kept ── */}
+          {canBook && <div
             style={{
               backgroundColor: "var(--color-bg-elevated)",
               borderRadius:    "var(--corner)",
@@ -802,7 +805,7 @@ export default function ProfileEditor({
                 </span>
               </label>
             )}
-          </div>
+          </div>}
 
           {/* ── Vacation mode ── */}
           <div

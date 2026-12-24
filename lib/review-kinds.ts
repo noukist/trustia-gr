@@ -44,15 +44,10 @@ export const contactFirst = (say: Say) => say(
   "Για να γράψεις κριτική, άνοιξε πρώτα εδώ το τηλέφωνο του επαγγελματία. Αν κλείσατε ραντεβού, γράφεις μόλις περάσει.",
   "To write a review, open the professional's phone number here first. If you have an appointment, you can write once it has passed.");
 
-/** The same, when they have already written once (migration 141) */
-export const contactAgain = (say: Say) => say(
-  "Για νέα κριτική, άνοιξε ξανά εδώ το τηλέφωνο του επαγγελματία. Αν κλείσατε νέο ραντεβού, γράφεις μόλις περάσει.",
-  "To write a new review, open the professional's phone number here again. If you have a new appointment, you can write once it has passed.");
-
-/** Another one within the month */
-export const tooSoon = (say: Say) => say(
-  "Έχεις γράψει πρόσφατα για αυτόν τον επαγγελματία. Μπορείς να διορθώσεις εκείνη την κριτική στο προφίλ του.",
-  "You wrote about this professional recently. You can correct that review on their profile.");
+/** One review for each person (migration 181). Seen when another window, or another address of theirs, was first */
+export const alreadyWritten = (say: Say) => say(
+  "Έχεις ήδη γράψει κριτική για αυτόν τον επαγγελματία, με αυτό ή με άλλο email σου. Κάθε άνθρωπος γράφει μία.",
+  "You have already reviewed this professional, with this or another email of yours. Each person writes one.");
 
 /** After deleting a review: a new one waits (migration 140) */
 export const waitAfterDelete = (say: Say, day?: string) => day

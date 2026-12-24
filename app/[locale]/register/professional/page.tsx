@@ -35,7 +35,7 @@ import { useFormat } from "@/lib/format";
 import ObjectPicture from "@/components/three/ObjectPicture";
 import { sendWaitingEmails } from "@/app/actions/send-notification-emails";
 import { sendContactMessage } from "@/app/actions/send-contact-message";
-import { CATEGORY_REQUEST_SUBJECT } from "@/lib/categories";
+import { CATEGORY_REQUEST_SUBJECT, booksOnline } from "@/lib/categories";
 import { useCategories } from "@/components/CategoriesProvider";
 import MoreTrades from "@/components/professional/MoreTrades";
 import TradesPrice from "@/components/professional/TradesPrice";
@@ -715,7 +715,7 @@ function Step4({
   const plan     = usePlans().find((p) => p.id === data.billingPlan);
   const [showPlans, setShowPlans] = useState(false);
   const change   = (step: number) => ({ onEdit: () => onEdit(step), editLabel: say("Αλλαγή", "Change") });
-  const modeMeta = BOOKING_MODES.find((m) => m.id === data.bookingMode);
+  const modeMeta = booksOnline(categories, [data.categoryId, ...data.extraIds]) && BOOKING_MODES.find((m) => m.id === data.bookingMode);
 
   return (
     <div>
@@ -735,9 +735,11 @@ function Step4({
           {category ? <WithPicture name={category.picture}>{say(category.nameEl, category.nameEn)}</WithPicture> : data.categoryOther}
         </SummaryRow>
         {extra.length > 0 && <SummaryRow label={say("Κάνεις και", "You also do")} {...change(1)}>{extra.map((c) => say(c.nameEl, c.nameEn)).join(", ")}</SummaryRow>}
-        <SummaryRow label={say("Ραντεβού", "Bookings")} {...change(2)}>
-          {modeMeta && <WithPicture name={modeMeta.picture}>{say(...modeMeta.title)}</WithPicture>}
-        </SummaryRow>
+        {modeMeta && (
+          <SummaryRow label={say("Ραντεβού", "Bookings")} {...change(2)}>
+            <WithPicture name={modeMeta.picture}>{say(...modeMeta.title)}</WithPicture>
+          </SummaryRow>
+        )}
         <SummaryRow label={say("Όνομα", "Name")} {...change(3)}>
           {data.firstName} {data.lastName}
         </SummaryRow>
@@ -930,13 +932,19 @@ export default function ProfessionalRegistrationPage() {
 
   const categories   = useCategories();
   const plans        = usePlans();
-  const [step,         setStep]         = useState(1);
+  const [asked,        setStep]         = useState(1);
   const [data,         setData]         = useState<WizardData>(() => ({
     ...INITIAL_DATA,
     // ?plan= and ?category= come from the price pages; anything unknown is ignored
     billingPlan: plans.find((p) => p.id === searchParams.get("plan"))?.id ?? INITIAL_DATA.billingPlan,
     categoryId:  categories.find((c) => c.id === searchParams.get("category"))?.id ?? INITIAL_DATA.categoryId,
   }));
+  // How to take jobs is a question only where a chosen trade takes bookings on
+  // the site (migration 180). Everybody else gets calls, and one step less
+  const asksBooking = booksOnline(categories, [data.categoryId, ...data.extraIds]);
+  const steps       = asksBooking ? [1, 2, 3, 4] : [1, 3, 4];
+  const step        = steps.includes(asked) ? asked : 3; // kept answers, or another trade, may point at the step that is gone
+  const place       = steps.indexOf(step) + 1;
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError,  setSubmitError]  = useState<string | null>(null);
   const [thankYou,     setThankYou]     = useState(false);
@@ -1041,7 +1049,7 @@ export default function ProfessionalRegistrationPage() {
   }
 
   function goNext() {
-    if (problemsOf(step, data).length === 0) { goTo(step + 1); return; }
+    if (problemsOf(step, data).length === 0) { goTo(steps[place]); return; }
     setTried(true);
     showFirstProblem();
   }
@@ -1112,7 +1120,7 @@ export default function ProfessionalRegistrationPage() {
         p_phone:          data.phone.trim(),
         p_email:          data.email.trim() || user.email || "",
         p_category_id:    data.categoryId,
-        p_booking_mode:   data.bookingMode,
+        p_booking_mode:   asksBooking ? data.bookingMode : "contact",
         p_billing_plan:   data.billingPlan,
         p_expected_total: plan.total[tier],
         p_city:           data.city.trim(),
@@ -1241,7 +1249,7 @@ export default function ProfessionalRegistrationPage() {
         {/* ── Header: as on every other page, title on the left and one object on the right ── */}
         <div className="pro-title">
           <h1 className="title-page">{say("Γράψου ως επαγγελματίας", "Join as a professional")}</h1>
-          <p>{say("Βήμα", "Step")} {step} {say("από", "of")} {TOTAL_STEPS}: {say(...STEP_LABELS[step - 1])}</p>
+          <p>{say("Βήμα", "Step")} {place} {say("από", "of")} {steps.length}: {say(...STEP_LABELS[step - 1])}</p>
         </div>
         </div>
 
@@ -1259,7 +1267,7 @@ export default function ProfessionalRegistrationPage() {
           <div
             style={{
               height:          "100%",
-              width:           `${(step / TOTAL_STEPS) * 100}%`,
+              width:           `${(place / steps.length) * 100}%`,
               backgroundColor: "var(--color-primary-fill)",
               borderRadius:    "999px",
               transition:      "width 0.35s cubic-bezier(0.4, 0, 0.2, 1)",
@@ -1334,7 +1342,7 @@ export default function ProfessionalRegistrationPage() {
                 variant="ghost"
                 size="md"
                 icon={ChevronLeft}
-                onClick={() => goTo(step - 1)}
+                onClick={() => goTo(steps[place - 2])}
               >
                 {say("Πίσω", "Back")}
               </Button>

@@ -345,7 +345,7 @@ test("Κ74 trust is not for sale: no review without a booking, a link or an open
   expect(await reviewOf("customer2", "pro")).toMatchObject({ type: "verified", weight: 2, booking_id: later.id });
 });
 
-test("Κ76 a month to correct a review: it says so, then it locks, and deleting is no way around", async ({ page }) => {
+test("Κ76 a month to correct a review, then once in six months, and deleting is no way around", async ({ page }) => {
   // A customer of its own: the wait after deleting lasts longer than one run
   const email = `diorthosi-${Date.now()}@example.com`, p = await pro("pro2");
   const { data } = await root.auth.admin.createUser({ email, password: PASSWORD, email_confirm: true });
@@ -364,7 +364,7 @@ test("Κ76 a month to correct a review: it says so, then it locks, and deleting 
   await page.waitForURL((u) => !u.pathname.includes("/login"));
   await page.goto(`/professional/${p.slug}`);
   await expect(page.getByText("διορθώθηκε", { exact: false })).toHaveCount(0);
-  await expect(page.getByText(/Τη διορθώνεις μέχρι \d+ \S+ 20\d\d\./)).toBeVisible();
+  await expect(page.getByText(/Τη διορθώνεις όσες φορές θέλεις μέχρι \d+ \S+ 20\d\d\./)).toBeVisible();
   await page.getByRole("button", { name: "Επεξεργασία κριτικής" }).click();
   const dialog = page.getByRole("dialog", { name: "Επεξεργασία κριτικής" });
   await dialog.getByRole("radio", { name: "1 αστέρι" }).click();
@@ -378,7 +378,7 @@ test("Κ76 a month to correct a review: it says so, then it locks, and deleting 
   await must(root.from("reviews").update({ created_at: new Date(Date.now() - 31 * 864e5).toISOString() }).eq("customer_id", customer_id).select("id"));
   expect((await c.from("reviews").update({ rating: 5, created_at: new Date().toISOString() }).eq("customer_id", customer_id)).error?.message).toBe("review_locked");
   await page.reload();
-  await expect(page.getByText("Η προηγούμενη κριτική σου δεν αλλάζει πια.")).toBeVisible();
+  await expect(page.getByText(/Μπορείς να αλλάξεις την κριτική σου από \d+ \S+ 20\d\d\./)).toBeVisible();
   await expect(page.getByRole("button", { name: "Επεξεργασία κριτικής" })).toHaveCount(0);
 
   // Deleting: asked once, can be left, and then the page says from when a new one

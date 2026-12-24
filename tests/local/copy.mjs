@@ -113,6 +113,10 @@ async function start() {
   }
   sql(rows.join("\n"));
 
+  // On live every trade starts by phone only (migration 180). Most stories need the bookings too,
+  // so here they are open, except for cleaning (Anna, pro3): that one stays as a trade really starts
+  sql("UPDATE categories SET online_booking = true WHERE id <> 'house-cleaning';");
+
   console.log("4/4 Settings for the site");
   writeFileSync(join(root, ".env.copy"), [
     "# Made by tests/local/copy.mjs. Addresses of the throwaway copy only.",

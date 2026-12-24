@@ -161,6 +161,14 @@ export default function ActionPanel({
     </p>
   );
 
+  // Asked at the moment they call, without a deadline: the job may come weeks later.
+  // A message reminds them once, a few days after (run_review_requests, migration 181)
+  const thenWrite = (
+    <p style={{ margin: 0, fontSize: "0.8125rem", lineHeight: 1.45, textAlign: "center", color: "var(--color-text-muted)" }}>
+      {say("Αν έρθει, γράψε δυο λόγια. Έτσι βρίσκουμε όλοι τους καλύτερους.", "If they come, write a few words. That is how we all find the best.")}
+    </p>
+  );
+
   // ── Phone reveal content ──────────────────────────────────
   const phoneContent =
     phoneState === "revealed" ? (
@@ -205,6 +213,7 @@ export default function ActionPanel({
           <Phone size={17} />
           {t("callAction")}
         </a>
+        <div style={{ marginTop: "0.75rem" }}>{thenWrite}</div>
       </div>
     ) : (
       <>
@@ -318,6 +327,7 @@ export default function ActionPanel({
               </button>
             </div>
           )}
+          <div style={{ flex: "1 0 100%" }}>{thenWrite}</div>
         </>
       ) : (
         <>

@@ -7,6 +7,7 @@
 //   Desktop (md+):  sticky left sidebar, 220 px wide.
 //   Mobile:         fixed bottom bar — always exactly 5 slots:
 //                   Overview · Profile · Bookings · Reviews · More(⋯)
+//                   (without bookings: Areas instead)
 //                   "More" opens a slide-up sheet listing every
 //                   remaining tab plus sign-out. This caps the bar
 //                   at 5 items regardless of how many tabs exist.
@@ -53,15 +54,17 @@ interface DashboardNavProps {
   avatarUrl:    string | null;
   initials:     string;
   bookingMode:  "contact" | "date" | "full";
+  /** Their own page stays while there is something in it, also when no new ones come */
+  hasBookings:  boolean;
 }
 
 // ── Nav items builder ──────────────────────────────────────────
 // Returns ALL items; mobile renders only the first 4 + a "More" button.
-function buildNavItems(bookingMode: "contact" | "date" | "full"): NavItem[] {
+function buildNavItems(bookingMode: "contact" | "date" | "full", hasBookings: boolean): NavItem[] {
   const items: NavItem[] = [
     { id: "overview", labelEn: "Overview", shortEn: "Home",  labelEl: "Επισκόπηση", shortEl: "Αρχική",    icon: LayoutDashboard, placeholder: false },
     { id: "profile", labelEn: "Profile", shortEn: "Profile",   labelEl: "Προφίλ",      shortEl: "Προφίλ",    icon: User,            placeholder: false },
-    { id: "bookings", labelEn: "Bookings", shortEn: "Bookings",  labelEl: "Κρατήσεις",  shortEl: "Κρατήσεις", icon: Calendar,        placeholder: false },
+    ...(bookingMode === "contact" && !hasBookings ? [] : [{ id: "bookings", labelEn: "Bookings", shortEn: "Bookings",  labelEl: "Κρατήσεις",  shortEl: "Κρατήσεις", icon: Calendar,        placeholder: false }]),
     { id: "reviews", labelEn: "Reviews", shortEn: "Reviews",   labelEl: "Κριτικές",   shortEl: "Κριτικές",  icon: Star,            placeholder: false },
   ];
   if (bookingMode === "full") {
@@ -154,9 +157,10 @@ export default function DashboardNav({
   avatarUrl,
   initials,
   bookingMode,
+  hasBookings,
 }: DashboardNavProps) {
   const say = useSay();
-  const NAV_ITEMS    = buildNavItems(bookingMode);
+  const NAV_ITEMS    = buildNavItems(bookingMode, hasBookings);
   const router       = useRouter();
   const pathname     = usePathname();
   const searchParams = useSearchParams();

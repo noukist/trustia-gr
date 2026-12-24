@@ -35,7 +35,7 @@ import { Clock }        from "lucide-react";
 import { Link }                from "@/i18n/navigation";
 import { createClient }        from "@/lib/supabase/server";
 import { mustRead } from "@/lib/supabase/must-read";
-import { findCategory } from "@/lib/categories";
+import { bookingWay, findCategory, type BookingWay } from "@/lib/categories";
 import { getCategories } from "@/lib/categories-server";
 import BookingActions          from "@/components/booking/BookingActions";
 import ReviewButton            from "@/components/booking/ReviewButton";
@@ -85,6 +85,8 @@ interface DbBooking extends Proposal {
     last_name:   string;
     slug:        string | null;
     category_id: string;
+    category_ids?: string[];   // missing on a hidden profile
+    booking_mode?: BookingWay;
     avatar_url:  string | null;
   } | null;
 }
@@ -123,7 +125,7 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
         "id, professional_id, booking_date, booking_mode, status, cancelled_by, cancel_reason, description, " +
         "category_id, start_time, end_time, arrival_minutes, total_price, services, created_at, response_deadline, customer_happened, " +
         "proposed_by, proposed_date, proposed_start, " +
-        "professionals(user_id, first_name, last_name, slug, category_id, avatar_url)",
+        "professionals(user_id, first_name, last_name, slug, category_id, category_ids, booking_mode, avatar_url)",
       )
       .eq("customer_id", customer.id)
       .order("created_at", { ascending: false })
@@ -423,8 +425,8 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
                       {say("Δες το ραντεβού", "See the appointment")}
                     </Link>
                     {!neverCame && pro?.slug && ["completed", "cancelled", "no_show", "expired"].includes(booking.status) && (
-                      <Link href={`/professional/${pro.slug}?again=${booking.id}`} style={{ fontSize: "0.875rem", fontWeight: 700, color: "var(--color-primary-dark)" }}>
-                        {say("Κλείσε ξανά", "Book again")}
+                      <Link href={`/professional/${pro.slug}${bookingWay(categories, pro) === "contact" ? "" : `?again=${booking.id}`}`} style={{ fontSize: "0.875rem", fontWeight: 700, color: "var(--color-primary-dark)" }}>
+                        {bookingWay(categories, pro) === "contact" ? say("Κάλεσε ξανά", "Call again") : say("Κλείσε ξανά", "Book again")}
                       </Link>
                     )}
                     {/* Review: from the hour of the appointment on, where we have a pro */}

@@ -39,12 +39,13 @@ import { createClient }  from "@/lib/supabase/server";
 import { groupsOf, toPlans, type PlanOption } from "@/lib/pricing";
 import { STORED_PLANS, type StoredPlan } from "@/lib/constants";
 import { getPlans } from "@/lib/prices-server";
-import { findCategory } from "@/lib/categories";
+import { booksOnline, findCategory } from "@/lib/categories";
 import { getCategories } from "@/lib/categories-server";
 import { setRequestLocale, getTranslations } from "next-intl/server";
 import { useLocale, useTranslations } from "next-intl";
 import DashboardNav    from "@/components/dashboard/DashboardNav";
 import Button          from "@/components/ui/Button";
+import { IconText }    from "@/components/ui/ServiceIcons";
 import ProfileEditor   from "@/components/dashboard/ProfileEditor";
 import ServicesEditor  from "@/components/dashboard/ServicesEditor";
 import { mustRead } from "@/lib/supabase/must-read";
@@ -54,7 +55,7 @@ import ProfileQr from "@/components/dashboard/ProfileQr";
 import ProfileSteps from "@/components/dashboard/ProfileSteps";
 import WaitingRequests from "@/components/dashboard/WaitingRequests";
 import ListPlace from "@/components/dashboard/ListPlace";
-import { PushInvite } from "@/components/push/PushSwitch";
+import { PushInvite, PushSetting } from "@/components/push/PushSwitch";
 import ReviewsTab           from "@/components/dashboard/ReviewsTab";
 import AvailabilityEditor   from "@/components/dashboard/AvailabilityEditor";
 import BusinessPageEditor  from "@/components/dashboard/BusinessPageEditor";
@@ -381,6 +382,21 @@ function OverviewTab({
       {/* ── Who waits for an answer: before any number ── */}
       <WaitingRequests professionalId={pro.id} en={en} />
 
+      {/* ── What we bring them: only how many times. How many people is for the admin ── */}
+      <Card>
+        <p style={{ margin: 0, fontSize: "var(--type-3)", fontWeight: 800, lineHeight: 1.35, color: "var(--color-text)" }}>
+          <IconText icon={Phone} size={20}>
+            {pro.phone_reveals > 0
+              ? say(`Άνοιξαν το τηλέφωνό σου ${fmt.count(pro.phone_reveals, ["φορά", "φορές"], ["time", "times"])}`, `Your number was opened ${fmt.count(pro.phone_reveals, ["φορά", "φορές"], ["time", "times"])}`)
+              : say("Κανείς δεν έχει ανοίξει ακόμα το τηλέφωνό σου", "Nobody has opened your number yet")}
+          </IconText>
+        </p>
+        <p style={{ margin: "0.375rem 0 0", fontSize: "0.875rem", lineHeight: 1.55, color: "var(--color-text-muted)" }}>
+          {say("Μόλις τελειώσεις μια δουλειά, ζήτα μια κριτική.", "When you finish a job, ask for a review.")}{" "}
+          <Link href="/dashboard?tab=reviews" style={{ fontWeight: 600, color: "var(--color-primary-text)" }}>{say("Δες πώς", "See how")}</Link>
+        </p>
+      </Card>
+
       {/* ── Stats grid ── */}
       <div
         style={{
@@ -390,13 +406,12 @@ function OverviewTab({
         }}
       >
         <StatCard icon={Eye}      label={t("overview.stats.views")}    value={pro.profile_views}  sub={t("overview.stats.total")} />
-        <StatCard icon={Phone}    label={t("overview.stats.calls")}    value={pro.phone_reveals}  sub={t("overview.stats.total")} />
-        <StatCard icon={Calendar} label={t("overview.stats.bookings")} value={bookingsCount}      sub={t("overview.stats.total")} />
+        {(pro.booking_mode !== "contact" || bookingsCount > 0) && <StatCard icon={Calendar} label={t("overview.stats.bookings")} value={bookingsCount} sub={t("overview.stats.total")} />}
         <StatCard icon={Star}     label={t("overview.stats.rating")}   value={pro.review_count}   sub={pro.rating > 0 ? `★ ${fmt.rating(pro.rating)}` : "—"} />
       </div>
 
       {/* Nobody can ask for a stopped profile, and its code would open an empty page */}
-      {pro.status !== "banned" && pro.status !== "inactive" && <PushInvite reason="requests" />}
+      {pro.status !== "banned" && pro.status !== "inactive" && <PushInvite reason={pro.booking_mode === "contact" && !bookingsCount ? "reviews" : "requests"} />}
 
       {/* ── The code for cards and for sending: only once the profile can be seen ── */}
       {pro.profile_complete && pro.slug && pro.status === "active" && <ProfileQr slug={pro.slug} />}
@@ -1066,6 +1081,10 @@ export default async function DashboardPage({
     .select("id", { count: "exact", head: true })
     .eq("professional_id", pro.id);
 
+  // Only the phone, unless the admin has opened bookings for one of their trades
+  const canBook = booksOnline(await getCategories(), pro.category_ids);
+  const way     = canBook ? pro.booking_mode : "contact";
+
   // ── Fetch latest subscription ─────────────────────────────
   const { data: subRaw } = await supabase
     .from("subscriptions")
@@ -1143,7 +1162,8 @@ export default async function DashboardPage({
         proSlug={pro.slug}
         avatarUrl={pro.avatar_url}
         initials={proInitials}
-        bookingMode={pro.booking_mode}
+        bookingMode={way}
+        hasBookings={!!bookingsCount}
       />
 
       {/* ── Main content area ── */}
@@ -1201,6 +1221,7 @@ export default async function DashboardPage({
                 vacation_end:     pro.vacation_end,
               }}
               isOAuthAccount={isOAuthAccount}
+              canBook={canBook}
             />
             {/* ── The other trades; it starts again when the main one changes ── */}
             <TradesEditor key={pro.category_id} trades={pro.category_ids} finds={(tradeFinds ?? []) as TradeFind[]} />
@@ -1218,7 +1239,11 @@ export default async function DashboardPage({
         ) : tab === "bookings" ? (
           <BookingsTab professionalId={pro.id} severalTrades={pro.category_ids.length > 1} />
         ) : tab === "reviews" ? (
-          <ReviewsTab professionalId={pro.id} />
+          <div style={{ display: "flex", flexDirection: "column", gap: "1.25rem" }}>
+            <ReviewsTab professionalId={pro.id} />
+            {/* With the phone only there is no bookings page, where this switch stands */}
+            {way === "contact" && !bookingsCount && <PushSetting />}
+          </div>
         ) : tab === "availability" ? (
           <AvailabilityEditor professionalId={pro.id} />
         ) : tab === "areas" ? (
@@ -1228,7 +1253,7 @@ export default async function DashboardPage({
         ) : tab === "referrals" ? (
           <ReferralsTab proId={pro.id} proSlug={pro.slug} />
         ) : (
-          <OverviewTab pro={pro} sub={sub} showWelcome={showWelcome} bookingsCount={bookingsCount ?? 0} />
+          <OverviewTab pro={{ ...pro, booking_mode: way }} sub={sub} showWelcome={showWelcome} bookingsCount={bookingsCount ?? 0} />
         )}
         {/* The very end of the profile tab */}
         {tab === "profile" && <DeleteAccount forProfessional />}
