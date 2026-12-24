@@ -34,15 +34,17 @@ test("Ε30 whoever waits for an answer is the first thing in the dashboard", asy
   await expect(waiting).toBeVisible();
 });
 
-test("Ε31 a job whose day has passed asks how it went; another's never shows", async ({ as }) => {
+test("Ε31 only whom it concerns, and no question about how a past job went", async ({ as }) => {
   await makeBooking("customer", "pro2", { status: "confirmed", booking_date: day(-1) });
+  await makeBooking("customer", "pro2");
   const page = await as("pro2");
   await page.goto("/dashboard");
-  await expect(page.getByRole("region", { name: "Έγινε η δουλειά;" }).getByRole("link")).toHaveCount(1);
+  await expect(page.getByRole("region", { name: "Σε περιμένει ένας πελάτης" }).getByRole("listitem")).toHaveCount(1);
+  await expect(page.getByText("Έγινε η δουλειά;")).toHaveCount(0);
   const other = await as("pro3");
   await other.goto("/dashboard");
   await expect(other.getByRole("heading", { level: 1 })).toBeVisible();
-  await expect(other.getByRole("region", { name: "Έγινε η δουλειά;" })).toHaveCount(0);
+  await expect(other.getByRole("region", { name: /Σε περιμέν/ })).toHaveCount(0);
 });
 
 test("Ε32 many who wait: three by name and a link to the rest", async ({ as }) => {
