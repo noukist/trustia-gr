@@ -169,8 +169,11 @@ export default async function BookingPage({ params }: { params: PageParams }) {
   const now      = Date.now();
   const created  = new Date(b.created_at).getTime();
   const halfTime = !!b.response_deadline && now >= created + (new Date(b.response_deadline).getTime() - created) / 2;
-  const offerOthers = isCustomer && !!pro && !started && (
-    ["declined", "expired"].includes(b.status)
+  // The professional never came: others are offered, and not the same one again
+  const neverCame   = isCustomer && b.status === "no_show" && b.cancel_reason === "professional_absent";
+  const offerOthers = isCustomer && !!pro && (neverCame || !started) && (
+    neverCame
+    || ["declined", "expired"].includes(b.status)
     || (b.status === "cancelled" && b.cancelled_by !== "customer")
     || (b.status === "pending" && (halfTime || b.proposed_by === "professional")));
 
@@ -263,7 +266,7 @@ export default async function BookingPage({ params }: { params: PageParams }) {
       </section>
 
       {/* ── The same professional once more: the form opens filled in ── */}
-      {isCustomer && pro?.slug && ["completed", "cancelled", "no_show", "expired"].includes(b.status) && (
+      {isCustomer && !neverCame && pro?.slug && ["completed", "cancelled", "no_show", "expired"].includes(b.status) && (
         <section style={{ ...card, display: "flex", flexDirection: "column", gap: "0.75rem" }}>
           <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: "0.75rem" }}>
             <p style={{ margin: 0, flex: "1 1 200px", fontSize: "0.9375rem", lineHeight: 1.5, color: "var(--color-text)" }}>
@@ -299,7 +302,7 @@ export default async function BookingPage({ params }: { params: PageParams }) {
         </section>
       )}
 
-      {offerOthers && <SimilarProfessionals bookingId={b.id} categoryId={pro.category_id} time={time} locale={locale} />}
+      {offerOthers && <SimilarProfessionals bookingId={b.id} categoryId={pro.category_id} time={time} locale={locale} dayPassed={neverCame} />}
 
       {/* ── The facts ── */}
       <section style={{ ...card, display: "flex", flexDirection: "column", gap: "0.875rem", fontSize: "0.9375rem", color: "var(--color-text)" }}>

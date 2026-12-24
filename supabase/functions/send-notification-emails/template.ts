@@ -265,9 +265,9 @@ const REASONS: Record<string, [string, string]> = {
   professional_absent: ["Ο επαγγελματίας δεν ήρθε", "The professional did not come"],
   postponed:           ["Αναβλήθηκε", "It was postponed"],
 };
-/** Emails that say until when to answer, and emails that say why */
+/** Emails that say until when to answer, and emails that say why ("declined" says it in its own sentence) */
 const WITH_DEADLINE = ["requested", "answer_reminder"];
-const WITH_REASON   = ["declined", "cancelled_by_customer", "cancelled_by_professional", "said_not_happened"];
+const WITH_REASON   = ["cancelled_by_customer", "cancelled_by_professional", "said_not_happened"];
 
 /** Text from people (names, notes) must never become HTML */
 function escapeHtml(text: string): string {

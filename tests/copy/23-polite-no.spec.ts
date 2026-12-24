@@ -1,6 +1,6 @@
 // A "no" with one press: the customer reads a polite, true sentence in their
 // own language (migration 116), and "another day" is offered before the job is lost.
-import { test, expect, root, must, cleanSlate, makeBooking, bookingStatus, customerId, dbAs, type Person } from "./lib";
+import { test, expect, root, must, cleanSlate, makeBooking, bookingStatus, customerId, day, dbAs, type Person } from "./lib";
 import { notificationEmail } from "../../supabase/functions/send-notification-emails/template";
 
 test.beforeEach(cleanSlate);
@@ -61,4 +61,21 @@ test("Ζ42 another day comes first, and the request stays open", async ({ as }) 
   await choices.first().click();
   await expect(boss.getByLabel("Μέρα")).toBeVisible();
   expect(await bookingStatus(b.id)).toBe("pending");
+});
+
+test("Κ24 the professional never came: others are offered, not the same one again", async ({ as }) => {
+  const b = await makeBooking("customer", "pro2", { status: "confirmed", booking_date: day(-1) });
+  const { error } = await (await dbAs("customer")).rpc("booking_action", { p_booking_id: b.id, p_action: "not_happened", p_reason: "professional_absent" });
+  expect(error).toBeNull();
+  const page = await as("customer");
+  for (const url of [`/bookings/${b.id}`, "/my-bookings"]) {
+    await page.goto(url);
+    await expect(page.getByRole("link", { name: "Δες όλους της κατηγορίας" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Κλείσε ξανά" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /Στείλε/ })).toHaveCount(0); // that day is over
+  }
+  // It was the customer who was not there: the same one is fine
+  await must(root.from("bookings").update({ cancel_reason: "customer_absent" }).eq("id", b.id).select("id"));
+  await page.goto(`/bookings/${b.id}`);
+  await expect(page.getByRole("link", { name: "Κλείσε ξανά" })).toBeVisible();
 });
