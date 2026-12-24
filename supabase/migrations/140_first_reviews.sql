@@ -12,8 +12,8 @@
 --      write to that address: the professional sends the link.
 --      Both sides see one sentence beside the button; which text and when is kept.
 --      In the table these reviews have type 'founding', which the first
---      version of the database already allowed. They count once, like an
---      invitation, until the professional has enough reviews from bookings
+--      version of the database already allowed. They count once, until the
+--      professional has enough reviews with something behind them
 --      (setting first_reviews_until, 10). Then they stay, but do not count.
 --   2. AFTER A PHONE NUMBER  A signed-in customer who looked at a number
 --      gets ONE message some days later (setting phone_review_days, 3):
@@ -21,11 +21,18 @@
 --      saw the number here, which is all we know. Type 'phone', and it
 --      counts once: half of a review from a booking.
 --   3. TRUST IS NOT FOR SALE (Stathi, 24 December 2026)  A review needs
---      something behind it: a booking that took place, a link from the
---      professional, or their number opened here while signed in. Without one
---      the database refuses it ('need_contact'). Older reviews stay.
+--      something behind it, one of three: the professional's number, opened
+--      here while signed in; a booking for a day that they accepted, once the
+--      day has passed; a booking for an hour that they accepted, once the hour
+--      has come. Without one the database refuses it ('need_contact').
+--      A link or a QR code proves nothing: the invitations of migration 036
+--      only lead to the page. The one exception is number 1. Older reviews stay.
 --   4. MANY AT ONCE  When a professional gets many reviews in a day (setting
 --      many_reviews_day, 6) staff find one report about it. Nothing is hidden.
+--   5. A MONTH TO CORRECT IT  For 30 days (setting review_edit_days) the author
+--      may change a review, and it then shows "corrected" with the date. After
+--      that it stays as it is. Deleting it is always possible, but it does not
+--      open the way to a new one before the days have passed.
 --
 -- Safe to run again. The site that is live now works with it unchanged.
 -- =============================================================
@@ -34,7 +41,8 @@
 INSERT INTO public.platform_settings (key, value, description) VALUES
   ('first_review_links',  '5'::jsonb,  'How many old customers a professional may ask for a first review'),
   ('many_reviews_day', '6'::jsonb, 'Staff get a report when a professional gets so many reviews in 24 hours (0 = never)'),
-  ('first_reviews_until', '10'::jsonb, 'From so many reviews from bookings on, the first reviews no longer count'),
+  ('review_edit_days', '30'::jsonb, 'For so many days the author may correct a review; after deleting one, a new one waits as long'),
+  ('first_reviews_until', '10'::jsonb, 'From so many reviews from bookings and phone calls on, the first reviews no longer count'),
   ('phone_review_days',   '3'::jsonb,  'Days after looking at a phone number until the one message about a review; 0 = never')
 ON CONFLICT (key) DO NOTHING;
 
@@ -46,6 +54,13 @@ AS $$
   SELECT coalesce((SELECT (value #>> '{}')::numeric::integer FROM public.platform_settings WHERE key = p_key), p_otherwise);
 $$;
 REVOKE EXECUTE ON FUNCTION private.whole_setting(text, integer) FROM PUBLIC, anon, authenticated;
+
+-- A public number: the review rules page shows it too. Never less than a day
+CREATE OR REPLACE FUNCTION public.review_edit_days()
+RETURNS integer
+LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path = ''
+AS $$ SELECT greatest(private.whole_setting('review_edit_days', 30), 1) $$;
 
 -- Word for word as in lib/first-reviews.ts. Never edit a text: add a new one
 INSERT INTO public.consent_texts (id, kind, text_el, text_en) VALUES
@@ -233,6 +248,29 @@ $$;
 REVOKE EXECUTE ON FUNCTION public.i_saw_phone(uuid) FROM PUBLIC, anon;
 GRANT  EXECUTE ON FUNCTION public.i_saw_phone(uuid) TO authenticated;
 
+-- The booking that lets me write about this professional: they accepted it, and
+-- its time has come. A no-show counts too, or a press could stop a review. On
+-- the day itself, without an hour, the word of the professional is needed
+CREATE OR REPLACE FUNCTION public.my_booking_to_review(p_professional_id uuid, p_booking_id uuid DEFAULT NULL)
+RETURNS uuid
+LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path = ''
+AS $$
+  SELECT b.id FROM public.bookings b
+  JOIN public.customers c ON c.id = b.customer_id AND c.user_id = auth.uid()
+  WHERE b.professional_id = p_professional_id AND b.deleted_at IS NULL
+    AND b.status IN ('confirmed', 'completed', 'no_show')
+    AND (CASE WHEN b.start_time IS NULL
+              THEN b.booking_date < (now() AT TIME ZONE 'Europe/Athens')::date
+              ELSE b.booking_date + b.start_time <= now() AT TIME ZONE 'Europe/Athens' END
+         OR b.professional_happened
+         OR (b.status = 'completed' AND b.customer_happened IS NOT TRUE))
+    AND NOT EXISTS (SELECT 1 FROM public.reviews r WHERE r.booking_id = b.id)
+  ORDER BY (b.id = p_booking_id) DESC NULLS LAST, b.booking_date DESC LIMIT 1;
+$$;
+REVOKE EXECUTE ON FUNCTION public.my_booking_to_review(uuid, uuid) FROM PUBLIC, anon;
+GRANT  EXECUTE ON FUNCTION public.my_booking_to_review(uuid, uuid) TO authenticated;
+
 -- ── 3. What a new review is. As in 085, plus the two new kinds ─
 CREATE OR REPLACE FUNCTION public.guard_review_columns()
 RETURNS trigger
@@ -248,11 +286,15 @@ BEGIN
   END IF;
 
   IF TG_OP = 'UPDATE' THEN
+    IF OLD.created_at < now() - make_interval(days => public.review_edit_days()) THEN
+      RAISE EXCEPTION 'review_locked' USING ERRCODE = '42501';
+    END IF;
     -- Only the stars, the text and the answers of a review can be edited
     kept := OLD;
     kept.rating     := NEW.rating;
     kept.text       := NEW.text;
-    kept.edited_at  := now();
+    -- What readers see: "corrected", with the date. The answers are never shown one by one
+    IF (NEW.rating, NEW.text) IS DISTINCT FROM (OLD.rating, OLD.text) THEN kept.edited_at := now(); END IF;
     kept.updated_at := NEW.updated_at;
     IF OLD.type IN ('verified', 'invitation') THEN
       kept.on_time    := NEW.on_time;
@@ -262,10 +304,7 @@ BEGIN
     END IF;
     -- Written before we knew anything, and changed after a booking or a call: now it has something behind it
     IF OLD.type IN ('user', 'phone') THEN
-      SELECT b.id INTO kept.booking_id FROM bookings b
-      WHERE b.customer_id = OLD.customer_id AND b.professional_id = OLD.professional_id AND b.status = 'completed'
-        AND NOT EXISTS (SELECT 1 FROM reviews r WHERE r.booking_id = b.id)
-      ORDER BY b.booking_date DESC NULLS LAST LIMIT 1;
+      kept.booking_id := public.my_booking_to_review(OLD.professional_id);
       IF kept.booking_id IS NOT NULL THEN
         kept.type := 'verified'; kept.weight := 2.0;
       ELSIF public.i_saw_phone(OLD.professional_id) THEN
@@ -286,22 +325,15 @@ BEGIN
   NEW.created_at    := now();
   NEW.declared_at   := NULL;
 
-  -- The customer can see their own bookings, so this check works as the caller
-  IF NEW.booking_id IS NOT NULL AND EXISTS (
-    SELECT 1 FROM bookings b
-    WHERE b.id = NEW.booking_id
-      AND b.customer_id     = NEW.customer_id
-      AND b.professional_id = NEW.professional_id
-      AND b.status = 'completed'
-  ) THEN
+  -- Whatever the browser sends: the database looks for what is behind it
+  NEW.booking_id := public.my_booking_to_review(NEW.professional_id, NEW.booking_id);
+  IF NEW.booking_id IS NOT NULL THEN
     NEW.type := 'verified';   NEW.weight := 2.0; NEW.invitation_id := NULL;
   ELSIF NEW.invitation_id IS NOT NULL
-        AND public.is_open_invitation(NEW.invitation_id, NEW.professional_id) THEN
-    NEW.booking_id := NULL;
+        AND public.is_open_invitation(NEW.invitation_id, NEW.professional_id)
+        AND public.invitation_state(NEW.invitation_id) <> 'normal' THEN
     state := public.invitation_state(NEW.invitation_id);
-    IF state = 'normal' THEN
-      NEW.type := 'invitation'; NEW.weight := 1.0;
-    ELSIF state = 'first' THEN
+    IF state = 'first' THEN
       IF NEW.declared_text IS DISTINCT FROM 'first-review-customer-1' THEN RAISE EXCEPTION 'say_yes'; END IF;
       NEW.type := 'founding';   NEW.weight := 1.0; NEW.declared_at := now();
     ELSE
@@ -312,11 +344,11 @@ BEGIN
       RAISE EXCEPTION 'need_contact' USING ERRCODE = '42501';
     END IF;
     -- They looked at the number here. Whether there was a job, we do not know
-    NEW.type := 'phone'; NEW.weight := 1.0; NEW.booking_id := NULL; NEW.invitation_id := NULL;
+    NEW.type := 'phone'; NEW.weight := 1.0; NEW.invitation_id := NULL;
   END IF;
 
   IF NEW.type <> 'founding' THEN NEW.declared_text := NULL; END IF;
-  IF NEW.type NOT IN ('verified', 'invitation') THEN
+  IF NEW.type <> 'verified' THEN
     -- The four questions are for jobs, not for old times or a phone number
     NEW.on_time := NULL; NEW.kept_price := NULL; NEW.left_clean := NULL; NEW.call_again := NULL;
   END IF;
@@ -332,7 +364,7 @@ LANGUAGE sql STABLE SECURITY DEFINER
 SET search_path = ''
 AS $$
   SELECT count(*) < private.whole_setting('first_reviews_until', 10) FROM public.reviews
-  WHERE professional_id = p_professional_id AND type = 'verified' AND status = 'active' AND deleted_at IS NULL;
+  WHERE professional_id = p_professional_id AND type IN ('verified', 'phone', 'invitation') AND status = 'active' AND deleted_at IS NULL;
 $$;
 REVOKE EXECUTE ON FUNCTION public.first_reviews_count(uuid) FROM PUBLIC;
 GRANT  EXECUTE ON FUNCTION public.first_reviews_count(uuid) TO anon, authenticated;
@@ -429,6 +461,56 @@ DROP TRIGGER IF EXISTS trg_many_reviews ON public.reviews;
 CREATE TRIGGER trg_many_reviews AFTER INSERT ON public.reviews
   FOR EACH ROW EXECUTE FUNCTION private.many_reviews();
 
+-- ── 4c. Deleted, and written again ────────────────────────────
+-- Replaces "three a day" of migration 050. Without this, delete and write
+-- again would be a correction without a date, also after the days have passed
+ALTER TABLE private.deleted_reviews ADD COLUMN IF NOT EXISTS wait_until timestamptz;
+
+CREATE OR REPLACE FUNCTION private.limit_reviews()
+RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  days    interval := make_interval(days => public.review_edit_days());
+  waiting timestamptz;
+BEGIN
+  IF TG_OP = 'DELETE' THEN
+    DELETE FROM private.deleted_reviews WHERE wait_until IS NULL OR wait_until < now();  -- nothing older is kept
+    INSERT INTO private.deleted_reviews (customer_id, professional_id, wait_until)
+    VALUES (OLD.customer_id, OLD.professional_id, CASE WHEN OLD.created_at + days > now() THEN OLD.created_at ELSE now() END + days);
+    RETURN NULL;
+  END IF;
+  SELECT max(d.wait_until) INTO waiting FROM private.deleted_reviews d
+  WHERE d.customer_id = NEW.customer_id AND d.professional_id = NEW.professional_id;
+  IF waiting > now() THEN
+    RAISE EXCEPTION 'wait_after_delete' USING ERRCODE = '42501';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION private.limit_reviews() FROM PUBLIC, anon, authenticated;
+
+-- Until when I may correct my review, or have to wait after deleting it. NULL: neither
+CREATE OR REPLACE FUNCTION public.my_review_until(p_professional_id uuid)
+RETURNS timestamptz
+LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path = ''
+AS $$
+  SELECT max(x.until) FROM public.customers c
+  CROSS JOIN LATERAL (
+    SELECT r.created_at + make_interval(days => public.review_edit_days()) AS until FROM public.reviews r
+    WHERE r.customer_id = c.id AND r.professional_id = p_professional_id AND r.deleted_at IS NULL
+    UNION ALL
+    SELECT d.wait_until FROM private.deleted_reviews d
+    WHERE d.customer_id = c.id AND d.professional_id = p_professional_id
+      AND NOT EXISTS (SELECT 1 FROM public.reviews r WHERE r.customer_id = c.id AND r.professional_id = p_professional_id AND r.deleted_at IS NULL)
+  ) x
+  WHERE c.user_id = auth.uid() AND x.until > now();
+$$;
+REVOKE EXECUTE ON FUNCTION public.my_review_until(uuid) FROM PUBLIC, anon;
+GRANT  EXECUTE ON FUNCTION public.my_review_until(uuid) TO authenticated;
+
 -- ── 5. "If they came, you can leave a review" ─────────────────
 -- Once per customer and professional, noted in the history of the person.
 -- Somebody who looked at five plumbers gets one message, about the last
@@ -459,6 +541,7 @@ BEGIN
       AND e.user_id::text NOT LIKE 'd0000000-%' AND p.id::text NOT LIKE 'd0000000-%'
       AND NOT private.same_trade(e.user_id, p.id)
       AND NOT EXISTS (SELECT 1 FROM reviews v WHERE v.customer_id = c.id AND v.professional_id = p.id)
+      AND NOT EXISTS (SELECT 1 FROM private.deleted_reviews d WHERE d.customer_id = c.id AND d.professional_id = p.id AND d.wait_until > now())
       -- A booking has its own messages
       AND NOT EXISTS (SELECT 1 FROM bookings b WHERE b.customer_id = c.id AND b.professional_id = p.id
                       AND b.deleted_at IS NULL AND b.status IN ('pending', 'confirmed', 'completed'))

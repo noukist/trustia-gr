@@ -35,7 +35,7 @@ import { findCategory } from "@/lib/categories";
 import { getCategories } from "@/lib/categories-server";
 import { SITE_IS_DEMO, isDemoProfessional } from "@/lib/demo";
 import {
-  STATUS_STYLE, canSayHappened, dayLabel, greekTime, hasStarted, isForgotten, momentLabel, reasonLabel, statusLabel,
+  STATUS_STYLE, canReview, canSayHappened, dayLabel, greekTime, hasStarted, isForgotten, momentLabel, reasonLabel, statusLabel,
   type BookingSide, type Proposal,
 } from "@/lib/bookings";
 import { SEASONS } from "@/lib/reminders";
@@ -102,7 +102,7 @@ function story(b: Booking, side: BookingSide, other: string, ask: boolean, revie
       ? [say("Δεν ήρθε απάντηση", "There was no answer"), say("Το αίτημα έκλεισε, για να μην περιμένεις άλλο.", "The request closed, so that you do not wait any longer.")]
       : [say("Το αίτημα έκλεισε", "The request closed"), say("Δεν απαντήθηκε εγκαίρως. Η ώρα είναι πάλι ελεύθερη.", "It was not answered in time. The time slot is free again.")];
     case "no_show": return [say("Δεν έγινε", "It did not happen"),
-      customer ? say("Αν έγινε τελικά, μπορείς να γράψεις κριτική.", "If it did happen, you can write a review.")
+      customer ? say("Αν θέλεις, γράψε μια κριτική για όσα έζησες.", "If you like, write a review of what happened.")
                : say("Ο πελάτης μπορεί να το διορθώσει, αν έγινε τελικά.", "The customer can correct this, if it did happen.")];
     default: if (b.cancelled_by === "admin" && !customer) return [say("Το ραντεβού ακυρώθηκε", "The appointment was cancelled"),
         say("Το ακύρωσε το Trustia και ο πελάτης ειδοποιήθηκε. Μην πας στο ραντεβού.", "Trustia cancelled it and told the customer. Please do not go.")];
@@ -158,7 +158,7 @@ export default async function BookingPage({ params }: { params: PageParams }) {
 
   const [{ data: phone }, { data: reviews }, { data: reminder }] = await Promise.all([
     isCustomer && b.status === "confirmed" ? supabase.rpc("booking_phone", { p_booking_id: b.id }) : { data: null },
-    b.status === "completed" || (b.status === "confirmed" && started)
+    b.status === "completed" || b.status === "no_show" || (b.status === "confirmed" && started)
       ? supabase.from("reviews").select("id").eq("customer_id", b.customer_id).eq("professional_id", b.professional_id).is("deleted_at", null).limit(1)
       : { data: null },
     offersReminder
@@ -249,7 +249,7 @@ export default async function BookingPage({ params }: { params: PageParams }) {
           )}
         </div>
 
-        {isCustomer && !reviewed && (b.status === "completed" || (b.status === "confirmed" && canSayDone && answered === null)) && (
+        {isCustomer && !reviewed && canReview(b) && (
           <div><ReviewButton open={b.status === "confirmed"} bookingId={b.id} professionalId={b.professional_id} professionalName={proName} customerId={b.customer_id} /></div>
         )}
         {b.status === "confirmed" && !started && (
@@ -292,7 +292,7 @@ export default async function BookingPage({ params }: { params: PageParams }) {
 
       {/* ── The code of this one job: the customer opens this same page
              and writes a review that counts double ── */}
-      {!isCustomer && !reviewed && (b.status === "completed" || (b.status === "confirmed" && canSayDone)) && (
+      {!isCustomer && !reviewed && b.status !== "no_show" && canReview(b) && (
         <section style={{ ...card, display: "flex", flexDirection: "column", gap: "1rem" }}>
           <div>
             <h2 style={{ fontSize: "1.0625rem", fontWeight: 700, margin: 0, color: "var(--color-text)" }}>{say("Ζήτα την κριτική τώρα", "Ask for the review now")}</h2>

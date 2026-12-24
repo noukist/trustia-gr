@@ -26,7 +26,7 @@ import type { ReviewFacts as Facts } from "@/lib/review-facts";
 import ObjectPicture from "@/components/three/ObjectPicture";
 import { createClient }              from "@/lib/supabase/server";
 import { getLocale, getTranslations } from "next-intl/server";
-import InviteLinksManager             from "@/components/dashboard/InviteLinksManager";
+import AskForReview                   from "@/components/dashboard/AskForReview";
 import FirstReviews                    from "@/components/dashboard/FirstReviews";
 import ReviewReply                    from "@/components/dashboard/ReviewReply";
 
@@ -41,6 +41,7 @@ interface DbReview {
   professional_disagrees: boolean;
   weight:     number;
   created_at: string;
+  edited_at: string | null;
   /** The professional's public answer */
   review_replies: { text: string } | null;
 }
@@ -102,7 +103,7 @@ export default async function ReviewsTab({ professionalId }: { professionalId: s
 
   const { data, error } = await supabase
     .from("reviews")
-    .select("id, rating, text, type, weight, created_at, professional_disagrees, review_replies(text)")
+    .select("id, rating, text, type, weight, created_at, edited_at, professional_disagrees, review_replies(text)")
     .eq("professional_id", professionalId)
     .is("deleted_at", null)
     .eq("status", "active")
@@ -115,15 +116,16 @@ export default async function ReviewsTab({ professionalId }: { professionalId: s
 
   const rows = (data ?? []) as unknown as DbReview[];
 
+  // The same number that customers see. Counted by the database, which knows what counts (private.review_counts, migration 140)
+  const { data: standing } = await supabase.from("professionals").select("slug, rating, review_count").eq("id", professionalId).maybeSingle<{ slug: string | null; rating: number | null; review_count: number | null }>();
+
   // ── Empty state ───────────────────────────────────────────
 
   if (rows.length === 0) {
     return (
       <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
-        {/* Invite links manager always visible so pros can generate links
-            even before they have any reviews */}
         <FirstReviews professionalId={professionalId} />
-        <InviteLinksManager professionalId={professionalId} />
+        {standing?.slug && <AskForReview slug={standing.slug} />}
 
         <div
           style={{
@@ -156,8 +158,6 @@ export default async function ReviewsTab({ professionalId }: { professionalId: s
 
   // ── Summary stats ─────────────────────────────────────────
 
-  // The same number that customers see. Counted by the database, which knows what counts (private.review_counts, migration 140)
-  const { data: standing } = await supabase.from("professionals").select("rating, review_count").eq("id", professionalId).maybeSingle<{ rating: number | null; review_count: number | null }>();
   const stars   = Number(standing?.rating ?? 0);
   const counted = standing?.review_count ?? 0;
 
@@ -173,8 +173,7 @@ export default async function ReviewsTab({ professionalId }: { professionalId: s
 
       <FirstReviews professionalId={professionalId} />
 
-      {/* ── Invite links manager ── */}
-      <InviteLinksManager professionalId={professionalId} />
+      {standing?.slug && <AskForReview slug={standing.slug} />}
 
       {/* ── Summary card ── */}
       <div
@@ -326,6 +325,7 @@ export default async function ReviewsTab({ professionalId }: { professionalId: s
                 {/* Date */}
                 <span style={{ fontSize: "0.775rem", color: "var(--color-text-muted)" }}>
                   {new Date(review.created_at).toLocaleDateString(dateLocale, { timeZone: "Europe/Athens" })}
+                  {review.edited_at && ` · ${dateLocale.startsWith("en") ? "corrected" : "διορθώθηκε"} ${new Date(review.edited_at).toLocaleDateString(dateLocale, { timeZone: "Europe/Athens" })}`}
                 </span>
               </div>
             </div>

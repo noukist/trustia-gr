@@ -3,7 +3,7 @@
 // SHOTS=folder it also leaves pictures of the main steps there.
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
-import { test, expect, root, must, cleanSlate, dbAs, visitor, customerId, pro, makeBooking, day, PEOPLE, type Person } from "./lib";
+import { test, expect, root, must, cleanSlate, dbAs, visitor, customerId, pro, makeBooking, day, signIn, PASSWORD, PEOPLE, type Person } from "./lib";
 import { FIRST_REVIEW_WORDS } from "../../lib/first-reviews";
 import { notificationEmail, stillTrue } from "../../supabase/functions/send-notification-emails/template";
 
@@ -104,7 +104,7 @@ test("Κ70 a new cleaner asks two old customers: each link opens only for its ow
   // What everybody reads
   const slug = (await pro("pro3")).slug;
   await page.goto(`/professional/${slug}`);
-  const badge = page.getByText("Από παλιό πελάτη, όπως δηλώνουν").first();
+  const badge = page.getByText("Από τους πρώτους πελάτες").first();
   await badge.click();
   await expect(page.getByText("Η δουλειά έγινε πριν το Trustia και δεν την ελέγξαμε.", { exact: false }).first()).toBeVisible();
   await badge.scrollIntoViewIfNeeded();
@@ -208,7 +208,7 @@ test("Κ71 from ten reviews from bookings on, the first ones stay but no longer 
   expect(await stars("pro3")).toEqual({ rating: 3, review_count: 10 });
   await page.goto(`/professional/${p.slug}`);
   await expect(page.getByText("founding 1")).toBeVisible();
-  await page.getByText("Από παλιό πελάτη, όπως δηλώνουν").first().click();
+  await page.getByText("Από τους πρώτους πελάτες").first().click();
   await expect(page.getByText("Δεν μετράει πια στα αστέρια", { exact: false }).first()).toBeVisible();
   // The admin's number works at once
   await setting("first_reviews_until", 20);
@@ -307,9 +307,9 @@ test("Κ74 trust is not for sale: no review without a booking, a link or an open
   await petros.setViewportSize(PHONE);
   await petros.goto(`/professional/${nikos.slug}`);
   await petros.getByRole("button", { name: "Γράψε κριτική", exact: true }).first().click();
-  await expect(petros.getByText("Κριτική γράφεις αφού κλείσεις ραντεβού", { exact: false })).toBeVisible();
+  await expect(petros.getByText("Για να γράψεις κριτική, άνοιξε πρώτα εδώ", { exact: false })).toBeVisible();
   await expect(petros.getByRole("dialog", { name: WINDOW })).toHaveCount(0);
-  await petros.getByText("Κριτική γράφεις αφού κλείσεις ραντεβού", { exact: false }).scrollIntoViewIfNeeded();
+  await petros.getByText("Για να γράψεις κριτική, άνοιξε πρώτα εδώ", { exact: false }).scrollIntoViewIfNeeded();
   await shot(petros, "6-what-first");
 
   // Around the page: the database says the same, whatever the browser claims
@@ -342,6 +342,110 @@ test("Κ74 trust is not for sale: no review without a booking, a link or an open
   const later = await makeBooking("customer2", "pro", { status: "completed" });
   await must(c.from("reviews").update({ rating: 5 }).eq("customer_id", customer_id).select("id"));
   expect(await reviewOf("customer2", "pro")).toMatchObject({ type: "verified", weight: 2, booking_id: later.id });
+});
+
+test("Κ76 a month to correct a review: it says so, then it locks, and deleting is no way around", async ({ page }) => {
+  // A customer of its own: the wait after deleting lasts longer than one run
+  const email = `diorthosi-${Date.now()}@example.com`, p = await pro("pro2");
+  const { data } = await root.auth.admin.createUser({ email, password: PASSWORD, email_confirm: true });
+  await must(root.from("person_events").insert({ user_id: data.user!.id, type: "phone_revealed", professional_id: p.id }).select("id"));
+  const { id: customer_id } = await must(root.from("customers").select("id").eq("user_id", data.user!.id).single()) as { id: string };
+  const c = visitor();
+  expect((await c.auth.signInWithPassword({ email, password: PASSWORD })).error).toBeNull();
+  const mine = async () => (await must(root.from("reviews").select("id, rating, edited_at, created_at").eq("customer_id", customer_id)))[0] as { id: string; rating: number; edited_at: string | null } | undefined;
+  await must(c.from("reviews").insert({ professional_id: p.id, customer_id, rating: 5, text: "Όλα καλά." }).select("id"));
+  // Sent again without a change: nothing to tell
+  await must(c.from("reviews").update({ text: "Όλα καλά." }).eq("customer_id", customer_id).select("id"));
+  expect((await mine())!.edited_at).toBeNull();
+
+  await page.setViewportSize(PHONE);
+  await signIn(page, email, PASSWORD);
+  await page.waitForURL((u) => !u.pathname.includes("/login"));
+  await page.goto(`/professional/${p.slug}`);
+  await expect(page.getByText("διορθώθηκε", { exact: false })).toHaveCount(0);
+  await expect(page.getByText(/Τη διορθώνεις μέχρι \d+ \S+ 20\d\d\./)).toBeVisible();
+  await page.getByRole("button", { name: "Επεξεργασία κριτικής" }).click();
+  const dialog = page.getByRole("dialog", { name: "Επεξεργασία κριτικής" });
+  await dialog.getByRole("radio", { name: "1 αστέρι" }).click();
+  await dialog.getByRole("button", { name: "Ενημέρωση" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByText(/· διορθώθηκε \d+ \S+ 20\d\d/)).toBeVisible();
+  await page.getByText(/· διορθώθηκε/).scrollIntoViewIfNeeded();
+  await shot(page, "7-corrected");
+
+  // 31 days later: locked on the page and in the database, whatever date the browser sends
+  await must(root.from("reviews").update({ created_at: new Date(Date.now() - 31 * 864e5).toISOString() }).eq("customer_id", customer_id).select("id"));
+  expect((await c.from("reviews").update({ rating: 5, created_at: new Date().toISOString() }).eq("customer_id", customer_id)).error?.message).toBe("review_locked");
+  await page.reload();
+  await expect(page.getByText("Πέρασε ο χρόνος για διορθώσεις", { exact: false })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Επεξεργασία κριτικής" })).toHaveCount(0);
+
+  // Deleting: asked once, can be left, and then the page says from when a new one
+  await page.getByRole("button", { name: "Διαγραφή κριτικής" }).click();
+  await page.getByRole("button", { name: "Όχι, κράτα την" }).click();
+  expect((await mine())!.rating).toBe(1);
+  await page.getByRole("button", { name: "Διαγραφή κριτικής" }).click();
+  await page.getByRole("button", { name: "Ναι, σβήσε την" }).click();
+  await expect(page.getByText(/Έσβησες την κριτική σου\. Νέα μπορείς να γράψεις από \d+ \S+ 20\d\d\./)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Γράψε κριτική" })).toHaveCount(0);
+  expect(await mine()).toBeUndefined();
+  expect((await c.from("reviews").insert({ professional_id: p.id, customer_id, rating: 5 })).error?.message).toBe("wait_after_delete");
+  // Somebody else is not touched by it
+  expect((await (await dbAs("customer")).rpc("my_review_until", { p_professional_id: p.id })).data).toBeNull();
+  await root.auth.admin.deleteUser(data.user!.id);
+});
+
+test("Κ77 one of three: an accepted booking for a day, or for an hour, once it has passed", async ({ as }) => {
+  const p = await pro("pro"), c = await dbAs("customer"), customer_id = await customerId("customer");
+  const write = async (extra: Record<string, unknown> = {}) => {
+    const { error } = await c.from("reviews").insert({ professional_id: p.id, customer_id, rating: 4, ...extra });
+    const type = error ? error.message : (await reviewOf("customer", "pro")).type;
+    await must(root.from("reviews").delete().eq("customer_id", customer_id).select("id"));
+    return type;
+  };
+  const clock = (minutes: number) => new Date(Date.now() + minutes * 60_000).toLocaleString("sv-SE", { timeZone: "Europe/Athens" }).split(" ");
+  const [today] = clock(0), [dayBefore, before] = clock(-5), [dayAfter, after] = clock(5);
+  const cases: [string, Record<string, unknown>, string][] = [
+    ["asked, not accepted, long past", { status: "pending", booking_date: day(-3) }, "need_contact"],
+    ["declined",                        { status: "declined", booking_date: day(-3) }, "need_contact"],
+    ["cancelled",                       { status: "cancelled", booking_date: day(-3) }, "need_contact"],
+    ["accepted, tomorrow",              { status: "confirmed", booking_date: day(1) }, "need_contact"],
+    ["accepted, today without an hour", { status: "confirmed", booking_date: today }, "need_contact"],
+    ["today, only the customer says it was done", { status: "completed", booking_date: today, customer_happened: true }, "need_contact"],
+    ["today, the professional says it was done",  { status: "completed", booking_date: today, professional_happened: true }, "verified"],
+    ["accepted, yesterday",             { status: "confirmed", booking_date: day(-1) }, "verified"],
+    ["accepted, the hour is to come",   { status: "confirmed", booking_date: dayAfter, start_time: after, booking_mode: "full" }, "need_contact"],
+    ["accepted, the hour has come",     { status: "confirmed", booking_date: dayBefore, start_time: before, booking_mode: "full" }, "verified"],
+    ["passed, denied by the professional", { status: "no_show", booking_date: day(-1), professional_happened: false }, "verified"],
+  ];
+  for (const [name, extra, expected] of cases) {
+    const b = await makeBooking("customer", "pro", extra);
+    expect(await write(), name).toBe(expected);
+    expect(await write({ booking_id: b.id }), `${name}, with its id`).toBe(expected);
+    await must(root.from("bookings").delete().eq("id", b.id).select("id"));
+  }
+  // Somebody else's booking, and an ordinary invitation from the time before
+  const theirs = await makeBooking("customer2", "pro", { status: "completed", booking_date: day(-2) });
+  expect(await write({ booking_id: theirs.id })).toBe("need_contact");
+  const old = await must(root.from("review_invitations").insert({ professional_id: p.id, code: `Old${Date.now()}` }).select("id, code").single()) as { id: string; code: string };
+  expect(await write({ invitation_id: old.id })).toBe("need_contact");
+
+  // The same on the page: the old link opens the profile and says what to do first
+  const maria = await as("customer");
+  await maria.setViewportSize(PHONE);
+  await maria.goto(`/invite/${old.code}`);
+  await expect(maria.getByText("Για να γράψεις κριτική, άνοιξε πρώτα εδώ", { exact: false })).toBeVisible();
+  await expect(maria.getByRole("dialog", { name: WINDOW })).toHaveCount(0);
+  await expect(maria.getByText("Εμείς δίνουμε την τεχνολογία.", { exact: false })).toHaveCount(1);
+  // The professional denies the job: she still writes, from the page of the appointment
+  const denied = await makeBooking("customer", "pro", { status: "no_show", booking_date: day(-1), professional_happened: false });
+  await maria.goto(`/bookings/${denied.id}`);
+  await maria.getByRole("button", { name: "Γράψε κριτική" }).click();
+  const dialog = maria.getByRole("dialog", { name: WINDOW });
+  await dialog.getByRole("radio", { name: "2 αστέρια" }).click();
+  await dialog.getByRole("button", { name: "Δημοσίευση" }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(await reviewOf("customer", "pro")).toMatchObject({ type: "verified", weight: 2, professional_disagrees: true });
 });
 
 test("Κ75 many reviews in one day: staff find one report, and nothing is hidden", async ({ as }) => {

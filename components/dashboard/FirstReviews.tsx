@@ -7,7 +7,7 @@
 //
 // The rules (how many, one email per link, 30 days) are in the database
 // (ask_first_review, migration 140); how many is a setting of the admin.
-// Hidden once there are enough reviews from bookings and nothing waits.
+// Hidden once there are enough other reviews and nothing waits.
 // =============================================================
 
 "use client";

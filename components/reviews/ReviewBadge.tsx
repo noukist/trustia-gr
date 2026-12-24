@@ -34,7 +34,7 @@ export default function ReviewBadge({ type, counts = true, disagrees = false }: 
       </summary>
       <p style={{ margin: "0.375rem 0 0", maxWidth: "320px", fontSize: "0.8125rem", lineHeight: 1.5, color: "var(--color-text)" }}>
         {kind.meaning}
-        {!counts && <> {say("Δεν μετράει πια στα αστέρια, γιατί υπάρχουν αρκετές κριτικές από κρατήσεις.", "It no longer counts in the stars, because there are enough reviews from bookings.")}</>}
+        {!counts && <> {say("Δεν μετράει πια στα αστέρια, γιατί υπάρχουν αρκετές νεότερες.", "It no longer counts in the stars, because there are enough newer ones.")}</>}
       </p>
     </details>
   );

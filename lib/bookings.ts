@@ -118,6 +118,16 @@ export function canSayHappened(date: string, startTime: string | null): boolean 
   return hasStarted(date, startTime) || (!startTime && nowInGreece().date >= date);
 }
 
+/**
+ * May the customer write a review of this booking? The same rule as
+ * my_booking_to_review() in the database (migration 140): accepted, and its
+ * time has come. On the day itself, without an hour, once the professional says it was done.
+ */
+export function canReview(b: { status: string; booking_date: string; start_time: string | null; customer_happened: boolean | null; professional_happened?: boolean | null }): boolean {
+  return ["confirmed", "completed", "no_show"].includes(b.status)
+    && (hasStarted(b.booking_date, b.start_time) || !!b.professional_happened || (b.status === "completed" && !b.customer_happened));
+}
+
 /** "Τρίτη 12 Ιανουαρίου", from a plain date */
 export function dayLabel(date: string, en: boolean): string {
   return new Date(`${date.slice(0, 10)}T12:00:00Z`).toLocaleDateString(en ? "en-GB" : "el-GR", {
