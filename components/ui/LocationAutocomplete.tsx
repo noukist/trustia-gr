@@ -61,6 +61,9 @@ import { LocateFixed, MapPin, Loader2, X } from "lucide-react";
 import { placeName } from "@/lib/places";
 import { sureOf, type FoundPlace } from "@/lib/area-choice";
 
+/** The open list at its longest, in pixels: about four and a half places */
+const LIST_HEIGHT = 280;
+
 // ── Types ──────────────────────────────────────────────────────
 
 /**
@@ -453,6 +456,36 @@ export default function LocationAutocomplete({
     items[highlighted]?.scrollIntoView({ block: "nearest" });
   }, [highlighted]);
 
+  // ── Keep the open list in sight ─────────────────────────────
+  // On a phone the field often stands low, with the keyboard or a bar of
+  // buttons under it: the list was open and nobody could see it. When it does
+  // not fit, the field goes to the top of the screen, right under the header.
+  useEffect(() => {
+    if (!isOpen) return;
+    const screen = window.visualViewport; // without the keyboard, unlike innerHeight
+    // What scrolls: a window over the page, such as the booking form, or the page
+    let box = inputRef.current?.parentElement ?? null;
+    while (box && !/auto|scroll/.test(getComputedStyle(box).overflowY)) box = box.parentElement;
+    if (box === document.body || box === document.documentElement) box = null;
+    const show = () => {
+      const input = inputRef.current?.getBoundingClientRect(), list = listRef.current;
+      if (!input || !list) return;
+      list.style.maxHeight = `${LIST_HEIGHT}px`;
+      const edge = box?.getBoundingClientRect(), top = Math.max(screen?.offsetTop ?? 0, edge?.top ?? 0);
+      const bottom = Math.min((screen?.offsetTop ?? 0) + (screen?.height ?? innerHeight), edge?.bottom ?? Infinity);
+      const header = (box ?? document).querySelector(box ? "[data-stays-on-top]" : "header")?.getBoundingClientRect().bottom ?? 0;
+      const goal = Math.max(header, top) + 8, isUnder = input.top < goal - 8;
+      if (!isUnder && list.getBoundingClientRect().bottom <= bottom) return;
+      if (isUnder || input.top > goal) (box ?? window).scrollBy({ top: input.top - goal, behavior: "instant" });
+      // Still too long, with the keyboard open: shorter, and it scrolls inside
+      const room = bottom - list.getBoundingClientRect().top - 8;
+      list.style.maxHeight = `${Math.min(LIST_HEIGHT, Math.max(room, 120))}px`;
+    };
+    show();
+    screen?.addEventListener("resize", show); // the keyboard opens after the field is pressed
+    return () => screen?.removeEventListener("resize", show);
+  }, [isOpen, suggestions]);
+
   // ── Close on outside click ──────────────────────────────────
   useEffect(() => {
     const handler = (e: MouseEvent) => {
@@ -600,7 +633,7 @@ export default function LocationAutocomplete({
             top:             "calc(100% + 6px)",
             left:            0,
             right:           0,
-            zIndex:          100,
+            zIndex:          110, // above the tabs at the bottom of the dashboard (100)
             background:      "var(--color-bg-elevated)",
             border:          "1.5px solid var(--color-border)",
             borderRadius:    "12px",
@@ -608,7 +641,7 @@ export default function LocationAutocomplete({
             listStyle:       "none",
             margin:          0,
             padding:         "0.375rem",
-            maxHeight:       "280px",
+            maxHeight:       `${LIST_HEIGHT}px`,
             overflowY:       "auto",
           }}
         >
