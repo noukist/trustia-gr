@@ -23,6 +23,7 @@
 //   Extra bottom padding ensures content is never hidden behind bar.
 // =============================================================
 
+import { placeName } from "@/lib/places";
 import { jsonLdText } from "@/lib/json-ld";
 import CategoryLabel from "@/components/ui/CategoryLabel";
 import { IconText, ModeLabel } from "@/components/ui/ServiceIcons";
@@ -35,6 +36,7 @@ import ObjectPicture from "@/components/three/ObjectPicture";
 import BeforeAfterSlider from "@/components/ui/BeforeAfterSlider";
 import { ArrowLeft, Building2, MapPin, Link2, TreePalm, Euro } from "lucide-react";
 
+import { pageMetadata, pageUrl }                from "@/lib/seo";
 import { createClient }                        from "@/lib/supabase/server";
 import { setRequestLocale, getTranslations }   from "next-intl/server";
 import { useTranslations, useLocale }          from "next-intl";
@@ -160,7 +162,7 @@ function relativeDate(iso: string, locale: string): string {
 }
 
 // ── Rating stars ──────────────────────────────────────────────
-function Stars({ rating, size = "md" }: { rating: number; size?: "sm" | "md" | "lg" }) {
+function Stars({ locale, rating, size = "md" }: { locale: string; rating: number; size?: "sm" | "md" | "lg" }) {
   const full  = Math.floor(rating);
   const half  = rating - full >= 0.4 ? 1 : 0;
   const empty = 5 - full - half;
@@ -168,7 +170,8 @@ function Stars({ rating, size = "md" }: { rating: number; size?: "sm" | "md" | "
   return (
     <span
       style={{ color: "var(--color-accent-text)", fontSize, letterSpacing: "-1px" }}
-      aria-label={`${rating} από 5 αστέρια`}
+      role="img"
+      aria-label={locale === "en" ? `${rating} out of 5 stars` : `${rating} από 5 αστέρια`}
     >
       {"★".repeat(full)}
       {half ? "½" : ""}
@@ -201,7 +204,8 @@ function InitialsAvatar({
 
   return (
     <div
-      aria-label={`Αρχικά: ${initials}`}
+      role="img"
+      aria-label={`${firstName} ${lastName}`}
       style={{
         width:           `${size}px`,
         height:          `${size}px`,
@@ -326,30 +330,26 @@ export async function generateMetadata({
 
   if (!data) {
     // Layout template appends "| Trustia.gr" — no manual suffix here
-    return { title: t("metaNotFound") };
+    return { title: t("metaNotFound"), robots: { index: false } };
   }
 
   const cat     = findCategory(await getCategories(), data.category_id);
   const catName = locale === "en" && cat?.nameEn ? cat.nameEn : cat?.nameEl ?? "";
   const name    = `${data.first_name} ${data.last_name}`;
 
-  return {
+  return pageMetadata({
+    locale,
+    path:        `/professional/${slug}`,
     title:       `${name} — ${catName}`,   // layout adds "| Trustia.gr"
-    description: t("metaDesc", {
-      name,
-      catName,
-      city:        data.city ?? "",
-      rating:      data.rating.toFixed(1),
-      reviewCount: data.review_count,
-    }),
-    openGraph: {
-      title:       `${name} — ${catName}`,
-      description: t("metaOgDesc"),
-      type:        "profile",
-    },
+    // Without reviews there is no rating to show: "0.0 (0 reviews)" keeps people away
+    description: data.review_count > 0
+      ? t("metaDesc", { name, catName, city: placeName(data.city ?? "Ελλάδα", locale), rating: data.rating.toFixed(1), reviewCount: data.review_count })
+      : t("metaDescNew", { name, catName, city: placeName(data.city ?? "Ελλάδα", locale) }),
+    ogType:      "profile",
     // Made-up test profiles stay out of search engines
-    ...(isDemoProfessional(data.id) ? { robots: { index: false, follow: false } } : {}),
-  };
+    index:       !isDemoProfessional(data.id),
+    follow:      !isDemoProfessional(data.id),
+  });
 }
 
 // =============================================================
@@ -535,12 +535,12 @@ export default async function ProfessionalProfilePage({
     "@context":    "https://schema.org",
     "@type":       "LocalBusiness",
     name:          name,
-    description:   pro.bio ?? `${catDispName} ${locale === "en" ? "in" : "στο"} ${pro.city ?? "Greece"}`,
-    url:           `https://trustia.gr/${locale === "en" ? "en/" : ""}professional/${pro.slug}`,
+    description:   pro.bio ?? `${catDispName} ${locale === "en" ? "in" : "στο"} ${placeName(pro.city ?? "Ελλάδα", locale)}`,
+    url:           pageUrl(locale, `/professional/${pro.slug}`),
     address: pro.city
       ? {
           "@type":           "PostalAddress",
-          addressLocality:   pro.city,
+          addressLocality:   placeName(pro.city, locale),
           addressCountry:    "GR",
         }
       : undefined,
@@ -594,6 +594,8 @@ export default async function ProfessionalProfilePage({
             maxWidth:       "1100px",
             margin:         "0 auto",
             display:        "flex",
+            flexWrap:       "wrap",
+            gap:            "0.5rem",
             justifyContent: "space-between",
             alignItems:     "center",
           }}
@@ -616,7 +618,7 @@ export default async function ProfessionalProfilePage({
           </Link>
 
           {/* Right group: Favorite + Share + Report */}
-          <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "0.5rem" }}>
             <FavoriteButton
               professionalId={pro.id}
               customerId={reviewCustomerId}
@@ -742,7 +744,7 @@ export default async function ProfessionalProfilePage({
                 }}
               >
                 <MapPin size={13} />
-                {pro.city}
+                {placeName(pro.city, locale)}
               </p>
             )}
 
@@ -765,7 +767,7 @@ export default async function ProfessionalProfilePage({
                 marginBottom: "0.875rem",
               }}
             >
-              <Stars rating={pro.rating} size="lg" />
+              <Stars locale={locale} rating={pro.rating} size="lg" />
               <span style={{ fontWeight: 700, fontSize: "1.125rem", color: "var(--color-text)" }}>
                 {pro.rating.toFixed(1)}
               </span>
@@ -929,7 +931,7 @@ export default async function ProfessionalProfilePage({
                   <div
                     style={{
                       display:       "grid",
-                      gridTemplateColumns: "1fr auto auto",
+                      gridTemplateColumns: "minmax(0, 1fr) auto auto",
                       gap:           "0.5rem",
                       padding:       "0.5rem 0",
                       borderBottom:  "2px solid var(--color-border)",
@@ -951,7 +953,7 @@ export default async function ProfessionalProfilePage({
                       key={svc.id}
                       style={{
                         display:             "grid",
-                        gridTemplateColumns: "1fr auto auto",
+                        gridTemplateColumns: "minmax(0, 1fr) auto auto",
                         gap:                 "0.5rem",
                         padding:             "0.75rem 0",
                         borderBottom:
@@ -1157,7 +1159,7 @@ export default async function ProfessionalProfilePage({
 
                       {/* Stars */}
                       <div style={{ marginBottom: review.text ? "0.5rem" : 0 }}>
-                        <Stars rating={review.rating} size="sm" />
+                        <Stars locale={locale} rating={review.rating} size="sm" />
                       </div>
 
                       {/* Review text */}

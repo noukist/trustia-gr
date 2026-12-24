@@ -1,6 +1,7 @@
 // app/[locale]/terms/page.tsx — Όροι Χρήσης / Terms of Use
 import ObjectPicture from "@/components/three/ObjectPicture";
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
 import { Link } from "@/i18n/navigation";
 import { setRequestLocale } from "next-intl/server";
 
@@ -10,9 +11,13 @@ export async function generateMetadata({
   params: Promise<{ locale: string }>;
 }): Promise<Metadata> {
   const { locale } = await params;
-  return {
+  return pageMetadata({
+    locale, path: "/terms",
     title: locale === "en" ? "Terms of Use" : "Όροι Χρήσης",
-  };
+    description: locale === "en"
+      ? "What applies when you look for, book or offer services on Trustia.gr: account, subscriptions, reviews and responsibilities."
+      : "Τι ισχύει όταν ψάχνεις, κλείνεις ή προσφέρεις υπηρεσίες στο Trustia.gr: λογαριασμός, συνδρομές, κριτικές και ευθύνες.",
+  });
 }
 
 export default async function TermsPage({
@@ -22,16 +27,18 @@ export default async function TermsPage({
 }) {
   const { locale } = await params;
   setRequestLocale(locale);
+  // The Greek text is the one that applies: change it first, then the English beside it
+  const say = (el: string, en: string) => (locale === "en" ? en : el);
   return (
-    <main style={{ maxWidth: "760px", margin: "0 auto", padding: "4rem 1.5rem" }}>
+    <div style={{ maxWidth: "760px", margin: "0 auto", padding: "4rem 1.5rem" }}>
       <p style={{ fontSize: "0.8rem", color: "var(--color-text-muted)", marginBottom: "0.5rem", textTransform: "uppercase", letterSpacing: "0.08em", fontWeight: 600 }}>
-        Νομικά
+        {say("Νομικά", "Legal")}
       </p>
       <h1 style={{ fontSize: "clamp(1.75rem, 4vw, 2.5rem)", fontWeight: 800, color: "var(--color-text)", margin: "0 0 1rem" }}>
-        Όροι Χρήσης
+        {say("Όροι Χρήσης", "Terms of Use")}
       </h1>
       <p style={{ fontSize: "0.875rem", color: "var(--color-text-muted)", marginBottom: "2.5rem" }}>
-        Τελευταία ενημέρωση: Μάιος 2026
+        {say("Τελευταία ενημέρωση: Μάιος 2026", "Last updated: May 2026")}
       </p>
 
       <div
@@ -49,45 +56,45 @@ export default async function TermsPage({
         <div style={{ flexShrink: 0 }}><ObjectPicture name="cone" size={56} /></div>
         <div>
           <p style={{ fontWeight: 700, color: "var(--color-warning-text)", margin: "0 0 0.25rem" }}>
-            Σε εξέλιξη
+            {say("Σε εξέλιξη", "In progress")}
           </p>
           <p style={{ fontSize: "0.875rem", color: "var(--color-warning-text)", margin: 0, lineHeight: 1.6 }}>
-            Το πλήρες κείμενο των Όρων Χρήσης βρίσκεται σε νομική επεξεργασία.
-            Επικοινωνήστε μαζί μας στο{" "}
+            {say("Το πλήρες κείμενο των Όρων Χρήσης βρίσκεται σε νομική επεξεργασία. Επικοινωνήστε μαζί μας στο", "The full Terms of Use are still going through legal drafting. Write to us at")}{" "}
             <a href="mailto:info@trustia.gr" style={{ color: "var(--color-warning-text)", fontWeight: 700 }}>
               info@trustia.gr
             </a>{" "}
-            για οποιαδήποτε ερώτηση.
+            {say("για οποιαδήποτε ερώτηση.", "with any question.")}
           </p>
         </div>
       </div>
 
+      {/* A plain link: /el/… also remembers the language, which a page change inside the site does not */}
       {locale === "en" && (
-        <p lang="en" style={{ fontSize: "0.9375rem", color: "var(--color-text-muted)", margin: "0 0 1.5rem" }}>
-          This text is available only in Greek for now. Questions? <Link href="/contact" style={{ color: "var(--color-primary-text)" }}>Contact us</Link>.
+        <p style={{ fontSize: "0.9375rem", color: "var(--color-text-muted)", margin: "0 0 1.5rem", lineHeight: 1.6 }}>
+          This is a translation, to help you read. If the two differ, the{" "}
+          {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+          <a href="/el/terms" hrefLang="el" style={{ color: "var(--color-primary-text)" }}>Greek text</a> applies.
         </p>
       )}
       <section style={{ lineHeight: 1.8, color: "var(--color-text)", fontSize: "0.9375rem" }}>
-        <h2 style={{ fontWeight: 700, fontSize: "1.125rem", margin: "0 0 0.75rem" }}>1. Αποδοχή Όρων</h2>
+        <h2 style={{ fontWeight: 700, fontSize: "1.125rem", margin: "0 0 0.75rem" }}>{say("1. Αποδοχή Όρων", "1. Accepting the terms")}</h2>
         <p style={{ marginBottom: "1.5rem" }}>
-          Χρησιμοποιώντας το Trustia.gr αποδέχεστε τους παρόντες Όρους Χρήσης.
-          Αν δεν συμφωνείτε, παρακαλούμε μη χρησιμοποιείτε την υπηρεσία.
+          {say("Χρησιμοποιώντας το Trustia.gr αποδέχεστε τους παρόντες Όρους Χρήσης. Αν δεν συμφωνείτε, παρακαλούμε μη χρησιμοποιείτε την υπηρεσία.", "By using Trustia.gr you accept these Terms of Use. If you do not agree, please do not use the service.")}
         </p>
 
-        <h2 style={{ fontWeight: 700, fontSize: "1.125rem", margin: "0 0 0.75rem" }}>2. Περιγραφή Υπηρεσίας</h2>
+        <h2 style={{ fontWeight: 700, fontSize: "1.125rem", margin: "0 0 0.75rem" }}>{say("2. Περιγραφή Υπηρεσίας", "2. What the service is")}</h2>
         <p style={{ marginBottom: "1.5rem" }}>
-          Το Trustia.gr είναι πλατφόρμα σύνδεσης επαγγελματιών και πελατών.
-          Δεν αναλαμβάνουμε εκτέλεση υπηρεσιών και δεν είμαστε εργοδότης κανενός επαγγελματία.
+          {say("Το Trustia.gr είναι πλατφόρμα σύνδεσης επαγγελματιών και πελατών. Δεν αναλαμβάνουμε εκτέλεση υπηρεσιών και δεν είμαστε εργοδότης κανενός επαγγελματία.", "Trustia.gr is a platform that connects professionals and customers. We do not carry out any services ourselves, and we are not the employer of any professional.")}
         </p>
 
-        <h2 style={{ fontWeight: 700, fontSize: "1.125rem", margin: "0 0 0.75rem" }}>3. Λογαριασμός Χρήστη</h2>
+        <h2 style={{ fontWeight: 700, fontSize: "1.125rem", margin: "0 0 0.75rem" }}>{say("3. Λογαριασμός Χρήστη", "3. Your account")}</h2>
         <p style={{ marginBottom: "1.5rem" }}>
-          Είστε υπεύθυνοι για την ασφάλεια του κωδικού σας και για κάθε δραστηριότητα στον λογαριασμό σας.
+          {say("Είστε υπεύθυνοι για την ασφάλεια του κωδικού σας και για κάθε δραστηριότητα στον λογαριασμό σας.", "You are responsible for keeping your password safe and for everything that happens in your account.")}
         </p>
 
-        <h2 style={{ fontWeight: 700, fontSize: "1.125rem", margin: "0 0 0.75rem" }}>4. Επικοινωνία</h2>
+        <h2 style={{ fontWeight: 700, fontSize: "1.125rem", margin: "0 0 0.75rem" }}>{say("4. Επικοινωνία", "4. Contact")}</h2>
         <p style={{ marginBottom: "1.5rem" }}>
-          Για ερωτήσεις σχετικά με τους Όρους Χρήσης:{" "}
+          {say("Για ερωτήσεις σχετικά με τους Όρους Χρήσης:", "For questions about the Terms of Use:")}{" "}
           <a href="mailto:info@trustia.gr" style={{ color: "var(--color-primary-text)", fontWeight: 600 }}>
             info@trustia.gr
           </a>
@@ -104,9 +111,9 @@ export default async function TermsPage({
             textDecoration: "none",
           }}
         >
-          ← Αρχική
+          {say("← Αρχική", "← Home")}
         </Link>
       </div>
-    </main>
+    </div>
   );
 }

@@ -24,6 +24,7 @@ import { getCategories }   from "@/lib/categories-server";
 import Navbar              from "@/components/layout/Navbar";
 import Footer              from "@/components/layout/Footer";
 import AnnouncementBar     from "@/components/layout/AnnouncementBar";
+import { SITE_URL }        from "@/lib/seo";
 import PushKeeper          from "@/components/push/PushKeeper";
 
 // ── Metadata (locale-aware) ───────────────────────────────────
@@ -37,14 +38,14 @@ export async function generateMetadata({
   return {
     title: {
       default: isEl
-        ? "Trustia.gr — Βρες τον ειδικό για κάθε ανάγκη"
-        : "Trustia.gr — Find the expert for every need",
+        ? "Trustia.gr — Βρες τον σωστό ειδικό. Κρίνε τον εσύ."
+        : "Trustia.gr — Find the right expert. You be the judge.",
       template: "%s | Trustia.gr",
     },
     description: isEl
       ? "Βρες αξιόπιστους επαγγελματίες για κάθε ανάγκη. Υδραυλικός, ηλεκτρολόγος, καθαρισμός, ανακαίνιση και πολλά ακόμα."
       : "Find trusted professionals for every need in Greece. Plumbers, electricians, cleaning, renovation and more.",
-    metadataBase: new URL("https://trustia.gr"),
+    metadataBase: new URL(SITE_URL),
     // The house mark in the palette's colours; favicon.ico is the fallback for old browsers
     icons: {
       icon:  [{ url: "/favicon.ico", sizes: "48x48" }, { url: "/api/icon", type: "image/svg+xml", sizes: "any" }],
@@ -61,8 +62,8 @@ export async function generateMetadata({
           width:  1200,
           height: 630,
           alt:    isEl
-            ? "Trustia.gr — Βρες τον ειδικό για κάθε ανάγκη"
-            : "Trustia.gr — Find the expert for every need",
+            ? "Trustia.gr — Βρες τον σωστό ειδικό. Κρίνε τον εσύ."
+            : "Trustia.gr — Find the right expert. You be the judge.",
         },
       ],
     },
@@ -77,6 +78,9 @@ export async function generateMetadata({
 export function generateStaticParams() {
   return routing.locales.map((locale) => ({ locale }));
 }
+
+/** Groups of messages/*.json that no "use client" component of a public page reads */
+const SERVER_ONLY_TEXTS = new Set(["dashboard", "howItWorks", "admin", "legal", "business", "invite", "contact", "notFound", "myBookings"]);
 
 // ── Layout ───────────────────────────────────────────────────
 type Props = {
@@ -96,17 +100,21 @@ export default async function LocaleLayout({ children, params }: Props) {
   setRequestLocale(locale);
 
   // Load the translation messages for this locale
-  const messages = await getMessages();
+  // Only what runs in the browser needs them there. These texts are used by
+  // the server alone, except "dashboard": its page sends its own set.
+  const messages = Object.fromEntries(Object.entries(await getMessages()).filter(([name]) => !SERVER_ONLY_TEXTS.has(name)));
 
   return (
     // NextIntlClientProvider makes messages available to all
     // client components nested under this layout (e.g. Navbar, forms).
     <NextIntlClientProvider locale={locale} messages={messages}>
       <CategoriesProvider categories={await getCategories()}>
+        {/* First stop of the Tab key: past the menu, straight to the page */}
+        <a href="#content" className="skip-link">{locale === "en" ? "Skip to content" : "Μετάβαση στο περιεχόμενο"}</a>
         <AnnouncementBar locale={locale} />
         <Navbar />
         <PushKeeper />
-        <main style={{ minHeight: "calc(100vh - 64px)" }}>{children}</main>
+        <main id="content" tabIndex={-1} style={{ outline: "none", minHeight: "calc(100vh - 64px)" }}>{children}</main>
         <Footer />
       </CategoriesProvider>
     </NextIntlClientProvider>

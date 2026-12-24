@@ -9,6 +9,7 @@
 // =============================================================
 
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
 import PlanCards from "@/components/professionals/PlanCards";
@@ -26,13 +27,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale } = await params;
   const en = locale === "en";
   const categories = await getCategories();
-  return {
+  return pageMetadata({
+    locale, path: "/professionals/pricing",
     title: en ? "Prices and categories for professionals" : "Τιμές και κατηγορίες για επαγγελματίες",
     description: en
       ? `What each of the ${categories.length} categories pays for 3, 6 or 12 months. VAT included, no commission, first 6 months free.`
       : `Τι πληρώνει κάθε μία από τις ${categories.length} κατηγορίες για 3, 6 ή 12 μήνες. Τιμές με ΦΠΑ, χωρίς προμήθεια, οι πρώτοι 6 μήνες δωρεάν.`,
-    alternates: { canonical: en ? "/en/professionals/pricing" : "/professionals/pricing", languages: { el: "/professionals/pricing", en: "/en/professionals/pricing" } },
-  };
+  });
 }
 
 export default async function PricingPage({ params }: Props) {
@@ -92,7 +93,7 @@ export default async function PricingPage({ params }: Props) {
   const example = PLAN_OPTIONS.find((plan) => plan.id === "annual")!;
 
   return (
-    <main>
+    <div>
       <style>{`
         .pr-wrap { max-width: 1080px; margin: 0 auto; padding: 0 1.5rem; }
         .pr-head { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 2rem; align-items: center; padding-top: 2.5rem; padding-bottom: 2.5rem; }
@@ -108,11 +109,11 @@ export default async function PricingPage({ params }: Props) {
         .pr-cat { display: flex; flex-direction: column; align-items: center; gap: 0.5rem; height: 100%; padding: 1rem 0.625rem; border-radius: 14px; border: 1.5px solid var(--color-border); background: var(--color-bg-elevated); text-align: center; font-size: 0.875rem; font-weight: 600; line-height: 1.3; color: var(--color-text); text-decoration: none; }
         .pr-cat:hover, .pr-cat:focus-visible { border-color: var(--color-primary); }
         .pr-policy { padding: 3.5rem 0 4rem; }
-        .pr-policy dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr)); gap: 1.75rem 2.5rem; margin: 1.5rem 0 2rem; }
-        .pr-policy dl > div { display: grid; grid-template-columns: 72px minmax(0, 1fr); column-gap: 1rem; align-items: start; }
-        .pr-policy dl > div > div { grid-row: span 2; }
-        .pr-policy dt { font-weight: 700; color: var(--color-text); }
-        .pr-policy dd { margin: 0.25rem 0 0; line-height: 1.6; color: var(--color-text-muted); }
+        .pr-policy .list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr)); gap: 1.75rem 2.5rem; margin: 1.5rem 0 2rem; }
+        .pr-policy .list > div { display: grid; grid-template-columns: 72px minmax(0, 1fr); column-gap: 1rem; grid-template-rows: auto 1fr; align-items: start; }
+        .pr-policy .list > div > div { grid-row: span 2; }
+        .pr-policy h3 { margin: 0; font-size: 1rem; font-weight: 700; color: var(--color-text); }
+        .pr-policy .list p { margin: 0.25rem 0 0; line-height: 1.6; color: var(--color-text-muted); }
         .pr-pay { max-width: 640px; }
         .pr-pay-text { margin-bottom: 1.25rem; }
         .pr-go { display: inline-block; padding: 0.875rem 1.75rem; border-radius: 12px; background: var(--color-primary-fill); color: #fff; font-weight: 700; text-decoration: none; }
@@ -177,18 +178,18 @@ export default async function PricingPage({ params }: Props) {
       <section className="pr-policy">
         <div className="pr-wrap">
           <h2>{say("Πώς λειτουργεί η χρέωση", "How the charge works")}</h2>
-          <dl>
+          <div className="list">
             {policy.map((item) => (
               <div key={item.picture}>
                 <div><ObjectPicture name={item.picture} size={72} /></div>
-                <dt>{item.q}</dt>
-                <dd>{item.a}</dd>
+                <h3>{item.q}</h3>
+                <p>{item.a}</p>
               </div>
             ))}
-          </dl>
+          </div>
           <Link href="/register/professional" className="pr-go">{say("Ξεκίνα δωρεάν", "Get started free")}</Link>
         </div>
       </section>
-    </main>
+    </div>
   );
 }

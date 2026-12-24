@@ -16,6 +16,7 @@
 //   revalidatePath refreshes the list without a full navigation.
 // =============================================================
 
+import { placeName } from "@/lib/places";
 import ObjectPicture from "@/components/three/ObjectPicture";
 import CategoryLabel from "@/components/ui/CategoryLabel";
 import type { Metadata }                     from "next";
@@ -160,7 +161,7 @@ export default async function FavoritesPage({
 
   // ── Render ────────────────────────────────────────────────
   return (
-    <main
+    <div
       style={{
         minHeight:       "calc(100vh - 72px)",
         backgroundColor: "var(--color-bg-light)",
@@ -422,7 +423,7 @@ export default async function FavoritesPage({
                                 whiteSpace:   "nowrap",
                               }}
                             >
-                              {pro.city}
+                              {placeName(pro.city, locale)}
                             </span>
                           </div>
                         )}
@@ -576,7 +577,7 @@ export default async function FavoritesPage({
                             <>
                               <span style={{ color: "var(--color-border)", fontSize: "0.7rem" }}>·</span>
                               <MapPin size={9} style={{ color: "var(--color-text-muted)" }} />
-                              <span style={{ fontSize: "0.7rem", color: "var(--color-text-muted)" }}>{pro.city}</span>
+                              <span style={{ fontSize: "0.7rem", color: "var(--color-text-muted)" }}>{placeName(pro.city, locale)}</span>
                             </>
                           )}
                         </div>
@@ -590,6 +591,6 @@ export default async function FavoritesPage({
         )}
 
       </div>
-    </main>
+    </div>
   );
 }

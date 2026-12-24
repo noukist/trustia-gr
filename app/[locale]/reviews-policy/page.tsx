@@ -6,15 +6,17 @@
 // =============================================================
 
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
 import { setRequestLocale } from "next-intl/server";
 
 type PageParams = Promise<{ locale: string }>;
 
 export async function generateMetadata({ params }: { params: PageParams }): Promise<Metadata> {
   const { locale } = await params;
-  return locale === "en"
+  const words = locale === "en"
     ? { title: "How reviews work", description: "Who can write a review on Trustia, what the badges mean and what a professional cannot do." }
     : { title: "Πώς λειτουργούν οι κριτικές", description: "Ποιος γράφει κριτική στο Trustia, τι σημαίνουν τα σήματα και τι δεν μπορεί να κάνει ένας επαγγελματίας." };
+  return pageMetadata({ locale, path: "/reviews-policy", ...words });
 }
 
 export default async function ReviewsPolicyPage({ params }: { params: PageParams }) {

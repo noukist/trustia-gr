@@ -1,0 +1,258 @@
+typed,expected,kind,set
+ydravlikos,plumber,greeklish,practice
+idravlikos,plumber,greeklish,exam
+udraulikos,plumber,greeklish,practice
+ydraulikos thessaloniki,plumber,greeklish,exam
+ilektrologos,electrician,greeklish,practice
+hlektrologos,electrician,greeklish,exam
+hlektrologos athina,electrician,greeklish,practice
+mpogiatzis,painter,greeklish,exam
+bogiatzis,painter,greeklish,practice
+elaioxromatistis,painter,greeklish,exam
+kleidaras,locksmith,greeklish,practice
+klidaras,locksmith,greeklish,exam
+katharistria,house-cleaning,greeklish,practice
+kathariotita spitiou,house-cleaning,greeklish,exam
+kipouros,gardening,greeklish,practice
+khpouros,gardening,greeklish,exam
+metakomisi,moving,greeklish,practice
+metakomish,moving,greeklish,exam
+psiktikos,hvac,greeklish,practice
+psyktikos,hvac,greeklish,exam
+klimatistiko,hvac,greeklish,practice
+apofraksi,drainage,greeklish,exam
+apofraxi,drainage,greeklish,practice
+kommotria,hairdresser,greeklish,exam
+komotria,hairdresser,greeklish,practice
+nixia,nail-tech,greeklish,exam
+nyxia,nail-tech,greeklish,practice
+manikiour,nail-tech,greeklish,exam
+anakainisi mpaniou,renovation|kitchen-bath,greeklish,practice
+anakenisi,renovation,greeklish,exam
+plakakia,tiles-marble,greeklish,practice
+gypsosanides,drywall,greeklish,exam
+gipsosanida,drywall,greeklish,practice
+parketo,flooring,greeklish,exam
+fotovoltaika,solar-panels,greeklish,practice
+apentomosi,pest-control,greeklish,exam
+mastoras,handyman,greeklish,practice
+arxitektonas,architect,greeklish,exam
+ksilourgos,carpentry,greeklish,practice
+xylourgos,carpentry,greeklish,exam
+tentes,awnings,greeklish,practice
+asanser,elevators,greeklish,exam
+tzaki,fireplaces,greeklish,practice
+sidheroma,ironing,greeklish,exam
+siderwma,ironing,greeklish,practice
+υδραυλικος,plumber,accents,practice
+υδραύλικος,plumber,accents,exam
+ΗΛΕΚΤΡΟΛΟΓΟΣ,electrician,accents,practice
+ηλεκτρολογος,electrician,accents,exam
+κηπουρος,gardening,accents,practice
+κλιματισμος,hvac,accents,exam
+κομμωτης,hairdresser,accents,practice
+καθαρισμος σπιτιου,house-cleaning,accents,exam
+υδραβλικός,plumber,spelling,practice
+ιδραυλικός,plumber,spelling,exam
+υδραβλικος,plumber,spelling,practice
+υδρουλικός,plumber,spelling,exam
+ηλεκτολόγος,electrician,spelling,practice
+ηλεκτρολόγως,electrician,spelling,exam
+ιλεκτρολόγος,electrician,spelling,practice
+ηλεκτρολγος,electrician,spelling,exam
+κλιδαράς,locksmith,spelling,practice
+κλειδαρας,locksmith,spelling,exam
+ελεοχρωματιστής,painter,spelling,practice
+ελαιοχρωματηστής,painter,spelling,exam
+κομοτήρια,hairdresser,spelling,practice
+κομωτής,hairdresser,spelling,exam
+ψικτικός,hvac,spelling,practice
+ψυχτικός,hvac,spelling,exam
+σιναρμολόγηση,furniture-assembly,spelling,practice
+ανακένιση,renovation,spelling,exam
+απεντόμοση,pest-control,spelling,practice
+ανελκιστήρας,elevators,spelling,exam
+κιπουρός,gardening,spelling,practice
+σοβατζής,plastering,spelling,exam
+γιψοσανίδες,drywall,spelling,practice
+φοτοβολταικά,solar-panels,spelling,exam
+διακοσμιτής,interior-designer,spelling,practice
+ξιλουργός,carpentry,spelling,exam
+υδραυλικοι,plumber,form,practice
+υδραυλικό,plumber,form,exam
+υδραυλικού,plumber,form,practice
+ηλεκτρολόγοι,electrician,form,exam
+ηλεκτρολόγο,electrician,form,practice
+κλειδαράδες,locksmith,form,exam
+μπογιατζήδες,painter,form,practice
+κηπουροί,gardening,form,exam
+καθαρίστριες,house-cleaning,form,practice
+μετακόμιση,moving,form,exam
+ανακαινίσεις,renovation,form,practice
+απόφραξη,drainage,form,exam
+πλακάκι,tiles-marble,form,practice
+πλακάς,tiles-marble,form,exam
+γυψοσανίδα,drywall,form,practice
+αρχιτέκτονες,architect,form,exam
+πολιτικοί μηχανικοί,civil-engineer,form,practice
+πολιτικό μηχανικό,civil-engineer,form,exam
+τέντα,awnings,form,practice
+τζάκι,fireplaces,form,exam
+ανελκυστήρα,elevators,form,practice
+πισίνα,pools,form,exam
+περίφραξη,fencing,form,practice
+κούρεμα,hairdresser,other-word,exam
+κουρέας,hairdresser,other-word,practice
+νύχια,nail-tech,other-word,exam
+νταντά,babysitting,other-word,practice
+μπέιμπι σίτερ,babysitting,other-word,exam
+μάστορας,handyman,other-word,practice
+ασανσέρ,elevators,other-word,exam
+αιρκοντίσιον,hvac,other-word,practice
+κλιματιστικό,hvac,other-word,exam
+πλυντήριο,appliance-repair,other-word,practice
+καλοριφέρ,heating,other-word,exam
+μαραγκός,carpentry,other-word,practice
+παρκέ,flooring,other-word,exam
+κατσαρίδες,pest-control,other-word,practice
+κάμερες,alarms-cctv,other-word,exam
+φροντιστήριο,tutoring,other-word,practice
+βουλωμένος νεροχύτης,drainage|plumber,other-word,exam
+plumber,plumber,english,practice
+plumbers,plumber,english,exam
+electrician athens,electrician,english,practice
+electritian,electrician,english,exam
+locksmith,locksmith,english,practice
+air conditioning,hvac,english,exam
+cleaner,house-cleaning,english,practice
+cleaning lady,house-cleaning,english,exam
+hairdresser,hairdresser,english,practice
+gardner,gardening,english,exam
+removals,moving,english,practice
+painter,painter,english,exam
+δικηγόρος,nothing,not-offered,practice
+γιατρός,nothing,not-offered,exam
+λογιστής,nothing,not-offered,practice
+οδοντίατρος,nothing,not-offered,exam
+πίτσα,nothing,not-offered,practice
+φαρμακείο,nothing,not-offered,exam
+dikigoros,nothing,not-offered,practice
+giatros,nothing,not-offered,exam
+καλημέρα,nothing,not-offered,practice
+taxi,nothing,not-offered,exam
+lawyer,nothing,not-offered,practice
+dentist,nothing,not-offered,exam
+ξενοδοχείο,nothing,not-offered,practice
+εστιατόριο,nothing,not-offered,exam
+φωτογράφος,nothing,not-offered,practice
+photographer,nothing,not-offered,exam
+idraulikos kavala,plumber,mixed,fresh
+idrablikos,plumber,mixed,fresh
+υδραβλικοσ,plumber,mixed,fresh
+hlektrologoi,electrician,mixed,fresh
+ilektrologo,electrician,mixed,fresh
+ηλεκτρολόγοσ,electrician,mixed,fresh
+ilectrologos,electrician,mixed,fresh
+ηλεκτρολόος,electrician,mixed,fresh
+elektrologos,electrician,mixed,fresh
+elektrician,electrician,mixed,fresh
+plummer,plumber,mixed,fresh
+kleidarades,locksmith,mixed,fresh
+kliδαρας,locksmith,mixed,fresh
+κλειδάρας,locksmith,mixed,fresh
+mpogiatzhs,painter,mixed,fresh
+bogiatzidiko,painter,mixed,fresh
+vapsimo spitiou,painter,mixed,fresh
+bapsimo,painter,mixed,fresh
+elaioxrwmatisths,painter,mixed,fresh
+ελαιοχρωματιστες,painter,mixed,fresh
+καθαρστρια,house-cleaning,mixed,fresh
+katharistries,house-cleaning,mixed,fresh
+kathariothta,house-cleaning,mixed,fresh
+καθαρισμα σπιτιου,house-cleaning,mixed,fresh
+kathgiths,tutoring,mixed,fresh
+καθηγήτρια αγγλικών,tutoring,mixed,fresh
+mathimatika,tutoring,mixed,fresh
+idiaitera,tutoring,mixed,fresh
+metafores,small-moving,mixed,fresh
+metaforiki,moving,mixed,fresh
+metakomiseis athina,moving,mixed,fresh
+μετακομησεις,moving,mixed,fresh
+marmaras,tiles-marble,mixed,fresh
+plakas,tiles-marble,mixed,fresh
+sobatzis,plastering,mixed,fresh
+σοβατζήδες,plastering,mixed,fresh
+psygeio,appliance-repair,mixed,fresh
+plyntirio,appliance-repair,mixed,fresh
+πλυντιριο,appliance-repair,mixed,fresh
+thermosifonas,plumber,mixed,fresh
+θερμοσίφωνας,plumber,mixed,fresh
+kalorifer,heating,mixed,fresh
+leviτας,heating,mixed,fresh
+λεβητας,heating,mixed,fresh
+kourema,hairdresser,mixed,fresh
+koureas,hairdresser,mixed,fresh
+κομμώτρια,hairdresser,mixed,fresh
+νηχια,nail-tech,mixed,fresh
+manikioyr,nail-tech,mixed,fresh
+pentikiour,nail-tech,mixed,fresh
+makigiaz,makeup-artist,mixed,fresh
+vlefarides,lash-brow,mixed,fresh
+pisina,pools,mixed,fresh
+pisines,pools,mixed,fresh
+ansaser,elevators,mixed,fresh
+asanser,elevators,mixed,fresh
+tzamia,glass-glazing,mixed,fresh
+τζαμας,glass-glazing,mixed,fresh
+kameres asfaleias,alarms-cctv,mixed,fresh
+synagermos,alarms-cctv,mixed,fresh
+ρολλα,shutters,mixed,fresh
+pantzouria,shutters,mixed,fresh
+porta asfaleias,security-doors,mixed,fresh
+alouminia,windows-frames,mixed,fresh
+koufomata,windows-frames,mixed,fresh
+pergola,awnings,mixed,fresh
+monosi taratsas,insulation,mixed,fresh
+monwsi,insulation,mixed,fresh
+kipos,gardening,mixed,fresh
+kladema,gardening,mixed,fresh
+ntanta,babysitting,mixed,fresh
+dada,babysitting,mixed,fresh
+aircondition,hvac,mixed,fresh
+erkodision,hvac,mixed,fresh
+air condition,hvac,mixed,fresh
+klimatistika,hvac,mixed,fresh
+maragkos,carpentry,mixed,fresh
+marangos,carpentry,mixed,fresh
+diakosmhsh,interior-designer,mixed,fresh
+politikos mhxanikos,civil-engineer,mixed,fresh
+μηχανικός,civil-engineer,mixed,fresh
+xwmatourgika,excavation,mixed,fresh
+kagela,railings,mixed,fresh
+ηλεκτροσυγκόλληση,railings,mixed,fresh
+tapetsaria,wallpaper,mixed,fresh
+πλινθοδομή,structural,mixed,fresh
+χτιστης,structural,mixed,fresh
+kleidoma,locksmith,mixed,fresh
+καθαρισμός χαλιών,nothing,mixed,fresh
+συνεργείο αυτοκινήτων,nothing,mixed,fresh
+ηλεκτρολόγος αυτοκινήτων,electrician,mixed,fresh
+ψυχολόγος,nothing,mixed,fresh
+μασάζ,nothing,mixed,fresh
+κτηνίατρος,nothing,mixed,fresh
+γυμναστής,nothing,mixed,fresh
+μεταφραστής,nothing,mixed,fresh
+μουσικός,nothing,mixed,fresh
+σεφ,nothing,mixed,fresh
+catering,nothing,mixed,fresh
+notary,nothing,mixed,fresh
+accountant,nothing,mixed,fresh
+σχολή οδηγών,nothing,mixed,fresh
+ανθοπωλείο,nothing,mixed,fresh
+ράφτης,nothing,mixed,fresh
+μηχανικός αυτοκινήτων,nothing,mixed,fresh
+γραφείο κηδειών,nothing,mixed,fresh
+ηλεκτρονικός υπολογιστής,nothing,mixed,fresh
+καφετέρια,nothing,mixed,fresh
+plastic surgeon,nothing,mixed,fresh
+personal trainer,nothing,mixed,fresh

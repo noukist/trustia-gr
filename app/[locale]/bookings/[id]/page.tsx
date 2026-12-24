@@ -73,22 +73,22 @@ function story(b: Booking, side: BookingSide, other: string, ask: boolean, revie
          say("Βάλ' το στο ημερολόγιό σου. Θα σου το θυμίσουμε μία μέρα πριν.", "Add it to your calendar. We will remind you the day before.")];
     case "completed": return customer
       ? reviewed
-        ? [say("Ευχαριστούμε για την κριτική!", "Thank you for your review!"), say("Έτσι ξεχωρίζουν όσοι το αξίζουν.", "It lifts the ones who deserve it.")]
+        ? [say("Ευχαριστούμε για την κριτική!", "Thank you for your review!"), say("Έτσι ξεχωρίζουν όσοι το αξίζουν.", "It helps good professionals stand out.")]
         : [say("Πώς πήγε;", "How did it go?"), say("Γράψε δυο λόγια, καλά ή κακά. Βοηθάς τον επόμενο να διαλέξει.", "Write a few words, good or bad. You help the next person choose.")]
       : [say("Η δουλειά έγινε", "The job is done"), say("Ζητήσαμε από τον πελάτη μια κριτική.", "We asked the customer for a review.")];
     case "declined": return customer
       ? [say("Αυτή τη φορά δεν γίνεται", "Not this time"), say(`Δεν υπάρχει διαθεσιμότητα: ${other}.`, `${other} is not available.`)]
-      : [say("Είπες ότι δεν μπορείς", "You said you can't"), say("Ο πελάτης ειδοποιήθηκε. Δεν χρειάζεται κάτι άλλο.", "The customer was told. Nothing else is needed.")];
+      : [say("Είπες ότι δεν μπορείς", "You said you can't"), say("Ο πελάτης ειδοποιήθηκε. Δεν χρειάζεται κάτι άλλο.", "We have told the customer. There is nothing else you need to do.")];
     case "expired": return customer
-      ? [say("Δεν ήρθε απάντηση", "No answer came"), say("Το αίτημα έκλεισε, για να μην περιμένεις άλλο.", "The request closed, so that you do not wait any longer.")]
-      : [say("Το αίτημα έκλεισε", "The request closed"), say("Δεν απαντήθηκε εγκαίρως. Η ώρα είναι πάλι ελεύθερη.", "It was not answered in time. The hour is free again.")];
+      ? [say("Δεν ήρθε απάντηση", "There was no answer"), say("Το αίτημα έκλεισε, για να μην περιμένεις άλλο.", "The request closed, so that you do not wait any longer.")]
+      : [say("Το αίτημα έκλεισε", "The request closed"), say("Δεν απαντήθηκε εγκαίρως. Η ώρα είναι πάλι ελεύθερη.", "It was not answered in time. The time slot is free again.")];
     case "no_show": return [say("Δεν έγινε", "It did not happen"),
       customer ? say("Αν έγινε τελικά, πες το εδώ και θα μπορείς να γράψεις κριτική.", "If it did happen, say so here and you can write a review.")
                : say("Αν ο πελάτης πει ότι έγινε, θα το κοιτάξουμε.", "If the customer says it did, we will look into it.")];
     default: return b.cancelled_by === side
-      ? [say("Το ακύρωσες", "You cancelled it"), say("Η άλλη πλευρά ειδοποιήθηκε.", "The other side was told.")]
+      ? [say("Το ακύρωσες", "You cancelled it"), say("Η άλλη πλευρά ειδοποιήθηκε.", "We have let the other side know.")]
       : [say("Το ραντεβού ακυρώθηκε", "The appointment was cancelled"),
-         customer ? say("Λυπόμαστε για την αναστάτωση.", "Sorry about the trouble.") : say("Η ώρα είναι πάλι ελεύθερη.", "The hour is free again.")];
+         customer ? say("Λυπόμαστε για την αναστάτωση.", "Sorry about the trouble.") : say("Η ώρα είναι πάλι ελεύθερη.", "The time slot is free again.")];
   }
 }
 

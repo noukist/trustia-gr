@@ -1,6 +1,7 @@
 // app/[locale]/contact/page.tsx — Επικοινωνία / Contact
 import PictureGroup from "@/components/three/PictureGroup";
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
 import { Link } from "@/i18n/navigation";
 import { Mail, MapPin, Clock } from "lucide-react";
 import { setRequestLocale } from "next-intl/server";
@@ -12,12 +13,13 @@ export async function generateMetadata({
   params: Promise<{ locale: string }>;
 }): Promise<Metadata> {
   const { locale } = await params;
-  return {
+  return pageMetadata({
+    locale, path: "/contact",
     title: locale === "en" ? "Contact" : "Επικοινωνία",
     description: locale === "en"
-      ? "Contact the Trustia.gr team"
-      : "Επικοινωνήστε με την ομάδα του Trustia.gr",
-  };
+      ? "Questions about a booking, your profile or a subscription? Write to the Trustia.gr team."
+      : "Ερώτηση για μια κράτηση, το προφίλ ή τη συνδρομή σου; Γράψε στην ομάδα του Trustia.gr.",
+  });
 }
 
 export default async function ContactPage({
@@ -29,7 +31,7 @@ export default async function ContactPage({
   const say = (greek: string, english: string) => (locale === "en" ? english : greek);
   setRequestLocale(locale);
   return (
-    <main style={{ maxWidth: "760px", margin: "0 auto", padding: "4rem 1.5rem" }}>
+    <div style={{ maxWidth: "760px", margin: "0 auto", padding: "4rem 1.5rem" }}>
       <div className="page-top">
        <div>
       <p style={{ fontSize: "0.8rem", color: "var(--color-text-muted)", marginBottom: "0.5rem", textTransform: "uppercase", letterSpacing: "0.08em", fontWeight: 600 }}>
@@ -209,6 +211,6 @@ export default async function ContactPage({
           {say("← Αρχική", "← Home")}
         </Link>
       </div>
-    </main>
+    </div>
   );
 }

@@ -1,6 +1,7 @@
 // app/[locale]/cookies/page.tsx — Πολιτική Cookies / Cookie Policy
 import ObjectPicture from "@/components/three/ObjectPicture";
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
 import { Link } from "@/i18n/navigation";
 import { setRequestLocale } from "next-intl/server";
 
@@ -10,9 +11,13 @@ export async function generateMetadata({
   params: Promise<{ locale: string }>;
 }): Promise<Metadata> {
   const { locale } = await params;
-  return {
+  return pageMetadata({
+    locale, path: "/cookies", greekOnly: true,
     title: locale === "en" ? "Cookie Policy" : "Πολιτική Cookies",
-  };
+    description: locale === "en"
+      ? "Which cookies Trustia.gr uses, what each one does and how to delete them."
+      : "Ποια cookies χρησιμοποιεί το Trustia.gr, τι κάνει το καθένα και πώς τα διαγράφεις.",
+  });
 }
 
 export default async function CookiesPage({
@@ -23,7 +28,7 @@ export default async function CookiesPage({
   const { locale } = await params;
   setRequestLocale(locale);
   return (
-    <main style={{ maxWidth: "760px", margin: "0 auto", padding: "4rem 1.5rem" }}>
+    <div lang="el" style={{ maxWidth: "760px", margin: "0 auto", padding: "4rem 1.5rem" }}>
       <p style={{ fontSize: "0.8rem", color: "var(--color-text-muted)", marginBottom: "0.5rem", textTransform: "uppercase", letterSpacing: "0.08em", fontWeight: 600 }}>
         Νομικά
       </p>
@@ -88,6 +93,6 @@ export default async function CookiesPage({
           ← Αρχική
         </Link>
       </div>
-    </main>
+    </div>
   );
 }

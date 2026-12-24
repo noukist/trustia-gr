@@ -36,12 +36,17 @@ import { setRequestLocale, getTranslations } from "next-intl/server";
 import { useTranslations, useLocale } from "next-intl"; // useLocale for cat name locale-switch
 
 import { createClient }  from "@/lib/supabase/server";
+import { pageMetadata }  from "@/lib/seo";
+import { isCategoryListed } from "@/lib/areaPages";
+import { isDemoProfessional, NOT_DEMO_FILTER } from "@/lib/demo";
 import { openToday }     from "@/lib/open-today";
 import { fetchAll }      from "@/lib/supabase/fetch-all";
 import { findCategory } from "@/lib/categories";
 import { getCategories } from "@/lib/categories-server";
-import { ANY_DISTANCE, DEFAULT_RADIUS_KM, boundingBox, isSamePlace, kmBetween } from "@/lib/location";
+import { ANY_DISTANCE, DEFAULT_RADIUS_KM, boundingBox, kmBetween } from "@/lib/location";
+import { isSamePlace, placeName } from "@/lib/places";
 import { areasOfPlace, servesPlace } from "@/lib/areas";
+import { findServices } from "@/lib/search-words";
 import FiltersBar        from "@/components/services/FiltersBar";
 import SortSelect        from "@/components/services/SortSelect";
 import Button            from "@/components/ui/Button";
@@ -119,22 +124,47 @@ export async function generateMetadata({
   // Note: layout template appends "| Trustia.gr" — do NOT add it manually here
   const t = await getTranslations({ locale, namespace: "services" });
 
+  // Google may list two kinds of address here: the list of services, and the
+  // page of a category that has enough real professionals. Every other
+  // combination of filters, places and pages shows the same people again.
+  const plain = Object.keys(p).every((k) => k === "category" || !str(k));
+
   if (cat && location) {
-    return {
-      title:       t("catInLocation", { catName: catName!, location }),
-      description: t("metaDescCatLocation", { catName: catName!, location }),
-    };
+    return pageMetadata({
+      locale, path: `/services?category=${cat.id}`,
+      title:       t("catInLocation", { catName: catName!, location: placeName(location, locale) }),
+      description: t("metaDescCatLocation", { catName: catName!, location: placeName(location, locale) }),
+      index:       false,
+    });
   }
   if (cat) {
-    return {
-      title:       catName!,
+    return pageMetadata({
+      locale, path: `/services?category=${cat.id}`,
+      title:       t("metaTitleCat", { catName: catName! }),
       description: t("metaDescCat", { catName: catName! }),
-    };
+      index:       plain && isCategoryListed(await countRealPros(cat.id)),
+    });
   }
-  return {
-    title:       t("title"),
+  return pageMetadata({
+    locale, path: "/services",
+    title:       t("metaTitle"),
     description: t("metaDesc", { count: (await getCategories()).length }),
-  };
+    index:       plain && !catId, // an unknown category is an empty page
+  });
+}
+
+/** Real (not demo) professionals of a category: decides whether its page is listed */
+async function countRealPros(categoryId: string): Promise<number> {
+  const supabase = await createClient();
+  const { count } = await supabase
+    .from("professionals")
+    .select("id", { count: "exact", head: true })
+    .eq("category_id", categoryId)
+    .eq("status", "active")
+    .eq("profile_complete", true)
+    .is("deleted_at", null)
+    .or(NOT_DEMO_FILTER);
+  return count ?? 0;
 }
 
 /** Extract the first number from a free-text price string (e.g. "Από €30/ώρα" → 30) */
@@ -146,14 +176,15 @@ function parsePrice(text: string | null): number | null {
 
 // ── Star display ──────────────────────────────────────────────
 /** Renders a rating as filled / empty Unicode stars */
-function Stars({ rating }: { rating: number }) {
+function Stars({ locale, rating }: { locale: string; rating: number }) {
   const full  = Math.floor(rating);
   const half  = rating - full >= 0.4 ? 1 : 0;
   const empty = 5 - full - half;
   return (
     <span
       style={{ color: "var(--color-accent-text)", fontSize: "0.875rem", letterSpacing: "-1px" }}
-      aria-label={`Βαθμολογία ${rating} από 5`}
+      role="img"
+      aria-label={locale === "en" ? `${rating} out of 5 stars` : `${rating} από 5 αστέρια`}
     >
       {"★".repeat(full)}
       {half ? "½" : ""}
@@ -214,7 +245,8 @@ function ProfessionalCard({ pro }: { pro: ProfessionalWithDistance }) {
         }}
       />
 
-      <div style={{ padding: "1.125rem" }}>
+      {/* Search engines may not quote made-up people */}
+      <div data-nosnippet={isDemoProfessional(pro.id) || undefined} style={{ padding: "1.125rem" }}>
         {/* ── Avatar + name row ── */}
         <div
           style={{
@@ -296,7 +328,7 @@ function ProfessionalCard({ pro }: { pro: ProfessionalWithDistance }) {
                 }}
               >
                 <MapPin size={11} />
-                {pro.city}
+                {placeName(pro.city, locale)}
                 {pro.distanceKm !== null && (
                   <span
                     style={{
@@ -331,7 +363,7 @@ function ProfessionalCard({ pro }: { pro: ProfessionalWithDistance }) {
             marginBottom:   "0.875rem",
           }}
         >
-          <Stars rating={pro.rating} />
+          <Stars locale={locale} rating={pro.rating} />
           <span
             style={{
               fontSize:   "0.8125rem",
@@ -422,6 +454,7 @@ function ZeroResults({
   location:     string;
   nearbyPros:   ProfessionalWithDistance[];
 }) {
+  const locale = useLocale();
   const t = useTranslations("services");
   return (
     <div style={{ textAlign: "center", padding: "3rem 1rem" }}>
@@ -435,7 +468,7 @@ function ZeroResults({
           marginBottom: "0.5rem",
         }}
       >
-        {t("noResults", { catName: categoryName })}{location ? ` · ${location}` : ""}
+        {categoryId ? t("noResults", { catName: categoryName }) : t("noResultsAny")}{location ? ` · ${placeName(location, locale)}` : ""}
       </h2>
       <p
         style={{
@@ -501,14 +534,14 @@ function ZeroResults({
             marginBottom: "0.875rem",
           }}
         >
-          {t("notifySub", { catName: categoryName })}{location ? ` (${location})` : ""}.
+          {categoryId ? t("notifySub", { catName: categoryName }) : t("notifySubAny")}{location ? ` (${placeName(location, locale)})` : ""}.
         </p>
         <EmailCaptureForm categoryName={categoryName} categoryId={categoryId} location={location} />
       </div>
 
       {/* Pro recruitment CTA */}
       <p style={{ fontSize: "0.875rem", color: "var(--color-text-muted)" }}>
-        {t("proRecruit", { catName: categoryName })}{" "}
+        {categoryId ? t("proRecruit", { catName: categoryName }) : t("proRecruitAny")}{" "}
         <Link
           href="/register/professional"
           style={{ color: "var(--color-primary-text)", fontWeight: 600 }}
@@ -516,6 +549,29 @@ function ZeroResults({
           {t("proRecruitLink")}
         </Link>
       </p>
+    </div>
+  );
+}
+
+// ── Did you mean… ────────────────────────────────────────────
+/** Services that may be what was typed. The visitor chooses, nothing is applied by itself. */
+function DidYouMean({ label, options }: { label: string; options: { id: string; name: string; href: string }[] }) {
+  return (
+    <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "0.5rem", marginBottom: "1.25rem" }}>
+      <span style={{ fontSize: "0.9375rem", color: "var(--color-text)" }}>{label}</span>
+      {options.map((o) => (
+        <Link
+          key={o.id}
+          href={o.href}
+          style={{
+            display: "inline-flex", alignItems: "center", minHeight: "44px", padding: "0 1rem", borderRadius: "999px",
+            border: "1.5px solid var(--color-primary)", backgroundColor: "var(--color-primary-bg)",
+            color: "var(--color-primary-text)", fontWeight: 600, fontSize: "0.9375rem", textDecoration: "none",
+          }}
+        >
+          {o.name}
+        </Link>
+      ))}
     </div>
   );
 }
@@ -710,6 +766,14 @@ export default async function ServicesPage({
     serviceMatchIds = [...ids];
   }
 
+  // The same text can be the name of a trade, however it is typed
+  // ("ydravlikos"). A certain match also lists everyone of that trade; a
+  // guess, or two trades that fit, are only offered as links (DidYouMean).
+  const categories  = await getCategories();
+  const meant       = findServices(serviceQ, categories);
+  const meantId     = meant.sure ? meant.ids[0] : "";
+  const maybeIds    = meant.sure ? [] : meant.ids.filter((id) => id !== categoryId).slice(0, 4);
+
   // ── Subscription expiry filter ───────────────────────────
   // Professionals whose free or paid period, plus the days of grace, is
   // over. The function returns only ids: subscriptions are private.
@@ -756,7 +820,12 @@ export default async function ServicesPage({
     // When a service text search was performed, limit to matching professionals.
     // An empty array means no professionals have that service name — return nothing.
     if (serviceMatchIds !== null) {
-      if (serviceMatchIds.length === 0) {
+      if (meantId) {
+        // A long list of ids does not fit in the request: then read all and compare below
+        if (serviceMatchIds.length <= MAX_IDS_IN_URL) {
+          query = query.or(`category_id.eq."${meantId}"` + (serviceMatchIds.length > 0 ? `,id.in.(${serviceMatchIds.join(",")})` : ""));
+        }
+      } else if (serviceMatchIds.length === 0) {
         query = query.in("id", ["00000000-0000-0000-0000-000000000000"]); // guaranteed empty
       } else if (serviceMatchIds.length <= MAX_IDS_IN_URL) {
         query = query.in("id", serviceMatchIds);
@@ -814,7 +883,7 @@ export default async function ServicesPage({
   // Long lists of ids do not fit in a request, so they are compared here instead
   if (serviceMatchIds && serviceMatchIds.length > MAX_IDS_IN_URL) {
     const wanted = new Set(serviceMatchIds);
-    typedData = typedData.filter((p) => wanted.has(p.id));
+    typedData = typedData.filter((p) => wanted.has(p.id) || p.category_id === meantId);
   }
   if (expiredProIds.length > MAX_IDS_IN_URL) {
     const expired = new Set(expiredProIds);
@@ -876,6 +945,13 @@ export default async function ServicesPage({
   const pages = Math.ceil(results.length / PER_PAGE);
   const page  = currentPage(str("page"), pages);
   const shown = results.slice((page - 1) * PER_PAGE, page * PER_PAGE);
+  /** The same search with a service chosen instead of the typed text */
+  const categoryHref = (id: string) => {
+    const q = new URLSearchParams();
+    for (const key of Object.keys(p)) if (!["page", "q", "category"].includes(key) && str(key)) q.set(key, str(key));
+    q.set("category", id);
+    return `/services?${q}`;
+  };
   /** This search on another page */
   const pageHref = (n: number) => {
     const q = new URLSearchParams();
@@ -926,15 +1002,15 @@ export default async function ServicesPage({
   }
 
   // ── 6. Derive display strings ─────────────────────────────
-  const cat       = findCategory(await getCategories(), categoryId);
+  const cat       = findCategory(categories, categoryId || meantId);
   // Locale-aware category name (English name when available in EN locale)
   const catNameEl = cat?.nameEl ?? t("professionals");
   const catDispName = locale === "en" && cat?.nameEn ? cat.nameEn : catNameEl;
   // The large 3D object of the category, unless the admin has switched it off
   const headerObject = cat && (await getGraphics()).category3d ? cat.picture : undefined;
   const pageTitle = location
-    ? t("catInLocation", { catName: catDispName, location })
-    : categoryId
+    ? t("catInLocation", { catName: catDispName, location: placeName(location, locale) })
+    : cat
       ? catDispName
       : t("searchResults");
 
@@ -983,7 +1059,7 @@ export default async function ServicesPage({
           {results.length > 0 && (
             <p style={{ fontSize: "0.875rem", color: "var(--color-text-muted)", margin: "0.25rem 0 0" }}>
               {t("professionalsCount", { count: results.length })}
-              {location && ` · ${location}`}
+              {location && ` · ${placeName(location, locale)}`}
             </p>
           )}
          </div>
@@ -1006,6 +1082,14 @@ export default async function ServicesPage({
 
         {/* ── Right: Results ── */}
         <div style={{ flex: 1, minWidth: 0 }}>
+          {maybeIds.length > 0 && (
+            <DidYouMean
+              label={t("didYouMean")}
+              options={maybeIds.flatMap((id) => findCategory(categories, id) ?? []).map((c) => ({
+                id: c.id, name: locale === "en" ? c.nameEn : c.nameEl, href: categoryHref(c.id),
+              }))}
+            />
+          )}
           {results.length > 0 ? (
             <>
               {/* Sort bar */}

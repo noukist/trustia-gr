@@ -329,3 +329,14 @@ body {
   body:has(.card-sheet) :has(.card-sheet) { padding: 0 !important; margin: 0 !important; min-height: 0 !important; }
   .card-sheet-card { break-inside: avoid; }
 }
+
+/* With very large letters a long Greek word breaks, rather than push the page sideways */
+body { overflow-wrap: break-word; }
+
+/* ── Keyboard use ── */
+/* Fields switch off the browser's ring with an inline style, so the ring needs !important */
+:where(input, select, textarea, [tabindex="0"]):focus-visible { outline: 2px solid var(--color-primary) !important; outline-offset: 1px; }
+[role="dialog"]:focus { outline: none; }
+.skip-link { position: fixed; left: 1rem; top: -5rem; z-index: 1000; padding: 0.75rem 1.25rem; border-radius: 0 0 10px 10px;
+  background: var(--color-primary-fill); color: #fff; font-weight: 700; text-decoration: none; }
+.skip-link:focus { top: 0; outline: 3px solid var(--color-accent); }

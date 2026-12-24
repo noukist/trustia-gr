@@ -324,7 +324,7 @@ export default function BusinessPageEditor({
     );
   }
 
-  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://trustia.gr";
+  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.trustia.gr";
   const publicUrl = data.id && data.slug ? `${baseUrl}/business/${data.slug}` : null;
 
   // ── Render ────────────────────────────────────────────────
