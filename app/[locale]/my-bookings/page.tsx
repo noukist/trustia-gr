@@ -41,7 +41,7 @@ import ServiceReminder         from "@/components/booking/ServiceReminder";
 import { SEASONS }             from "@/lib/reminders";
 import SimilarProfessionals    from "@/components/booking/SimilarProfessionals";
 import { SITE_IS_DEMO, isDemoProfessional } from "@/lib/demo";
-import { badgeOf, canSayHappened, hasStarted, isForgotten, momentLabel, type Proposal } from "@/lib/bookings";
+import { badgeOf, canSayHappened, hasStarted, hourText, isForgotten, momentLabel, priceText, totalText, type Proposal } from "@/lib/bookings";
 
 // ── Next.js 16: params are a Promise ─────────────────────────
 type PageParams = Promise<{ locale: string }>;
@@ -66,7 +66,8 @@ interface DbBooking extends Proposal {
   start_time:   string | null;
   end_time:     string | null;
   total_price:  number | null;
-  services:     Array<{ name: string; duration: number; price: number }> | null;
+  arrival_minutes: number | null;
+  services:     Array<{ name: string; duration: number; price: number | null }> | null;
   created_at:   string;
   response_deadline: string | null;
   customer_happened: boolean | null;
@@ -112,7 +113,7 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
       .from("bookings")
       .select(
         "id, professional_id, booking_date, booking_mode, status, cancelled_by, description, " +
-        "start_time, end_time, total_price, services, created_at, response_deadline, customer_happened, " +
+        "start_time, end_time, arrival_minutes, total_price, services, created_at, response_deadline, customer_happened, " +
         "proposed_by, proposed_date, proposed_start, " +
         "professionals(user_id, first_name, last_name, slug, category_id, avatar_url)",
       )
@@ -398,7 +399,7 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
                       fontWeight: 600,
                     }}
                   >
-                    <IconText icon={Clock}>{booking.start_time.slice(0, 5)}{booking.end_time ? ` – ${booking.end_time.slice(0, 5)}` : ""}</IconText>
+                    <IconText icon={Clock}>{hourText(booking, say)}</IconText>
                   </p>
                 )}
 
@@ -422,10 +423,10 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
                         }}
                       >
                         • {svc.name} — {svc.duration} {say("λεπτά", "minutes")}
-                        {svc.price > 0 && ` · €${Number(svc.price).toFixed(2)}`}
+                        {` · ${priceText(svc.price, say)}`}
                       </p>
                     ))}
-                    {booking.total_price != null && (
+                    {booking.services.length > 1 && (
                       <p
                         style={{
                           fontSize:   "0.85rem",
@@ -434,7 +435,7 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
                           margin:     "0.4rem 0 0",
                         }}
                       >
-                        {say("Σύνολο", "Total")}: €{Number(booking.total_price).toFixed(2)}
+                        {say("Σύνολο", "Total")}: {totalText(booking.services, say)}
                       </p>
                     )}
                   </div>

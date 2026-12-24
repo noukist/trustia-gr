@@ -19,7 +19,7 @@ export type ReviewFacts = Record<`${FactKey}_yes` | `${FactKey}_all`, number | n
 export const FACTS_EMBED = "review_facts(on_time_yes, on_time_all, kept_price_yes, kept_price_all, left_clean_yes, left_clean_all, call_again_yes, call_again_all)";
 
 export const QUESTIONS: { key: FactKey; ask: (say: Say) => string; fact: (say: Say) => string }[] = [
-  { key: "on_time",    ask: (say) => say("Ήταν στην ώρα;", "On time?"),                       fact: (say) => say("Στην ώρα", "On time") },
+  { key: "on_time",    ask: (say) => say("Ήταν στην ώρα που είπατε;", "On time, as agreed?"), fact: (say) => say("Στην ώρα", "On time") },
   { key: "kept_price", ask: (say) => say("Κράτησε την τιμή;", "Kept the price?"),             fact: (say) => say("Κράτησε την τιμή", "Kept the price") },
   { key: "left_clean", ask: (say) => say("Άφησε καθαρό τον χώρο;", "Left the place clean?"),  fact: (say) => say("Άφησε καθαρό τον χώρο", "Left the place clean") },
   { key: "call_again", ask: (say) => say("Θα καλούσες ξανά;", "Would you call again?"),       fact: (say) => say("Θα καλούσαν ξανά", "Would call again") },
