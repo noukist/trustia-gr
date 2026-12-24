@@ -43,6 +43,9 @@ SELECT pg_temp.ok('nobody holds a place before paying', NOT EXISTS (SELECT 1 FRO
 SELECT pg_temp.pay(nikos) FROM me;
 SELECT pg_temp.ok('the first payment takes a place', (SELECT locked_day IS NOT NULL FROM private.member_terms, me WHERE professional_id = nikos));
 SELECT pg_temp.ok('paid months go after the free ones', pg_temp.covered(nikos) BETWEEN 543 AND 547) FROM me;
+-- One price each: earlier tests on the same copy may have left more
+DELETE FROM private.price_history h USING private.price_history newer
+ WHERE newer.tier = h.tier AND newer.billing_plan = h.billing_plan AND newer.valid_from > h.valid_from;
 UPDATE private.price_history SET valid_from = '2020-01-01';
 SELECT pg_temp.ago(nikos, 5) FROM me;
 UPDATE subscription_prices SET total = 120 WHERE tier = 'trades' AND billing_plan = 'annual';
