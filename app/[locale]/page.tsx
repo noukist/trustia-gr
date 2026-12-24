@@ -18,10 +18,8 @@ import { isTriageShown } from "@/lib/ai/settings";
 import { SITE_IS_DEMO } from "@/lib/demo";
 import EntryDoor       from "@/components/home/EntryDoor";
 import HeroSection     from "@/components/home/HeroSection";
-import BrandStatement  from "@/components/home/BrandStatement";
 import CategoryGrid    from "@/components/home/CategoryGrid";
 import OpeningHouse    from "@/components/home/OpeningHouse";
-import HowItWorks      from "@/components/home/HowItWorks";
 import CityMap         from "@/components/home/CityMap";
 import BeforeAfter     from "@/components/home/BeforeAfter";
 import ProCTA          from "@/components/home/ProCTA";
@@ -61,15 +59,13 @@ export default async function HomePage({
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdText(siteJsonLd) }} />
       <EntryDoor />
       <HeroSection ownWords={await isTriageShown()} />
-      <BrandStatement />
       <CategoryGrid />
-      <OpeningHouse season={season} />
-      <HowItWorks />
+      <div className="wide-only"><OpeningHouse season={season} /></div>
       <Suspense fallback={null}>
         {/* It lists people by name, and many are made up: search engines may not quote them */}
-        <div data-nosnippet={SITE_IS_DEMO || undefined}><CityMap locale={locale} /></div>
+        <div className="wide-only" data-nosnippet={SITE_IS_DEMO || undefined}><CityMap locale={locale} /></div>
       </Suspense>
-      <BeforeAfter />
+      <div className="wide-only"><BeforeAfter /></div>
       <ProCTA />
     </>
   );

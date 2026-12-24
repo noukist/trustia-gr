@@ -51,6 +51,7 @@
   },
 
   "home": {
+    "proMore": "See prices",
     "mapTitle": "From Corfu to Rhodes",
     "mapText": "Every light is a city with professionals. Choose yours.",
     "mapCount": "{city}: {count, plural, one {# professional} other {# professionals}}",
@@ -92,8 +93,8 @@
     "houseNightTitle_easter": "Best wishes!",
     "houseNightText_easter": "The house is ready for the Easter table.",
     "metaDesc": "Find a plumber, electrician, cleaner, hairdresser and many more near you in Greece. Read customer reviews and call or book directly. Free.",
-    "heroTagline": "Find the right expert. <you>You</you> be the judge.",
-    "heroSub": "Every review you write helps good professionals stand out. You build Trustia, and it is free.",
+    "heroTagline": "Find the right expert. You be the judge.",
+    "heroSub": "A plumber, a cleaner or a nanny: read the reviews and call.",
     "heroCta": "Find a Professional",
     "heroWhere": "Where?",
     "heroWhat": "What do you need?",
@@ -123,8 +124,8 @@
     "brandPillar3": "Ad-free",
     "brandPillar4": "Fair for everyone",
 
-    "categoriesHeading": "Popular Services",
-    "categoriesViewAll": "View all categories →",
+    "categoriesHeading": "Who are you looking for?",
+    "categoriesViewAll": "See all services",
 
     "howSectionEyebrow": "How it works",
     "howSectionHeading": "Three steps for every service",
@@ -136,12 +137,12 @@
     "howHomeStep3Desc": "Leave a review after the service and help the community.",
 
     "proEyebrow": "For Professionals",
-    "proSub": "Join Trustia.gr with no commitment. Zero commission — keep 100% of your earnings.",
+    "proSub": "Make your page and keep everything you earn, with no commission. 6 months free, 12 for the first 150.",
     "proFeat1": "6 months FREE, 12 for the first 150",
     "proFeat2": "0% commission",
     "proFeat3": "Introductory price from {price}/month",
     "proFeat4": "Cancel anytime",
-    "proBtn": "Get Started Free",
+    "proBtn": "Make your page",
     "proNoCard": "No credit card required",
     "proFoundingLock": "First 50 keep the introductory price forever",
     "proCompTitle": "Commission model",
@@ -152,6 +153,10 @@
   },
 
   "services": {
+    "lookFurther": "Look further away",
+    "newHere": "New on Trustia, no reviews yet",
+    "worksToday": "Works today",
+    "otherService": "Another service",
     "title": "Services",
     "allServices": "All Services",
     "allServicesSub": "{count} categories. Professionals with customer reviews.",
@@ -204,11 +209,10 @@
     "sortRating": "Highest rating",
     "sortNearest": "Nearest",
     "sortPrice": "Lowest price",
-    "sortDefault": "(default)",
     "sortNeedsLocation": "(needs location)",
     "modeContact": "Phone",
     "modeDate": "Date",
-    "modeFull": "Online",
+    "modeFull": "Online booking",
     "availableToday": "✓ Works today",
     "reviews": "rev.",
     "comesHere": "Comes to your area",
@@ -225,6 +229,9 @@
   },
 
   "profile": {
+    "newHere": "New on Trustia, no reviews yet",
+    "worksToday": "Works today",
+    "takesBookings": "Takes bookings online",
     "back": "Back to results",
     "share": "Share",
     "copied": "Copied!",

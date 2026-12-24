@@ -10,7 +10,7 @@ test("Π40 the filters of the search show only who fits, and clearing brings eve
   await page.goto("/services?location=Αθήνα");
   const filters = page.locator("aside, main");
   await expect(names.filter({ hasText: "Νίκος" }).first()).toBeVisible();
-  await filters.getByRole("button", { name: "Online", exact: true }).first().click();
+  await filters.getByRole("button", { name: "Ραντεβού online", exact: true }).first().click();
   await expect(page).toHaveURL(/mode=full/);
   await expect(names.filter({ hasText: "Ελένη" })).toHaveCount(0);
   await expect(names.filter({ hasText: "Νίκος" }).first()).toBeVisible();

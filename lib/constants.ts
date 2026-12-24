@@ -125,6 +125,7 @@ export const POPULAR_CATEGORY_IDS = [
   "plumber",
   "electrician",
   "house-cleaning",
+  "babysitting",
   "painter",
   "hvac",
   "nail-tech",
@@ -133,7 +134,6 @@ export const POPULAR_CATEGORY_IDS = [
   "renovation",
   "locksmith",
   "pest-control",
-  "solar-panels",
 ];
 
 // -------------------------------------------------------------
