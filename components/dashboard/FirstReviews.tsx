@@ -2,8 +2,7 @@
 // components/dashboard/FirstReviews.tsx
 // =============================================================
 // "Your first reviews": a new professional asks a few old customers. They
-// write the customer's email and tick one sentence, then send the link
-// themselves. We never write to that address, and the link opens only for
+// write the customer's email and send the link themselves. We never write to that address, and the link opens only for
 // the account with that email.
 //
 // The rules (how many, one email per link, 30 days) are in the database
@@ -19,7 +18,7 @@ import Button from "@/components/ui/Button";
 import ShareBox from "@/components/qr/ShareBox";
 import { ActionResult } from "@/components/booking/BookingActions";
 import { createClient } from "@/lib/supabase/client";
-import { FIRST_REVIEW_TICKS } from "@/lib/first-reviews";
+import { FIRST_REVIEW_WORDS } from "@/lib/first-reviews";
 import { useSay } from "@/lib/say";
 
 interface First { id: string; code: string; note: string | null; for_email: string | null; used_count: number; expires_at: string }
@@ -31,7 +30,6 @@ export default function FirstReviews({ professionalId }: { professionalId: strin
   const [counts,  setCounts]  = useState(true);
   const [email,   setEmail]   = useState("");
   const [note,    setNote]    = useState("");
-  const [ticked,  setTicked]  = useState(false);
   const [working, setWorking] = useState("");            // "new", or the id being cancelled
   const [open,    setOpen]    = useState<string | null>(null); // whose link is shown
   const [error,   setError]   = useState("");
@@ -58,7 +56,7 @@ export default function FirstReviews({ professionalId }: { professionalId: strin
     event.preventDefault();
     setWorking("new"); setError("");
     const { data, error: failed } = await createClient().rpc("ask_first_review", {
-      p_email: email, p_note: note, p_yes: ticked ? FIRST_REVIEW_TICKS.professional.id : "",
+      p_email: email, p_note: note, p_yes: FIRST_REVIEW_WORDS.professional.id,
     });
     setWorking("");
     if (failed) {
@@ -69,7 +67,7 @@ export default function FirstReviews({ professionalId }: { professionalId: strin
         : failed.message === "first_limit"   ? say("Έφτασες τον αριθμό των πρώτων κριτικών.", "You have reached the number of first reviews.")
         : say("Δεν δημιουργήθηκε. Δοκίμασε ξανά.", "It was not created. Please try again."));
     }
-    setEmail(""); setNote(""); setTicked(false);
+    setEmail(""); setNote("");
     await load();
     setOpen(data as string);
   }
@@ -114,14 +112,10 @@ export default function FirstReviews({ professionalId }: { professionalId: strin
             </label>
           </div>
           <p style={{ margin: 0, fontSize: "0.8125rem", lineHeight: 1.55, color: "var(--color-text-muted)" }}>
-            {say("Δεν του γράφουμε εμείς. Το email χρειάζεται για να ανοίγει τον σύνδεσμο μόνο εκείνος, και σβήνεται μόλις γράψει ή σε 30 μέρες.", "We do not write to them. The email is there so that only they can open the link, and it is deleted once they write or after 30 days.")}
+            {say("Δεν του γράφουμε εμείς. Το email χρειάζεται για να ανοίγει τον σύνδεσμο μόνο εκείνος, και σβήνεται μόλις γράψει ή σε 30 μέρες.", "We do not write to them. The email is there so that only they can open the link, and it is deleted once they write or after 30 days.")}{" "}{say(FIRST_REVIEW_WORDS.professional.el, FIRST_REVIEW_WORDS.professional.en)}
           </p>
-          <label style={{ display: "flex", alignItems: "flex-start", gap: "0.625rem", fontSize: "0.875rem", lineHeight: 1.55, color: "var(--color-text)", cursor: "pointer" }}>
-            <input type="checkbox" checked={ticked} onChange={(e) => setTicked(e.target.checked)} style={{ width: "20px", height: "20px", flexShrink: 0, marginTop: "1px" }} />
-            <span>{say(FIRST_REVIEW_TICKS.professional.el, FIRST_REVIEW_TICKS.professional.en)}</span>
-          </label>
           <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "0.75rem" }}>
-            <Button type="submit" loading={working === "new"} disabled={!ticked || !email.trim()}>{say("Φτιάξε σύνδεσμο", "Create the link")}</Button>
+            <Button type="submit" loading={working === "new"} disabled={!email.trim()}>{say("Φτιάξε σύνδεσμο", "Create the link")}</Button>
             <span style={{ fontSize: "0.8125rem", color: "var(--color-text-muted)" }}>{say(`Μένουν ${left} από ${limit}`, `${left} of ${limit} left`)}</span>
           </div>
         </form>

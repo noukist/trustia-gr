@@ -86,6 +86,33 @@ export function hasStarted(date: string, startTime: string | null): boolean {
   return `${now.date} ${now.time}` >= `${date} ${startTime ?? "23:59:00"}`;
 }
 
+/**
+ * Booked, the day is long past, and nobody said whether it was done. We asked
+ * twice and will not ask again (run_booking_clock stops after 7 days). Only
+ * the look changes: an answer, and with it a review, stays possible.
+ */
+export function isForgotten(b: { status: string; booking_date: string }): boolean {
+  const weekAgo = new Date(new Date(`${nowInGreece().date}T12:00:00Z`).getTime() - 8 * 86_400_000).toISOString().slice(0, 10);
+  return b.status === "confirmed" && b.booking_date.slice(0, 10) <= weekAgo;
+}
+
+/** The badge of a booking: its words and its colours */
+export function badgeOf(b: { status: string; booking_date: string }, say: Say): { label: string; bg: string; color: string } {
+  if (isForgotten(b)) return { label: say("Πέρασε, δεν ξέρουμε αν έγινε", "Past, we don't know if it was done"), ...STATUS_STYLE.expired };
+  return { label: statusLabel(b.status, say), ...(STATUS_STYLE[b.status] ?? STATUS_STYLE.pending) };
+}
+
+/**
+ * Asked in the evening or at night for before noon of the coming morning.
+ * Reminders sleep from 22:00 to 8:00, so the answer may come too late.
+ */
+export function mayBeSeenTooLate(date: string, startTime: string | null, now = nowInGreece()): boolean {
+  if (!date || (now.time >= "08:00:00" && now.time < "21:00:00")) return false;
+  const morning = now.time < "08:00:00" ? now.date
+    : new Date(new Date(`${now.date}T12:00:00Z`).getTime() + 86_400_000).toISOString().slice(0, 10);
+  return date < morning || (date === morning && (startTime ?? "00:00") < "12:00");
+}
+
 /** On the day itself "it was done" is allowed for a booking without an hour */
 export function canSayHappened(date: string, startTime: string | null): boolean {
   return hasStarted(date, startTime) || (!startTime && nowInGreece().date >= date);

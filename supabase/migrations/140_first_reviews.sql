@@ -10,7 +10,7 @@
 --      (setting first_review_links, 5). Each link is for one email and
 --      opens only for the account that has confirmed that email. We never
 --      write to that address: the professional sends the link.
---      Both sides tick a sentence; which text and when is kept.
+--      Both sides see one sentence beside the button; which text and when is kept.
 --      In the table these reviews have type 'founding', which the first
 --      version of the database already allowed. They count once, like an
 --      invitation, until the professional has enough reviews from bookings
@@ -43,11 +43,11 @@ REVOKE EXECUTE ON FUNCTION private.whole_setting(text, integer) FROM PUBLIC, ano
 -- Word for word as in lib/first-reviews.ts. Never edit a text: add a new one
 INSERT INTO public.consent_texts (id, kind, text_el, text_en) VALUES
   ('first-review-professional-1', 'first_review',
-   'Ήταν πελάτης μου και δεν του έδωσα τίποτα για την κριτική.',
-   'They were my customer and I gave them nothing for the review.'),
+   'Με το κουμπί λες ότι ήταν πελάτης σου και ότι δεν του έδωσες τίποτα για την κριτική.',
+   'By pressing the button you say that they were your customer and that you gave them nothing for the review.'),
   ('first-review-customer-1', 'first_review',
-   'Μου έκανε δουλειά και γράφω τη δική μου γνώμη. Δεν πήρα τίποτα γι'' αυτό, και δεν είμαι συγγενής, συνεργάτης ή ανταγωνιστής.',
-   'They did a job for me and this is my own opinion. I got nothing for it, and I am not a relative, partner or competitor.')
+   'Με τη δημοσίευση λες ότι σου έκανε δουλειά και ότι δεν πήρες τίποτα για την κριτική.',
+   'By publishing you say that they did a job for you and that you got nothing for the review.')
 ON CONFLICT (id) DO NOTHING;
 
 ALTER TABLE public.review_invitations

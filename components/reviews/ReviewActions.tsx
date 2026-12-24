@@ -39,7 +39,7 @@ interface ReviewActionsProps {
   completedBookingId: string | null;
   /** Invite code from ?invite= URL param — pre-sets modal to invitation type */
   inviteCode?:        string | null;
-  /** The invitation is one for old customers: the window asks for a tick (migration 140) */
+  /** The invitation is one for old customers: the window shows one line about it (migration 140) */
   firstReview?:       boolean;
   /** Came from "If they came, you can leave a review" */
   openNow?:           boolean;

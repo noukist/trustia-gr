@@ -23,7 +23,7 @@ import { createClient }    from "@/lib/supabase/server";
 import { mustRead } from "@/lib/supabase/must-read";
 import { Link }            from "@/i18n/navigation";
 import BookingActions      from "@/components/booking/BookingActions";
-import { STATUS_STYLE, canSayHappened, hasStarted, momentLabel, statusLabel, type Proposal } from "@/lib/bookings";
+import { badgeOf, canSayHappened, hasStarted, isForgotten, momentLabel, type Proposal } from "@/lib/bookings";
 import BookingEmailsSetting from "@/components/profile/BookingEmailsSetting";
 import { PushSetting } from "@/components/push/PushSwitch";
 import { getLocale, getTranslations } from "next-intl/server";
@@ -98,8 +98,8 @@ export default async function BookingsTab({
 
   // Sort: pending → confirmed → all others (newest booking_date first within each group)
   const pending   = rows.filter((b) => b.status === "pending");
-  const confirmed = rows.filter((b) => b.status === "confirmed");
-  const others    = rows.filter((b) => !["pending", "confirmed"].includes(b.status));
+  const confirmed = rows.filter((b) => b.status === "confirmed" && !isForgotten(b));
+  const others    = rows.filter((b) => isForgotten(b) || !["pending", "confirmed"].includes(b.status));
   const ordered   = [...pending, ...confirmed, ...others];
 
   // Date locale for Intl.DateTimeFormat — el → el-GR, en → en-GB
@@ -186,8 +186,8 @@ export default async function BookingsTab({
 
       {/* ── Booking cards ── */}
       {ordered.map((booking) => {
-        const style       = STATUS_STYLE[booking.status] ?? STATUS_STYLE.pending;
-        const label       = statusLabel(booking.status, say);
+        const style       = badgeOf(booking, say);
+        const label       = style.label;
         const isPending   = booking.status === "pending";
 
         // Format the booking date in the user's locale

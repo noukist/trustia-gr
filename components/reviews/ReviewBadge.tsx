@@ -16,15 +16,17 @@ const LOOK: Record<string, { bg: string; color: string; border: string }> = {
   phone:    { bg: "var(--color-neutral-bg)", color: "var(--color-neutral-text)", border: "var(--color-border)" },
 };
 
-export default function ReviewBadge({ type, counts = true }: {
+export default function ReviewBadge({ type, counts = true, disagrees = false }: {
   type: string;
   /** false: a first review of a professional who now has enough reviews from bookings */
   counts?: boolean;
+  /** The professional said that the booked job never happened (migration 131) */
+  disagrees?: boolean;
 }) {
   const say = useSay();
-  const kind = reviewKind(type, say);
+  const kind = reviewKind(disagrees ? "denied" : type, say);
   if (!kind) return null;
-  const look = LOOK[type] ?? LOOK.asked;
+  const look = LOOK[disagrees ? "phone" : type] ?? LOOK.asked;
   return (
     <details style={{ maxWidth: "100%", fontSize: "0.75rem" }}>
       <summary style={{ display: "inline-flex", alignItems: "center", gap: "0.25rem", minHeight: "24px", padding: "0.15rem 0.5rem", borderRadius: "6px", border: `1px solid ${look.border}`, backgroundColor: look.bg, color: look.color, fontWeight: 600, cursor: "pointer", listStyle: "none" }}>

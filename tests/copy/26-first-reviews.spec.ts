@@ -4,7 +4,7 @@
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import { test, expect, root, must, cleanSlate, dbAs, visitor, customerId, pro, makeBooking, day, PEOPLE, type Person } from "./lib";
-import { FIRST_REVIEW_TICKS } from "../../lib/first-reviews";
+import { FIRST_REVIEW_WORDS } from "../../lib/first-reviews";
 import { notificationEmail, stillTrue } from "../../supabase/functions/send-notification-emails/template";
 
 const WINDOW = "Γράψε κριτική"; // the menu of a phone is a dialog too
@@ -26,7 +26,7 @@ const run = (hour = 12) => must(root.rpc("run_review_requests", { p_hour: hour }
 const looked = async (who: Person, professionalId: string, days: number) =>
   must(root.from("person_events").insert({ user_id: (await dbAs(who)).uid, type: "phone_revealed", professional_id: professionalId, created_at: new Date(Date.now() - days * 86_400_000).toISOString() }).select("id"));
 /** A link straight from the database, as somebody without our pages would ask for it */
-const ask = async (who: Person, email: string, yes: string = FIRST_REVIEW_TICKS.professional.id) => {
+const ask = async (who: Person, email: string, yes: string = FIRST_REVIEW_WORDS.professional.id) => {
   const { data, error } = await (await dbAs(who)).rpc("ask_first_review", { p_email: email, p_note: "", p_yes: yes });
   return { id: data as string, said: error?.message ?? "ok" };
 };
@@ -38,7 +38,7 @@ test.beforeEach(async () => {
   await setting("first_review_links", 5); await setting("first_reviews_until", 10); await setting("phone_review_days", 3);
 });
 
-test("Κ20 a new cleaner asks two old customers: each link opens only for its own person", async ({ as, page }) => {
+test("Κ70 a new cleaner asks two old customers: each link opens only for its own person", async ({ as, page }) => {
   const anna = await as("pro3");
   await anna.setViewportSize(PHONE);
   await anna.goto("/dashboard?tab=reviews");
@@ -48,8 +48,6 @@ test("Κ20 a new cleaner asks two old customers: each link opens only for its ow
   for (const [who, left] of [["customer", 4], ["customer2", 3]] as const) {
     await box.getByLabel("Email του πελάτη").fill(PEOPLE[who].email);
     await box.getByLabel(/^Όνομα/).fill(PEOPLE[who].name);
-    await expect(make).toBeDisabled(); // not before the tick
-    await box.getByRole("checkbox").check();
     if (left === 4) await shot(anna, "1-pro-form");
     await make.click();
     await expect(box.getByText(`Μένουν ${left} από 5`)).toBeVisible();
@@ -58,13 +56,12 @@ test("Κ20 a new cleaner asks two old customers: each link opens only for its ow
   await shot(anna, "2-pro-link");
   // Her own email is refused in words
   await box.getByLabel("Email του πελάτη").fill(PEOPLE.pro3.email.toUpperCase());
-  await box.getByRole("checkbox").check();
   await make.click();
   await expect(box.getByText("Αυτό είναι το δικό σου email")).toBeVisible();
 
   const links = await must(root.from("review_invitations").select("code, for_email, declared_text, declared_at, note").eq("kind", "first")) as { code: string; for_email: string | null; declared_text: string; declared_at: string }[];
   const link = (who: Person) => links.find((l) => l.for_email === PEOPLE[who].email)!;
-  expect(link("customer")).toMatchObject({ declared_text: FIRST_REVIEW_TICKS.professional.id });
+  expect(link("customer")).toMatchObject({ declared_text: FIRST_REVIEW_WORDS.professional.id });
   expect(Date.now() - Date.parse(link("customer").declared_at)).toBeLessThan(120_000);
   // We wrote to nobody
   expect(await must(root.from("notifications").select("id"))).toEqual([]);
@@ -82,23 +79,23 @@ test("Κ20 a new cleaner asks two old customers: each link opens only for its ow
   await expect(petros.getByRole("heading", { name: "Ο σύνδεσμος είναι για άλλο email" })).toBeVisible();
   await expect(petros.getByRole("dialog", { name: WINDOW })).toHaveCount(0);
 
-  // The right one: nothing is sent without the tick
+  // The right one: stars, a few words, send. Nothing to tick, no other question
   const maria = await as("customer");
   await maria.setViewportSize(PHONE);
   await maria.goto(`/invite/${link("customer").code}`);
   const dialog = maria.getByRole("dialog", { name: WINDOW });
   await dialog.getByRole("radio", { name: "4 αστέρια" }).click();
   await dialog.getByLabel(/Η κριτική σου/).fill("Καθάρισε το σπίτι πριν τη μετακόμιση, προσεκτική.");
-  await expect(dialog.getByRole("button", { name: "Δημοσίευση" })).toBeDisabled();
   await expect(dialog.getByRole("group", { name: "Ήταν στην ώρα;" })).toHaveCount(0);
-  await dialog.getByRole("checkbox").check();
+  await expect(dialog.getByRole("checkbox")).toHaveCount(0);
+  await expect(dialog.getByText(FIRST_REVIEW_WORDS.customer.el)).toBeVisible();
   await dialog.getByRole("button", { name: "Δημοσίευση" }).scrollIntoViewIfNeeded();
   await shot(maria, "3-customer-writes");
   await dialog.getByRole("button", { name: "Δημοσίευση" }).click();
   await expect(maria.getByRole("dialog", { name: WINDOW })).toHaveCount(0);
 
   const saved = await reviewOf("customer", "pro3");
-  expect(saved).toMatchObject({ type: "founding", weight: 1, rating: 4, declared_text: FIRST_REVIEW_TICKS.customer.id });
+  expect(saved).toMatchObject({ type: "founding", weight: 1, rating: 4, declared_text: FIRST_REVIEW_WORDS.customer.id });
   expect(Date.now() - Date.parse(saved.declared_at as string)).toBeLessThan(120_000);
   expect(await stars("pro3")).toEqual({ rating: 4, review_count: 1 });
   // The address is gone, and the link too
@@ -150,7 +147,7 @@ test("Χ90 five first links at the same moment do not pass a limit of three", as
   expect(all.filter((a) => a.said === "ok")).toHaveLength(3);
 });
 
-test("Χ91 around the pages: no tick, somebody else's link, own email, invented kinds", async () => {
+test("Χ91 around the pages: no yes, somebody else's link, own email, invented kinds", async () => {
   expect((await ask("pro3", PEOPLE.customer.email, "")).said).toBe("say_yes");
   expect((await ask("pro3", ` ${PEOPLE.pro3.email.toUpperCase()} `)).said).toBe("own_email");
   expect((await ask("pro3", "oxi-email")).said).toBe("bad_email");
@@ -163,17 +160,17 @@ test("Χ91 around the pages: no tick, somebody else's link, own email, invented 
     const { error } = await (await dbAs(who)).from("reviews").insert({ professional_id: pid, customer_id: await customerId(who), rating: 5, type: "founding", weight: 2, ...extra });
     return error?.message ?? "ok";
   };
-  const tick = { declared_text: FIRST_REVIEW_TICKS.customer.id };
-  expect(await write("customer2", { invitation_id: id, ...tick })).toBe("other_email");
+  const yes = { declared_text: FIRST_REVIEW_WORDS.customer.id };
+  expect(await write("customer2", { invitation_id: id, ...yes })).toBe("other_email");
   expect(await write("customer", { invitation_id: id })).toBe("say_yes");
   // Without a link it is an ordinary review, whatever the browser calls it
-  expect(await write("customer2", tick)).toBe("ok");
+  expect(await write("customer2", yes)).toBe("ok");
   expect(await reviewOf("customer2", "pro3")).toMatchObject({ type: "user", weight: 0.5, declared_text: null, declared_at: null });
   // A link made directly in the table is a normal one, and names nobody
   const anna = await dbAs("pro3");
   await must(anna.from("review_invitations").insert({ professional_id: pid, code: "Direct1234567", kind: "first", for_email: PEOPLE.customer.email }).select("id"));
   expect(await must(root.from("review_invitations").select("kind, for_email").eq("code", "Direct1234567").single())).toEqual({ kind: "normal", for_email: null });
-  // Nobody else reads for whom a link is, nor who ticked what
+  // Nobody else reads for whom a link is, nor who agreed to what
   expect((await (await dbAs("customer2")).from("review_invitations").select("for_email")).data ?? []).toEqual([]);
   expect((await visitor().from("reviews").select("declared_at")).error).not.toBeNull();
   expect((await visitor().rpc("run_review_requests")).error).not.toBeNull();
@@ -193,7 +190,7 @@ test("Χ92 an account whose email is not confirmed cannot use the link", async (
   } finally { await root.auth.admin.deleteUser(made.data.user!.id); }
 });
 
-test("Κ21 from ten reviews from bookings on, the first ones stay but no longer count", async ({ page }) => {
+test("Κ71 from ten reviews from bookings on, the first ones stay but no longer count", async ({ page }) => {
   const p = await pro("pro3");
   const add = async (type: string, rating: number, weight: number, n: number) => {
     for (let i = 0; i < n; i++) {
@@ -217,7 +214,7 @@ test("Κ21 from ten reviews from bookings on, the first ones stay but no longer 
   expect((await stars("pro3")).review_count).toBe(10);
 });
 
-test("Κ22 a phone number, one message, a bad review, and a plumber who says he never came", async ({ as }) => {
+test("Κ72 a phone number, one message, a bad review, and a plumber who says he never came", async ({ as }) => {
   const nikosPro = await pro("pro");
   const petros = await as("customer2");
   await petros.setViewportSize(PHONE);
@@ -277,7 +274,7 @@ test("Κ22 a phone number, one message, a bad review, and a plumber who says he 
   expect(await reviewOf("customer2", "pro")).toMatchObject({ status: "active", deleted_at: null });
 });
 
-test("Κ23 a booking that the professional denies: the customer still writes", async ({ as }) => {
+test("Κ73 a booking that the professional denies: the customer still writes", async ({ as }) => {
   const b = await makeBooking("customer", "pro2", { status: "confirmed", confirmed_at: new Date(Date.now() - 3 * 86_400_000).toISOString(), booking_date: day(-1) });
   const eleni = await as("pro2");
   await eleni.setViewportSize(PHONE);
@@ -337,9 +334,9 @@ test("Χ93 five plumbers, a colleague, a booking, a review: who gets the message
   }
 });
 
-test("Χ94 the ticks are the same sentences here and in the database; the email has words", async () => {
-  for (const tick of Object.values(FIRST_REVIEW_TICKS))
-    expect(await must(root.from("consent_texts").select("text_el, text_en").eq("id", tick.id).single())).toEqual({ text_el: tick.el, text_en: tick.en });
+test("Χ94 the two lines are the same sentences here and in the database; the email has words", async () => {
+  for (const line of Object.values(FIRST_REVIEW_WORDS))
+    expect(await must(root.from("consent_texts").select("text_el, text_en").eq("id", line.id).single())).toEqual({ text_el: line.el, text_en: line.en });
   // The address of an ended link does not stay
   const { id } = await ask("pro3", "palios@trustia.test");
   await must(root.from("review_invitations").update({ expires_at: new Date(Date.now() - 1000).toISOString() }).eq("id", id).select("id"));

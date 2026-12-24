@@ -110,7 +110,9 @@ export default function BookingActions(props: BookingActionsProps) {
   const isPro     = side === "professional";
   const answers   = isPro && status === "pending";
   const plays     = !!playable && !isPro && status === "pending";
-  const saysDone  = canSayDone && answered === null && status === "confirmed";
+  // The customer has ReviewButton for "it was done", so only the professional notes it here
+  const mayAnswer = canSayDone && answered === null && status === "confirmed";
+  const saysDone  = mayAnswer && isPro;
   // The customer may correct "it did not happen", or object to "it was done"
   const corrects  = !isPro && status === "no_show";
   const objects   = !isPro && status === "completed" && answered === null;
@@ -127,7 +129,7 @@ export default function BookingActions(props: BookingActionsProps) {
   const accept     = () => press("accept", () => answerTime(bookingId, true, booking.booking_date, booking.start_time), doneText("accept", side, say));
   const openMoving = () => { setResult(null); setAsking(null); setMoving(true); };
 
-  if (!answers && !plays && !saysDone && !corrects && !objects && !cancels && !moves && !result) return null;
+  if (!answers && !plays && !mayAnswer && !corrects && !objects && !cancels && !moves && !result) return null;
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
@@ -220,12 +222,12 @@ export default function BookingActions(props: BookingActionsProps) {
           )}
           {(saysDone || corrects) && (
             <Button icon={Check} {...button("happened")} onClick={() => change("happened")}>
-              {corrects ? say("Κι όμως, έγινε", "It did happen") : say("Ναι, έγινε", "Yes, it was done")}
+              {corrects ? say("Κι όμως, έγινε", "It did happen") : say("Η δουλειά έγινε", "The job was done")}
             </Button>
           )}
-          {(saysDone && started) || objects ? (
-            <Button variant={objects ? "ghost" : "outline"} size={objects ? "sm" : "md"} disabled={working} onClick={() => { setResult(null); setAsking("not_happened"); }}>
-              {objects ? say("Δεν έγινε ποτέ;", "It never happened?") : say("Όχι, δεν έγινε", "No, it was not")}
+          {(mayAnswer && started) || objects ? (
+            <Button variant="ghost" size={objects ? "sm" : "md"} disabled={working} onClick={() => { setResult(null); setAsking("not_happened"); }}>
+              {objects ? say("Δεν έγινε ποτέ;", "It never happened?") : say("Η δουλειά δεν έγινε", "The job was not done")}
             </Button>
           ) : null}
           {moves && (

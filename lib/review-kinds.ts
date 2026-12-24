@@ -18,6 +18,11 @@ export function reviewKind(type: string, say: Say): { badge: string; meaning: st
       badge:   say("✓ Επαληθευμένη", "✓ Verified"),
       meaning: say("Έγινε κράτηση στο Trustia, και δηλώθηκε ότι η δουλειά έγινε.", "There was a booking on Trustia, and the job was marked as done."),
     };
+    // A booking whose job the professional denies: both sides are told, nobody is judged
+    case "denied": return {
+      badge:   say("Από κράτηση, ο επαγγελματίας λέει ότι δεν έγινε δουλειά", "From a booking, the professional says there was no job"),
+      meaning: say("Έγινε κράτηση στο Trustia. Για τη δουλειά οι δύο λένε άλλα, και δεν κρίνουμε ποιος έχει δίκιο.", "There was a booking on Trustia. The two disagree about the job, and we do not judge who is right."),
+    };
     case "invitation": return {
       badge:   say("Προσκεκλημένη", "Invited"),
       meaning: say("Ο επαγγελματίας διάλεξε ποιον να ρωτήσει. Τη δουλειά δεν την ελέγξαμε.", "The professional chose whom to ask. We did not check the job."),

@@ -118,6 +118,8 @@ interface DbReview {
   created_at: string;
   /** "Μαρία Π.", or null: shown as "Ανώνυμος" (migration 106) */
   author_name: string | null;
+  /** The professional says that this job never happened (migration 131) */
+  professional_disagrees: boolean;
   /** The professional's public answer (migration 036) */
   review_replies: { text: string } | null;
 }
@@ -389,7 +391,7 @@ export default async function ProfessionalProfilePage({
       .from("reviews")
       .select(
         "id, rating, text, type, weight, created_at, " +
-        "author_name, review_replies(text)",
+        "author_name, professional_disagrees, review_replies(text)",
       )
       .eq("professional_id", pro.id)
       .eq("status", "active")
@@ -1174,7 +1176,7 @@ export default async function ProfessionalProfilePage({
                             {relativeDate(review.created_at, locale)}
                           </p>
                         </div>
-                        <ReviewBadge type={review.type} counts={review.type !== "founding" || firstOnesCount} />
+                        <ReviewBadge disagrees={review.professional_disagrees} type={review.type} counts={review.type !== "founding" || firstOnesCount} />
                       </div>
 
                       {/* Stars */}

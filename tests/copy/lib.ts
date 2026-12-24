@@ -95,7 +95,7 @@ async function pressWithReason(page: Page, name: RegExp) {
 }
 export const press = {
   accept:  (page: Page) => page.getByRole("button", { name: /Επιβεβαίωση|^Δέχομαι/ }).first().click(),
-  done:    (page: Page) => page.getByRole("button", { name: /Ολοκλήρωση|Ναι, έγινε/ }).first().click(),
+  done:    (page: Page) => page.getByRole("button", { name: /Ολοκλήρωση|Η δουλειά έγινε/ }).first().click(),
   decline: (page: Page) => pressWithReason(page, /Άρνηση|Δεν μπορώ/),
   cancel:  (page: Page) => pressWithReason(page, /Ακύρωση/),
 };
