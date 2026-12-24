@@ -22,6 +22,7 @@ import CategoryLabel from "@/components/ui/CategoryLabel";
 import { IconText, ModeLabel } from "@/components/ui/ServiceIcons";
 import ShareBox from "@/components/qr/ShareBox";
 import BookingActions from "@/components/booking/BookingActions";
+import BookingPhotos from "@/components/booking/BookingPhotos";
 import { PushInvite } from "@/components/push/PushSwitch";
 import RefreshWhileWaiting from "@/components/booking/RefreshWhileWaiting";
 import ReviewButton from "@/components/booking/ReviewButton";
@@ -329,6 +330,7 @@ export default async function BookingPage({ params }: { params: PageParams }) {
         {b.description && (
           <p style={{ margin: 0, padding: "0.625rem 0.875rem", borderRadius: "8px", borderLeft: "3px solid var(--color-border)", backgroundColor: "var(--color-bg-light)", lineHeight: 1.6, whiteSpace: "pre-line", overflowWrap: "anywhere" }}>{b.description}</p>
         )}
+        <BookingPhotos bookingId={b.id} mine={isCustomer} canAdd={isCustomer && !started && ["pending", "confirmed"].includes(b.status)} />
         <p style={{ margin: 0, fontSize: "0.8125rem", color: "var(--color-text-muted)" }}>
           {say("Το αίτημα στάλθηκε:", "Request sent:")} {momentLabel(b.created_at, en)}
           {b.repeat_of && isCustomer && <>. <Link href={`/bookings/${b.repeat_of}`} style={link}>{say("Δες το πρώτο αίτημα", "See the first request")}</Link></>}

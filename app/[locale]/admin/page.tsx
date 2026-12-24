@@ -48,6 +48,7 @@ import AnnouncementsTab  from "@/components/admin/AnnouncementsTab";
 import PricesTab from "@/components/admin/PricesTab";
 import { PRICE_COLUMNS, toPlans, type PlanOption } from "@/lib/pricing";
 import CategoriesTab, { type CategoryRequest } from "@/components/admin/CategoriesTab";
+import type { MissingServiceRow } from "@/components/admin/MissingServices";
 import AppearanceTab     from "@/components/admin/AppearanceTab";
 import { DEFAULT_COLORS } from "@/lib/theme";
 import { getThemeColors, THEME_SETTING_KEY } from "@/lib/theme-server";
@@ -116,6 +117,11 @@ interface DbReportRow {
   /** Only when the report is about a booking */
   booking_date:      string | null;
   booking_customer:  string | null;
+  /** Only when the report is about one review (086, 105) */
+  review_id:         string | null;
+  review_rating:     number | null;
+  review_text:       string | null;
+  review_down:       string | null;
 }
 
 interface DbAnnouncement {
@@ -262,13 +268,17 @@ export default async function AdminPage({
 
   // ── Categories tab data ────────────────────────────────────
   let categoryRequests: CategoryRequest[] = [];
+  let missingServices: MissingServiceRow[] = [];
   const prosPerCategory: Record<string, number> = {};
   if (tab === "categories") {
-    const [counts, requests] = await Promise.all([
+    const [counts, requests, missing] = await Promise.all([
       supabase.rpc("staff_category_counts"),
       supabase.from("contact_messages").select("id, name, message, created_at")
         .eq("subject", CATEGORY_REQUEST_SUBJECT).neq("status", "closed").order("created_at", { ascending: false }).limit(30),
+      supabase.rpc("staff_missing_services"),
     ]);
+    if (missing.error) console.error("[admin] missing services:", missing.error.message);
+    missingServices = (missing.data ?? []) as MissingServiceRow[];
     categoryRequests = (requests.data ?? []) as CategoryRequest[];
     for (const c of (counts.data ?? []) as { category_id: string; professionals: number }[]) prosPerCategory[c.category_id] = Number(c.professionals);
   }
@@ -818,7 +828,7 @@ export default async function AdminPage({
           )}
 
           {tab === "categories" && (
-            <CategoriesTab rows={everyCategory.filter((c) => canIn(access, "categories.edit", c))} canAdd={canEverywhere(access, "categories.edit")} canMoveTier={access.global} counts={prosPerCategory} requests={categoryRequests} />
+            <CategoriesTab rows={everyCategory.filter((c) => canIn(access, "categories.edit", c))} canAdd={canEverywhere(access, "categories.edit")} canMoveTier={access.global} counts={prosPerCategory} requests={categoryRequests} missing={missingServices} />
           )}
 
           {tab === "prices" && (plans

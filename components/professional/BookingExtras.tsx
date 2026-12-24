@@ -15,6 +15,7 @@
 import { useEffect, useState } from "react";
 import { Info } from "lucide-react";
 import { useLocale } from "next-intl";
+import { ActionResult } from "@/components/booking/BookingActions";
 import Button from "@/components/ui/Button";
 import { PushInvite } from "@/components/push/PushSwitch";
 import { momentLabel } from "@/lib/bookings";
@@ -125,7 +126,7 @@ export interface AgainBooking { description: string; serviceIds: string[] }
 /** What the booking forms keep of the request they have just saved */
 export interface SentBooking { id: string; response_deadline: string | null }
 
-export function BookingSent({ booking }: { booking: SentBooking }) {
+export function BookingSent({ booking, lostPhotos = 0 }: { booking: SentBooking; lostPhotos?: number }) {
   const say = useSay();
   const en  = useLocale() === "en";
   return (
@@ -135,6 +136,13 @@ export function BookingSent({ booking }: { booking: SentBooking }) {
         {!SITE_IS_DEMO && booking.response_deadline && <>{say("Απάντηση έως:", "Answer by:")} {momentLabel(booking.response_deadline, en)}. </>}
         {say("Θα σε ειδοποιήσουμε εδώ και με email.", "We will let you know here and by email.")}
       </p>
+      {lostPhotos > 0 && (
+        <div style={{ marginBottom: "1rem", textAlign: "left" }}>
+          <ActionResult ok={false}>
+            {say("Το αίτημα στάλθηκε, αλλά κάποια φωτογραφία δεν ανέβηκε. Πρόσθεσέ την από το κουμπί εδώ κάτω.", "The request was sent, but a photo was not uploaded. Add it with the button below.")}
+          </ActionResult>
+        </div>
+      )}
       <div style={{ marginBottom: "0.625rem" }}>
         <Button href={`/bookings/${booking.id}`} fullWidth>{say("Παρακολούθησε το αίτημα", "Follow the request")}</Button>
       </div>

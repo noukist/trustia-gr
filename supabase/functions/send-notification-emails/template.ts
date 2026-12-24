@@ -228,7 +228,7 @@ export function notificationEmail(row: Notification, en: boolean, { site, demo: 
   const url      = `${base}${path}`;
   const settings = `${base}${row.details?.toProfessional || path.startsWith("/dashboard") ? "/dashboard?tab=bookings" : "/my-bookings"}#booking-emails`;
 
-  const review = row.kind === "new_review" || row.kind === "review_reply"; // no appointment to speak of
+  const review = ["new_review", "review_reply", "review_down", "review_back"].includes(row.kind ?? ""); // no appointment to speak of
   const demo = !isDemo ? ""
     : start ? say("Το Trustia είναι ακόμα σε demo. Οι κρατήσεις δεν είναι πραγματικές και δεν χρεώνεται τίποτα.", "Trustia is still a demo. Bookings are not real and nothing is charged.")
     : review ? say("Το Trustia είναι ακόμα σε demo.", "Trustia is still a demo.")

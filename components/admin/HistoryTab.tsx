@@ -11,6 +11,7 @@ import { Link } from "@/i18n/navigation";
 import { PERMISSIONS, groupLabel } from "@/lib/access/permissions";
 import { TIER_NAME } from "@/lib/categories";
 import { BUILT_IN_PLANS, euros } from "@/lib/pricing";
+import { REVIEW_REASONS, type ReviewReason } from "@/lib/review-reasons";
 
 type Values = Record<string, unknown>;
 export interface HistoryRow {
@@ -25,7 +26,7 @@ export interface HistoryRow {
 }
 
 export const HISTORY_AREAS: Record<string, string> = {
-  staff: "Προσωπικό", professional: "Επαγγελματίες", licence: "Άδειες", payment: "Πληρωμές", report: "Αναφορές",
+  staff: "Προσωπικό", professional: "Επαγγελματίες", licence: "Άδειες", payment: "Πληρωμές", report: "Αναφορές", review: "Κριτικές",
   category: "Κατηγορίες", announcement: "Ανακοινώσεις", setting: "Ρυθμίσεις", price: "Τιμές",
 };
 export const HISTORY_PER_PAGE = 50;
@@ -35,13 +36,14 @@ const ACTIONS: Record<string, string> = {
   "member.insert": "Μπήκε σε ομάδα", "member.accept": "Δέχτηκε την πρόσκληση", "member.delete": "Βγήκε από ομάδα",
   "invitation.insert": "Πρόσκληση", "invitation.delete": "Ακύρωση πρόσκλησης",
   "professional.update": "Κατάσταση επαγγελματία", "licence.update": "Άδεια", "payment.update": "Πληρωμή", "report.update": "Αναφορά για",
+  "review.take_down": "Κατέβηκε κριτική για", "review.restore": "Ξαναμπήκε κριτική για",
   "category.insert": "Νέα κατηγορία", "category.update": "Αλλαγή κατηγορίας", "category.delete": "Διαγραφή κατηγορίας",
   "announcement.insert": "Νέα ανακοίνωση", "announcement.update": "Αλλαγή ανακοίνωσης", "announcement.delete": "Διαγραφή ανακοίνωσης",
   "setting.insert": "Νέα ρύθμιση", "setting.update": "Αλλαγή ρύθμισης", "setting.delete": "Διαγραφή ρύθμισης",
   "price.insert": "Νέα τιμή", "price.update": "Αλλαγή τιμής", "price.delete": "Διαγραφή τιμής",
 };
 const FIELDS: Record<string, string> = {
-  name: "Όνομα", group: "Ομάδα", grants: "Δικαιώματα", status: "Κατάσταση", payment_status: "Πληρωμή", licence: "Κατάσταση", note: "Γιατί",
+  name: "Όνομα", group: "Ομάδα", grants: "Δικαιώματα", status: "Κατάσταση", payment_status: "Πληρωμή", licence: "Κατάσταση", note: "Γιατί", review_reason: "Λόγος", rating: "Αστέρια",
   name_el: "Ελληνικό όνομα", name_en: "Αγγλικό όνομα", tier: "Ομάδα τιμής", icon: "Εικονίδιο", active: "Φαίνεται στο site",
   text_el: "Ελληνικό κείμενο", text_en: "Αγγλικό κείμενο", link_url: "Σύνδεσμος", value: "Τιμή", total: "Ποσό", months: "Μήνες",
 };
@@ -63,6 +65,7 @@ function show(field: string, value: unknown, categoryNames: Record<string, strin
   if (Array.isArray(value)) return value.length ? value.map((v) => (field === "grants" ? grantText(String(v), categoryNames) : String(v))).join(", ") : "κανένα";
   if (typeof value === "object") return Object.entries(value).map(([k, v]) => `${k}: ${v}`).join(", ");
   if (field === "group" || field === "name") return groupLabel(String(value));
+  if (field === "review_reason") return REVIEW_REASONS[value as ReviewReason]?.staff ?? String(value);
   if (field === "licence") return LICENCE_WORDS[String(value)] ?? String(value);
   if (field === "tier") return TIER_NAME[value as keyof typeof TIER_NAME] ?? String(value);
   if (["status", "payment_status", "active"].includes(field)) return WORDS[String(value)] ?? String(value);

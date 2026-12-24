@@ -31,7 +31,8 @@ import { ModeLabel } from "@/components/ui/ServiceIcons";
 import React, { use } from "react";
 import { Link }  from "@/i18n/navigation";     // locale-aware Link (auto-prepends /en/ etc.)
 import type { Metadata } from "next";
-import { UserCircle2, Star, MapPin, Phone, Calendar, CalendarDays } from "lucide-react";
+import { UserCircle2, Star, MapPin, Phone, Calendar, CalendarDays, ThumbsUp } from "lucide-react";
+import { FACTS_EMBED, strongestFact, type ReviewFacts } from "@/lib/review-facts";
 import { setRequestLocale, getTranslations } from "next-intl/server";
 import { useTranslations, useLocale } from "next-intl"; // useLocale for cat name locale-switch
 
@@ -58,6 +59,7 @@ import PictureGroup      from "@/components/three/PictureGroup";
 import ObjectPicture     from "@/components/three/ObjectPicture";
 import { getGraphics }   from "@/lib/graphics-server";
 import EmailCaptureForm  from "@/components/services/EmailCaptureForm";
+import MissingService    from "@/components/services/MissingService";
 
 // ── Types ──────────────────────────────────────────────────────
 
@@ -75,6 +77,7 @@ interface DbProfessional {
   lng:          number | null;
   rating:       number;
   review_count: number;
+  review_facts?: ReviewFacts | null;
   price_text:   string | null;
   booking_mode: "contact" | "date" | "full";
   booking_enabled: boolean;
@@ -210,6 +213,8 @@ function ProfessionalCard({ pro }: { pro: ProfessionalWithDistance }) {
   const locale   = useLocale();
   const name     = `${pro.first_name} ${pro.last_name}`;
   const cat      = findCategory(use(getCategories()), pro.category_id);
+  // One line of what customers answered, only if most said yes
+  const fact = strongestFact(pro.review_facts, (greek, english) => (locale === "en" ? english : greek));
   // Show English category name when available and locale is EN
   const catName  = locale === "en" && cat?.nameEn ? cat.nameEn : cat?.nameEl;
 
@@ -379,6 +384,12 @@ function ProfessionalCard({ pro }: { pro: ProfessionalWithDistance }) {
             ({pro.review_count} {t("reviews")})
           </span>
         </div>
+        {fact && (
+          <p style={{ display: "flex", alignItems: "center", gap: "0.375rem", margin: "-0.375rem 0 0.875rem", fontSize: "0.8125rem", color: "var(--color-text)" }}>
+            <ThumbsUp size={14} aria-hidden="true" style={{ flexShrink: 0, color: "var(--color-primary)" }} />
+            {fact.label}: <strong>{locale === "en" ? `${fact.yes} of ${fact.all}` : `${fact.yes} από ${fact.all}`}</strong>
+          </p>
+        )}
 
         {/* ── Badges row ── */}
         <div style={{ display: "flex", flexWrap: "wrap", gap: "0.375rem" }}>
@@ -682,6 +693,8 @@ function BrowseMode({ pictures }: {
           </div>
         </section>
       ))}
+
+      <MissingService />
     </div>
   );
 }
@@ -802,7 +815,7 @@ export default async function ServicesPage({
       .from("professionals")
       .select(
         "id, slug, first_name, last_name, avatar_url, category_id, tier, city, lat, lng, " +
-        "rating, review_count, price_text, booking_mode, booking_enabled, " +
+        "rating, review_count, price_text, booking_mode, booking_enabled, " + `${FACTS_EMBED}, ` +
         "vacation_start, vacation_end, professional_areas(area_id)",
       )
       .eq("status",           "active")
@@ -972,7 +985,7 @@ export default async function ServicesPage({
       .from("professionals")
       .select(
         "id, slug, first_name, last_name, avatar_url, category_id, tier, city, lat, lng, " +
-        "rating, review_count, price_text, booking_mode, booking_enabled, " +
+        "rating, review_count, price_text, booking_mode, booking_enabled, " + `${FACTS_EMBED}, ` +
         "vacation_start, vacation_end",
       )
       .eq("status",           "active")
