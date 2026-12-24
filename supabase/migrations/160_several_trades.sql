@@ -16,7 +16,7 @@
 -- What several trades cost: 163.
 --
 -- Needs 028, 041, 046, 065, 071, 130. If similar_professionals() is defined
--- again later (120), run this file once more after it. Safe to run twice.
+-- again later (132), run this file once more after it. Safe to run twice.
 -- =============================================================
 
 -- ── 1. The trades of a professional ───────────────────────────
