@@ -39,16 +39,12 @@ import { Link }                         from "@/i18n/navigation";
 import { createClient }                 from "@/lib/supabase/server";
 import { mustRead } from "@/lib/supabase/must-read";
 import { findCategory } from "@/lib/categories";
-import { profileHref } from "@/lib/trades";
-import AlsoDoes from "@/components/ui/AlsoDoes";
 import { getCategories } from "@/lib/categories-server";
 import { CITY_PLACES, findPlace, isListed, nearbyPlaces, servesAreaPage, type AreaPro } from "@/lib/areaPages";
 import { fetchAll }                     from "@/lib/supabase/fetch-all";
 import Button                           from "@/components/ui/Button";
 import { isDemoProfessional, NOT_DEMO_FILTER } from "@/lib/demo";
 import { getGraphics }                  from "@/lib/graphics-server";
-import { formatter } from "@/lib/format";
-import Rating from "@/components/ui/Rating";
 import { isOnVacation } from "@/lib/open-today";
 import { newMemberEvery, withNewMembers } from "@/lib/new-members";
 

@@ -60,7 +60,6 @@ import ReviewFacts                             from "@/components/reviews/Review
 import { FACTS_EMBED, type ReviewFacts as Facts } from "@/lib/review-facts";
 import FavoriteButton                         from "@/components/professional/FavoriteButton";
 import ReportButton                            from "@/components/professional/ReportButton";
-import { AVATAR_COLORS } from "@/lib/theme";
 import { formatter } from "@/lib/format";
 import { priceText } from "@/lib/bookings";
 import Rating, { Stars } from "@/components/ui/Rating";

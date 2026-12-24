@@ -41,8 +41,7 @@ import { mustRead } from "@/lib/supabase/must-read";
 import { isOnVacation, nowInGreece, openToday } from "@/lib/open-today";
 import { fetchAll }      from "@/lib/supabase/fetch-all";
 import { findCategory } from "@/lib/categories";
-import { doesTrade, profileHref, tradeOf } from "@/lib/trades";
-import AlsoDoes from "@/components/ui/AlsoDoes";
+import { doesTrade, tradeOf } from "@/lib/trades";
 import { getCategories } from "@/lib/categories-server";
 import { ANY_DISTANCE, DEFAULT_RADIUS_KM, boundingBox, kmBetween } from "@/lib/location";
 import { isSamePlace, placeName } from "@/lib/places";
@@ -65,8 +64,6 @@ import { newestWords }   from "@/lib/newest-reviews";
 import ObjectPicture     from "@/components/three/ObjectPicture";
 import { getGraphics }   from "@/lib/graphics-server";
 import EmailCaptureForm  from "@/components/services/EmailCaptureForm";
-import { useFormat } from "@/lib/format";
-import Rating from "@/components/ui/Rating";
 import { newMemberEvery, withNewMembers } from "@/lib/new-members";
 import MissingService    from "@/components/services/MissingService";
 
