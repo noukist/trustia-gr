@@ -185,7 +185,7 @@ for (const [state, height] of [["χωρίς πληκτρολόγιο", 664], ["�
         }), { message: `${where}, place ${i + 1}` }).toBe(true);
       }
       // What is being typed stays in sight too
-      expect(await input.evaluate((f) => { const b = f.getBoundingClientRect(); return f.contains(document.elementFromPoint(b.left + 60, b.top + b.height / 2)); }), `${where}, the field`).toBe(true);
+      await expect.poll(() => input.evaluate((f) => { const b = f.getBoundingClientRect(); return f.contains(document.elementFromPoint(b.left + 60, b.top + b.height / 2)); }), { message: `${where}, the field` }).toBe(true);
     };
     const size = { width: 390, height };
     await page.setViewportSize(size);

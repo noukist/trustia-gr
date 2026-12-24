@@ -2,7 +2,7 @@
 // A profile opens faster from the results (components/services/ProfileLink.tsx):
 // it loads while the mouse rests on the row, not for every row, and an early
 // copy never counts as a visit and never shows an old heart.
-import type { Page, Response } from "@playwright/test";
+import type { Page, Request } from "@playwright/test";
 import { PEOPLE, cleanSlate, customerId, expect, must, pro, root, signIn, test } from "./lib";
 
 test.beforeEach(cleanSlate);
@@ -10,7 +10,8 @@ const RESULTS = "/services?category=electrician";
 const row = (page: Page) => page.locator(".plate-name a", { hasText: "Ελένη" });
 const views = async () => (await must(root.from("professionals").select("profile_views").eq("id", (await pro("pro2")).id).single())).profile_views as number;
 
-const isWholeProfile = (r: Response) => /\/professional\/.*_rsc=/.test(r.url()) && !r.request().headers()["next-router-prefetch"];
+/** "requestfinished" and not response.finished(): on a slow machine the second sometimes never answered */
+const isWholeProfile = (r: Request) => /\/professional\/.*_rsc=/.test(r.url()) && !r.headers()["next-router-prefetch"];
 
 /** Whole profiles asked for by the list. The small map of a page, which Next.js loads by itself, has a "prefetch" header */
 function profilesAsked(page: Page) {
@@ -29,9 +30,9 @@ test("Γ1 the mouse on a row loads that profile once, no row loads by itself, an
   await page.waitForTimeout(1000);
   expect(asked, "nothing before the mouse").toHaveLength(0);
 
-  const early = page.waitForResponse(isWholeProfile);
+  const early = page.waitForEvent("requestfinished", isWholeProfile);
   await row(page).hover();
-  await (await early).finished();
+  await early;
   await page.waitForTimeout(1500); // long enough for a wrong count to arrive
   expect(await views(), "loaded early, not visited").toBe(before);
 
@@ -56,9 +57,9 @@ test("Γ3 a heart pressed on the profile is still there when it is opened again 
   await root.from("favorites").delete().match(mine);
   await page.goto(RESULTS);
   // Opened from the early copy: that one is kept, and still has the empty heart
-  const early = page.waitForResponse(isWholeProfile);
+  const early = page.waitForEvent("requestfinished", isWholeProfile);
   await row(page).hover();
-  await (await early).finished();
+  await early;
   await row(page).click();
   await page.getByRole("button", { name: "Αποθήκευση" }).click();
   await expect.poll(async () => (await must(root.from("favorites").select("id").match(mine))).length).toBe(1);
