@@ -7,13 +7,15 @@
 // =============================================================
 
 import type { MetadataRoute } from "next";
+import { SITE_URL } from "@/lib/seo";
 
 export default function robots(): MetadataRoute.Robots {
   return {
     rules: [
       {
         userAgent: "*",
-        allow: "/",
+        // The picture of shared links and the small icon live under /api/
+        allow: ["/", "/api/og", "/api/icon"],
         disallow: [
           // Auth routes (password reset, callback, etc.)
           "/auth/",
@@ -27,17 +29,21 @@ export default function robots(): MetadataRoute.Robots {
           // Profile management
           "/profile",
           "/en/profile",
+          "/favorites",
+          "/en/favorites",
           // Customer bookings (private)
           "/my-bookings",
           "/en/my-bookings",
           "/bookings/",
           "/en/bookings/",
+          // The link that stops the "notify me" emails
+          "/stop/",
+          "/en/stop/",
           // Internal API routes
           "/api/",
         ],
       },
     ],
-    sitemap: "https://trustia.gr/sitemap.xml",
-    host:    "https://trustia.gr",
+    sitemap: `${SITE_URL}/sitemap.xml`,
   };
 }

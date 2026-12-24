@@ -1,8 +1,9 @@
 // app/[locale]/contact/page.tsx — Επικοινωνία / Contact
-import PictureGroup from "@/components/three/PictureGroup";
+import PageHead from "@/components/ui/PageHead";
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
 import { Link } from "@/i18n/navigation";
-import { Mail, MapPin, Clock } from "lucide-react";
+import { LifeBuoy, Mail } from "lucide-react";
 import { setRequestLocale } from "next-intl/server";
 import ContactForm from "@/components/contact/ContactForm";
 
@@ -12,12 +13,13 @@ export async function generateMetadata({
   params: Promise<{ locale: string }>;
 }): Promise<Metadata> {
   const { locale } = await params;
-  return {
+  return pageMetadata({
+    locale, path: "/contact",
     title: locale === "en" ? "Contact" : "Επικοινωνία",
     description: locale === "en"
-      ? "Contact the Trustia.gr team"
-      : "Επικοινωνήστε με την ομάδα του Trustia.gr",
-  };
+      ? "Questions about a booking, your profile or a subscription? Write to the Trustia.gr team."
+      : "Ερώτηση για μια κράτηση, το προφίλ ή τη συνδρομή σου; Γράψε στην ομάδα του Trustia.gr.",
+  });
 }
 
 export default async function ContactPage({
@@ -29,186 +31,18 @@ export default async function ContactPage({
   const say = (greek: string, english: string) => (locale === "en" ? english : greek);
   setRequestLocale(locale);
   return (
-    <main style={{ maxWidth: "760px", margin: "0 auto", padding: "4rem 1.5rem" }}>
-      <div className="page-top">
-       <div>
-      <p style={{ fontSize: "0.8rem", color: "var(--color-text-muted)", marginBottom: "0.5rem", textTransform: "uppercase", letterSpacing: "0.08em", fontWeight: 600 }}>
-        {say("Υποστήριξη", "Support")}
-      </p>
-      <h1 style={{ fontSize: "clamp(1.75rem, 4vw, 2.5rem)", fontWeight: 800, color: "var(--color-text)", margin: "0 0 0.625rem" }}>
-        {say("Επικοινωνία", "Contact")}
-      </h1>
-      <p style={{ fontSize: "1rem", color: "var(--color-text-muted)", margin: 0, lineHeight: 1.6 }}>
-        {say("Η ομάδα μας είναι εδώ για να σας βοηθήσει. Στείλτε μας email και θα απαντήσουμε εντός 24 ωρών.", "Our team is here to help. Send us an email and we will reply within 24 hours.")}
-      </p>
-       </div>
-       <PictureGroup main="mail" left="phone" right="clock" size={210} />
+    <div className="page">
+      <PageHead title={say("Επικοινωνία", "Contact")} picture="mail">
+        {say("Γράψε μας και σου απαντάει άνθρωπος, συνήθως σε 2 εργάσιμες.", "Write to us and a person answers you, usually within 2 working days.")}
+      </PageHead>
+      <div className="stack">
+        {/* Most questions already have an answer */}
+        <ul className="sheet rows">
+          <li><Link href="/help"><LifeBuoy size={20} aria-hidden="true" /><strong>{say("Ψάξε πρώτα στη βοήθεια", "Look in the help first")}</strong></Link></li>
+          <li><a href="mailto:info@trustia.gr"><Mail size={20} aria-hidden="true" /><strong>info@trustia.gr</strong></a></li>
+        </ul>
+        <ContactForm locale={locale} />
       </div>
-
-      {/* Contact cards */}
-      <div
-        style={{
-          display:             "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
-          gap:                 "1.25rem",
-          marginBottom:        "3rem",
-        }}
-      >
-        {/* Email */}
-        <div
-          style={{
-            backgroundColor: "#fff",
-            border:          "1.5px solid var(--color-border)",
-            borderRadius:    "14px",
-            padding:         "1.5rem",
-            display:         "flex",
-            flexDirection:   "column",
-            gap:             "0.75rem",
-          }}
-        >
-          <div
-            style={{
-              width:           "44px",
-              height:          "44px",
-              borderRadius:    "12px",
-              backgroundColor: "var(--color-primary-bg)",
-              display:         "flex",
-              alignItems:      "center",
-              justifyContent:  "center",
-            }}
-          >
-            <Mail size={20} style={{ color: "var(--color-primary)" }} />
-          </div>
-          <div>
-            <p style={{ fontWeight: 700, color: "var(--color-text)", margin: "0 0 0.25rem", fontSize: "0.9375rem" }}>
-              Email
-            </p>
-            <a
-              href="mailto:info@trustia.gr"
-              style={{ color: "var(--color-primary)", fontWeight: 600, fontSize: "0.9rem", textDecoration: "none" }}
-            >
-              info@trustia.gr
-            </a>
-          </div>
-        </div>
-
-        {/* Support email */}
-        <div
-          style={{
-            backgroundColor: "#fff",
-            border:          "1.5px solid var(--color-border)",
-            borderRadius:    "14px",
-            padding:         "1.5rem",
-            display:         "flex",
-            flexDirection:   "column",
-            gap:             "0.75rem",
-          }}
-        >
-          <div
-            style={{
-              width:           "44px",
-              height:          "44px",
-              borderRadius:    "12px",
-              backgroundColor: "var(--color-primary-bg)",
-              display:         "flex",
-              alignItems:      "center",
-              justifyContent:  "center",
-            }}
-          >
-            <Mail size={20} style={{ color: "var(--color-primary)" }} />
-          </div>
-          <div>
-            <p style={{ fontWeight: 700, color: "var(--color-text)", margin: "0 0 0.25rem", fontSize: "0.9375rem" }}>
-              {say("Υποστήριξη", "Support")}
-            </p>
-            <a
-              href="mailto:support@trustia.gr"
-              style={{ color: "var(--color-primary)", fontWeight: 600, fontSize: "0.9rem", textDecoration: "none" }}
-            >
-              support@trustia.gr
-            </a>
-          </div>
-        </div>
-
-        {/* Location */}
-        <div
-          style={{
-            backgroundColor: "#fff",
-            border:          "1.5px solid var(--color-border)",
-            borderRadius:    "14px",
-            padding:         "1.5rem",
-            display:         "flex",
-            flexDirection:   "column",
-            gap:             "0.75rem",
-          }}
-        >
-          <div
-            style={{
-              width:           "44px",
-              height:          "44px",
-              borderRadius:    "12px",
-              backgroundColor: "var(--color-primary-bg)",
-              display:         "flex",
-              alignItems:      "center",
-              justifyContent:  "center",
-            }}
-          >
-            <MapPin size={20} style={{ color: "var(--color-primary)" }} />
-          </div>
-          <div>
-            <p style={{ fontWeight: 700, color: "var(--color-text)", margin: "0 0 0.25rem", fontSize: "0.9375rem" }}>
-              {say("Εδρα", "Based in")}
-            </p>
-            <p style={{ color: "var(--color-text-muted)", fontSize: "0.9rem", margin: 0 }}>
-              {say("Θεσσαλονίκη, Ελλάδα", "Thessaloniki, Greece")}
-            </p>
-          </div>
-        </div>
-
-        {/* Hours */}
-        <div
-          style={{
-            backgroundColor: "#fff",
-            border:          "1.5px solid var(--color-border)",
-            borderRadius:    "14px",
-            padding:         "1.5rem",
-            display:         "flex",
-            flexDirection:   "column",
-            gap:             "0.75rem",
-          }}
-        >
-          <div
-            style={{
-              width:           "44px",
-              height:          "44px",
-              borderRadius:    "12px",
-              backgroundColor: "var(--color-primary-bg)",
-              display:         "flex",
-              alignItems:      "center",
-              justifyContent:  "center",
-            }}
-          >
-            <Clock size={20} style={{ color: "var(--color-primary)" }} />
-          </div>
-          <div>
-            <p style={{ fontWeight: 700, color: "var(--color-text)", margin: "0 0 0.25rem", fontSize: "0.9375rem" }}>
-              {say("Απόκριση", "Reply time")}
-            </p>
-            <p style={{ color: "var(--color-text-muted)", fontSize: "0.9rem", margin: 0 }}>
-              {say("Εντός 24 ωρών", "Within 24 hours")}
-            </p>
-          </div>
-        </div>
-      </div>
-
-      {/* Contact form */}
-      <ContactForm locale={locale} />
-
-      <div style={{ paddingTop: "1.5rem", borderTop: "1px solid var(--color-border)", marginTop: "1.5rem" }}>
-        <Link href="/" style={{ color: "var(--color-primary)", fontWeight: 600, fontSize: "0.9rem", textDecoration: "none" }}>
-          {say("← Αρχική", "← Home")}
-        </Link>
-      </div>
-    </main>
+    </div>
   );
 }

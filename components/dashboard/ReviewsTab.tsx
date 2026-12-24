@@ -19,11 +19,17 @@
 //   user       (weight 0.5) — standard anonymous — grey badge
 // =============================================================
 
+import ReportButton from "@/components/professional/ReportButton";
+import { reviewKind, type ReviewKind } from "@/lib/review-kinds";
+import ReviewFacts from "@/components/reviews/ReviewFacts";
+import type { ReviewFacts as Facts } from "@/lib/review-facts";
 import ObjectPicture from "@/components/three/ObjectPicture";
 import { createClient }              from "@/lib/supabase/server";
 import { getLocale, getTranslations } from "next-intl/server";
-import InviteLinksManager             from "@/components/dashboard/InviteLinksManager";
+import AskForReview                   from "@/components/dashboard/AskForReview";
+import FirstReviews                    from "@/components/dashboard/FirstReviews";
 import ReviewReply                    from "@/components/dashboard/ReviewReply";
+import { formatter } from "@/lib/format";
 
 // ── DB row type ───────────────────────────────────────────────
 
@@ -31,9 +37,12 @@ interface DbReview {
   id:         string;
   rating:     number;
   text:       string | null;
-  type:       "verified" | "invitation" | "user";
+  type:       ReviewKind;
+  /** This professional said that the job never happened (migration 131) */
+  professional_disagrees: boolean;
   weight:     number;
   created_at: string;
+  edited_at: string | null;
   /** The professional's public answer */
   review_replies: { text: string } | null;
 }
@@ -44,9 +53,9 @@ const REVIEW_TYPE_STYLE: Record<
   string,
   { icon: string; bg: string; color: string }
 > = {
-  verified:   { icon: "✓", bg: "#D1FAE5", color: "#059669" },
-  invitation: { icon: "↗", bg: "#FEF3C7", color: "#D97706" },
-  user:       { icon: "★", bg: "#F3F4F6", color: "#6B7280" },
+  verified:   { icon: "✓", bg: "var(--color-success-bg)", color: "var(--color-success-text)" },
+  invitation: { icon: "↗", bg: "var(--color-warning-bg)", color: "var(--color-warning-text)" },
+  user:       { icon: "★", bg: "var(--color-neutral-bg)", color: "var(--color-neutral-text)" },
 };
 
 // ── Star renderer ─────────────────────────────────────────────
@@ -65,7 +74,7 @@ function Stars({
   return (
     <span
       style={{
-        color:         "var(--color-accent)",
+        color:         "var(--color-accent-text)",
         fontSize:       size,
         letterSpacing:  "-1px",
         lineHeight:     1,
@@ -84,12 +93,15 @@ export default async function ReviewsTab({ professionalId }: { professionalId: s
   const t        = await getTranslations({ locale, namespace: "dashboard.reviews" });
   const supabase = await createClient();
 
-  // Date locale for Intl.DateTimeFormat
-  const dateLocale = locale === "el" ? "el-GR" : "en-GB";
+  const fmt      = formatter(locale === "en");
+
+  // The totals of the one-tap questions, as on the public profile
+  const { data: facts } = await supabase
+    .from("review_facts").select("*").eq("professional_id", professionalId).maybeSingle<Facts>();
 
   const { data, error } = await supabase
     .from("reviews")
-    .select("id, rating, text, type, weight, created_at, review_replies(text)")
+    .select("id, rating, text, type, weight, created_at, edited_at, professional_disagrees, review_replies(text)")
     .eq("professional_id", professionalId)
     .is("deleted_at", null)
     .eq("status", "active")
@@ -102,20 +114,21 @@ export default async function ReviewsTab({ professionalId }: { professionalId: s
 
   const rows = (data ?? []) as unknown as DbReview[];
 
+  // The same number that customers see. Counted by the database, which knows what counts (private.review_counts, migration 140)
+  const { data: standing } = await supabase.from("professionals").select("slug, rating, review_count").eq("id", professionalId).maybeSingle<{ slug: string | null; rating: number | null; review_count: number | null }>();
+
   // ── Empty state ───────────────────────────────────────────
 
   if (rows.length === 0) {
     return (
       <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
-        {/* Invite links manager always visible so pros can generate links
-            even before they have any reviews */}
-        <InviteLinksManager professionalId={professionalId} />
+        <FirstReviews professionalId={professionalId} />
+        {standing?.slug && <AskForReview slug={standing.slug} />}
 
         <div
           style={{
-            backgroundColor: "#ffffff",
-            border:          "1.5px solid var(--color-border)",
-            borderRadius:    "14px",
+            backgroundColor: "var(--color-bg-elevated)",
+            borderRadius:    "var(--corner)",
             padding:         "1.5rem",
           }}
         >
@@ -142,32 +155,28 @@ export default async function ReviewsTab({ professionalId }: { professionalId: s
 
   // ── Summary stats ─────────────────────────────────────────
 
-  // Weighted average: Σ(rating × weight) / Σ(weight)
-  const totalWeight    = rows.reduce((s, r) => s + r.weight, 0);
-  const weightedSum    = rows.reduce((s, r) => s + r.rating * r.weight, 0);
-  const weightedAvg    = totalWeight > 0 ? weightedSum / totalWeight : 0;
-
-  // Simple average for display
-  const simpleAvg      = rows.reduce((s, r) => s + r.rating, 0) / rows.length;
+  const stars   = Number(standing?.rating ?? 0);
+  const counted = standing?.review_count ?? 0;
 
   const countVerified   = rows.filter((r) => r.type === "verified").length;
   const countInvitation = rows.filter((r) => r.type === "invitation").length;
-  const countUser       = rows.filter((r) => r.type === "user").length;
+  const countFirst      = rows.filter((r) => r.type === "founding").length;
+  const countUser       = rows.filter((r) => r.type === "user" || r.type === "phone").length;
 
   // ── Render ────────────────────────────────────────────────
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
 
-      {/* ── Invite links manager ── */}
-      <InviteLinksManager professionalId={professionalId} />
+      <FirstReviews professionalId={professionalId} />
+
+      {standing?.slug && <AskForReview slug={standing.slug} />}
 
       {/* ── Summary card ── */}
       <div
         style={{
-          backgroundColor: "#ffffff",
-          border:          "1.5px solid var(--color-border)",
-          borderRadius:    "14px",
+          backgroundColor: "var(--color-bg-elevated)",
+          borderRadius:    "var(--corner)",
           padding:         "1.25rem 1.5rem",
           display:         "flex",
           flexWrap:        "wrap",
@@ -186,12 +195,12 @@ export default async function ReviewsTab({ professionalId }: { professionalId: s
               lineHeight: 1,
             }}
           >
-            {simpleAvg.toFixed(1)}
+            {counted > 0 ? fmt.rating(stars) : "–"}
           </p>
           <Stars
-            rating={Math.round(simpleAvg)}
+            rating={stars}
             size="1.1rem"
-            ariaLabel={t("starsAriaLabel", { rating: simpleAvg.toFixed(1) })}
+            ariaLabel={t("starsAriaLabel", { rating: fmt.rating(stars) })}
           />
           <p
             style={{
@@ -200,7 +209,7 @@ export default async function ReviewsTab({ professionalId }: { professionalId: s
               margin:   "0.375rem 0 0",
             }}
           >
-            {t("count", { count: rows.length })}
+            {t("count", { count: counted })}
           </p>
         </div>
 
@@ -208,7 +217,7 @@ export default async function ReviewsTab({ professionalId }: { professionalId: s
         <div style={{ display: "flex", gap: "1.5rem", flexWrap: "wrap" }}>
           {countVerified > 0 && (
             <div style={{ textAlign: "center" }}>
-              <p style={{ fontSize: "1.5rem", fontWeight: 800, color: "#059669", margin: "0 0 0.2rem", lineHeight: 1 }}>
+              <p style={{ fontSize: "1.5rem", fontWeight: 800, color: "var(--color-success-text)", margin: "0 0 0.2rem", lineHeight: 1 }}>
                 {countVerified}
               </p>
               <p style={{ fontSize: "0.75rem", color: "var(--color-text-muted)", margin: 0 }}>
@@ -218,7 +227,7 @@ export default async function ReviewsTab({ professionalId }: { professionalId: s
           )}
           {countInvitation > 0 && (
             <div style={{ textAlign: "center" }}>
-              <p style={{ fontSize: "1.5rem", fontWeight: 800, color: "#D97706", margin: "0 0 0.2rem", lineHeight: 1 }}>
+              <p style={{ fontSize: "1.5rem", fontWeight: 800, color: "var(--color-warning-text)", margin: "0 0 0.2rem", lineHeight: 1 }}>
                 {countInvitation}
               </p>
               <p style={{ fontSize: "0.75rem", color: "var(--color-text-muted)", margin: 0 }}>
@@ -226,9 +235,19 @@ export default async function ReviewsTab({ professionalId }: { professionalId: s
               </p>
             </div>
           )}
+          {countFirst > 0 && (
+            <div style={{ textAlign: "center" }}>
+              <p style={{ fontSize: "1.5rem", fontWeight: 800, color: "var(--color-warning-text)", margin: "0 0 0.2rem", lineHeight: 1 }}>
+                {countFirst}
+              </p>
+              <p style={{ fontSize: "0.75rem", color: "var(--color-text-muted)", margin: 0 }}>
+                {locale === "en" ? "Earlier customers" : "Παλιοί πελάτες"}
+              </p>
+            </div>
+          )}
           {countUser > 0 && (
             <div style={{ textAlign: "center" }}>
-              <p style={{ fontSize: "1.5rem", fontWeight: 800, color: "#6B7280", margin: "0 0 0.2rem", lineHeight: 1 }}>
+              <p style={{ fontSize: "1.5rem", fontWeight: 800, color: "var(--color-neutral-text)", margin: "0 0 0.2rem", lineHeight: 1 }}>
                 {countUser}
               </p>
               <p style={{ fontSize: "0.75rem", color: "var(--color-text-muted)", margin: 0 }}>
@@ -237,44 +256,27 @@ export default async function ReviewsTab({ professionalId }: { professionalId: s
             </div>
           )}
         </div>
-
-        {/* Weighted score note (trust-based scoring) */}
-        {rows.length > 1 && (
-          <div
-            style={{
-              marginLeft:      "auto",
-              textAlign:       "right",
-              fontSize:        "0.775rem",
-              color:           "var(--color-text-muted)",
-              lineHeight:      1.5,
-            }}
-          >
-            <p style={{ margin: "0 0 0.125rem", fontWeight: 700, color: "var(--color-text)" }}>
-              {t("weightedScore")}
-            </p>
-            <p style={{ margin: 0, fontSize: "1.1rem", fontWeight: 800, color: "var(--color-primary)" }}>
-              {weightedAvg.toFixed(1)}
-            </p>
-          </div>
-        )}
       </div>
+
+      <ReviewFacts facts={facts} say={(greek, english) => (locale === "en" ? english : greek)} />
 
       {/* ── Review cards ── */}
       {rows.map((review) => {
-        const typeStyle = REVIEW_TYPE_STYLE[review.type] ?? REVIEW_TYPE_STYLE.user;
+        const typeStyle = REVIEW_TYPE_STYLE[review.professional_disagrees ? "user" : review.type] ?? REVIEW_TYPE_STYLE.user;
         // Translated label for the type badge
         const typeLabel =
+          review.professional_disagrees ? (locale === "en" ? "From a booking. You say there was no job." : "Από κράτηση. Λες ότι δεν έγινε δουλειά.") :
           review.type === "verified"   ? t("typeVerified")   :
           review.type === "invitation" ? t("typeInvitation") :
+          reviewKind(review.type, (el, en) => (locale === "en" ? en : el))?.badge ??
           t("typeUser");
 
         return (
           <div
             key={review.id}
             style={{
-              backgroundColor: "#ffffff",
-              border:          "1.5px solid var(--color-border)",
-              borderRadius:    "14px",
+              backgroundColor: "var(--color-bg-elevated)",
+              borderRadius:    "var(--corner)",
               padding:         "1.25rem",
               display:         "flex",
               flexDirection:   "column",
@@ -317,7 +319,8 @@ export default async function ReviewsTab({ professionalId }: { professionalId: s
 
                 {/* Date */}
                 <span style={{ fontSize: "0.775rem", color: "var(--color-text-muted)" }}>
-                  {new Date(review.created_at).toLocaleDateString(dateLocale, { timeZone: "Europe/Athens" })}
+                  {fmt.short(review.created_at)}
+                  {review.edited_at && ` · ${locale === "en" ? "corrected" : "διορθώθηκε"} ${fmt.short(review.edited_at)}`}
                 </span>
               </div>
             </div>
@@ -342,6 +345,7 @@ export default async function ReviewsTab({ professionalId }: { professionalId: s
             )}
 
             <ReviewReply reviewId={review.id} initial={review.review_replies?.text ?? null} />
+            <div><ReportButton professionalId={professionalId} professionalName={locale === "en" ? "In your profile" : "Στο προφίλ σου"} signedIn reviewId={review.id} /></div>
           </div>
         );
       })}

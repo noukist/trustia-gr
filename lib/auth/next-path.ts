@@ -18,8 +18,8 @@ export function safeNextPath(value: string | null | undefined): string | null {
   return value;
 }
 
-/** Browser only: remembers ?next= of the current page for the way back from Google or Facebook */
-export function rememberNextPath(): void {
-  const next = safeNextPath(new URLSearchParams(window.location.search).get("next"));
+/** Browser only: remembers where to come back to from Google or Facebook: `here`, or else ?next= of the current page */
+export function rememberNextPath(here?: string): void {
+  const next = safeNextPath(here ?? new URLSearchParams(window.location.search).get("next"));
   document.cookie = `${NEXT_COOKIE}=${next ? encodeURIComponent(next) : ""}; path=/; max-age=${next ? 600 : 0}; samesite=lax`;
 }

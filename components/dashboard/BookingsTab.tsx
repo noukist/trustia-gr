@@ -16,16 +16,22 @@
 //   as on the page of each booking (bookings/[id]).
 // =============================================================
 
-import { User, Phone, Mail } from "lucide-react";
+import CustomerFact, { type Fact } from "@/components/booking/CustomerFact";
+import { MapPin, User, Phone, Mail } from "lucide-react";
 import ObjectPicture from "@/components/three/ObjectPicture";
 import { IconText } from "@/components/ui/ServiceIcons";
+import CategoryLabel from "@/components/ui/CategoryLabel";
+import { findCategory } from "@/lib/categories";
+import { getCategories } from "@/lib/categories-server";
 import { createClient }    from "@/lib/supabase/server";
 import { mustRead } from "@/lib/supabase/must-read";
 import { Link }            from "@/i18n/navigation";
 import BookingActions      from "@/components/booking/BookingActions";
-import { STATUS_STYLE, canSayHappened, hasStarted, momentLabel, statusLabel } from "@/lib/bookings";
+import { badgeOf, canSayHappened, hasStarted, hourText, isForgotten, momentLabel, priceText, totalText, type Proposal } from "@/lib/bookings";
 import BookingEmailsSetting from "@/components/profile/BookingEmailsSetting";
 import { PushSetting } from "@/components/push/PushSwitch";
+import { formatter } from "@/lib/format";
+import { jobPlaceLine } from "@/lib/job-place";
 import { getLocale, getTranslations } from "next-intl/server";
 
 // ── DB row type ───────────────────────────────────────────────
@@ -35,13 +41,17 @@ interface BookingService {
   service_id?: string;
   name:        string;
   duration:    number;   // minutes
-  price:       number;
+  price:       number | null;  // null: by agreement
 }
 
-interface DbBooking {
-  id:             string;
+interface DbBooking extends Proposal {
+  id:              string;
+  category_id:     string | null;
+  professional_id: string;
+  end_time:        string | null;
   booking_date:   string;
   start_time:     string | null;
+  arrival_minutes: number | null;
   booking_mode:   string;
   status:         string;
   description:    string | null;
@@ -53,39 +63,56 @@ interface DbBooking {
   created_at:     string;
   response_deadline:     string | null;
   professional_happened: boolean | null;
+  /** Where the job is: an area or a village (lib/job-place.ts) */
+  area_id: string | null;
 }
 
 // ── Component ─────────────────────────────────────────────────
 
 export default async function BookingsTab({
   professionalId,
+  severalTrades = false,
 }: {
   professionalId: string;
+  severalTrades?: boolean;
 }) {
   // Get locale for date formatting + load translations
   const locale   = await getLocale();
   const t        = await getTranslations({ locale, namespace: "dashboard.bookings" });
   const supabase = await createClient();
   const say = (greek: string, english: string) => (locale === "en" ? english : greek);
+  const categories = await getCategories();
+  const tradeName  = (id: string) => {
+    const category = findCategory(categories, id);
+    return category && <CategoryLabel id={id}>{say(category.nameEl, category.nameEn)}</CategoryLabel>;
+  };
+  const fmt = formatter(locale === "en");
 
   // Open ones are read on their own. In one list of 50 by date, a busy
   // professional's request for tomorrow was pushed out by 50 later bookings.
   const read = (open: boolean) => supabase
     .from("bookings")
     .select(
-      "id, booking_date, start_time, booking_mode, status, " +
-      "description, customer_name, customer_phone, customer_email, " +
-      "total_price, services, created_at, response_deadline, professional_happened",
+      "id, professional_id, booking_date, start_time, end_time, arrival_minutes, booking_mode, status, " +
+      "category_id, description, customer_name, customer_phone, customer_email, " +
+      "total_price, services, created_at, response_deadline, professional_happened, " +
+      "proposed_by, proposed_date, proposed_start, area_id",
     )
     .eq("professional_id", professionalId)
     .filter("status", open ? "in" : "not.in", "(pending,confirmed)")
     .order("booking_date", { ascending: false })
     .limit(open ? 500 : 50);
 
-  const [open, past] = await Promise.all([read(true), read(false)]);
+  // One fact about each customer who waits; the list works without it
+  const [open, past, facts] = await Promise.all([read(true), read(false), supabase.rpc("customer_facts")]);
+  const factOf = new Map(((facts.data ?? []) as Fact[]).map((f) => [f.booking_id, f]));
   mustRead("bookings of the professional", open.error ?? past.error); // not "no bookings yet"
 
   const rows = [...(open.data ?? []), ...(past.data ?? [])] as unknown as DbBooking[];
+
+  // To say when a job is outside the areas they chose
+  const { data: areas } = await supabase.from("professional_areas").select("area_id").eq("professional_id", professionalId);
+  const chosen = (areas ?? []).map((a) => a.area_id as string);
 
   // How they hear of a request. A row means that this person switched the emails off
   const { data: { user } } = await supabase.auth.getUser();
@@ -95,12 +122,9 @@ export default async function BookingsTab({
 
   // Sort: pending → confirmed → all others (newest booking_date first within each group)
   const pending   = rows.filter((b) => b.status === "pending");
-  const confirmed = rows.filter((b) => b.status === "confirmed");
-  const others    = rows.filter((b) => !["pending", "confirmed"].includes(b.status));
+  const confirmed = rows.filter((b) => b.status === "confirmed" && !isForgotten(b));
+  const others    = rows.filter((b) => isForgotten(b) || !["pending", "confirmed"].includes(b.status));
   const ordered   = [...pending, ...confirmed, ...others];
-
-  // Date locale for Intl.DateTimeFormat — el → el-GR, en → en-GB
-  const dateLocale = locale === "el" ? "el-GR" : "en-GB";
 
   // ── Empty state ───────────────────────────────────────────
 
@@ -109,9 +133,8 @@ export default async function BookingsTab({
       <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
       <div
         style={{
-          backgroundColor: "#ffffff",
-          border:          "1.5px solid var(--color-border)",
-          borderRadius:    "14px",
+          backgroundColor: "var(--color-bg-elevated)",
+          borderRadius:    "var(--corner)",
           padding:         "1.5rem",
         }}
       >
@@ -169,8 +192,8 @@ export default async function BookingsTab({
             style={{
               display:         "inline-flex",
               padding:         "0.25rem 0.75rem",
-              backgroundColor: "#FEF3C7",
-              color:           "#D97706",
+              backgroundColor: "var(--color-warning-bg)",
+              color:           "var(--color-warning-text)",
               borderRadius:    "99px",
               fontSize:        "0.8rem",
               fontWeight:      700,
@@ -183,29 +206,26 @@ export default async function BookingsTab({
 
       {/* ── Booking cards ── */}
       {ordered.map((booking) => {
-        const style       = STATUS_STYLE[booking.status] ?? STATUS_STYLE.pending;
-        const label       = statusLabel(booking.status, say);
+        const style       = badgeOf(booking, say);
+        const label       = style.label;
         const isPending   = booking.status === "pending";
 
         // Format the booking date in the user's locale
-        const dateLabel = new Date(booking.booking_date).toLocaleDateString(dateLocale, {
-          weekday: "long",
-          day:     "numeric",
-          month:   "long",
-          year:    "numeric",
-        });
+        const dateLabel = fmt.weekday(booking.booking_date);
         // Append start time if present (strip seconds from HH:MM:SS)
-        const timeLabel = booking.start_time ? ` — ${booking.start_time.slice(0, 5)}` : "";
+        const job = jobPlaceLine(booking.area_id, chosen, locale);
+        const timeLabel = booking.start_time ? `, ${booking.arrival_minutes ? hourText(booking, say) : booking.start_time.slice(0, 5)}` : "";
 
         return (
           <div
             key={booking.id}
+            role="group"
+            aria-label={[booking.customer_name, dateLabel + timeLabel].filter(Boolean).join(", ")}
             style={{
-              backgroundColor: "#ffffff",
-              border:          isPending
-                ? "1.5px solid #FCD34D"   // amber highlight for pending
-                : "1.5px solid var(--color-border)",
-              borderRadius:    "14px",
+              backgroundColor: "var(--color-bg-elevated)",
+              // teal edge while it waits for an answer; gold means only "call"
+              border:          isPending ? "2px solid var(--color-primary)" : "none",
+              borderRadius:    "var(--corner)",
               padding:         "1.25rem",
               display:         "flex",
               flexDirection:   "column",
@@ -236,7 +256,7 @@ export default async function BookingsTab({
                 </p>
                 <p style={{ fontSize: "0.775rem", color: "var(--color-text-muted)", margin: 0 }}>
                   {t("submittedOn")}{" "}
-                  {new Date(booking.created_at).toLocaleDateString(dateLocale, { timeZone: "Europe/Athens" })}
+                  {fmt.short(booking.created_at)}
                 </p>
               </div>
 
@@ -257,6 +277,9 @@ export default async function BookingsTab({
               </span>
             </div>
 
+            {/* Which of their trades it is about, when they have several */}
+            {severalTrades && booking.category_id && tradeName(booking.category_id)}
+
             {/* Customer contact (if provided in the booking) */}
             {(booking.customer_name || booking.customer_phone || booking.customer_email) && (
               <div
@@ -271,10 +294,11 @@ export default async function BookingsTab({
                 {booking.customer_name && (
                   <IconText icon={User}>{booking.customer_name}</IconText>
                 )}
+                <CustomerFact fact={factOf.get(booking.id)} en={locale === "en"} />
                 {booking.customer_phone && (
                   <a
                     href={`tel:${booking.customer_phone}`}
-                    style={{ color: "var(--color-primary)", textDecoration: "none", fontWeight: 600 }}
+                    style={{ color: "var(--color-primary-text)", textDecoration: "none", fontWeight: 600 }}
                   >
                     <IconText icon={Phone}>{booking.customer_phone}</IconText>
                   </a>
@@ -282,11 +306,18 @@ export default async function BookingsTab({
                 {booking.customer_email && (
                   <a
                     href={`mailto:${booking.customer_email}`}
-                    style={{ color: "var(--color-primary)", textDecoration: "none" }}
+                    style={{ color: "var(--color-primary-text)", textDecoration: "none" }}
                   >
                     <IconText icon={Mail}>{booking.customer_email}</IconText>
                   </a>
                 )}
+              </div>
+            )}
+
+            {/* Where the job is, and whether they go there */}
+            {job && (
+              <div style={{ fontSize: "0.875rem", color: "var(--color-text)" }}>
+                <IconText icon={MapPin}>{job.place}{job.outside && <strong style={{ color: "var(--color-warning-text)" }}> · {job.outside}</strong>}</IconText>
               </div>
             )}
 
@@ -310,8 +341,6 @@ export default async function BookingsTab({
                     fontWeight: 600,
                     color:      "var(--color-text-muted)",
                     margin:     0,
-                    textTransform: "uppercase",
-                    letterSpacing: "0.04em",
                   }}
                 >
                   {t("servicesLabel")}
@@ -324,18 +353,19 @@ export default async function BookingsTab({
                       display:        "flex",
                       justifyContent: "space-between",
                       alignItems:     "center",
+                      gap:            "0.75rem",
                       fontSize:       "0.875rem",
                       color:          "var(--color-text)",
                     }}
                   >
-                    <span>
+                    <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>
                       {svc.name}
                       <span style={{ color: "var(--color-text-muted)", marginLeft: "0.375rem" }}>
-                        ({svc.duration} {t("minutes")})
+                        ({fmt.duration(svc.duration)})
                       </span>
                     </span>
                     <span style={{ fontWeight: 600 }}>
-                      €{Number(svc.price).toFixed(2)}
+                      {priceText(svc.price, say)}
                     </span>
                   </div>
                 ))}
@@ -361,7 +391,7 @@ export default async function BookingsTab({
             )}
 
             {/* Total price (for full-calendar bookings with service catalog) */}
-            {booking.total_price !== null && booking.total_price > 0 && (
+            {booking.services && booking.services.length > 1 && (
               <p
                 style={{
                   fontSize:   "0.875rem",
@@ -370,11 +400,11 @@ export default async function BookingsTab({
                   margin:     0,
                 }}
               >
-                {t("total")}: €{booking.total_price.toFixed(2)}
+                {t("total")}: {totalText(booking.services, say)}
               </p>
             )}
 
-            {isPending && booking.response_deadline && (
+            {isPending && !booking.proposed_by && booking.response_deadline && (
               <p style={{ fontSize: "0.875rem", color: "var(--color-text-muted)", margin: 0 }}>
                 {say("Απάντησε έως:", "Answer by:")} {momentLabel(booking.response_deadline, locale === "en")}
               </p>
@@ -384,9 +414,9 @@ export default async function BookingsTab({
               bookingId={booking.id} side="professional" status={booking.status}
               started={hasStarted(booking.booking_date, booking.start_time)}
               canSayDone={canSayHappened(booking.booking_date, booking.start_time)}
-              answered={booking.professional_happened}
+              answered={booking.professional_happened} booking={booking}
             />
-            <Link href={`/bookings/${booking.id}`} style={{ alignSelf: "flex-start", fontSize: "0.875rem", fontWeight: 700, color: "var(--color-primary-dark)" }}>
+            <Link href={`/bookings/${booking.id}`} style={{ alignSelf: "flex-start", padding: "0.375rem 0", fontSize: "0.875rem", fontWeight: 700, color: "var(--color-primary-text)" }}>
               {say("Δες το ραντεβού", "See the appointment")}
             </Link>
           </div>

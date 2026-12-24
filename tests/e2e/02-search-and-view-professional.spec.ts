@@ -52,6 +52,7 @@ test.describe("Search and view professional", () => {
       .getByRole("button", {
         name: /εμφάν|τηλεφών|κράτ|επικοινων|αριθμ|book|contact|phone/i,
       })
+      .first() // a profile can offer both the phone and a booking
       .isVisible()
       .catch(() => false);
 

@@ -12,6 +12,7 @@
 import { IconText } from "@/components/ui/ServiceIcons";
 import React, { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { formatter } from "@/lib/format";
 import { Plus, Trash2, Pencil, Megaphone, Link2 } from "lucide-react";
 
 // ── Types ──────────────────────────────────────────────────────
@@ -127,7 +128,7 @@ export default function AnnouncementsTab({ announcements: initial }: Announcemen
             alignItems:      "center",
             gap:             "0.4rem",
             padding:         "0.5rem 1rem",
-            backgroundColor: "var(--color-primary)",
+            backgroundColor: "var(--color-primary-fill)",
             color:           "#fff",
             border:          "none",
             borderRadius:    "10px",
@@ -147,7 +148,7 @@ export default function AnnouncementsTab({ announcements: initial }: Announcemen
         <form
           onSubmit={handleSave}
           style={{
-            backgroundColor: "#fff",
+            backgroundColor: "var(--color-bg-elevated)",
             border:          "1.5px solid var(--color-primary)",
             borderRadius:    "14px",
             padding:         "1.5rem",
@@ -231,7 +232,7 @@ export default function AnnouncementsTab({ announcements: initial }: Announcemen
           </div>
 
           {error && (
-            <p style={{ color: "#DC2626", fontSize: "0.85rem", margin: "0 0 0.75rem" }}>
+            <p style={{ color: "var(--color-danger-text)", fontSize: "0.85rem", margin: "0 0 0.75rem" }}>
               {error}
             </p>
           )}
@@ -242,7 +243,7 @@ export default function AnnouncementsTab({ announcements: initial }: Announcemen
               disabled={saving || !form.text_el.trim()}
               style={{
                 padding:         "0.55rem 1.25rem",
-                backgroundColor: "var(--color-primary)",
+                backgroundColor: "var(--color-primary-fill)",
                 color:           "#fff",
                 border:          "none",
                 borderRadius:    "8px",
@@ -278,7 +279,7 @@ export default function AnnouncementsTab({ announcements: initial }: Announcemen
 
       {/* Error banner (outside form, for delete errors) */}
       {error && !showForm && (
-        <p style={{ color: "#DC2626", fontSize: "0.85rem", marginBottom: "0.75rem" }}>
+        <p style={{ color: "var(--color-danger-text)", fontSize: "0.85rem", marginBottom: "0.75rem" }}>
           {error}
         </p>
       )}
@@ -287,7 +288,7 @@ export default function AnnouncementsTab({ announcements: initial }: Announcemen
       {items.length === 0 ? (
         <div
           style={{
-            backgroundColor: "#fff",
+            backgroundColor: "var(--color-bg-elevated)",
             border:          "1.5px solid var(--color-border)",
             borderRadius:    "16px",
             padding:         "3rem",
@@ -304,7 +305,7 @@ export default function AnnouncementsTab({ announcements: initial }: Announcemen
             <div
               key={a.id}
               style={{
-                backgroundColor: "#fff",
+                backgroundColor: "var(--color-bg-elevated)",
                 border:          "1.5px solid var(--color-primary)",
                 borderRadius:    "14px",
                 padding:         "1.125rem 1.25rem",
@@ -320,7 +321,7 @@ export default function AnnouncementsTab({ announcements: initial }: Announcemen
                   <span style={{ fontWeight: 700, fontSize: "0.9rem", color: "var(--color-text)" }}>
                     {a.text_el}
                   </span>
-                  <span style={{ padding: "0.15rem 0.5rem", borderRadius: "99px", backgroundColor: "#D1FAE5", color: "#059669", fontSize: "0.7rem", fontWeight: 700 }}>
+                  <span style={{ padding: "0.15rem 0.5rem", borderRadius: "99px", backgroundColor: "var(--color-success-bg)", color: "var(--color-success-text)", fontSize: "0.7rem", fontWeight: 700 }}>
                     Ενεργή
                   </span>
                 </div>
@@ -330,12 +331,12 @@ export default function AnnouncementsTab({ announcements: initial }: Announcemen
                   </p>
                 )}
                 {a.link_url && (
-                  <p style={{ margin: "0 0 0.25rem", fontSize: "0.775rem", color: "var(--color-primary)" }}>
+                  <p style={{ margin: "0 0 0.25rem", fontSize: "0.775rem", color: "var(--color-primary-text)" }}>
                     <IconText icon={Link2} size={13}>{a.link_url}</IconText>
                   </p>
                 )}
                 <p style={{ margin: 0, fontSize: "0.75rem", color: "var(--color-text-muted)" }}>
-                  {new Date(a.created_at).toLocaleDateString("el-GR", { timeZone: "Europe/Athens" })}
+                  {formatter(false).short(a.created_at)}
                 </p>
               </div>
 
@@ -348,7 +349,7 @@ export default function AnnouncementsTab({ announcements: initial }: Announcemen
                 style={{
                   display: "flex", alignItems: "center", justifyContent: "center", width: "34px", height: "34px", flexShrink: 0,
                   border: "1.5px solid var(--color-border)", borderRadius: "8px", backgroundColor: "transparent",
-                  color: "var(--color-primary)", cursor: "pointer",
+                  color: "var(--color-primary-text)", cursor: "pointer",
                 }}
               >
                 <Pencil size={15} />
@@ -367,10 +368,10 @@ export default function AnnouncementsTab({ announcements: initial }: Announcemen
                   width:           "34px",
                   height:          "34px",
                   flexShrink:      0,
-                  border:          "1.5px solid #FEE2E2",
+                  border:          "1.5px solid var(--color-danger-border)",
                   borderRadius:    "8px",
                   backgroundColor: "transparent",
-                  color:           "#DC2626",
+                  color:           "var(--color-danger-text)",
                   cursor:          deleting === a.id ? "not-allowed" : "pointer",
                   opacity:         deleting === a.id ? 0.5 : 1,
                 }}

@@ -7,9 +7,11 @@
 
 "use client";
 
+import KeepEarlyTyping from "@/components/ui/KeepEarlyTyping";
 import React, { useState }          from "react";
 import { Send, CheckCircle2, Loader2 } from "lucide-react";
 import { sendContactMessage }        from "@/app/actions/send-contact-message";
+import HelpSuggestions               from "@/components/help/HelpSuggestions";
 
 interface ContactFormProps {
   locale: string;
@@ -54,20 +56,20 @@ export default function ContactForm({ locale }: ContactFormProps) {
           alignItems:      "center",
           gap:             "1rem",
           padding:         "3rem 2rem",
-          backgroundColor: "rgba(39,174,96,0.06)",
-          border:          "1.5px solid rgba(39,174,96,0.3)",
+          backgroundColor: "var(--color-success-bg)",
+          border:          "1.5px solid var(--color-success-border)",
           borderRadius:    "16px",
           textAlign:       "center",
         }}
       >
-        <CheckCircle2 size={48} style={{ color: "#27AE60" }} />
+        <CheckCircle2 size={48} style={{ color: "var(--color-success-text)" }} />
         <h3 style={{ fontWeight: 800, fontSize: "1.125rem", color: "var(--color-text)", margin: 0 }}>
-          {label("Το μήνυμά σας εστάλη!", "Message sent!")}
+          {label("Το μήνυμά σου στάλθηκε!", "Message sent!")}
         </h3>
         <p style={{ fontSize: "0.9rem", color: "var(--color-text-muted)", margin: 0, lineHeight: 1.6 }}>
           {label(
-            "Θα σας απαντήσουμε εντός 24 ωρών στο " + email + ".",
-            "We'll reply within 24 hours to " + email + ".",
+            "Απαντάμε συνήθως σε 2 εργάσιμες, στο " + email + ".",
+            "We usually reply within 2 working days, to " + email + ".",
           )}
         </p>
       </div>
@@ -84,7 +86,7 @@ export default function ContactForm({ locale }: ContactFormProps) {
     color:        "var(--color-text)",
     outline:      "none",
     boxSizing:    "border-box",
-    backgroundColor: "#fff",
+    backgroundColor: "var(--color-bg-elevated)",
   };
 
   return (
@@ -92,37 +94,38 @@ export default function ContactForm({ locale }: ContactFormProps) {
       onSubmit={handleSubmit}
       noValidate
       style={{
-        backgroundColor: "#fff",
-        border:          "1.5px solid var(--color-border)",
-        borderRadius:    "16px",
-        padding:         "2rem",
+        backgroundColor: "var(--color-bg-elevated)",
+        borderRadius:    "var(--corner)",
+        padding:         "1.5rem 1.25rem",
         display:         "flex",
         flexDirection:   "column",
         gap:             "1.125rem",
       }}
     >
+      <KeepEarlyTyping />
       <h2 style={{ fontWeight: 800, fontSize: "1.125rem", color: "var(--color-text)", margin: 0 }}>
-        {label("Στείλτε μήνυμα", "Send a message")}
+        {label("Στείλε μήνυμα", "Send a message")}
       </h2>
 
       {/* Error */}
       {error && (
-        <p style={{ fontSize: "0.875rem", color: "#E74C3C", margin: 0, padding: "0.625rem 0.875rem", backgroundColor: "rgba(231,76,60,0.07)", borderRadius: "8px", border: "1px solid rgba(231,76,60,0.2)" }}>
+        <p role="alert" style={{ fontSize: "0.875rem", color: "var(--color-danger-text)", margin: 0, padding: "0.625rem 0.875rem", backgroundColor: "var(--color-danger-bg)", borderRadius: "8px", border: "1px solid var(--color-danger-border)" }}>
           {error}
         </p>
       )}
 
       {/* Name + Email row */}
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.75rem" }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 200px), 1fr))", gap: "0.75rem" }}>
         <div style={{ display: "flex", flexDirection: "column", gap: "0.375rem" }}>
-          <label style={{ fontSize: "0.8125rem", fontWeight: 600, color: "var(--color-text)" }}>
+          <label htmlFor="contact-name" style={{ fontSize: "0.8125rem", fontWeight: 600, color: "var(--color-text)" }}>
             {label("Όνομα", "Name")} *
           </label>
           <input
+            id="contact-name"
             type="text"
             value={name}
             onChange={e => setName(e.target.value)}
-            placeholder={label("Το όνομά σας", "Your name")}
+            placeholder={label("Το όνομά σου", "Your name")}
             maxLength={200}
             required
             disabled={loading}
@@ -130,10 +133,11 @@ export default function ContactForm({ locale }: ContactFormProps) {
           />
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: "0.375rem" }}>
-          <label style={{ fontSize: "0.8125rem", fontWeight: 600, color: "var(--color-text)" }}>
+          <label htmlFor="contact-email" style={{ fontSize: "0.8125rem", fontWeight: 600, color: "var(--color-text)" }}>
             Email *
           </label>
           <input
+            id="contact-email"
             type="email"
             value={email}
             onChange={e => setEmail(e.target.value)}
@@ -147,10 +151,11 @@ export default function ContactForm({ locale }: ContactFormProps) {
 
       {/* Subject */}
       <div style={{ display: "flex", flexDirection: "column", gap: "0.375rem" }}>
-        <label style={{ fontSize: "0.8125rem", fontWeight: 600, color: "var(--color-text)" }}>
+        <label htmlFor="contact-subject" style={{ fontSize: "0.8125rem", fontWeight: 600, color: "var(--color-text)" }}>
           {label("Θέμα", "Subject")}
         </label>
         <input
+          id="contact-subject"
           type="text"
           value={subject}
           onChange={e => setSubject(e.target.value)}
@@ -163,13 +168,14 @@ export default function ContactForm({ locale }: ContactFormProps) {
 
       {/* Message */}
       <div style={{ display: "flex", flexDirection: "column", gap: "0.375rem" }}>
-        <label style={{ fontSize: "0.8125rem", fontWeight: 600, color: "var(--color-text)" }}>
+        <label htmlFor="contact-message" style={{ fontSize: "0.8125rem", fontWeight: 600, color: "var(--color-text)" }}>
           {label("Μήνυμα", "Message")} *
         </label>
         <textarea
+          id="contact-message"
           value={message}
           onChange={e => setMessage(e.target.value)}
-          placeholder={label("Γράψτε το μήνυμά σας εδώ…", "Write your message here…")}
+          placeholder={label("Γράψε το μήνυμά σου εδώ…", "Write your message here…")}
           rows={5}
           required
           disabled={loading}
@@ -181,6 +187,9 @@ export default function ContactForm({ locale }: ContactFormProps) {
         </p>
       </div>
 
+      {/* The answer may already exist. Never in the way of sending */}
+      <HelpSuggestions text={`${subject} ${message}`} />
+
       {/* Submit */}
       <button
         type="submit"
@@ -191,7 +200,7 @@ export default function ContactForm({ locale }: ContactFormProps) {
           justifyContent:  "center",
           gap:             "0.5rem",
           padding:         "0.875rem",
-          backgroundColor: "var(--color-primary)",
+          backgroundColor: "var(--color-primary-fill)",
           color:           "#fff",
           border:          "none",
           borderRadius:    "10px",

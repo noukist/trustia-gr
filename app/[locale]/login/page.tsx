@@ -5,7 +5,7 @@
 // and useRouter for post-auth redirection.
 //
 // Sections:
-//   1. Logo + title
+//   1. Title (the logo is in the header)
 //   2. Google OAuth button
 //   3. Facebook OAuth button
 //   4. "ή με email" divider
@@ -25,9 +25,12 @@ import { FACEBOOK_SIGN_IN } from "@/lib/auth/providers";
 import { useState } from "react";
 import { Link, useRouter } from "@/i18n/navigation";
 import { safeNextPath } from "@/lib/auth/next-path";
-import Logo from "@/components/ui/Logo";
+import KeepEarlyTyping from "@/components/ui/KeepEarlyTyping";
+import { useNextQuery } from "@/lib/auth/use-next-query";
+import { useSay } from "@/lib/say";
 import ObjectPicture from "@/components/three/ObjectPicture";
 import { useTranslations } from "next-intl";
+import OAuthTermsNote from "@/components/auth/OAuthTermsNote";
 import { Mail, Lock, Eye, EyeOff, Loader2, AlertCircle } from "lucide-react";
 import {
   signInWithGoogle,
@@ -75,6 +78,10 @@ export default function LoginPage() {
   const [showPassword,  setShowPassword]  = useState(false);
 
   // Loading flags — separate per button to show the right spinner
+  const nextQuery = useNextQuery();
+  const say       = useSay();
+  // Sent here at the end of the registration of a professional: most of them are new
+  const forPro    = nextQuery === `?next=${encodeURIComponent("/register/professional")}`;
   const [loadingGoogle,   setLoadingGoogle]   = useState(false);
   const [loadingFacebook, setLoadingFacebook] = useState(false);
   const [loadingEmail,    setLoadingEmail]    = useState(false);
@@ -176,7 +183,7 @@ export default function LoginPage() {
     fontSize: "0.9375rem",
     color: "var(--color-text)",
     outline: "none",
-    backgroundColor: "#fff",
+    backgroundColor: "var(--color-bg-elevated)",
     boxSizing: "border-box",
     transition: "border-color 0.15s",
   };
@@ -186,57 +193,26 @@ export default function LoginPage() {
     <>
       <style>{`
         .auth-input:focus { border-color: var(--color-primary) !important; }
-        .auth-social-btn:hover { background-color: #f5f5f5; }
+        .auth-social-btn:hover { background-color: var(--color-neutral-bg); }
         .auth-link:hover { text-decoration: underline; }
         @keyframes spin { to { transform: rotate(360deg); } }
         .spin { animation: spin 0.9s linear infinite; }
       `}</style>
 
-      {/* Full-height centred wrapper — brand gradient fills the background */}
-      <div
-        style={{
-          minHeight: "calc(100vh - 64px)",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          padding: "2rem 1rem",
-          background: [
-            "radial-gradient(ellipse 70% 50% at 70% 20%, color-mix(in srgb, var(--color-primary) 10%, transparent) 0%, transparent 70%)",
-            "radial-gradient(ellipse 60% 50% at 15% 85%, color-mix(in srgb, var(--color-accent) 8%, transparent) 0%, transparent 65%)",
-            "var(--color-bg-light)",
-          ].join(", "),
-        }}
-      >
-        {/* Card */}
-        <div
-          style={{
-            width: "100%",
-            maxWidth: "420px",
-            backgroundColor: "#ffffff",
-            borderRadius: "20px",
-            boxShadow: "0 4px 32px rgba(0,0,0,0.09)",
-            padding: "2.5rem 2rem",
-            border: "1px solid var(--color-border)",
-          }}
-        >
-          {/* ── Logo ── */}
-          <div style={{ textAlign: "center", marginBottom: "1.75rem" }}>
-            <Logo size="lg" />
-            <div style={{ display: "flex", justifyContent: "center", marginTop: "0.75rem" }}><ObjectPicture name="key" size={88} /></div>
-            <h1
-              style={{
-                fontSize: "1.25rem",
-                fontWeight: 700,
-                color: "var(--color-text)",
-                margin: "0.5rem 0 0.25rem",
-                letterSpacing: "-0.02em",
-              }}
-            >
-              {t("loginTitle")}
-            </h1>
-            <p style={{ fontSize: "0.875rem", color: "var(--color-text-muted)", margin: 0 }}>
-              {t("loginSub")}
-            </p>
+      {/* One white sheet on the wall: .entry in globals.css */}
+      <div className="wall entry">
+        <div className="sheet">
+          <div className="entry-head">
+            <div>
+              <h1 className="title-section">{t("loginTitle")}</h1>
+              <p>{forPro ? say("Οι απαντήσεις σου είναι κρατημένες σε αυτή τη συσκευή.", "Your answers are kept on this device.") : t("loginSub")}</p>
+              {forPro && (
+                <Link href={`/register${nextQuery}`} style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: "48px", marginTop: "1rem", padding: "0.625rem 1rem", borderRadius: "var(--corner)", backgroundColor: "var(--color-primary-fill)", color: "#fff", fontSize: "0.9375rem", fontWeight: 700, textDecoration: "none" }}>
+                  {say("Πρώτη φορά εδώ; Φτιάξε λογαριασμό", "First time here? Create an account")}
+                </Link>
+              )}
+            </div>
+            <div style={{ flexShrink: 0 }}><ObjectPicture name="key" size={88} /></div>
           </div>
 
           {/* ── Error banner ── */}
@@ -247,13 +223,13 @@ export default function LoginPage() {
                 display: "flex",
                 alignItems: "flex-start",
                 gap: "0.5rem",
-                backgroundColor: "#FEF2F2",
-                border: "1px solid #FECACA",
+                backgroundColor: "var(--color-danger-bg)",
+                border: "1px solid var(--color-danger-border)",
                 borderRadius: "10px",
                 padding: "0.75rem 1rem",
                 marginBottom: "1.25rem",
                 fontSize: "0.875rem",
-                color: "#B91C1C",
+                color: "var(--color-danger-text)",
               }}
             >
               <AlertCircle size={16} style={{ flexShrink: 0, marginTop: "1px" }} />
@@ -273,7 +249,7 @@ export default function LoginPage() {
               justifyContent: "center",
               gap: "0.625rem",
               padding: "0.75rem",
-              backgroundColor: "#ffffff",
+              backgroundColor: "var(--color-bg-elevated)",
               border: "1.5px solid var(--color-border)",
               borderRadius: "10px",
               fontSize: "0.9375rem",
@@ -305,7 +281,7 @@ export default function LoginPage() {
               justifyContent: "center",
               gap: "0.625rem",
               padding: "0.75rem",
-              backgroundColor: "#ffffff",
+              backgroundColor: "var(--color-bg-elevated)",
               border: "1.5px solid var(--color-border)",
               borderRadius: "10px",
               fontSize: "0.9375rem",
@@ -324,6 +300,7 @@ export default function LoginPage() {
             {t("continueFacebook")}
           </button>
           )}
+          <OAuthTermsNote />
 
           {/* ── Divider ── */}
           <div
@@ -349,7 +326,7 @@ export default function LoginPage() {
                   style={{
                     textAlign: "center",
                     padding: "1.5rem 0",
-                    color: "var(--color-success)",
+                    color: "var(--color-success-text)",
                     fontSize: "0.9rem",
                     fontWeight: 500,
                   }}
@@ -390,7 +367,7 @@ export default function LoginPage() {
                     style={{
                       width: "100%",
                       padding: "0.75rem",
-                      backgroundColor: "var(--color-primary)",
+                      backgroundColor: "var(--color-primary-fill)",
                       color: "#fff",
                       border: "none",
                       borderRadius: "10px",
@@ -419,6 +396,7 @@ export default function LoginPage() {
           ) : (
             /* ── Email / password form ── */
             <form onSubmit={handleEmailLogin}>
+              <KeepEarlyTyping />
               {/* Email */}
               <div style={{ marginBottom: "1rem" }}>
                 <label
@@ -475,7 +453,7 @@ export default function LoginPage() {
                     type="button"
                     aria-label={showPassword ? t("hidePassword") : t("showPassword")}
                     onClick={() => setShowPassword((v) => !v)}
-                    style={{ position: "absolute", right: "0.75rem", top: "50%", transform: "translateY(-50%)", background: "none", border: "none", cursor: "pointer", color: "var(--color-text-muted)", padding: "0.125rem" }}
+                    style={{ position: "absolute", right: "0.25rem", top: "50%", transform: "translateY(-50%)", display: "flex", background: "none", border: "none", cursor: "pointer", color: "var(--color-text-muted)", padding: "0.625rem" }}
                   >
                     {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                   </button>
@@ -488,7 +466,7 @@ export default function LoginPage() {
                   type="button"
                   onClick={() => { setResetMode(true); setResetEmail(email); setError(null); }}
                   className="auth-link"
-                  style={{ background: "none", border: "none", cursor: "pointer", fontSize: "0.8375rem", color: "var(--color-primary)", fontWeight: 500, padding: 0 }}
+                  style={{ background: "none", border: "none", cursor: "pointer", fontSize: "0.8375rem", color: "var(--color-primary-text)", fontWeight: 500, padding: 0 }}
                 >
                   {t("forgotPassword")}
                 </button>
@@ -501,7 +479,7 @@ export default function LoginPage() {
                 style={{
                   width: "100%",
                   padding: "0.8125rem",
-                  backgroundColor: "var(--color-primary)",
+                  backgroundColor: "var(--color-primary-fill)",
                   color: "#ffffff",
                   border: "none",
                   borderRadius: "10px",
@@ -533,8 +511,8 @@ export default function LoginPage() {
           >
             {t("noAccount")}{" "}
             <Link
-              href="/register"
-              style={{ color: "var(--color-primary)", fontWeight: 600, textDecoration: "none" }}
+              href={`/register${nextQuery}`}
+              style={{ color: "var(--color-primary-text)", fontWeight: 600, textDecoration: "none" }}
             >
               {t("registerLink")}
             </Link>

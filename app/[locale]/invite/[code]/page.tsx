@@ -15,6 +15,7 @@
 // =============================================================
 
 import ObjectPicture from "@/components/three/ObjectPicture";
+import type { Metadata }                      from "next";
 import { redirect }                          from "next/navigation";
 import { setRequestLocale, getTranslations } from "next-intl/server";
 import { createClient }                      from "@/lib/supabase/server";
@@ -22,6 +23,9 @@ import { mustRead } from "@/lib/supabase/must-read";
 import { Link }                              from "@/i18n/navigation";
 
 type PageParams = Promise<{ locale: string; code: string }>;
+
+// Personal links have no place in search engines
+export const metadata: Metadata = { robots: { index: false, follow: false } };
 
 export default async function InvitePage({ params }: { params: PageParams }) {
   const { locale, code } = await params;
@@ -41,21 +45,21 @@ export default async function InvitePage({ params }: { params: PageParams }) {
   // ── 2. Not valid ─────────────────────────────────────────────
   if (!inv) {
     return (
-      <main
+      <div
         style={{
           minHeight:       "calc(100vh - 72px)",
           display:         "flex",
           alignItems:      "center",
           justifyContent:  "center",
           padding:         "2rem",
-          backgroundColor: "var(--color-bg-light)",
+          backgroundColor: "var(--wall)",
         }}
       >
         <div
           style={{
             maxWidth:        "420px",
             width:           "100%",
-            backgroundColor: "#fff",
+            backgroundColor: "var(--color-bg-elevated)",
             border:          "1.5px solid var(--color-border)",
             borderRadius:    "16px",
             padding:         "2.5rem 2rem",
@@ -89,7 +93,7 @@ export default async function InvitePage({ params }: { params: PageParams }) {
               display:         "inline-flex",
               alignItems:      "center",
               padding:         "0.625rem 1.5rem",
-              backgroundColor: "var(--color-primary)",
+              backgroundColor: "var(--color-primary-fill)",
               color:           "#fff",
               borderRadius:    "10px",
               fontWeight:      700,
@@ -100,7 +104,7 @@ export default async function InvitePage({ params }: { params: PageParams }) {
             {t("goHome")}
           </Link>
         </div>
-      </main>
+      </div>
     );
   }
 

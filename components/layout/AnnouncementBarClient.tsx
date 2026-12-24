@@ -55,10 +55,11 @@ export default function AnnouncementBarClient({ id, text, linkUrl }: Props) {
     <div
       id="announcement"
       suppressHydrationWarning // the script below may have hidden it already
-      role="banner"
+      role="region"
+      aria-label={say("Ανακοίνωση", "Announcement")}
       style={{
-        backgroundColor: "var(--color-accent)",
-        color:           "var(--color-on-accent)",
+        backgroundColor: "var(--color-deep)", // gold is only for calling (app/globals.css, ONE LOOK)
+        color:           "#fff",
         padding:         "0.55rem 1rem",
         display:         "flex",
         alignItems:      "center",
@@ -75,7 +76,7 @@ export default function AnnouncementBarClient({ id, text, linkUrl }: Props) {
         <a
           href={linkUrl}
           style={{
-            color:          "#fff",
+            color:          "inherit", // white on gold was too faint to read
             textDecoration: "underline",
             textUnderlineOffset: "3px",
           }}
@@ -98,12 +99,11 @@ export default function AnnouncementBarClient({ id, text, linkUrl }: Props) {
           transform:       "translateY(-50%)",
           background:      "transparent",
           border:          "none",
-          color:           "#fff",
+          color:           "inherit",
           cursor:          "pointer",
           padding:         "0.25rem",
           display:         "flex",
           alignItems:      "center",
-          opacity:         0.8,
         }}
       >
         <X size={16} />

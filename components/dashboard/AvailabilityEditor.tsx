@@ -22,9 +22,12 @@
 
 "use client";
 
+import { useKeepFocus } from "@/hooks/useKeepFocus";
 import { useSay } from "@/lib/say";
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
+import { nowInGreece } from "@/lib/open-today";
 import { createClient } from "@/lib/supabase/client";
+import { useFormat } from "@/lib/format";
 import { Plus, Check, AlertCircle, Loader2, X } from "lucide-react";
 
 // ── Day definitions (Mon-first order) ─────────────────────────
@@ -72,10 +75,6 @@ function emptyDay(): DaySchedule {
   return { enabled: false, windows: [{ tempId: uid(), start: "09:00", end: "17:00" }] };
 }
 
-function todayISO(): string {
-  return new Date().toISOString().slice(0, 10);
-}
-
 // ── Component ──────────────────────────────────────────────────
 
 export default function AvailabilityEditor({
@@ -84,6 +83,7 @@ export default function AvailabilityEditor({
   professionalId: string;
 }) {
   const say = useSay();
+  const fmt = useFormat();
   // ── State ───────────────────────────────────────────────────
   const [schedule, setSchedule] = useState<WeekSchedule>(() => {
     const s: WeekSchedule = {};
@@ -96,15 +96,28 @@ export default function AvailabilityEditor({
   const [saving,   setSaving]   = useState(false);
   const [status,   setStatus]   = useState<"idle" | "success" | "error">("idle");
   const [errMsg,   setErrMsg]   = useState("");
+  const [loadFailed, setLoadFailed] = useState(false);
+
+  // A slot or a day that was removed takes its button with it
+  const hoursBox   = useRef<HTMLDivElement>(null);
+  const daysOffBox = useRef<HTMLDivElement>(null);
+  const saveBox    = useRef<HTMLDivElement>(null);
+  useKeepFocus(hoursBox, schedule);
+  useKeepFocus(daysOffBox, blocked);
+  useKeepFocus(saveBox, status, !saving);
 
   // ── Load existing slots from DB ──────────────────────────────
   const load = useCallback(async () => {
     setLoading(true);
     const supabase = createClient();
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from("availability_slots")
       .select("id, day_of_week, start_time, end_time, is_blocked, blocked_date")
       .eq("professional_id", professionalId);
+
+    // Without this, a load that failed looked like a week with every day
+    // closed, and pressing save then made it true
+    setLoadFailed(Boolean(error));
 
     // Rebuild week schedule
     const newSched: WeekSchedule = {};
@@ -210,20 +223,30 @@ export default function AvailabilityEditor({
     setStatus("idle");
     setErrMsg("");
 
-    const supabase = createClient();
-
-    // Step 1: delete all existing rows
-    const { error: delErr } = await supabase
-      .from("availability_slots")
-      .delete()
-      .eq("professional_id", professionalId);
-
-    if (delErr) {
-      setErrMsg(delErr.message);
+    // Hours that end before they start were left out without a word
+    const wrong = DAYS.find((d) => schedule[d.id].enabled
+      && schedule[d.id].windows.some((w) => !w.start || !w.end || w.start >= w.end));
+    if (wrong) {
+      setErrMsg(say(`Διόρθωσε τις ώρες για ${wrong.label}. Δεν αποθηκεύτηκε τίποτα.`, `Correct the hours of ${wrong.en}. Nothing was saved.`));
       setStatus("error");
       setSaving(false);
       return;
     }
+
+    const supabase = createClient();
+    const failed = (error: { message: string }) => {
+      console.error("[AvailabilityEditor] save:", error.message);
+      setErrMsg(say("Δεν αποθηκεύτηκε. Δοκίμασε ξανά.", "Not saved. Please try again."));
+      setStatus("error");
+      setSaving(false);
+    };
+
+    // Step 1: which rows the new ones will replace
+    const { data: old, error: readErr } = await supabase
+      .from("availability_slots")
+      .select("id")
+      .eq("professional_id", professionalId);
+    if (readErr) return failed(readErr);
 
     // Step 2: build insert payload
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -233,7 +256,6 @@ export default function AvailabilityEditor({
       const day = schedule[d.id];
       if (!day.enabled) continue;
       for (const w of day.windows) {
-        if (!w.start || !w.end || w.start >= w.end) continue; // skip invalid
         rows.push({
           professional_id: professionalId,
           day_of_week:     d.id,
@@ -255,23 +277,27 @@ export default function AvailabilityEditor({
       });
     }
 
+    // Step 3: the new rows first, then the old ones go. If the internet drops
+    // in between, no hours are lost: the next save puts it right.
     if (rows.length > 0) {
       const { error: insErr } = await supabase
         .from("availability_slots")
         .insert(rows);
-
-      if (insErr) {
-        setErrMsg(insErr.message);
-        setStatus("error");
-        setSaving(false);
-        return;
-      }
+      if (insErr) return failed(insErr);
+    }
+    if (old.length > 0) {
+      const { error: delErr } = await supabase
+        .from("availability_slots")
+        .delete()
+        .in("id", old.map((row) => row.id));
+      if (delErr) return failed(delErr);
     }
 
     setStatus("success");
     setSaving(false);
     setTimeout(() => setStatus("idle"), 3500);
   }
+
 
   // ── Loading skeleton ─────────────────────────────────────────
   if (loading) {
@@ -287,22 +313,32 @@ export default function AvailabilityEditor({
       >
         <Loader2
           size={26}
-          style={{ animation: "spin 1s linear infinite", color: "var(--color-primary)" }}
+          style={{ animation: "spin 1s linear infinite", color: "var(--color-primary-text)" }}
         />
       </div>
     );
   }
 
   // ── Render ───────────────────────────────────────────────────
+  if (loadFailed) {
+    return (
+      <p role="alert" style={{ color: "var(--color-danger)", fontSize: "0.9375rem" }}>
+        {say("Δεν μπορέσαμε να φορτώσουμε το πρόγραμμά σου.", "We could not load your schedule.")}{" "}
+        <button type="button" onClick={load} style={{ background: "none", border: "none", padding: 0, font: "inherit", fontWeight: 700, color: "var(--color-primary)", cursor: "pointer" }}>
+          {say("Δοκίμασε ξανά", "Try again")}
+        </button>
+      </p>
+    );
+  }
+
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "1.5rem", maxWidth: "680px" }}>
 
       {/* ── Card: Weekly schedule ─────────────────────────── */}
       <div
         style={{
-          backgroundColor: "#fff",
-          border:          "1.5px solid var(--color-border)",
-          borderRadius:    "14px",
+          backgroundColor: "var(--color-bg-elevated)",
+          borderRadius:    "var(--corner)",
           overflow:        "hidden",
         }}
       >
@@ -330,12 +366,12 @@ export default function AvailabilityEditor({
               color:     "var(--color-text-muted)",
             }}
           >
-            {say("Ορίστε τις ώρες εργασίας σας για κάθε μέρα της εβδομάδας.", "Set your working hours for each day of the week.")}
+            {say("Βάλε τις ώρες που δουλεύεις κάθε μέρα.", "Set your working hours for each day of the week.")}
           </p>
         </div>
 
         {/* Day rows */}
-        <div style={{ padding: "0.25rem 1.5rem" }}>
+        <div ref={hoursBox} style={{ padding: "0.25rem 1.5rem" }}>
           {DAYS.map((day, idx) => {
             const ds = schedule[day.id];
             return (
@@ -362,14 +398,14 @@ export default function AvailabilityEditor({
                     type="button"
                     role="switch"
                     aria-checked={ds.enabled}
-                    aria-label={`${say(day.label, day.en)} ${ds.enabled ? say("ανοιχτά", "open") : say("κλειστά", "closed")}`}
+                    aria-label={say(`${day.label} ανοιχτά`, `${day.en} open`)}
                     onClick={() => toggleDay(day.id)}
                     style={{
                       width:           "40px",
-                      height:          "22px",
+                      height:          "24px",
                       borderRadius:    "999px",
                       backgroundColor: ds.enabled
-                        ? "var(--color-primary)"
+                        ? "var(--color-primary-fill)"
                         : "var(--color-border)",
                       position:        "relative",
                       cursor:          "pointer",
@@ -381,7 +417,7 @@ export default function AvailabilityEditor({
                     <span
                       style={{
                         position:        "absolute",
-                        top:             "3px",
+                        top:             "4px",
                         left:            ds.enabled ? "21px" : "3px",
                         width:           "16px",
                         height:          "16px",
@@ -424,6 +460,8 @@ export default function AvailabilityEditor({
                 {/* Time windows (shown when enabled) */}
                 {ds.enabled && (
                   <div
+                    role="group"
+                    aria-label={say(`Ώρες: ${day.label}`, `Hours: ${day.en}`)}
                     style={{
                       marginLeft:     "52px",
                       display:        "flex",
@@ -444,6 +482,7 @@ export default function AvailabilityEditor({
                         {/* Start time */}
                         <input
                           type="time"
+                          aria-label={`${say(day.label, day.en)}, ${say("από", "from")}`}
                           value={w.start}
                           onChange={e =>
                             updateWindow(day.id, w.tempId, "start", e.target.value)
@@ -461,18 +500,19 @@ export default function AvailabilityEditor({
                         {/* End time */}
                         <input
                           type="time"
+                          aria-label={`${say(day.label, day.en)}, ${say("έως", "until")}`}
                           value={w.end}
                           onChange={e =>
                             updateWindow(day.id, w.tempId, "end", e.target.value)
                           }
                           style={{
                             ...timeInputStyle,
-                            borderColor: w.start >= w.end ? "#E74C3C" : undefined,
+                            border: `1.5px solid ${w.start >= w.end ? "var(--color-danger-text)" : "var(--color-border)"}`,
                           }}
                         />
                         {/* Validation hint */}
                         {w.start >= w.end && (
-                          <span style={{ fontSize: "0.75rem", color: "#E74C3C" }}>
+                          <span role="alert" style={{ fontSize: "0.75rem", color: "var(--color-danger-text)" }}>
                             {say("Η ώρα λήξης πρέπει να είναι μεταγενέστερη", "The end time must be later than the start")}
                           </span>
                         )}
@@ -481,7 +521,7 @@ export default function AvailabilityEditor({
                           <button
                             type="button"
                             onClick={() => removeWindow(day.id, w.tempId)}
-                            aria-label={say("Αφαίρεση χρονικού παραθύρου", "Remove time slot")}
+                            aria-label={say(`Αφαίρεση: ${day.label} ${w.start} έως ${w.end}`, `Remove: ${day.en} ${w.start} to ${w.end}`)}
                             style={iconBtnStyle}
                           >
                             <X size={13} />
@@ -493,6 +533,7 @@ export default function AvailabilityEditor({
                     {/* Add time window */}
                     <button
                       type="button"
+                      aria-label={say(`Προσθήκη παραθύρου: ${day.label}`, `Add time slot: ${day.en}`)}
                       onClick={() => addWindow(day.id)}
                       style={{
                         display:    "inline-flex",
@@ -503,7 +544,7 @@ export default function AvailabilityEditor({
                         cursor:     "pointer",
                         padding:    "0.25rem 0",
                         fontSize:   "0.8rem",
-                        color:      "var(--color-primary)",
+                        color:      "var(--color-primary-text)",
                         fontWeight: 600,
                         fontFamily: "inherit",
                         width:      "fit-content",
@@ -523,9 +564,8 @@ export default function AvailabilityEditor({
       {/* ── Card: Blocked dates ───────────────────────────── */}
       <div
         style={{
-          backgroundColor: "#fff",
-          border:          "1.5px solid var(--color-border)",
-          borderRadius:    "14px",
+          backgroundColor: "var(--color-bg-elevated)",
+          borderRadius:    "var(--corner)",
           overflow:        "hidden",
         }}
       >
@@ -553,11 +593,12 @@ export default function AvailabilityEditor({
               color:    "var(--color-text-muted)",
             }}
           >
-            {say("Αργίες, διακοπές ή συγκεκριμένες ημέρες που δεν εργάζεστε.", "Holidays, vacation or single days when you don't work.")}
+            {say("Αργίες, διακοπές ή μέρες που δεν δουλεύεις.", "Holidays, vacation or single days when you don't work.")}
           </p>
         </div>
 
         <div
+          ref={daysOffBox}
           style={{
             padding:       "1.25rem 1.5rem",
             display:       "flex",
@@ -576,8 +617,9 @@ export default function AvailabilityEditor({
           >
             <input
               type="date"
+              aria-label={say("Ημέρα που δεν δουλεύεις", "Day you are not working")}
               value={newDate}
-              min={todayISO()}
+              min={nowInGreece().date}
               onChange={e => setNewDate(e.target.value)}
               style={timeInputStyle}
             />
@@ -591,7 +633,7 @@ export default function AvailabilityEditor({
                 gap:             "0.375rem",
                 padding:         "0.45rem 1rem",
                 backgroundColor: newDate
-                  ? "var(--color-primary)"
+                  ? "var(--color-primary-fill)"
                   : "var(--color-border)",
                 color:           "#fff",
                 border:          "none",
@@ -631,30 +673,26 @@ export default function AvailabilityEditor({
                       alignItems:      "center",
                       gap:             "0.375rem",
                       padding:         "0.3rem 0.5rem 0.3rem 0.75rem",
-                      backgroundColor: "#FEF2F2",
-                      border:          "1.5px solid #FECACA",
+                      backgroundColor: "var(--color-danger-bg)",
+                      border:          "1.5px solid var(--color-danger-border)",
                       borderRadius:    "8px",
                       fontSize:        "0.8125rem",
-                      color:           "#991B1B",
+                      color:           "var(--color-danger-text)",
                       fontWeight:      500,
                     }}
                   >
-                    {new Date(b.date + "T12:00:00").toLocaleDateString(say("el-GR", "en-GB"), {
-                      day:   "2-digit",
-                      month: "short",
-                      year:  "numeric",
-                    })}
+                    {fmt.weekday(b.date)}
                     <button
                       type="button"
                       onClick={() => removeBlockedDate(b.tempId)}
-                      aria-label={say("Αφαίρεση", "Remove")}
+                      aria-label={say(`Αφαίρεση: ${fmt.weekday(b.date)}`, `Remove: ${fmt.weekday(b.date)}`)}
                       style={{
                         background: "none",
                         border:     "none",
                         cursor:     "pointer",
                         padding:    0,
                         display:    "flex",
-                        color:      "#991B1B",
+                        color:      "var(--color-danger-text)",
                       }}
                     >
                       <X size={12} />
@@ -669,34 +707,36 @@ export default function AvailabilityEditor({
       {/* ── Status banners ───────────────────────────────────── */}
       {status === "success" && (
         <div
+          role="status"
           style={{
             display:         "flex",
             alignItems:      "center",
             gap:             "0.5rem",
             padding:         "0.75rem 1rem",
-            backgroundColor: "rgba(39,174,96,0.1)",
-            border:          "1.5px solid rgba(39,174,96,0.4)",
+            backgroundColor: "var(--color-success-bg)",
+            border:          "1.5px solid var(--color-success-border)",
             borderRadius:    "10px",
-            color:           "#15803D",
+            color:           "var(--color-success-text)",
             fontSize:        "0.875rem",
             fontWeight:      600,
           }}
         >
           <Check size={16} />
-          {say("Αποθηκεύτηκε επιτυχώς!", "Saved!")}
+          {say("Αποθηκεύτηκε!", "Saved!")}
         </div>
       )}
       {status === "error" && (
         <div
+          role="alert"
           style={{
             display:         "flex",
             alignItems:      "center",
             gap:             "0.5rem",
             padding:         "0.75rem 1rem",
-            backgroundColor: "#FEF2F2",
-            border:          "1.5px solid #FECACA",
+            backgroundColor: "var(--color-danger-bg)",
+            border:          "1.5px solid var(--color-danger-border)",
             borderRadius:    "10px",
-            color:           "#991B1B",
+            color:           "var(--color-danger-text)",
             fontSize:        "0.875rem",
           }}
         >
@@ -706,6 +746,7 @@ export default function AvailabilityEditor({
       )}
 
       {/* ── Save button ──────────────────────────────────────── */}
+      <div ref={saveBox}>
       <button
         type="button"
         onClick={handleSave}
@@ -716,7 +757,7 @@ export default function AvailabilityEditor({
           justifyContent:  "center",
           gap:             "0.5rem",
           padding:         "0.75rem 2rem",
-          backgroundColor: "var(--color-primary)",
+          backgroundColor: "var(--color-primary-fill)",
           color:           "#fff",
           border:          "none",
           borderRadius:    "10px",
@@ -735,6 +776,7 @@ export default function AvailabilityEditor({
         }
         {saving ? say("Αποθήκευση…", "Saving…") : say("Αποθήκευση Προγράμματος", "Save schedule")}
       </button>
+      </div>
     </div>
   );
 }
@@ -750,7 +792,7 @@ const timeInputStyle: React.CSSProperties = {
   color:           "var(--color-text)",
   outline:         "none",
   cursor:          "pointer",
-  backgroundColor: "#fff",
+  backgroundColor: "var(--color-bg-elevated)",
 };
 
 const iconBtnStyle: React.CSSProperties = {

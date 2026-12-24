@@ -1,20 +1,22 @@
 // =============================================================
 // components/professional/ReportModal.tsx
 // =============================================================
-// Modal for reporting a professional to the platform admins.
+// Modal for reporting a professional, or one review, to the platform admins.
 //
-// The reports table uses target_type = 'professional' with the
-// professional's UUID as target_id. reporter_id is auth.users.id
-// (NOT customers.id — matching the FK in the schema).
+// Anybody can report, also without an account (Regulation 2022/2065,
+// article 16). The only way in is submit_report() of migration 151, which
+// writes down who is signed in and keeps the limits.
 //
 // REASON OPTIONS (PRD §42)
+//   danger      — Somebody is or was in danger: tells the staff at once
+//   identity    — Somebody uses my name or phone
 //   fake_info   — Fake or misleading information
 //   inappropriate — Inappropriate content / behaviour
 //   scam        — Scam or fraud
 //   spam        — Spam
 //   other       — Other
 //
-// RLS: reports_insert_any allows any authenticated user to insert.
+// A review (reviewId) uses target_type = 'review' and its own reasons.
 //
 // CLOSES on backdrop click or Escape key.
 // =============================================================
@@ -22,23 +24,30 @@
 "use client";
 
 import ObjectPicture from "@/components/three/ObjectPicture";
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { X, Flag }                          from "lucide-react";
+import { useDialogFocus } from "@/hooks/useDialogFocus";
 import { useTranslations }                  from "next-intl";
 import { createClient }                     from "@/lib/supabase/client";
+import { useSay }                           from "@/lib/say";
+import { sendWaitingEmails }                from "@/app/actions/send-notification-emails";
 
 // ── Types ─────────────────────────────────────────────────────
 
 interface ReportModalProps {
   professionalId:   string;
   professionalName: string;
-  /** auth.users.id — required to insert a report */
-  userId:           string;
+  /** A visitor may leave an email for our answer */
+  signedIn:         boolean;
+  /** When given, the report is about this review and not about the profile */
+  reviewId?:        string;
   onClose:          () => void;
 }
 
 // Available report reasons — keys map to i18n strings
 const REASONS = [
+  "danger",
+  "identity",
   "fake_info",
   "inappropriate",
   "scam",
@@ -46,22 +55,59 @@ const REASONS = [
   "other",
 ] as const;
 
-type ReasonKey = (typeof REASONS)[number];
+// A review has its own: [stored value, Greek, English]
+const REVIEW_REASONS = [
+  ["danger",        "Κινδύνεψε ή κινδυνεύει κάποιος", "Somebody was or is in danger"],
+  ["not_customer",  "Δεν έγινε ποτέ αυτή η δουλειά", "This job never happened"],
+  ["inappropriate", "Προσβλητικό ή ακατάλληλο", "Offensive or inappropriate"],
+  ["personal_info", "Γράφει προσωπικά στοιχεία", "It contains personal details"],
+  ["spam",          "Διαφήμιση ή spam", "Advertising or spam"],
+  ["other",         "Άλλο", "Something else"],
+] as const;
+
+type ReasonKey = (typeof REASONS)[number] | (typeof REVIEW_REASONS)[number][0];
+
+/** We are not an emergency service, and say so before anything else */
+function EmergencyNumbers() {
+  const say = useSay();
+  return (
+    <p role="note" style={{
+      margin: "0.75rem 0 0", padding: "0.75rem 0.875rem", borderRadius: "10px", textAlign: "left", fontSize: "0.875rem", lineHeight: 1.55,
+      backgroundColor: "var(--color-danger-bg)", color: "var(--color-text)",
+    }}>
+      {say("Κινδυνεύει κάποιος τώρα; Πάρε πρώτα το", "Is somebody in danger right now? First call")}{" "}
+      <a href="tel:100" style={{ color: "var(--color-danger-text)", fontWeight: 700 }}>100</a>{" "}{say("(αστυνομία) ή το", "(police) or")}{" "}
+      <a href="tel:112" style={{ color: "var(--color-danger-text)", fontWeight: 700 }}>112</a>.{" "}
+      {say("Η αναφορά ειδοποιεί εμάς, όχι την αστυνομία.", "This report tells us, not the police.")}
+    </p>
+  );
+}
 
 // ── Component ─────────────────────────────────────────────────
 
 export default function ReportModal({
   professionalId,
   professionalName,
-  userId,
+  signedIn,
+  reviewId,
   onClose,
 }: ReportModalProps) {
   const t = useTranslations("report");
+  const say = useSay();
+  const title = reviewId ? say("Αναφορά κριτικής", "Report a review") : t("title");
+  const reasons: { key: ReasonKey; label: string }[] = reviewId
+    ? REVIEW_REASONS.map(([key, greek, english]) => ({ key, label: say(greek, english) }))
+    : REASONS.map((key) => ({ key, label: t(`reason_${key}`) }));
+  const [refusal, setRefusal] = useState("");
 
   const [reason,  setReason]  = useState<ReasonKey | "">("");
   const [details, setDetails] = useState("");
+  const [email,   setEmail]   = useState("");
   const [status,  setStatus]  = useState<"idle" | "saving" | "success" | "error">("idle");
   const [validationMsg, setValidationMsg] = useState("");
+
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useDialogFocus(dialogRef);
 
   // ── Close on Escape ───────────────────────────────────────
   useEffect(() => {
@@ -87,27 +133,38 @@ export default function ReportModal({
       return;
     }
 
+    if (email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      setStatus("error");
+      setRefusal(say("Κοίτα ξανά το email, ή άφησέ το κενό.", "Check the email again, or leave it empty."));
+      return;
+    }
+
     setStatus("saving");
     const supabase = createClient();
 
-    const { error } = await supabase.from("reports").insert({
-      reporter_id:  userId,
-      target_type:  "professional",
-      target_id:    professionalId,
-      reason,
-      details:      details.trim() || null,
-      status:       "pending",
+    const { error } = await supabase.rpc("submit_report", {
+      p_type:    reviewId ? "review" : "professional",
+      p_id:      reviewId ?? professionalId,
+      p_reason:  reason,
+      p_details: details.trim() || null,
+      p_email:   email.trim() || null,
     });
 
     if (error) {
       console.error("[ReportModal]", error.message);
+      setRefusal(
+        error.message === "already_reported" ? say("Το έχεις ήδη αναφέρει. Θα το κοιτάξουμε.", "You have already reported this. We will look into it.")
+        : error.message === "too_many" ? say("Έστειλες πολλές αναφορές σήμερα. Δοκίμασε ξανά αύριο.", "You sent many reports today. Try again tomorrow.")
+        : error.message === "too_many_now" ? say("Λαμβάνουμε πολλές αναφορές αυτή τη στιγμή. Δοκίμασε ξανά σε λίγο.", "We are receiving many reports right now. Try again in a while.")
+        : "");
       setStatus("error");
     } else {
       setStatus("success");
-      // Auto-close after brief success flash
-      setTimeout(onClose, 1800);
+      if (reason === "danger") sendWaitingEmails().catch(() => {}); // else the clock sends it, up to a minute later
+      // Who is in danger reads the numbers for as long as they want
+      else setTimeout(onClose, 4000);
     }
-  }, [reason, details, professionalId, userId, t, onClose]);
+  }, [reason, details, email, professionalId, reviewId, t, say, onClose]);
 
   // ── Render ────────────────────────────────────────────────
   return (
@@ -127,9 +184,10 @@ export default function ReportModal({
 
       {/* Dialog */}
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
-        aria-label={t("title")}
+        aria-label={title}
         style={{
           position:        "fixed",
           top:             "50%",
@@ -137,10 +195,11 @@ export default function ReportModal({
           transform:       "translate(-50%, -50%)",
           zIndex:          501,
           width:           "min(460px, 92vw)",
-          backgroundColor: "#fff",
+          backgroundColor: "var(--color-bg-elevated)",
           borderRadius:    "20px",
           boxShadow:       "0 24px 64px rgba(0,0,0,0.2)",
-          overflow:        "hidden",
+          maxHeight:       "94dvh", // on a small phone the window scrolls
+          overflowY:       "auto",
         }}
       >
         {/* Header */}
@@ -154,7 +213,7 @@ export default function ReportModal({
           }}
         >
           <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-            <Flag size={18} style={{ color: "#DC2626" }} />
+            <Flag size={18} style={{ color: "var(--color-danger-text)" }} />
             <div>
               <h2
                 style={{
@@ -165,7 +224,7 @@ export default function ReportModal({
                   letterSpacing: "-0.01em",
                 }}
               >
-                {t("title")}
+                {title}
               </h2>
               <p style={{ fontSize: "0.8rem", color: "var(--color-text-muted)", margin: 0 }}>
                 {professionalName}
@@ -201,8 +260,11 @@ export default function ReportModal({
                 {t("successTitle")}
               </p>
               <p style={{ fontSize: "0.875rem", color: "var(--color-text-muted)", lineHeight: 1.6, margin: 0 }}>
-                {t("successHint")}
+                {reviewId
+                  ? say("Θα την κοιτάξει άνθρωπος. Μέχρι τότε η κριτική μένει στη θέση της.", "A person will look into it. Until then the review stays where it is.")
+                  : t("successHint")}
               </p>
+              {reason === "danger" && <EmergencyNumbers />}
             </div>
           ) : (
             <>
@@ -221,7 +283,7 @@ export default function ReportModal({
                 </label>
 
                 <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
-                  {REASONS.map((r) => (
+                  {reasons.map(({ key: r, label }) => (
                     <label
                       key={r}
                       style={{
@@ -232,7 +294,7 @@ export default function ReportModal({
                         border:          `1.5px solid ${reason === r ? "var(--color-primary)" : "var(--color-border)"}`,
                         borderRadius:    "10px",
                         cursor:          "pointer",
-                        backgroundColor: reason === r ? "var(--color-primary-bg)" : "#fff",
+                        backgroundColor: reason === r ? "var(--color-primary-bg)" : "var(--color-bg-elevated)",
                         transition:      "border-color 0.1s, background-color 0.1s",
                         fontSize:        "0.9rem",
                         color:           "var(--color-text)",
@@ -247,13 +309,15 @@ export default function ReportModal({
                         onChange={() => setReason(r)}
                         style={{ accentColor: "var(--color-primary)" }}
                       />
-                      {t(`reason_${r}`)}
+                      {label}
                     </label>
                   ))}
                 </div>
 
+                {reason === "danger" && <EmergencyNumbers />}
+
                 {validationMsg && (
-                  <p style={{ color: "#DC2626", fontSize: "0.8rem", margin: "0.5rem 0 0" }}>
+                  <p style={{ color: "var(--color-danger-text)", fontSize: "0.8rem", margin: "0.5rem 0 0" }}>
                     {validationMsg}
                   </p>
                 )}
@@ -310,8 +374,30 @@ export default function ReportModal({
                 </p>
               </div>
 
+              {/* Only for visitors: we know how to find the others */}
+              {!signedIn && (
+                <div style={{ marginBottom: "1.5rem" }}>
+                  <label htmlFor="report-email" style={{ display: "block", fontWeight: 600, fontSize: "0.875rem", color: "var(--color-text)", marginBottom: "0.5rem" }}>
+                    {say("Το email σου", "Your email")}
+                    <span style={{ fontWeight: 400, color: "var(--color-text-muted)", marginLeft: "0.25rem" }}>({t("optional")})</span>
+                  </label>
+                  <input
+                    id="report-email" type="email" autoComplete="email" maxLength={254}
+                    value={email} onChange={(e) => { setEmail(e.target.value); if (status === "error") setStatus("idle"); }} disabled={status === "saving"}
+                    aria-describedby="report-email-hint"
+                    style={{
+                      width: "100%", padding: "0.75rem", border: "1.5px solid var(--color-border)", borderRadius: "10px", fontSize: "1rem",
+                      fontFamily: "inherit", color: "var(--color-text)", backgroundColor: "var(--color-bg-elevated)", boxSizing: "border-box",
+                    }}
+                  />
+                  <p id="report-email-hint" style={{ fontSize: "0.8rem", color: "var(--color-text-muted)", margin: "0.35rem 0 0", lineHeight: 1.5 }}>
+                    {say("Μόνο για να σου απαντήσουμε. Ο επαγγελματίας δεν μαθαίνει ποιος έκανε την αναφορά.", "Only so that we can answer you. The professional does not learn who reported them.")}
+                  </p>
+                </div>
+              )}
+
               {/* Submit */}
-              <div style={{ display: "flex", alignItems: "center", gap: "1rem" }}>
+              <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "0.625rem 1rem" }}>
                 <button
                   type="button"
                   onClick={handleSubmit}
@@ -319,7 +405,7 @@ export default function ReportModal({
                   style={{
                     padding:         "0.7rem 1.75rem",
                     backgroundColor:
-                      status === "saving" || !reason ? "var(--color-border)" : "#DC2626",
+                      status === "saving" || !reason ? "var(--color-border)" : "var(--color-danger-fill)",
                     color:           "#fff",
                     border:          "none",
                     borderRadius:    "10px",
@@ -334,8 +420,8 @@ export default function ReportModal({
                 </button>
 
                 {status === "error" && (
-                  <span style={{ color: "#DC2626", fontWeight: 600, fontSize: "0.875rem" }}>
-                    {t("error")}
+                  <span style={{ color: "var(--color-danger-text)", fontWeight: 600, fontSize: "0.875rem" }}>
+                    {refusal || t("error")}
                   </span>
                 )}
               </div>

@@ -8,18 +8,23 @@
 // Fetches: business_pages → professional → team_members → portfolio
 // =============================================================
 
+import { placeName } from "@/lib/places";
 import ObjectPicture from "@/components/three/ObjectPicture";
 import BeforeAfterSlider from "@/components/ui/BeforeAfterSlider";
 import CategoryLabel from "@/components/ui/CategoryLabel";
+import DemoLabel from "@/components/ui/DemoLabel";
 import type { Metadata }                        from "next";
 import { notFound }                             from "next/navigation";
 import { Link }                                 from "@/i18n/navigation";
 import { setRequestLocale, getTranslations }    from "next-intl/server";
+import { pageMetadata }                         from "@/lib/seo";
+import { isDemoProfessional }                   from "@/lib/demo";
 import { createClient }                         from "@/lib/supabase/server";
 import { mustRead } from "@/lib/supabase/must-read";
 import { findCategory } from "@/lib/categories";
 import { getCategories } from "@/lib/categories-server";
-import { MapPin, Star, ArrowLeft, Users }       from "lucide-react";
+import Rating from "@/components/ui/Rating";
+import { MapPin, ArrowLeft, Users }       from "lucide-react";
 
 type PageParams = Promise<{ locale: string; slug: string }>;
 
@@ -30,17 +35,21 @@ export async function generateMetadata({ params }: { params: PageParams }): Prom
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("business_pages")
-    .select("business_name, about")
+    .select("business_name, about, professional_id")
     .eq("slug", slug)
     .maybeSingle();
   mustRead("business page title", error);
 
-  if (!data) return { title: "Σελίδα δεν βρέθηκε" };
+  if (!data) return { title: locale === "en" ? "Page not found" : "Σελίδα δεν βρέθηκε", robots: { index: false } };
 
-  return {
+  return pageMetadata({
+    locale,
+    path:        `/business/${slug}`,
     title:       data.business_name,
     description: data.about?.slice(0, 160) ?? `${data.business_name} — Trustia.gr`,
-  };
+    index:       !isDemoProfessional(data.professional_id),
+    follow:      !isDemoProfessional(data.professional_id),
+  });
 }
 
 // ── DB types ──────────────────────────────────────────────────
@@ -62,6 +71,7 @@ interface DbBusinessPage {
     city:         string | null;
     rating:       number;
     review_count: number;
+    created_at:   string;
   };
 }
 
@@ -97,7 +107,7 @@ export default async function BusinessPage({ params }: { params: PageParams }) {
       "id, business_name, slug, about, cover_url, logo_url, " +
       "professional:professional_id(" +
         "id, slug, first_name, last_name, avatar_url, " +
-        "category_id, city, rating, review_count" +
+        "category_id, city, rating, review_count, created_at" +
       ")",
     )
     .eq("slug", slug)
@@ -136,14 +146,14 @@ export default async function BusinessPage({ params }: { params: PageParams }) {
 
   // ── Render ────────────────────────────────────────────────
   return (
-    <div style={{ backgroundColor: "var(--color-bg-light)", minHeight: "100vh" }}>
+    <div style={{ backgroundColor: "var(--wall)", minHeight: "100vh" }}>
 
       {/* ── Cover photo ── */}
       <div
         style={{
           width:           "100%",
           height:          "clamp(180px, 28vw, 320px)",
-          backgroundColor: "var(--color-primary)",
+          backgroundColor: "var(--color-primary-fill)",
           backgroundImage: bp.cover_url ? `url(${bp.cover_url})` : undefined,
           backgroundSize:  "cover",
           backgroundPosition: "center",
@@ -161,9 +171,9 @@ export default async function BusinessPage({ params }: { params: PageParams }) {
             alignItems:      "center",
             gap:             "0.375rem",
             padding:         "0.4rem 0.875rem",
-            backgroundColor: "rgba(255,255,255,0.9)",
+            backgroundColor: "color-mix(in srgb, var(--color-bg-elevated) 90%, transparent)",
             backdropFilter:  "blur(4px)",
-            border:          "1px solid rgba(255,255,255,0.6)",
+            border:          "1px solid var(--color-border)",
             borderRadius:    "8px",
             fontSize:        "0.8125rem",
             fontWeight:      600,
@@ -177,7 +187,7 @@ export default async function BusinessPage({ params }: { params: PageParams }) {
       </div>
 
       {/* ── Identity bar ── */}
-      <div style={{ backgroundColor: "#fff", borderBottom: "1px solid var(--color-border)" }}>
+      <div style={{ backgroundColor: "var(--color-bg-elevated)", borderBottom: "1px solid var(--color-border)" }}>
         <div
           style={{
             maxWidth:   "900px",
@@ -185,7 +195,8 @@ export default async function BusinessPage({ params }: { params: PageParams }) {
             padding:    "0 1.5rem",
             display:    "flex",
             alignItems: "flex-end",
-            gap:        "1.25rem",
+            flexWrap:   "wrap",
+            gap:        "0.5rem 1.25rem",
             position:   "relative",
             paddingBottom: "1.25rem",
           }}
@@ -196,7 +207,7 @@ export default async function BusinessPage({ params }: { params: PageParams }) {
               width:           "88px",
               height:          "88px",
               borderRadius:    "16px",
-              border:          "3px solid #fff",
+              border:          "3px solid var(--color-bg)",
               backgroundColor: "var(--color-primary-bg)",
               backgroundImage: bp.logo_url ? `url(${bp.logo_url})` : undefined,
               backgroundSize:  "cover",
@@ -213,7 +224,7 @@ export default async function BusinessPage({ params }: { params: PageParams }) {
             {!bp.logo_url && <ObjectPicture name={cat?.picture ?? "home"} size={64} />}
           </div>
 
-          <div style={{ paddingTop: "0.75rem" }}>
+          <div style={{ paddingTop: "0.75rem", flex: "1 1 200px", minWidth: 0, overflowWrap: "anywhere" }}>
             <h1
               style={{
                 fontSize:      "clamp(1.25rem, 4vw, 1.625rem)",
@@ -223,7 +234,7 @@ export default async function BusinessPage({ params }: { params: PageParams }) {
                 letterSpacing: "-0.025em",
               }}
             >
-              {bp.business_name}
+              {bp.business_name} <DemoLabel id={pro.id} />
             </h1>
             <div style={{ display: "flex", alignItems: "center", gap: "0.625rem", flexWrap: "wrap" }}>
               <span style={{ fontSize: "0.875rem", color: "var(--color-text-muted)" }}>
@@ -233,31 +244,24 @@ export default async function BusinessPage({ params }: { params: PageParams }) {
                 <>
                   <span style={{ color: "var(--color-border)" }}>·</span>
                   <span style={{ display: "flex", alignItems: "center", gap: "0.2rem", fontSize: "0.875rem", color: "var(--color-text-muted)" }}>
-                    <MapPin size={13} /> {pro.city}
+                    <MapPin size={13} /> {placeName(pro.city, locale)}
                   </span>
                 </>
               )}
-              {pro.rating > 0 && (
-                <>
-                  <span style={{ color: "var(--color-border)" }}>·</span>
-                  <span style={{ display: "flex", alignItems: "center", gap: "0.25rem", fontSize: "0.875rem", color: "var(--color-text-muted)" }}>
-                    <Star size={13} fill="#F59E0B" style={{ color: "#F59E0B" }} />
-                    {pro.rating.toFixed(1)} ({pro.review_count})
-                  </span>
-                </>
-              )}
+              <span style={{ color: "var(--color-border)" }}>·</span>
+              <Rating rating={pro.rating} count={pro.review_count} joined={pro.created_at} look="line" />
             </div>
           </div>
 
-          {/* CTA button */}
-          <div style={{ marginLeft: "auto", paddingTop: "0.75rem" }}>
+          {/* CTA button: goes under the name when there is no room beside it */}
+          <div style={{ paddingTop: "0.75rem" }}>
             <Link
               href={`/professional/${proSlug}`}
               style={{
                 display:         "inline-flex",
                 alignItems:      "center",
                 padding:         "0.625rem 1.25rem",
-                backgroundColor: "var(--color-primary)",
+                backgroundColor: "var(--color-primary-fill)",
                 color:           "#fff",
                 borderRadius:    "10px",
                 fontWeight:      700,
@@ -282,9 +286,8 @@ export default async function BusinessPage({ params }: { params: PageParams }) {
             </h2>
             <div
               style={{
-                backgroundColor: "#fff",
-                border:          "1.5px solid var(--color-border)",
-                borderRadius:    "14px",
+                backgroundColor: "var(--color-bg-elevated)",
+                borderRadius:    "var(--corner)",
                 padding:         "1.25rem 1.5rem",
                 fontSize:        "0.9375rem",
                 lineHeight:      1.8,
@@ -301,7 +304,7 @@ export default async function BusinessPage({ params }: { params: PageParams }) {
         {team.length > 0 && (
           <section>
             <h2 style={{ fontSize: "1.0625rem", fontWeight: 700, color: "var(--color-text)", margin: "0 0 0.875rem", display: "flex", alignItems: "center", gap: "0.5rem" }}>
-              <Users size={18} style={{ color: "var(--color-primary)" }} />
+              <Users size={18} style={{ color: "var(--color-primary-text)" }} />
               {t("team")}
             </h2>
             <div
@@ -317,9 +320,8 @@ export default async function BusinessPage({ params }: { params: PageParams }) {
                   <div
                     key={member.id}
                     style={{
-                      backgroundColor: "#fff",
-                      border:          "1.5px solid var(--color-border)",
-                      borderRadius:    "14px",
+                      backgroundColor: "var(--color-bg-elevated)",
+                      borderRadius:    "var(--corner)",
                       padding:         "1.25rem 1rem",
                       textAlign:       "center",
                     }}
@@ -340,7 +342,7 @@ export default async function BusinessPage({ params }: { params: PageParams }) {
                         justifyContent:  "center",
                         fontSize:        "1.125rem",
                         fontWeight:      700,
-                        color:           "var(--color-primary)",
+                        color:           "var(--color-primary-text)",
                       }}
                     >
                       {!member.photo_url && initials}
@@ -408,7 +410,7 @@ export default async function BusinessPage({ params }: { params: PageParams }) {
         {/* Footer CTA */}
         <div
           style={{
-            backgroundColor: "var(--color-primary)",
+            backgroundColor: "var(--color-primary-fill)",
             borderRadius:    "16px",
             padding:         "2rem",
             textAlign:       "center",
@@ -418,7 +420,7 @@ export default async function BusinessPage({ params }: { params: PageParams }) {
           <p style={{ fontSize: "1.0625rem", fontWeight: 700, margin: "0 0 0.5rem" }}>
             {t("ctaTitle", { name: bp.business_name })}
           </p>
-          <p style={{ fontSize: "0.9rem", opacity: 0.85, margin: "0 0 1.25rem" }}>
+          <p style={{ fontSize: "0.9rem", margin: "0 0 1.25rem" }}>
             {t("ctaSub")}
           </p>
           <Link
@@ -427,8 +429,8 @@ export default async function BusinessPage({ params }: { params: PageParams }) {
               display:         "inline-flex",
               alignItems:      "center",
               padding:         "0.7rem 2rem",
-              backgroundColor: "#fff",
-              color:           "var(--color-primary)",
+              backgroundColor: "var(--color-bg-elevated)",
+              color:           "var(--color-primary-text)",
               borderRadius:    "10px",
               fontWeight:      800,
               fontSize:        "0.9375rem",

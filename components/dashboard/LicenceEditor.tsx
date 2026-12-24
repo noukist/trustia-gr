@@ -27,15 +27,18 @@ interface Row {
   checked_name:   string | null;
 }
 
-const readLicence = (professionalId: string) => createClient()
+const readLicence = (professionalId: string, categoryId: string) => createClient()
   .from("professional_licences")
   .select("category_id, licence_number, issuer, status, note, checked_name")
   .eq("professional_id", professionalId)
+  .eq("category_id", categoryId) // one for each trade (161)
   .maybeSingle<Row>();
 
-export default function LicenceEditor({ professionalId, categoryId, name }: {
+export default function LicenceEditor({ professionalId, categoryId, main = true, name }: {
   professionalId: string;
   categoryId:     string;
+  /** The main trade; the others get ids of their own on the page */
+  main?:          boolean;
   /** First and last name as saved: a check counts only for the name it was made for */
   name:           string;
 }) {
@@ -52,8 +55,7 @@ export default function LicenceEditor({ professionalId, categoryId, name }: {
       console.error("[LicenceEditor]", error.message);
       return false;
     }
-    // A licence for an earlier trade does not count for this one
-    if (data?.category_id === categoryId) {
+    if (data) {
       setRow(data);
       setNumber(data.licence_number);
       setIssuer(data.issuer);
@@ -62,16 +64,17 @@ export default function LicenceEditor({ professionalId, categoryId, name }: {
   }
 
   useEffect(() => {
-    if (rule) void readLicence(professionalId).then((answer) => setState(show(answer) ? "ready" : "unread"));
+    if (rule) void readLicence(professionalId, categoryId).then((answer) => setState(show(answer) ? "ready" : "unread"));
   }, [professionalId, categoryId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!rule) return null;
+  const suffix = main ? "" : `-${categoryId}`;
 
   async function save() {
     setState("saving");
-    const { error } = await createClient().rpc("declare_licence", { p_number: number.trim(), p_issuer: issuer.trim() });
+    const { error } = await createClient().rpc("declare_licence", { p_number: number.trim(), p_issuer: issuer.trim(), p_category_id: categoryId });
     if (error) console.error("[LicenceEditor]", error.message);
-    else show(await readLicence(professionalId));
+    else show(await readLicence(professionalId, categoryId));
     setState(error ? "failed" : "saved");
   }
 
@@ -86,8 +89,8 @@ export default function LicenceEditor({ professionalId, categoryId, name }: {
 
   return (
     <section
-      id="licence"
-      style={{ backgroundColor: "#fff", border: "1.5px solid var(--color-border)", borderRadius: "14px", padding: "1.5rem", marginTop: "1.25rem" }}
+      id={`licence${suffix}`}
+      style={{ backgroundColor: "var(--color-bg-elevated)", borderRadius: "var(--corner)", padding: "1.5rem", marginTop: "1.25rem" }}
     >
       <h3 style={{ margin: "0 0 0.25rem", fontSize: "1rem", fontWeight: 700, color: "var(--color-text)" }}>
         {say(rule.el, rule.en)}
@@ -96,16 +99,16 @@ export default function LicenceEditor({ professionalId, categoryId, name }: {
       {state === "loading" ? (
         <p style={{ margin: 0, fontSize: "0.875rem", color: "var(--color-text-muted)" }}>{say("Φόρτωση…", "Loading…")}</p>
       ) : state === "unread" ? (
-        <p role="alert" style={{ margin: 0, fontSize: "0.875rem", color: "var(--color-danger)" }}>
+        <p role="alert" style={{ margin: 0, fontSize: "0.875rem", color: "var(--color-danger-text)" }}>
           {say("Η άδεια δεν φορτώθηκε. Ανανέωσε τη σελίδα.", "The licence was not loaded. Refresh the page.")}
         </p>
       ) : (
         <form onSubmit={(e) => { e.preventDefault(); void save(); }}>
           <p style={{ margin: "0 0 1rem", fontSize: "0.875rem", lineHeight: 1.55, color: "var(--color-text-muted)" }}>{status}</p>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 220px), 1fr))", gap: "0.75rem", marginBottom: "0.75rem" }}>
-            <Input id="licence-number" label={say("Αριθμός", "Number")} value={number} maxLength={LICENCE_NUMBER_MAX} required
+            <Input id={`licence-number${suffix}`} label={say("Αριθμός", "Number")} value={number} maxLength={LICENCE_NUMBER_MAX} required
               onChange={(e) => { setNumber(e.target.value); setState("ready"); }} />
-            <Input id="licence-issuer" label={say("Ποιος την έδωσε", "Issued by")} placeholder={say(rule.issuerEl, rule.issuerEn)} value={issuer} maxLength={LICENCE_ISSUER_MAX} required
+            <Input id={`licence-issuer${suffix}`} label={say("Ποιος την έδωσε", "Issued by")} placeholder={say(rule.issuerEl, rule.issuerEn)} value={issuer} maxLength={LICENCE_ISSUER_MAX} required
               onChange={(e) => { setIssuer(e.target.value); setState("ready"); }} />
           </div>
           <p style={{ margin: "0 0 1rem", fontSize: "0.8125rem", color: "var(--color-text-muted)" }}>
@@ -114,7 +117,7 @@ export default function LicenceEditor({ professionalId, categoryId, name }: {
           <Button type="submit" variant="primary" disabled={state === "saving" || !number.trim() || !issuer.trim()}>
             {state === "saving" ? say("Αποθήκευση…", "Saving…") : say("Αποθήκευση άδειας", "Save licence")}
           </Button>
-          <span role="status" style={{ marginLeft: "0.75rem", fontSize: "0.875rem", color: state === "failed" ? "var(--color-danger)" : "var(--color-primary-dark)" }}>
+          <span role="status" style={{ marginLeft: "0.75rem", fontSize: "0.875rem", color: state === "failed" ? "var(--color-danger-text)" : "var(--color-primary-text)" }}>
             {state === "saved"  && say("Αποθηκεύτηκε", "Saved")}
             {state === "failed" && say("Δεν αποθηκεύτηκε. Δοκίμασε ξανά.", "Not saved. Please try again.")}
           </span>

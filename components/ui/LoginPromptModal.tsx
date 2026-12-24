@@ -6,7 +6,9 @@
 //
 // FEATURES
 //   - Google OAuth button  → calls signInWithGoogle() directly
-//   - Facebook OAuth button → calls signInWithFacebook() directly
+//   - Facebook OAuth button → only while FACEBOOK_SIGN_IN is on (lib/auth/providers.ts),
+//     the same switch the sign-in and sign-up pages obey. A button that
+//     cannot work must not stand between a visitor and a phone number.
 //   - "ή με email" divider
 //   - "Σύνδεση με Email" link → /login (preserves current URL as ?next=)
 //   - "Εγγραφή δωρεάν" link → /register
@@ -21,7 +23,7 @@
 //
 //   {showModal && (
 //     <LoginPromptModal
-//       message="Συνδεθείτε για να δείτε τα στοιχεία επικοινωνίας"
+//       message="Μπες στον λογαριασμό σου για να δεις το τηλέφωνο."
 //       onClose={() => setShowModal(false)}
 //     />
 //   )}
@@ -29,11 +31,14 @@
 
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useRef } from "react";
 import { Link, usePathname }           from "@/i18n/navigation";
 import { X, Mail, LogIn, Loader2 }              from "lucide-react";
+import { useDialogFocus } from "@/hooks/useDialogFocus";
 import { useTranslations }             from "next-intl";
+import { hereForLogin } from "@/lib/own-link";
 import { signInWithGoogle, signInWithFacebook } from "@/lib/auth/helpers";
+import { FACEBOOK_SIGN_IN }            from "@/lib/auth/providers";
 
 // ── Props ──────────────────────────────────────────────────────
 interface LoginPromptModalProps {
@@ -55,6 +60,9 @@ export default function LoginPromptModal({
   const [loadingGoogle,   setLoadingGoogle]   = useState(false);
   const [loadingFacebook, setLoadingFacebook] = useState(false);
 
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useDialogFocus(dialogRef);
+
   // ── Close on Escape key ───────────────────────────────────
   useEffect(() => {
     function handleKey(e: KeyboardEvent) {
@@ -70,11 +78,12 @@ export default function LoginPromptModal({
     return () => { document.body.style.overflow = ""; };
   }, []);
 
-  // ── OAuth handlers ─────────────────────────────────────────
+  // ── OAuth handlers: back to this same page, with its ?trade= ──
+  const here = () => window.location.pathname + window.location.search;
   async function handleGoogle() {
     setLoadingGoogle(true);
     try {
-      await signInWithGoogle();
+      await signInWithGoogle(here());
       // signInWithGoogle() redirects the browser away; no cleanup needed
     } catch {
       setLoadingGoogle(false);
@@ -84,15 +93,15 @@ export default function LoginPromptModal({
   async function handleFacebook() {
     setLoadingFacebook(true);
     try {
-      await signInWithFacebook();
+      await signInWithFacebook(here());
     } catch {
       setLoadingFacebook(false);
     }
   }
 
   // ── /login URL with ?next= so the user returns here after login ──
-  const loginHref    = `/login?next=${encodeURIComponent(pathname)}`;
-  const registerHref = `/register?next=${encodeURIComponent(pathname)}`;
+  const loginHref    = `/login?next=${encodeURIComponent(hereForLogin(pathname))}`;
+  const registerHref = `/register?next=${encodeURIComponent(hereForLogin(pathname))}`;
 
   return (
     /* ── Backdrop ── */
@@ -113,12 +122,13 @@ export default function LoginPromptModal({
     >
       {/* ── Modal card ── */}
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="login-modal-title"
         onClick={(e) => e.stopPropagation()}
         style={{
-          backgroundColor: "#fff",
+          backgroundColor: "var(--color-bg-elevated)",
           borderRadius:    "20px",
           padding:         "2rem 1.75rem",
           maxWidth:        "400px",
@@ -155,7 +165,7 @@ export default function LoginPromptModal({
             width:           "52px",
             height:          "52px",
             borderRadius:    "14px",
-            background:      "linear-gradient(135deg, var(--color-primary), var(--color-primary-dark))",
+            background:      "linear-gradient(135deg, var(--color-primary-fill), var(--color-primary-dark))",
             display:         "flex",
             alignItems:      "center",
             justifyContent:  "center",
@@ -205,7 +215,7 @@ export default function LoginPromptModal({
               padding:         "0.8125rem",
               border:          "1.5px solid var(--color-border)",
               borderRadius:    "10px",
-              backgroundColor: "#fff",
+              backgroundColor: "var(--color-bg-elevated)",
               cursor:          loadingGoogle ? "wait" : "pointer",
               fontWeight:      600,
               fontSize:        "0.9375rem",
@@ -241,7 +251,8 @@ export default function LoginPromptModal({
             {loadingGoogle ? tc("loading") : t("continueGoogle")}
           </button>
 
-          {/* Facebook */}
+          {/* Facebook: shown only while the provider is switched on */}
+          {FACEBOOK_SIGN_IN && (
           <button
             type="button"
             onClick={handleFacebook}
@@ -275,6 +286,7 @@ export default function LoginPromptModal({
               </>
             )}
           </button>
+          )}
 
           {/* Divider */}
           <div
@@ -303,7 +315,7 @@ export default function LoginPromptModal({
               padding:         "0.8125rem",
               border:          "1.5px solid var(--color-primary)",
               borderRadius:    "10px",
-              color:           "var(--color-primary)",
+              color:           "var(--color-primary-text)",
               fontWeight:      600,
               fontSize:        "0.9375rem",
               textDecoration:  "none",
@@ -326,7 +338,7 @@ export default function LoginPromptModal({
             {t("noAccount")}{" "}
             <Link
               href={registerHref}
-              style={{ color: "var(--color-primary)", fontWeight: 600, textDecoration: "none" }}
+              style={{ color: "var(--color-primary-text)", fontWeight: 600, textDecoration: "none" }}
             >
               {t("registerFreeLink")}
             </Link>

@@ -29,12 +29,14 @@
 
 "use client";
 
-import { useSay, type Say } from "@/lib/say";
+import { useSay } from "@/lib/say";
+import { priceText } from "@/lib/bookings";
 import ObjectPicture from "@/components/three/ObjectPicture";
 import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { Plus, Pencil, Trash2, Check, X, Loader2, AlertCircle } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { createClient }    from "@/lib/supabase/client";
+import { useFormat } from "@/lib/format";
 
 // ── Types ──────────────────────────────────────────────────────
 interface Service {
@@ -66,26 +68,12 @@ const inputStyle: React.CSSProperties = {
   boxSizing:    "border-box",
 };
 
-// ── Format a duration in minutes to a locale-friendly label ───
-function formatDuration(minutes: number, say: Say): string {
-  if (minutes < 60) return say(`${minutes} λ.`, `${minutes} min`);
-  const h = Math.floor(minutes / 60);
-  const m = minutes % 60;
-  if (m === 0) return h === 1 ? say("1 ώρα", "1 hour") : say(`${h} ώρες`, `${h} hours`);
-  return say(`${h}:${String(m).padStart(2, "0")} ώρα`, `${h} h ${m} min`);
-}
-
-// ── Format a price: null or 0 shows freeLabel ────────────────
-function formatPrice(price: number | null, freeLabel: string): string {
-  if (price === null || price === 0) return freeLabel;
-  return `€${price.toFixed(2)}`;
-}
-
 // =============================================================
 // MAIN COMPONENT
 // =============================================================
 export default function ServicesEditor({ professionalId }: ServicesEditorProps) {
   const say = useSay();
+  const fmt = useFormat();
   const t        = useTranslations("dashboard");
   const supabase = useMemo(() => createClient(), []);
 
@@ -113,14 +101,14 @@ export default function ServicesEditor({ professionalId }: ServicesEditorProps) 
   // The price field that is open now (only one form is open at a time)
   const priceInput = useRef<HTMLInputElement>(null);
 
-  /** The price to save: empty means free (0), null means that it is not a price */
-  function readPrice(text: string): number | null {
-    // The browser hands over "" for letters too: without this they would be saved as free
-    if (priceInput.current?.validity.badInput) return null;
-    const price = text === "" ? 0 : Number(text);
-    return price >= 0 ? price : null;
+  /** The price to save: empty means by agreement (null), 0 free, undefined that it is not a price */
+  function readPrice(text: string): number | null | undefined {
+    // The browser hands over "" for letters too: without this they would be saved as "by agreement"
+    if (priceInput.current?.validity.badInput) return undefined;
+    if (text === "") return null;
+    return Number(text) >= 0 ? Number(text) : undefined;
   }
-  const priceError = say("Γράψε την τιμή με αριθμό, π.χ. 20. Αν είναι δωρεάν, άφησέ την κενή.", "Write the price as a number, e.g. 20. If it is free, leave it empty.");
+  const priceError = say("Γράψε την τιμή με αριθμό, π.χ. 20. Αν θέλεις πρώτα να μιλήσετε, άφησέ την κενή.", "Write the price as a number, e.g. 20. If you want to talk first, leave it empty.");
 
   // Delete-confirmation state
   const [deleteId, setDeleteId] = useState<string | null>(null);
@@ -144,7 +132,7 @@ export default function ServicesEditor({ professionalId }: ServicesEditorProps) 
   async function handleAdd() {
     if (!addName.trim()) return;
     const price = readPrice(addPrice);
-    if (price === null) { setGlobalError(priceError); return; }
+    if (price === undefined) { setGlobalError(priceError); return; }
     setAddSaving(true);
     setGlobalError("");
 
@@ -194,7 +182,7 @@ export default function ServicesEditor({ professionalId }: ServicesEditorProps) 
   async function handleSaveEdit() {
     if (!editName.trim() || !editId) return;
     const price = readPrice(editPrice);
-    if (price === null) { setGlobalError(priceError); return; }
+    if (price === undefined) { setGlobalError(priceError); return; }
     setEditSaving(true);
     setGlobalError("");
 
@@ -250,7 +238,7 @@ export default function ServicesEditor({ professionalId }: ServicesEditorProps) 
     whiteSpace:  "nowrap",
   });
 
-  const actionBtn = (bg = "var(--color-primary)"): React.CSSProperties => ({
+  const actionBtn = (bg = "var(--color-primary-fill)"): React.CSSProperties => ({
     display:         "inline-flex",
     alignItems:      "center",
     gap:             "0.3rem",
@@ -324,9 +312,8 @@ export default function ServicesEditor({ professionalId }: ServicesEditorProps) 
     <div
       style={{
         marginTop:       "1.5rem",
-        backgroundColor: "#fff",
-        border:          "1.5px solid var(--color-border)",
-        borderRadius:    "14px",
+        backgroundColor: "var(--color-bg-elevated)",
+        borderRadius:    "var(--corner)",
         padding:         "1.5rem",
       }}
     >
@@ -372,10 +359,10 @@ export default function ServicesEditor({ professionalId }: ServicesEditorProps) 
             alignItems:      "center",
             gap:             "0.5rem",
             padding:         "0.625rem 0.875rem",
-            backgroundColor: "rgba(231,76,60,0.08)",
-            border:          "1px solid rgba(231,76,60,0.3)",
+            backgroundColor: "var(--color-danger-bg)",
+            border:          "1px solid var(--color-danger-border)",
             borderRadius:    "8px",
-            color:           "#991B1B",
+            color:           "var(--color-danger-text)",
             fontSize:        "0.8125rem",
             marginBottom:    "1rem",
           }}
@@ -388,7 +375,7 @@ export default function ServicesEditor({ professionalId }: ServicesEditorProps) 
       {/* ── Loading ── */}
       {loading ? (
         <div style={{ textAlign: "center", padding: "2rem 0" }}>
-          <Loader2 size={24} style={{ color: "var(--color-primary)", animation: "spin 1s linear infinite" }} />
+          <Loader2 size={24} style={{ color: "var(--color-primary-text)", animation: "spin 1s linear infinite" }} />
         </div>
       ) : services.length === 0 && !showAdd ? (
 
@@ -414,10 +401,8 @@ export default function ServicesEditor({ professionalId }: ServicesEditorProps) 
               style={{
                 gap:                 "0.5rem",
                 padding:             "0.375rem 0.5rem 0.5rem",
-                fontSize:            "0.72rem",
+                fontSize:            "0.8125rem",
                 fontWeight:          700,
-                textTransform:       "uppercase",
-                letterSpacing:       "0.06em",
                 color:               "var(--color-text-muted)",
                 borderBottom:        "2px solid var(--color-border)",
                 marginBottom:        "0.25rem",
@@ -464,7 +449,7 @@ export default function ServicesEditor({ professionalId }: ServicesEditorProps) 
                         style={inputStyle}
                       >
                         {DURATION_OPTIONS.map((d) => (
-                          <option key={d} value={d}>{formatDuration(d, say)}</option>
+                          <option key={d} value={d}>{fmt.duration(d)}</option>
                         ))}
                       </select>
                     </div>
@@ -520,19 +505,19 @@ export default function ServicesEditor({ professionalId }: ServicesEditorProps) 
                   alignItems:      "center",
                   justifyContent:  "space-between",
                   padding:         "0.75rem",
-                  backgroundColor: "rgba(231,76,60,0.05)",
-                  border:          "1.5px solid rgba(231,76,60,0.3)",
+                  backgroundColor: "var(--color-danger-bg)",
+                  border:          "1.5px solid var(--color-danger-border)",
                   borderRadius:    "10px",
                   marginBottom:    "0.375rem",
                   gap:             "1rem",
                   flexWrap:        "wrap",
                 }}
               >
-                <span style={{ fontSize: "0.875rem", color: "#991B1B", fontWeight: 600 }}>
+                <span style={{ fontSize: "0.875rem", color: "var(--color-danger-text)", fontWeight: 600 }}>
                   {t("services.confirmDelete")} — {svc.name_el}
                 </span>
                 <div style={{ display: "flex", gap: "0.5rem" }}>
-                  <button type="button" onClick={() => handleDelete(svc.id)} style={actionBtn("#DC2626")}>
+                  <button type="button" onClick={() => handleDelete(svc.id)} style={actionBtn("var(--color-danger-fill)")}>
                     <Trash2 size={13} />
                     {t("services.deleteBtn")}
                   </button>
@@ -574,8 +559,8 @@ export default function ServicesEditor({ professionalId }: ServicesEditorProps) 
                   <span
                     style={{
                       display:      "block",
-                      fontSize:     "0.72rem",
-                      color:        svc.name_en ? "var(--color-text-muted)" : "rgba(180,120,0,0.7)",
+                      fontSize:     "0.8125rem",
+                      color:        svc.name_en ? "var(--color-text-muted)" : "var(--color-warning-text)",
                       overflow:     "hidden",
                       textOverflow: "ellipsis",
                       whiteSpace:   "nowrap",
@@ -591,7 +576,7 @@ export default function ServicesEditor({ professionalId }: ServicesEditorProps) 
 
                 {/* Duration */}
                 <span style={{ fontSize: "0.8125rem", color: "var(--color-text-muted)", textAlign: "center" }}>
-                  {formatDuration(svc.duration_minutes, say)}
+                  {fmt.duration(svc.duration_minutes)}
                 </span>
 
                 {/* Price */}
@@ -603,7 +588,7 @@ export default function ServicesEditor({ professionalId }: ServicesEditorProps) 
                     textAlign:  "right",
                   }}
                 >
-                  {formatPrice(svc.price, t("services.free"))}
+                  {priceText(svc.price, say)}
                 </span>
 
                 {/* Actions */}
@@ -620,7 +605,7 @@ export default function ServicesEditor({ professionalId }: ServicesEditorProps) 
                   <button
                     type="button"
                     onClick={() => { setDeleteId(svc.id); setEditId(null); }}
-                    style={ghostBtn("#DC2626")}
+                    style={ghostBtn("var(--color-danger-text)")}
                     title={t("services.deleteBtn")}
                     aria-label={t("services.deleteBtn")}
                   >
@@ -664,7 +649,7 @@ export default function ServicesEditor({ professionalId }: ServicesEditorProps) 
                   style={inputStyle}
                 >
                   {DURATION_OPTIONS.map((d) => (
-                    <option key={d} value={d}>{formatDuration(d, say)}</option>
+                    <option key={d} value={d}>{fmt.duration(d)}</option>
                   ))}
                 </select>
               </div>
@@ -723,9 +708,7 @@ export default function ServicesEditor({ professionalId }: ServicesEditorProps) 
 
 // ── Shared label style (used in nameFields + inline forms) ────
 const labelStyle: React.CSSProperties = {
-  fontSize:      "0.72rem",
+  fontSize:      "0.8125rem",
   fontWeight:    700,
   color:         "var(--color-text-muted)",
-  textTransform: "uppercase",
-  letterSpacing: "0.05em",
 };

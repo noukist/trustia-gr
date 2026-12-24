@@ -19,9 +19,11 @@ import ObjectPicture from "@/components/three/ObjectPicture";
 import { saveCategory, type CategoryInput } from "@/app/actions/save-category";
 import { TIER_NAME, TIER_ORDER, categoryId, pictureOf, type CategoryRow, type Tier } from "@/lib/categories";
 import { PICTURES } from "@/lib/categoryPictures";
-import { PLAN_OPTIONS } from "@/lib/constants";
+import MissingServices, { type MissingServiceRow } from "@/components/admin/MissingServices";
 import { normalize } from "@/lib/location";
-import { euros } from "@/lib/pricing";
+import { usePlans } from "@/components/PlansProvider";
+import { annualOf } from "@/lib/pricing";
+import { formatter } from "@/lib/format";
 
 export interface CategoryRequest {
   id:         string;
@@ -30,20 +32,22 @@ export interface CategoryRequest {
   created_at: string;
 }
 
-const yearly = PLAN_OPTIONS.find((p) => p.id === "annual")!;
 const EMPTY: CategoryInput = { nameEl: "", nameEn: "", tier: "trades", picture: "", active: true };
 
-export default function CategoriesTab({ rows: initial, counts, requests, canAdd, canMoveTier }: {
+export default function CategoriesTab({ rows: initial, counts, requests, missing, canAdd, canMoveTier }: {
   /** Every category this person may change, switched off ones too */
   rows:     CategoryRow[];
   /** Professionals per category id */
   counts:   Record<string, number>;
   requests: CategoryRequest[];
+  /** What visitors did not find */
+  missing:  MissingServiceRow[];
   /** A new category needs the right in all categories */
   canAdd:      boolean;
   /** The price group decides the price: Global admin only */
   canMoveTier: boolean;
 }) {
+  const yearly = annualOf(usePlans());
   const [rows,   setRows]   = useState(initial);
   const [draft,  setDraft]  = useState<CategoryInput | null>(null);
   const [find,   setFind]   = useState("");
@@ -90,7 +94,7 @@ export default function CategoriesTab({ rows: initial, counts, requests, canAdd,
         .cats h2 { margin: 0 0 0.25rem; font-size: 1.25rem; font-weight: 800; }
         .cats h3 { margin: 0 0 0.75rem; font-size: 1rem; font-weight: 700; }
         .cats-hint { margin: 0; font-size: 0.875rem; line-height: 1.5; color: var(--color-text-muted); }
-        .cats-box { background: #fff; border: 1px solid var(--color-border); border-radius: 12px; padding: 1.25rem; margin-bottom: 1.5rem; scroll-margin-top: 80px; }
+        .cats-box { background: var(--color-bg-elevated); border: 1px solid var(--color-border); border-radius: 12px; padding: 1.25rem; margin-bottom: 1.5rem; scroll-margin-top: 80px; }
         .cats-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 1rem; }
         .cats fieldset { border: 0; margin: 1.25rem 0 0; padding: 0; min-width: 0; }
         .cats legend { padding: 0; margin-bottom: 0.5rem; font-size: 0.875rem; font-weight: 600; }
@@ -103,7 +107,7 @@ export default function CategoriesTab({ rows: initial, counts, requests, canAdd,
         .cats-pick { position: relative; display: flex; flex-direction: column; align-items: center; gap: 0.25rem; padding: 0.5rem 0.25rem; border: 1.5px solid var(--color-border); border-radius: 10px; cursor: pointer; font-size: 0.75rem; line-height: 1.25; text-align: center; }
         .cats-pick input[type="radio"] { position: absolute; opacity: 0; }
         .cats-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr)); gap: 0.5rem; margin-bottom: 1.75rem; }
-        .cats-row { display: flex; align-items: center; gap: 0.75rem; width: 100%; padding: 0.5rem 0.75rem; background: #fff; border: 1px solid var(--color-border); border-radius: 10px; font: inherit; font-size: 0.875rem; text-align: left; color: var(--color-text); cursor: pointer; }
+        .cats-row { display: flex; align-items: center; gap: 0.75rem; width: 100%; padding: 0.5rem 0.75rem; background: var(--color-bg-elevated); border: 1px solid var(--color-border); border-radius: 10px; font: inherit; font-size: 0.875rem; text-align: left; color: var(--color-text); cursor: pointer; }
         .cats-row:hover { border-color: var(--color-primary); }
         .cats-row b { display: block; font-weight: 600; }
         .cats-row[data-off] { background: var(--color-bg-light); }
@@ -124,7 +128,7 @@ export default function CategoriesTab({ rows: initial, counts, requests, canAdd,
           <p role="status" className="cats-box" style={{ fontSize: "0.9375rem" }}>
             <b>Η κατηγορία «{saved.name_el}» αποθηκεύτηκε.</b>{" "}
             {saved.active
-              ? <a href={`/services?category=${saved.id}`} target="_blank" rel="noreferrer" style={{ color: "var(--color-primary)", fontWeight: 600 }}>Δες τη σελίδα της</a>
+              ? <a href={`/services?category=${saved.id}`} target="_blank" rel="noreferrer" style={{ color: "var(--color-primary-text)", fontWeight: 600 }}>Δες τη σελίδα της</a>
               : "Είναι κλειστή και δεν φαίνεται στο site."}
           </p>
         )}
@@ -148,7 +152,7 @@ export default function CategoriesTab({ rows: initial, counts, requests, canAdd,
                 {TIER_ORDER.map((tier) => (
                   <label key={tier} className="cats-tier">
                     <input type="radio" name="tier" checked={draft.tier === tier} disabled={!!draft.id && !canMoveTier} onChange={() => edit({ tier })} />
-                    <span>{TIER_NAME[tier]}<small>{euros(yearly.perMonth[tier])} τον μήνα στο ετήσιο</small></span>
+                    <span>{TIER_NAME[tier]}<small>{formatter(false).price(yearly.perMonth[tier])} τον μήνα στο ετήσιο</small></span>
                   </label>
                 ))}
               </div>
@@ -186,7 +190,7 @@ export default function CategoriesTab({ rows: initial, counts, requests, canAdd,
               </label>
             )}
 
-            {error && <p role="alert" style={{ margin: "1rem 0 0", fontSize: "0.875rem", fontWeight: 600, color: "var(--color-danger)" }}>{error}</p>}
+            {error && <p role="alert" style={{ margin: "1rem 0 0", fontSize: "0.875rem", fontWeight: 600, color: "var(--color-danger-text)" }}>{error}</p>}
             <div className="cats-actions">
               <Button type="submit" loading={busy}>{draft.id ? "Αποθήκευση" : "Δημιουργία κατηγορίας"}</Button>
               <Button variant="ghost" disabled={busy} onClick={() => setDraft(null)}>Άκυρο</Button>
@@ -194,13 +198,16 @@ export default function CategoriesTab({ rows: initial, counts, requests, canAdd,
           </form>
         )}
 
+        {/* ── From the field under the list of services ── */}
+        {canAdd && <MissingServices rows={missing} onCreate={(nameEl) => open({ ...EMPTY, nameEl })} />}
+
         {/* ── Requests from the registration ── */}
         {requests.length > 0 && (
           <section className="cats-box">
             <h3>Δεν βρήκαν την κατηγορία τους</h3>
             {requests.map((r) => (
               <div key={r.id} style={{ borderTop: "1px solid var(--color-border)", padding: "0.75rem 0" }}>
-                <p className="cats-hint">{r.name}, {new Date(r.created_at).toLocaleDateString("el-GR", { timeZone: "Europe/Athens" })}</p>
+                <p className="cats-hint">{r.name}, {formatter(false).short(r.created_at)}</p>
                 <p style={{ margin: "0.25rem 0 0", fontSize: "0.9375rem", whiteSpace: "pre-line", overflowWrap: "anywhere" }}>{r.message}</p>
               </div>
             ))}

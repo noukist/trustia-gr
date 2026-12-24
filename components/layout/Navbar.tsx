@@ -13,26 +13,66 @@
 //   <header>            — sticky wrapper with scroll shadow
 //     <nav>             — centered container (max-w 1200px)
 //       Logo            — TRUSTIA.GR, links to /
-//       Desktop Links   — hidden on mobile (md:flex)
+//       Desktop Links   — hidden on mobile (lg:flex)
 //       LanguageSwitcher— EL / EN pill
 //       Desktop CTA     — Σύνδεση button, hidden on mobile
-//       Hamburger       — visible only on mobile (md:hidden)
+//       Hamburger       — visible only on mobile (lg:hidden)
 //   Backdrop            — dark overlay behind the open drawer
 //   Drawer              — slides in from the right on mobile
 // =============================================================
 
 "use client";
 
+import { useDialogFocus } from "@/hooks/useDialogFocus";
 import React, { useState, useEffect, useRef } from "react";
+import dynamic from "next/dynamic";
 import { Link, useRouter, usePathname } from "@/i18n/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { Menu, X, LogIn, LayoutDashboard, LogOut, ChevronDown, User as UserIcon, Shield, CalendarDays, Heart } from "lucide-react";
 import type { User } from "@supabase/supabase-js";
 import Logo              from "@/components/ui/Logo";
 import Button            from "@/components/ui/Button";
-import NotificationBell  from "@/components/ui/NotificationBell";
-import { createClient } from "@/lib/supabase/client";
-import { signOut }      from "@/lib/auth/helpers";
+import { ThemeButton } from "@/components/ui/ThemeSwitch";
+import { withSession }   from "@/lib/supabase/on-demand";
+import { useSay }        from "@/lib/say";
+import { loadDraft }     from "@/lib/registration-draft";
+import { AVATAR_COLORS } from "@/lib/theme";
+
+// Only people who are signed in need the bell and the sign-out, so both load
+// with them. See lib/supabase/on-demand.ts.
+// A file that does not arrive must not take the page with it: the menu is
+// outside every error page, so here the bell is simply left out.
+// "loading" is not decoration: without it next/dynamic adds no Suspense boundary, and
+// React then holds back every change on the page, typed text too, until this arrives
+const NotificationBell = dynamic(() => import("@/components/ui/NotificationBell").catch(() => ({ default: () => null })), { loading: () => null });
+
+/** Signing out. On a shared computer it matters to know when it did not work. */
+function useLeave() {
+  const [state, setState] = useState<"idle" | "busy" | "failed">("idle");
+  async function leave() {
+    setState("busy");
+    try {
+      const { signOut } = await import("@/lib/auth/helpers");
+      const { error } = await signOut();
+      if (error) throw error;
+      window.location.href = "/";
+    } catch (err) {
+      console.error("[Navbar] sign-out failed:", err);
+      setState("failed");
+    }
+  }
+  return { state, leave };
+}
+
+/** Said right under the button that did not work */
+function LeaveFailed() {
+  const say = useSay();
+  return (
+    <p role="alert" style={{ margin: "0.375rem 0.625rem", fontSize: "0.8125rem", color: "var(--color-danger-text)" }}>
+      {say("Δεν έγινε αποσύνδεση. Έλεγξε τη σύνδεσή σου και δοκίμασε ξανά.", "You are still signed in. Check your connection and try again.")}
+    </p>
+  );
+}
 
 // ---------------------------------------------------------------
 // Component
@@ -42,6 +82,8 @@ export default function Navbar() {
 
   // Whether the mobile drawer is open
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const drawerRef = useRef<HTMLDivElement>(null);
+  useDialogFocus(drawerRef, drawerOpen);
   // Whether the user has scrolled down (used to add shadow / border)
   const [scrolled, setScrolled] = useState(false);
   // Authenticated Supabase user (null = logged out)
@@ -68,13 +110,17 @@ export default function Navbar() {
   // Prevent body scroll when drawer is open
   useEffect(() => {
     document.body.style.overflow = drawerOpen ? "hidden" : "";
-    return () => { document.body.style.overflow = ""; };
+    // Escape closes the menu, as it does every other window
+    const onKey = (e: KeyboardEvent) => { if (drawerOpen && e.key === "Escape") setDrawerOpen(false); };
+    document.addEventListener("keydown", onKey);
+    return () => { document.body.style.overflow = ""; document.removeEventListener("keydown", onKey); };
   }, [drawerOpen]);
 
-  // ── Auth state ─────────────────────────────────────────────
-  useEffect(() => {
-    const supabase = createClient();
+  // Answers of a registration older than a day are deleted, whatever page is opened
+  useEffect(() => { loadDraft(); }, []);
 
+  // ── Auth state ─────────────────────────────────────────────
+  useEffect(() => withSession((supabase) => {
     async function checkRoles(userId: string) {
       // Check if the user has a professional profile
       const { data: proData } = await supabase
@@ -108,7 +154,20 @@ export default function Navbar() {
     );
 
     return () => subscription.unsubscribe();
-  }, []);
+  }), []);
+
+  // Emails and notifications are written in customers.language. Nothing used to
+  // set it, so everybody got Greek: now it follows the language of the site.
+  const locale = useLocale();
+  const userId = user?.id;
+  useEffect(() => {
+    if (!userId) return;
+    return withSession((supabase) => {
+      void supabase.from("customers").update({ language: locale }).eq("user_id", userId).neq("language", locale)
+        .then(({ error }) => { if (error) console.error("[navbar] language not saved:", error.message); });
+      return () => {};
+    });
+  }, [userId, locale]);
 
   const closeDrawer = () => setDrawerOpen(false);
 
@@ -120,7 +179,7 @@ export default function Navbar() {
           position: "sticky",
           top: 0,
           zIndex: 50,
-          backgroundColor: "#ffffff",
+          backgroundColor: "var(--color-bg-elevated)",
           borderBottom: `1px solid ${scrolled ? "var(--color-border)" : "transparent"}`,
           boxShadow: scrolled ? "0 2px 16px rgba(0,0,0,0.07)" : "none",
           transition: "border-color 0.2s ease, box-shadow 0.2s ease",
@@ -147,7 +206,7 @@ export default function Navbar() {
           {/* ── Desktop nav links (hidden on mobile) ── */}
           <nav
             aria-label={t("mainNav")}
-            className="hidden md:flex"
+            className="hidden lg:flex"
             style={{ alignItems: "center", gap: "2rem", flex: 1 }}
           >
             {NAV_LINKS.map(({ href, label }) => (
@@ -159,12 +218,12 @@ export default function Navbar() {
 
           {/* ── Desktop right group: Language switcher + bell + CTA ── */}
           <div
-            className="hidden md:flex"
+            className="hidden lg:flex"
             style={{ alignItems: "center", gap: "0.75rem", flexShrink: 0 }}
           >
+            <ThemeButton />
             <LanguageSwitcher />
-            {/* NotificationBell self-hides when user is null */}
-            <NotificationBell user={user} />
+            {user && <NotificationBell user={user} />}
             {user ? (
               <UserMenu user={user} isPro={isPro} isAdmin={isAdmin} t={t} />
             ) : (
@@ -175,8 +234,8 @@ export default function Navbar() {
           </div>
 
           {/* ── Mobile: bell + hamburger button (hidden on desktop) ── */}
-          <div className="flex md:hidden" style={{ alignItems: "center", gap: "0.25rem", flexShrink: 0 }}>
-          <NotificationBell user={user} />
+          <div className="flex lg:hidden" style={{ alignItems: "center", gap: "0.25rem", flexShrink: 0 }}>
+          {user && <NotificationBell user={user} />}
           <button
             aria-label={drawerOpen ? t("closeMenu") : t("openMenu")}
             aria-expanded={drawerOpen}
@@ -207,7 +266,7 @@ export default function Navbar() {
         style={{
           position: "fixed",
           inset: 0,
-          zIndex: 48,
+          zIndex: 58,
           backgroundColor: "rgba(0, 0, 0, 0.35)",
           opacity: drawerOpen ? 1 : 0,
           pointerEvents: drawerOpen ? "auto" : "none",
@@ -217,6 +276,8 @@ export default function Navbar() {
 
       {/* ── Mobile slide-out drawer ── */}
       <div
+        ref={drawerRef}
+        inert={!drawerOpen} // closed, it is only moved off the screen: without this, Tab still walked through its links
         role="dialog"
         aria-modal="true"
         aria-label={t("navMenu")}
@@ -225,9 +286,9 @@ export default function Navbar() {
           top: 0,
           right: 0,
           bottom: 0,
-          zIndex: 49,
+          zIndex: 59, // above the header, which hid the first link when an announcement pushed it down
           width: "min(320px, 85vw)",
-          backgroundColor: "#ffffff",
+          backgroundColor: "var(--color-bg-elevated)",
           boxShadow: drawerOpen ? "-4px 0 32px rgba(0, 0, 0, 0.12)" : "none" /* closed, it still showed along the edge of the page */,
           display: "flex",
           flexDirection: "column",
@@ -299,6 +360,10 @@ export default function Navbar() {
           <div style={{ padding: "0.9rem 1.25rem", borderBottom: "1px solid var(--color-bg-light)" }}>
             <LanguageSwitcher />
           </div>
+          {/* One row: turns the page to the other of light and dark */}
+          <div style={{ padding: "0.5rem 0.625rem" }}>
+            <ThemeButton withLabel />
+          </div>
         </nav>
 
         {/* Drawer footer: auth-aware CTA */}
@@ -347,6 +412,7 @@ function LanguageSwitcher() {
     <div
       style={{
         display:         "flex",
+        width:           "fit-content",
         alignItems:      "center",
         border:          "1.5px solid var(--color-border)",
         borderRadius:    "999px",
@@ -368,11 +434,13 @@ function LanguageSwitcher() {
             fontFamily:      "inherit",
             fontSize:        "inherit",
             fontWeight:      "inherit",
-            backgroundColor: locale === loc ? "var(--color-primary)" : "transparent",
+            backgroundColor: locale === loc ? "var(--color-primary-fill)" : "transparent",
             color:           locale === loc ? "#fff" : "var(--color-text-muted)",
             transition:      "background-color 0.15s, color 0.15s",
           }}
-          aria-label={`Switch to ${loc === "el" ? "Greek" : "English"}`}
+          // Starts with the letters on the button, for people who speak to their device ("press EN")
+          aria-label={loc === "el" ? "EL, Ελληνικά" : "EN, English"}
+          lang={loc}
           aria-pressed={locale === loc}
         >
           {loc.toUpperCase()}
@@ -432,7 +500,7 @@ function AvatarCircle({ user, size = 34 }: { user: User; size?: number }) {
     );
   }
 
-  const palette = ["var(--color-primary)", "var(--color-primary-dark)", "var(--color-accent)", "#27AE60", "#8B5CF6"];
+  const palette = AVATAR_COLORS;
   const idx     = (initials.charCodeAt(0) + (initials.charCodeAt(1) || 0)) % palette.length;
 
   return (
@@ -485,11 +553,7 @@ function UserMenu({ user, isPro, isAdmin, t }: { user: User; isPro: boolean; isA
     return () => document.removeEventListener("keydown", handleKey);
   }, [open]);
 
-  async function handleSignOut() {
-    setOpen(false);
-    await signOut();
-    window.location.href = "/";
-  }
+  const { state: leaving, leave } = useLeave(); // the menu stays open: the page changes when it is done
 
   return (
     <div ref={containerRef} style={{ position: "relative" }}>
@@ -530,7 +594,7 @@ function UserMenu({ user, isPro, isAdmin, t }: { user: User; isPro: boolean; isA
             top:             "calc(100% + 8px)",
             right:           0,
             minWidth:        "220px",
-            backgroundColor: "#fff",
+            backgroundColor: "var(--color-bg-elevated)",
             border:          "1.5px solid var(--color-border)",
             borderRadius:    "14px",
             boxShadow:       "0 8px 32px rgba(0,0,0,0.12)",
@@ -605,7 +669,8 @@ function UserMenu({ user, isPro, isAdmin, t }: { user: User; isPro: boolean; isA
             <button
               type="button"
               role="menuitem"
-              onClick={handleSignOut}
+              onClick={() => void leave()}
+              disabled={leaving === "busy"}
               style={{
                 display:         "flex",
                 alignItems:      "center",
@@ -618,17 +683,18 @@ function UserMenu({ user, isPro, isAdmin, t }: { user: User; isPro: boolean; isA
                 cursor:          "pointer",
                 fontSize:        "0.875rem",
                 fontFamily:      "inherit",
-                color:           "#E74C3C",
+                color:           "var(--color-danger-text)",
                 fontWeight:      500,
                 textAlign:       "left",
                 transition:      "background-color 0.12s",
               }}
-              onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = "#FEF2F2"; }}
+              onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = "var(--color-danger-bg)"; }}
               onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = "transparent"; }}
             >
               <LogOut size={15} />
               {t("logout")}
             </button>
+            {leaving === "failed" && <LeaveFailed />}
           </div>
         </div>
       )}
@@ -668,7 +734,7 @@ function DropdownItem({
       onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = "var(--color-primary-bg)"; }}
       onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = "transparent"; }}
     >
-      <span style={{ color: "var(--color-primary)", display: "flex" }}>{icon}</span>
+      <span style={{ color: "var(--color-primary-text)", display: "flex" }}>{icon}</span>
       {label}
     </Link>
   );
@@ -690,11 +756,7 @@ function DrawerUserFooter({
 }) {
   const displayName = getDisplayName(user);
 
-  async function handleSignOut() {
-    onClose();
-    await signOut();
-    window.location.href = "/";
-  }
+  const { state: leaving, leave } = useLeave(); // the menu stays open: the page changes when it is done
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "0.625rem" }}>
@@ -751,7 +813,7 @@ function DrawerUserFooter({
           alignItems:      "center",
           gap:             "0.5rem",
           padding:         "0.75rem",
-          backgroundColor: "var(--color-primary)",
+          backgroundColor: "var(--color-primary-fill)",
           color:           "#fff",
           borderRadius:    "10px",
           fontWeight:      700,
@@ -781,7 +843,7 @@ function DrawerUserFooter({
           border:          "1.5px solid var(--color-border)",
         }}
       >
-        <CalendarDays size={15} style={{ color: "var(--color-primary)" }} />
+        <CalendarDays size={15} style={{ color: "var(--color-primary-text)" }} />
         {t("myBookings")}
       </Link>
 
@@ -804,24 +866,25 @@ function DrawerUserFooter({
             border:          "1.5px solid var(--color-border)",
           }}
         >
-          <Heart size={15} style={{ color: "#E74C3C" }} />
+          <Heart size={15} style={{ color: "var(--color-danger-text)" }} />
           {t("favorites")}
         </Link>
       )}
 
       <button
         type="button"
-        onClick={handleSignOut}
+        onClick={() => void leave()}
+              disabled={leaving === "busy"}
         style={{
           display:         "flex",
           alignItems:      "center",
           justifyContent:  "center",
           gap:             "0.5rem",
           padding:         "0.625rem",
-          border:          "1.5px solid #FECACA",
+          border:          "1.5px solid var(--color-danger-border)",
           borderRadius:    "10px",
-          backgroundColor: "#FEF2F2",
-          color:           "#991B1B",
+          backgroundColor: "var(--color-danger-bg)",
+          color:           "var(--color-danger-text)",
           fontSize:        "0.875rem",
           fontWeight:      600,
           cursor:          "pointer",
@@ -831,6 +894,7 @@ function DrawerUserFooter({
         <LogOut size={15} />
         {t("logout")}
       </button>
+            {leaving === "failed" && <LeaveFailed />}
     </div>
   );
 }
@@ -855,7 +919,7 @@ function NavLink({
         transition: "color 0.15s ease",
       }}
       onMouseEnter={(e) => {
-        e.currentTarget.style.color = "var(--color-primary)";
+        e.currentTarget.style.color = "var(--color-primary-text)";
       }}
       onMouseLeave={(e) => {
         e.currentTarget.style.color = "var(--color-text-muted)";

@@ -33,7 +33,7 @@
  * {
  *   "text":          string,   // Greek text to translate (max 5000 chars)
  *   "target":        string,   // ISO language code: "en"
- *   "professionalId"?: string, // If provided, caches result to bio_en
+ *   "professionalId": string,  // Whose profile text it is; the result is kept in bio_en
  * }
  *
  * RESPONSE FORMAT
@@ -93,6 +93,10 @@ export async function POST(request: NextRequest) {
     isOwnBio = !!data?.bio && data.bio.trim() === text;
   }
 
+  // The site translates only the texts of profiles. Without this rule any
+  // account could use our Google account for its own texts.
+  if (!isOwnBio) return NextResponse.json({ error: "Only the text of a profile can be translated." }, { status: 400 });
+
   // ── 2. API key guard ──────────────────────────────────────────
   if (!GOOGLE_TRANSLATE_API_KEY) {
     // In dev without an API key, return a placeholder so the UI still works
@@ -142,16 +146,14 @@ export async function POST(request: NextRequest) {
   // ── 4. Cache result in `professionals.bio_en` ─────────────────
   // Visitors cannot change a professional's row, so the server does it. A
   // failure only means that the next visitor asks for the translation again.
-  if (isOwnBio) {
-    try {
-      const { error } = await createServiceClient()
-        .from("professionals")
-        .update({ bio_en: translatedText })
-        .eq("id", professionalId);
-      if (error) console.error("[translate] cache error:", error.message);
-    } catch (err) {
-      console.error("[translate] cache error:", err);
-    }
+  try {
+    const { error } = await createServiceClient()
+      .from("professionals")
+      .update({ bio_en: translatedText })
+      .eq("id", professionalId);
+    if (error) console.error("[translate] cache error:", error.message);
+  } catch (err) {
+    console.error("[translate] cache error:", err);
   }
 
   return NextResponse.json({ translatedText, cached: false });

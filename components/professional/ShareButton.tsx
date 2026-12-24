@@ -37,7 +37,8 @@ export default function ShareButton({ proName, categoryEl }: ShareButtonProps) {
   }, []);
 
   // ── Helpers ───────────────────────────────────────────────
-  const url  = typeof window !== "undefined" ? window.location.href : "";
+  // Without what follows the "?": an invitation or the mark of the own link is not the visitor's to pass on
+  const url  = typeof window !== "undefined" ? window.location.origin + window.location.pathname : "";
   const text = `${proName} — ${categoryEl} | Trustia.gr`;
 
   async function copyLink() {
@@ -100,10 +101,11 @@ export default function ShareButton({ proName, categoryEl }: ShareButtonProps) {
           display:         "inline-flex",
           alignItems:      "center",
           gap:             "0.375rem",
-          padding:         "0.45rem 0.875rem",
+          minHeight:       "44px",
+          padding:         "0.45rem 0.75rem",
           border:          "1.5px solid var(--color-border)",
           borderRadius:    "8px",
-          backgroundColor: "#fff",
+          backgroundColor: "var(--color-bg-elevated)",
           cursor:          "pointer",
           fontSize:        "0.875rem",
           fontWeight:      500,
@@ -111,8 +113,8 @@ export default function ShareButton({ proName, categoryEl }: ShareButtonProps) {
           transition:      "border-color 0.15s, color 0.15s",
         }}
       >
-        <Share2 size={15} />
-        {t("share")}
+        <Share2 size={18} aria-hidden="true" />
+        <span>{t("share")}</span>
       </button>
 
       {/* ── Dropdown ── */}
@@ -124,7 +126,7 @@ export default function ShareButton({ proName, categoryEl }: ShareButtonProps) {
             top:             "calc(100% + 6px)",
             right:           0,
             minWidth:        "200px",
-            backgroundColor: "#fff",
+            backgroundColor: "var(--color-bg-elevated)",
             border:          "1.5px solid var(--color-border)",
             borderRadius:    "10px",
             boxShadow:       "0 8px 24px rgba(0,0,0,0.12)",
@@ -140,7 +142,7 @@ export default function ShareButton({ proName, categoryEl }: ShareButtonProps) {
             style={itemStyle}
           >
             {copied ? (
-              <Check size={15} style={{ color: "#27AE60" }} />
+              <Check size={15} style={{ color: "var(--color-success-text)" }} />
             ) : (
               <Copy size={15} />
             )}

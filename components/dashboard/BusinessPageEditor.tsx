@@ -308,23 +308,23 @@ export default function BusinessPageEditor({
   if (loading) {
     return (
       <div style={{ display: "flex", justifyContent: "center", padding: "3rem" }}>
-        <Loader2 size={28} style={{ color: "var(--color-primary)", animation: "spin 1s linear infinite" }} />
+        <Loader2 size={28} style={{ color: "var(--color-primary-text)", animation: "spin 1s linear infinite" }} />
       </div>
     );
   }
 
   if (loadFailed) {
     return (
-      <p role="alert" style={{ color: "#991B1B", fontSize: "0.9375rem" }}>
+      <p role="alert" style={{ color: "var(--color-danger-text)", fontSize: "0.9375rem" }}>
         {say("Δεν μπορέσαμε να φορτώσουμε τη σελίδα σου.", "We could not load your page.")}{" "}
-        <button type="button" onClick={load} style={{ background: "none", border: "none", padding: 0, font: "inherit", fontWeight: 700, color: "var(--color-primary)", cursor: "pointer" }}>
+        <button type="button" onClick={load} style={{ background: "none", border: "none", padding: 0, font: "inherit", fontWeight: 700, color: "var(--color-primary-text)", cursor: "pointer" }}>
           {say("Δοκίμασε ξανά", "Try again")}
         </button>
       </p>
     );
   }
 
-  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://trustia.gr";
+  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.trustia.gr";
   const publicUrl = data.id && data.slug ? `${baseUrl}/business/${data.slug}` : null;
 
   // ── Render ────────────────────────────────────────────────
@@ -338,20 +338,20 @@ export default function BusinessPageEditor({
         </p>
         {publicUrl && (
           <a href={publicUrl} target="_blank" rel="noopener noreferrer"
-            style={{ fontSize: "0.8rem", color: "var(--color-primary)", marginTop: "0.25rem", display: "inline-block", textDecoration: "none", overflowWrap: "anywhere" }}>
+            style={{ fontSize: "0.8rem", color: "var(--color-primary-text)", marginTop: "0.25rem", display: "inline-block", textDecoration: "none", overflowWrap: "anywhere" }}>
             <IconText icon={Link2} size={14}>{publicUrl}</IconText>
           </a>
         )}
       </div>
 
       {/* ── Section 1: Basic info ── */}
-      <div style={{ backgroundColor: "#fff", border: "1.5px solid var(--color-border)", borderRadius: "14px", padding: "1.5rem", display: "flex", flexDirection: "column", gap: "1rem" }}>
+      <div style={{ backgroundColor: "var(--color-bg-elevated)", borderRadius: "var(--corner)", padding: "1.5rem", display: "flex", flexDirection: "column", gap: "1rem" }}>
         <h3 style={{ fontWeight: 700, fontSize: "0.9375rem", color: "var(--color-text)", margin: 0 }}>{say("Βασικά στοιχεία", "Basics")}</h3>
 
         {/* Business name */}
         <div>
           <label style={{ display: "block", fontWeight: 600, fontSize: "0.875rem", color: "var(--color-text)", marginBottom: "0.375rem" }}>
-            {say("Όνομα επιχείρησης", "Business name")} <span style={{ color: "#DC2626" }}>*</span>
+            {say("Όνομα επιχείρησης", "Business name")} <span style={{ color: "var(--color-danger-text)" }}>*</span>
           </label>
           <input
             type="text"
@@ -415,7 +415,7 @@ export default function BusinessPageEditor({
       </div>
 
       {/* ── Section 2: Media ── */}
-      <div style={{ backgroundColor: "#fff", border: "1.5px solid var(--color-border)", borderRadius: "14px", padding: "1.5rem", display: "flex", flexDirection: "column", gap: "1.25rem" }}>
+      <div style={{ backgroundColor: "var(--color-bg-elevated)", borderRadius: "var(--corner)", padding: "1.5rem", display: "flex", flexDirection: "column", gap: "1.25rem" }}>
         <h3 style={{ fontWeight: 700, fontSize: "0.9375rem", color: "var(--color-text)", margin: 0 }}>{say("Εικόνες", "Pictures")}</h3>
 
         {/* Cover photo */}
@@ -483,10 +483,10 @@ export default function BusinessPageEditor({
       </div>
 
       {/* ── Section 3: Team members ── */}
-      <div style={{ backgroundColor: "#fff", border: "1.5px solid var(--color-border)", borderRadius: "14px", padding: "1.5rem", display: "flex", flexDirection: "column", gap: "1rem" }}>
+      <div style={{ backgroundColor: "var(--color-bg-elevated)", borderRadius: "var(--corner)", padding: "1.5rem", display: "flex", flexDirection: "column", gap: "1rem" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
           <h3 style={{ fontWeight: 700, fontSize: "0.9375rem", color: "var(--color-text)", margin: 0, display: "flex", alignItems: "center", gap: "0.5rem" }}>
-            <Users size={16} style={{ color: "var(--color-primary)" }} />
+            <Users size={16} style={{ color: "var(--color-primary-text)" }} />
             {say("Ομάδα", "Team")}
           </h3>
           <button
@@ -495,7 +495,7 @@ export default function BusinessPageEditor({
             style={{
               display: "inline-flex", alignItems: "center", gap: "0.375rem",
               padding: "0.4rem 0.875rem",
-              backgroundColor: "var(--color-primary-bg)", color: "var(--color-primary)",
+              backgroundColor: "var(--color-primary-bg)", color: "var(--color-primary-text)",
               border: "1px solid var(--color-primary)", borderRadius: "8px",
               fontSize: "0.8125rem", fontWeight: 600, fontFamily: "inherit", cursor: "pointer",
             }}
@@ -523,16 +523,16 @@ export default function BusinessPageEditor({
 
       {/* ── Save bar: always in view, because its message is about any part of the form ── */}
       <style>{`
-        .biz-save { position: sticky; bottom: 0; z-index: 5; display: flex; align-items: center; justify-content: flex-end; gap: 0.75rem 1rem; flex-wrap: wrap; padding: 0.75rem 1rem; background: #fff; border: 1.5px solid var(--color-border); border-radius: 14px; box-shadow: 0 -6px 18px rgba(0,0,0,0.06); }
+        .biz-save { position: sticky; bottom: 0; z-index: 5; display: flex; align-items: center; justify-content: flex-end; gap: 0.75rem 1rem; flex-wrap: wrap; padding: 0.75rem 1rem; background: var(--color-bg-elevated); border: 1.5px solid var(--color-border); border-radius: 14px; box-shadow: 0 -6px 18px rgba(0,0,0,0.06); }
         .biz-save p { flex: 1 1 14rem; display: flex; align-items: center; gap: 0.5rem; margin: 0; font-size: 0.875rem; font-weight: 600; line-height: 1.45; }
         .biz-save svg { flex-shrink: 0; }
-        .biz-save button { display: inline-flex; align-items: center; justify-content: center; gap: 0.375rem; min-height: 44px; padding: 0 1.5rem; background: var(--color-primary); color: #fff; border: none; border-radius: 10px; font: inherit; font-size: 0.9375rem; font-weight: 700; cursor: pointer; }
+        .biz-save button { display: inline-flex; align-items: center; justify-content: center; gap: 0.375rem; min-height: 44px; padding: 0 1.5rem; background: var(--color-primary-fill); color: #fff; border: none; border-radius: 10px; font: inherit; font-size: 0.9375rem; font-weight: 700; cursor: pointer; }
         .biz-save button:disabled { background: var(--color-border); color: var(--color-text-muted); cursor: default; }
         @media (max-width: 768px) { .biz-save { bottom: 64px; } .biz-save button { flex: 1 1 100%; } }
       `}</style>
       <div className="biz-save">
-        {saved && <p role="status" style={{ color: "#15803D" }}><Check size={16} /> {say("Αποθηκεύτηκε!", "Saved!")}</p>}
-        {error && <p role="alert" style={{ color: "#B91C1C" }}><AlertCircle size={16} /> {error}</p>}
+        {saved && <p role="status" style={{ color: "var(--color-success-text)" }}><Check size={16} /> {say("Αποθηκεύτηκε!", "Saved!")}</p>}
+        {error && <p role="alert" style={{ color: "var(--color-danger-text)" }}><AlertCircle size={16} /> {error}</p>}
         <button type="button" onClick={handleSave} disabled={saving || !data.businessName.trim()}>
           {saving ? <Loader2 size={15} style={{ animation: "spin 1s linear infinite" }} /> : <Check size={15} />}
           {saving ? say("Αποθήκευση…", "Saving…") : say("Αποθήκευση", "Save")}
@@ -577,7 +577,7 @@ function TeamMemberRow({
           backgroundSize: "cover", backgroundPosition: "center",
           border: "2px dashed var(--color-border)", cursor: "pointer",
           flexShrink: 0, display: "flex", alignItems: "center",
-          justifyContent: "center", backgroundColor: "#fff",
+          justifyContent: "center", backgroundColor: "var(--color-bg-elevated)",
         }}
       >
         {!preview && <Upload size={14} style={{ color: "var(--color-text-muted)" }} />}

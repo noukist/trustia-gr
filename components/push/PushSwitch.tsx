@@ -103,8 +103,8 @@ export function PushSetting() {
     <section
       id="phone-notifications"
       style={{
-        scrollMarginTop: "6rem", padding: "1rem 1.25rem", borderRadius: "14px", display: "flex", flexDirection: "column", gap: "0.625rem",
-        border: "1.5px solid var(--color-border)", backgroundColor: "var(--color-bg)",
+        scrollMarginTop: "6rem", padding: "1rem 1.25rem", borderRadius: "var(--corner)", display: "flex", flexDirection: "column", gap: "0.625rem",
+        backgroundColor: "var(--color-bg-elevated)",
       }}
     >
       <label style={{ display: "flex", alignItems: "center", gap: "0.75rem", cursor: canSwitch ? "pointer" : "default" }}>
@@ -126,7 +126,7 @@ export function PushSetting() {
         <p style={muted}>
           {{
             on:          say("Μαθαίνεις αμέσως τα νέα για τα ραντεβού σου, ακόμα και με κλειστό το Trustia.", "You hear at once about your appointments, even when Trustia is closed."),
-            off:         say("Άνοιξέ τις για να μαθαίνεις αμέσως τα νέα για τα ραντεβού σου. Είναι δωρεάν, και μόνο για ό,τι σε αφορά.", "Turn them on to hear at once about your appointments. Free, and only about your own business."),
+            off:         say("Άνοιξέ τις για να μαθαίνεις αμέσως τα νέα για τα ραντεβού σου. Είναι δωρεάν, και μόνο για ό,τι σε αφορά.", "Turn them on to hear at once about your appointments. Free, and only about your own bookings."),
             blocked:     say("Είναι κλειστές από τις ρυθμίσεις της συσκευής. Άνοιξε εκεί τις ειδοποιήσεις για το Trustia ή τον browser σου και γύρνα εδώ.", "They are blocked in the settings of your device. Allow notifications there for Trustia or your browser, then come back."),
             "in-app":    say("Άνοιξε το Trustia στο Safari ή στο Chrome. Μέσα από άλλη εφαρμογή δεν γίνεται.", "Open Trustia in Safari or Chrome. It cannot be done from inside another app."),
             unsupported: say("Αυτός ο browser δεν τις υποστηρίζει. Σε iPhone χρειάζεται iOS 16.4 ή νεότερο.", "This browser does not support them. An iPhone needs iOS 16.4 or later."),
@@ -179,9 +179,9 @@ export function PushInvite({ reason = "news", inApp = false }: {
           <div>
             <h2 style={{ margin: 0, fontSize: "1rem", fontWeight: 700, lineHeight: 1.35, color: "var(--color-text)" }}>
               {{
-                answer:   say("Να σου χτυπήσουμε μόλις απαντήσει;", "Shall we ring you when the answer comes?"),
-                requests: say("Να χτυπάει το κινητό σου όταν σε ζητάνε;", "Shall your phone ring when someone asks for you?"),
-                news:     say("Να μαθαίνεις αμέσως τα νέα σου;", "Want to hear your news at once?"),
+                answer:   say("Να σου χτυπήσουμε μόλις απαντήσει;", "Want your phone to ring when the answer comes?"),
+                requests: say("Να χτυπάει το κινητό σου όταν σε ζητάνε;", "Want your phone to ring when a customer asks for you?"),
+                news:     say("Να μαθαίνεις αμέσως τα νέα σου;", "Want to hear about your bookings right away?"),
               }[reason]}
             </h2>
             <p style={{ ...muted, marginTop: "0.25rem" }}>

@@ -27,31 +27,45 @@
 // =============================================================
 
 import CategoryLabel from "@/components/ui/CategoryLabel";
-import { ModeLabel } from "@/components/ui/ServiceIcons";
 import React, { use } from "react";
 import { Link }  from "@/i18n/navigation";     // locale-aware Link (auto-prepends /en/ etc.)
 import type { Metadata } from "next";
-import { UserCircle2, Star, MapPin, Phone, Calendar, CalendarDays } from "lucide-react";
-import { setRequestLocale, getTranslations } from "next-intl/server";
+import { setRequestLocale, getLocale, getTranslations } from "next-intl/server";
 import { useTranslations, useLocale } from "next-intl"; // useLocale for cat name locale-switch
 
 import { createClient }  from "@/lib/supabase/server";
+import { pageMetadata }  from "@/lib/seo";
+import { isCategoryListed } from "@/lib/areaPages";
+import { isDemoProfessional, NOT_DEMO_FILTER } from "@/lib/demo";
 import { mustRead } from "@/lib/supabase/must-read";
-import { openToday }     from "@/lib/open-today";
+import { isOnVacation, nowInGreece, openToday } from "@/lib/open-today";
 import { fetchAll }      from "@/lib/supabase/fetch-all";
 import { findCategory } from "@/lib/categories";
+import { doesTrade, tradeOf } from "@/lib/trades";
 import { getCategories } from "@/lib/categories-server";
-import { ANY_DISTANCE, DEFAULT_RADIUS_KM, boundingBox, isSamePlace, kmBetween } from "@/lib/location";
-import { areasOfPlace, servesPlace } from "@/lib/areas";
+import { ANY_DISTANCE, DEFAULT_RADIUS_KM, boundingBox, kmBetween } from "@/lib/location";
+import { isSamePlace, placeName } from "@/lib/places";
+import { servesPlace } from "@/lib/areas";
+import { closestChosen, ENOUGH, idsWithin, nearLimit, NEAR_SETTING, searchedPlace, type Near } from "@/lib/nearby";
+import { fullName } from "@/lib/settlements";
+import MissingPlace from "@/components/services/MissingPlace";
+import { findServices } from "@/lib/search-words";
 import FiltersBar        from "@/components/services/FiltersBar";
+import SearchCounter     from "@/components/services/SearchCounter";
+import AskPlace          from "@/components/services/AskPlace";
+import { FACTS_EMBED, strongestFact, type ReviewFacts } from "@/lib/review-facts";
 import SortSelect        from "@/components/services/SortSelect";
-import Button            from "@/components/ui/Button";
 import Pager, { currentPage } from "@/components/ui/Pager";
 import CategoryObject    from "@/components/three/CategoryObject";
 import PictureGroup      from "@/components/three/PictureGroup";
+import Travels           from "@/components/ui/Travels";
+import NamePlate         from "@/components/services/NamePlate";
+import { newestWords }   from "@/lib/newest-reviews";
 import ObjectPicture     from "@/components/three/ObjectPicture";
 import { getGraphics }   from "@/lib/graphics-server";
 import EmailCaptureForm  from "@/components/services/EmailCaptureForm";
+import { newMemberEvery, withNewMembers } from "@/lib/new-members";
+import MissingService    from "@/components/services/MissingService";
 
 // ── Types ──────────────────────────────────────────────────────
 
@@ -63,12 +77,15 @@ interface DbProfessional {
   last_name:    string;
   avatar_url:   string | null;
   category_id:  string;
+  /** Every trade, the main one first */
+  category_ids: string[];
   tier:         string;
   city:         string | null;
   lat:          number | null;
   lng:          number | null;
   rating:       number;
   review_count: number;
+  created_at:   string;
   price_text:   string | null;
   booking_mode: "contact" | "date" | "full";
   booking_enabled: boolean;
@@ -76,6 +93,8 @@ interface DbProfessional {
   vacation_end:   string | null;
   /** Areas chosen in the dashboard; empty when none */
   professional_areas?: { area_id: string }[];
+  /** What customers answered with one tap, added up */
+  review_facts?: ReviewFacts | null;
 }
 
 interface ProfessionalWithDistance extends DbProfessional {
@@ -85,12 +104,22 @@ interface ProfessionalWithDistance extends DbProfessional {
   parsedPrice: number | null;
   /** Based far away, but chose this area in the dashboard */
   comesHere?:  boolean;
+  /** The trade that was searched for, if there was one */
+  foundAs:     string | null;
+  /** Did not choose this place, but goes this close to it (lib/nearby.ts) */
+  near?:       Near | null;
   /** Has working hours left today */
   openToday:   boolean;
 }
 
 /** Cards per page of results */
-const PER_PAGE = 24;
+/** How far "nearby" reaches when a search finds nobody */
+const NEARBY_KM = 200;
+const PER_PAGE = 12;
+/** Up to this many names need no filters and no sorting on a phone */
+const FEW = 8;
+/** The filters in the address; once one is on, its button must stay in reach */
+const FILTERS = ["rating", "mode", "reviews", "distance", "available", "q"];
 /** More ids than this make the address of a database request too long */
 const MAX_IDS_IN_URL = 150;
 
@@ -120,22 +149,47 @@ export async function generateMetadata({
   // Note: layout template appends "| Trustia.gr" — do NOT add it manually here
   const t = await getTranslations({ locale, namespace: "services" });
 
+  // Google may list two kinds of address here: the list of services, and the
+  // page of a category that has enough real professionals. Every other
+  // combination of filters, places and pages shows the same people again.
+  const plain = Object.keys(p).every((k) => k === "category" || !str(k));
+
   if (cat && location) {
-    return {
-      title:       t("catInLocation", { catName: catName!, location }),
-      description: t("metaDescCatLocation", { catName: catName!, location }),
-    };
+    return pageMetadata({
+      locale, path: `/services?category=${cat.id}`,
+      title:       t("catInLocation", { catName: catName!, location: placeName(location, locale) }),
+      description: t("metaDescCatLocation", { catName: catName!, location: placeName(location, locale) }),
+      index:       false,
+    });
   }
   if (cat) {
-    return {
-      title:       catName!,
+    return pageMetadata({
+      locale, path: `/services?category=${cat.id}`,
+      title:       t("metaTitleCat", { catName: catName! }),
       description: t("metaDescCat", { catName: catName! }),
-    };
+      index:       plain && isCategoryListed(await countRealPros(cat.id)),
+    });
   }
-  return {
-    title:       t("title"),
+  return pageMetadata({
+    locale, path: "/services",
+    title:       t("metaTitle"),
     description: t("metaDesc", { count: (await getCategories()).length }),
-  };
+    index:       plain && !catId, // an unknown category is an empty page
+  });
+}
+
+/** Real (not demo) professionals of a category: decides whether its page is listed */
+async function countRealPros(categoryId: string): Promise<number> {
+  const supabase = await createClient();
+  const { count } = await supabase
+    .from("professionals")
+    .select("id", { count: "exact", head: true })
+    .contains("category_ids", [categoryId])
+    .eq("status", "active")
+    .eq("profile_complete", true)
+    .is("deleted_at", null)
+    .or(NOT_DEMO_FILTER);
+  return count ?? 0;
 }
 
 /** Extract the first number from a free-text price string (e.g. "Από €30/ώρα" → 30) */
@@ -145,269 +199,20 @@ function parsePrice(text: string | null): number | null {
   return match ? parseFloat(match[0]) : null;
 }
 
-// ── Star display ──────────────────────────────────────────────
-/** Renders a rating as filled / empty Unicode stars */
-function Stars({ rating }: { rating: number }) {
-  const full  = Math.floor(rating);
-  const half  = rating - full >= 0.4 ? 1 : 0;
-  const empty = 5 - full - half;
+// ── The panel of names ────────────────────────────────────────
+/** Everybody found, on one sheet. The trade is written only when the list mixes several. */
+async function NamePanel({ people, here, place = null }: { people: ProfessionalWithDistance[]; here?: string; /** The id of the searched area or village */ place?: string | null }) {
+  const [locale, categories, said] = await Promise.all([getLocale(), getCategories(), newestWords(people.map((p) => p.id))]);
+  const tradeOfRow = (p: ProfessionalWithDistance) => p.foundAs ?? p.category_id;
+  const mixed = new Set(people.map(tradeOfRow)).size > 1;
   return (
-    <span
-      style={{ color: "var(--color-accent)", fontSize: "0.875rem", letterSpacing: "-1px" }}
-      aria-label={`Βαθμολογία ${rating} από 5`}
-    >
-      {"★".repeat(full)}
-      {half ? "½" : ""}
-      {"☆".repeat(empty)}
-    </span>
-  );
-}
-
-// ── Booking mode badge ────────────────────────────────────────
-// Labels are resolved at render time via useTranslations so they
-// switch language automatically.
-const MODE_COLOR: Record<string, string> = {
-  contact: "#6B7280",
-  date:    "var(--color-primary)",
-  full:    "#1E8449",
-};
-
-// ── Professional card ─────────────────────────────────────────
-function ProfessionalCard({ pro }: { pro: ProfessionalWithDistance }) {
-  const t        = useTranslations("services");
-  const locale   = useLocale();
-  const name     = `${pro.first_name} ${pro.last_name}`;
-  const cat      = findCategory(use(getCategories()), pro.category_id);
-  // Show English category name when available and locale is EN
-  const catName  = locale === "en" && cat?.nameEn ? cat.nameEn : cat?.nameEl;
-
-  // Booking mode translated label
-  const modeLabel: Record<string, string> = {
-    contact: t("modeContact"),
-    date:    t("modeDate"),
-    full:    t("modeFull"),
-  };
-  const modeMeta = { color: MODE_COLOR[pro.booking_mode] ?? MODE_COLOR.contact, label: modeLabel[pro.booking_mode] ?? pro.booking_mode };
-  const href     = pro.slug ? `/professional/${pro.slug}` : "#";
-
-  return (
-    <Link
-      href={href}
-      style={{
-        display:         "flex",
-        flexDirection:   "column",
-        gap:             "0",
-        backgroundColor: "#fff",
-        border:          "1.5px solid var(--color-border)",
-        borderRadius:    "14px",
-        overflow:        "hidden",
-        textDecoration:  "none",
-        color:           "inherit",
-        transition:      "box-shadow 0.15s, border-color 0.15s",
-      }}
-      // CSS hover handled via globals (no onMouseEnter — server component-safe)
-    >
-      {/* ── Top accent strip ── */}
-      <div
-        style={{
-          height:          "4px",
-          backgroundColor: "var(--color-primary)",
-        }}
-      />
-
-      <div style={{ padding: "1.125rem" }}>
-        {/* ── Avatar + name row ── */}
-        <div
-          style={{
-            display:    "flex",
-            alignItems: "flex-start",
-            gap:        "0.875rem",
-            marginBottom: "0.875rem",
-          }}
-        >
-          {/* Avatar */}
-          {pro.avatar_url ? (
-            /* eslint-disable-next-line @next/next/no-img-element */
-            <img
-              src={pro.avatar_url}
-              alt={name}
-              style={{
-                width:        "56px",
-                height:       "56px",
-                borderRadius: "50%",
-                objectFit:    "cover",
-                flexShrink:   0,
-                border:       "2px solid var(--color-border)",
-              }}
-            />
-          ) : (
-            <div
-              style={{
-                width:           "56px",
-                height:          "56px",
-                borderRadius:    "50%",
-                backgroundColor: "var(--color-primary-bg)",
-                display:         "flex",
-                alignItems:      "center",
-                justifyContent:  "center",
-                flexShrink:      0,
-                border:          "2px solid var(--color-border)",
-              }}
-            >
-              <UserCircle2 size={32} style={{ color: "var(--color-primary)" }} />
-            </div>
-          )}
-
-          {/* Name + category + city */}
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <p
-              style={{
-                margin:       0,
-                fontWeight:   700,
-                fontSize:     "1rem",
-                color:        "var(--color-text)",
-                whiteSpace:   "nowrap",
-                overflow:     "hidden",
-                textOverflow: "ellipsis",
-              }}
-            >
-              {name}
-            </p>
-            {cat && (
-              <p
-                style={{
-                  margin:   "0.2rem 0 0",
-                  fontSize: "0.8125rem",
-                  color:    "var(--color-text-muted)",
-                }}
-              >
-                <CategoryLabel id={cat.id}>{catName}</CategoryLabel>
-              </p>
-            )}
-            {pro.city && (
-              <p
-                style={{
-                  display:    "flex",
-                  alignItems: "center",
-                  flexWrap:   "wrap",
-                  gap:        "0.2rem",
-                  margin:     "0.2rem 0 0",
-                  fontSize:   "0.775rem",
-                  color:      "var(--color-text-muted)",
-                }}
-              >
-                <MapPin size={11} />
-                {pro.city}
-                {pro.distanceKm !== null && (
-                  <span
-                    style={{
-                      marginLeft:      "0.25rem",
-                      backgroundColor: "var(--color-primary-bg)",
-                      color:           "var(--color-primary-dark)",
-                      borderRadius:    "999px",
-                      padding:         "0 6px",
-                      whiteSpace:      "nowrap",
-                      fontSize:        "0.7rem",
-                      fontWeight:      600,
-                    }}
-                  >
-                    {pro.comesHere
-                      ? t("comesHere")
-                      : pro.distanceKm < 1
-                        ? "<1 km"
-                        : `${Math.round(pro.distanceKm)} km`}
-                  </span>
-                )}
-              </p>
-            )}
-          </div>
-        </div>
-
-        {/* ── Rating row ── */}
-        <div
-          style={{
-            display:        "flex",
-            alignItems:     "center",
-            gap:            "0.4rem",
-            marginBottom:   "0.875rem",
-          }}
-        >
-          <Stars rating={pro.rating} />
-          <span
-            style={{
-              fontSize:   "0.8125rem",
-              fontWeight: 600,
-              color:      "var(--color-text)",
-            }}
-          >
-            {pro.rating.toFixed(1)}
-          </span>
-          <span style={{ fontSize: "0.775rem", color: "var(--color-text-muted)" }}>
-            ({pro.review_count} {t("reviews")})
-          </span>
-        </div>
-
-        {/* ── Badges row ── */}
-        <div style={{ display: "flex", flexWrap: "wrap", gap: "0.375rem" }}>
-          {/* Booking mode badge */}
-          <span
-            style={{
-              display:         "inline-flex",
-              alignItems:      "center",
-              gap:             "0.25rem",
-              backgroundColor: "var(--color-bg-light)",
-              border:          "1px solid var(--color-border)",
-              borderRadius:    "6px",
-              padding:         "0.2rem 0.5rem",
-              fontSize:        "0.75rem",
-              color:           modeMeta.color,
-              fontWeight:      500,
-            }}
-          >
-            <ModeLabel mode={pro.booking_mode}>{modeMeta.label}</ModeLabel>
-          </span>
-
-          {/* Price badge */}
-          {pro.price_text && (
-            <span
-              style={{
-                display:         "inline-flex",
-                alignItems:      "center",
-                backgroundColor: "var(--color-bg-light)",
-                border:          "1px solid var(--color-border)",
-                borderRadius:    "6px",
-                padding:         "0.2rem 0.5rem",
-                fontSize:        "0.75rem",
-                color:           "var(--color-text)",
-                fontWeight:      500,
-              }}
-            >
-              {pro.price_text}
-            </span>
-          )}
-
-          {/* Works today, by the professional's own calendar */}
-          {pro.openToday && (
-            <span
-              style={{
-                display:         "inline-flex",
-                alignItems:      "center",
-                gap:             "0.25rem",
-                backgroundColor: "rgba(39,174,96,0.1)",
-                border:          "1px solid rgba(39,174,96,0.3)",
-                borderRadius:    "6px",
-                padding:         "0.2rem 0.5rem",
-                fontSize:        "0.75rem",
-                color:           "#1E8449",
-                fontWeight:      500,
-              }}
-            >
-              {t("availableToday")}
-            </span>
-          )}
-        </div>
-      </div>
-    </Link>
+    <div className="sheet plates">
+      {people.map((pro) => {
+        const cat = mixed ? findCategory(categories, tradeOfRow(pro)) : undefined;
+        return <NamePlate key={pro.id} pro={pro} here={here} foundAs={pro.foundAs} place={place} trade={locale === "en" ? cat?.nameEn : cat?.nameEl} said={said.get(pro.id)}
+          fact={strongestFact(pro.review_facts, (greek, english) => (locale === "en" ? english : greek))} />;
+      })}
+    </div>
   );
 }
 
@@ -416,13 +221,21 @@ function ZeroResults({
   categoryName,
   categoryId,
   location,
+  place,
+  lat,
+  lng,
   nearbyPros,
 }: {
   categoryName: string;
   categoryId:   string;
   location:     string;
+  place:        string | null;
+  /** null when the search has only the name of the place */
+  lat:          number | null;
+  lng:          number | null;
   nearbyPros:   ProfessionalWithDistance[];
 }) {
+  const locale = useLocale();
   const t = useTranslations("services");
   return (
     <div style={{ textAlign: "center", padding: "3rem 1rem" }}>
@@ -436,7 +249,7 @@ function ZeroResults({
           marginBottom: "0.5rem",
         }}
       >
-        {t("noResults", { catName: categoryName })}{location ? ` · ${location}` : ""}
+        {categoryId ? t("noResults", { catName: categoryName }) : t("noResultsAny")}{location ? ` · ${placeName(location, locale)}` : ""}
       </h2>
       <p
         style={{
@@ -464,16 +277,14 @@ function ZeroResults({
           >
             {t("nearbySub")}
           </p>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(260px, 100%), 1fr))", gap: "0.875rem" }}>
-            {nearbyPros.slice(0, 6).map((pro) => (
-              <ProfessionalCard key={pro.id} pro={pro} />
-            ))}
-          </div>
+          <NamePanel people={nearbyPros.slice(0, 6)} place={place} />
         </div>
       )}
 
       {/* Email capture (PRD §9) — extracted to a Client Component
-          so the parent Server Component doesn't have event handlers */}
+          so the parent Server Component doesn't have event handlers.
+          A search by text alone has no category to wait for. */}
+      {categoryId && (
       <div
         style={{
           backgroundColor: "var(--color-primary-bg)",
@@ -502,21 +313,45 @@ function ZeroResults({
             marginBottom: "0.875rem",
           }}
         >
-          {t("notifySub", { catName: categoryName })}{location ? ` (${location})` : ""}.
+          {categoryId ? t("notifySub", { catName: categoryName }) : t("notifySubAny")}{location ? ` (${placeName(location, locale)})` : ""}.
         </p>
-        <EmailCaptureForm categoryName={categoryName} categoryId={categoryId} location={location} />
+        <EmailCaptureForm categoryName={categoryName} categoryId={categoryId} location={location} lat={lat} lng={lng} />
       </div>
+      )}
 
       {/* Pro recruitment CTA */}
       <p style={{ fontSize: "0.875rem", color: "var(--color-text-muted)" }}>
-        {t("proRecruit", { catName: categoryName })}{" "}
+        {categoryId ? t("proRecruit", { catName: categoryName }) : t("proRecruitAny")}{" "}
         <Link
           href="/register/professional"
-          style={{ color: "var(--color-primary)", fontWeight: 600 }}
+          style={{ color: "var(--color-primary-text)", fontWeight: 600 }}
         >
           {t("proRecruitLink")}
         </Link>
       </p>
+    </div>
+  );
+}
+
+// ── Did you mean… ────────────────────────────────────────────
+/** Services that may be what was typed. The visitor chooses, nothing is applied by itself. */
+function DidYouMean({ label, options }: { label: string; options: { id: string; name: string; href: string }[] }) {
+  return (
+    <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "0.5rem", marginBottom: "1.25rem" }}>
+      <span style={{ fontSize: "0.9375rem", color: "var(--color-text)" }}>{label}</span>
+      {options.map((o) => (
+        <Link
+          key={o.id}
+          href={o.href}
+          style={{
+            display: "inline-flex", alignItems: "center", minHeight: "44px", padding: "0 1rem", borderRadius: "999px",
+            border: "1.5px solid var(--color-primary)", backgroundColor: "var(--color-primary-bg)",
+            color: "var(--color-primary-text)", fontWeight: 600, fontSize: "0.9375rem", textDecoration: "none",
+          }}
+        >
+          {o.name}
+        </Link>
+      ))}
     </div>
   );
 }
@@ -575,8 +410,6 @@ function BrowseMode({ pictures }: {
             style={{
               fontSize:      "0.8rem",
               fontWeight:    700,
-              textTransform: "uppercase",
-              letterSpacing: "0.07em",
               color:         "var(--color-text-muted)",
               marginBottom:  "1rem",
             }}
@@ -604,7 +437,7 @@ function BrowseMode({ pictures }: {
                     alignItems:      "center",
                     gap:             "0.375rem",
                     padding:         "1rem 0.75rem",
-                    backgroundColor: "#fff",
+                    backgroundColor: "var(--color-bg-elevated)",
                     border:          "1.5px solid var(--color-border)",
                     borderRadius:    "12px",
                     textDecoration:  "none",
@@ -625,6 +458,8 @@ function BrowseMode({ pictures }: {
           </div>
         </section>
       ))}
+
+      <MissingService />
     </div>
   );
 }
@@ -665,17 +500,23 @@ export default async function ServicesPage({
   const reviewsOnly = str("reviews") === "1";
   const maxDistRaw  = str("distance");
   const availToday  = str("available") === "1";
-  const sortBy      = str("sort") || "reviews";
   /** Free-text service name search (matches name_el OR name_en) */
   const serviceQ    = str("q").trim();
 
-  const userLat     = latRaw ? parseFloat(latRaw) : null;
-  const userLng     = lngRaw ? parseFloat(lngRaw) : null;
+  let userLat     = latRaw ? parseFloat(latRaw) : null;
+  let userLng     = lngRaw ? parseFloat(lngRaw) : null;
   // LocationAutocomplete sends 0,0 when Google could not resolve the place:
   // that is a point in the Atlantic, not a location.
-  const hasLocation =
+  let hasLocation =
     Number.isFinite(userLat ?? NaN) && Number.isFinite(userLng ?? NaN) &&
     !(userLat === 0 && userLng === 0);
+  // The areas and the village it stands for; a place typed without picking a
+  // suggestion gets its coordinates here (lib/nearby.ts)
+  const place = searchedPlace({ name: location, lat: hasLocation ? userLat : null, lng: hasLocation ? userLng : null, placeId: str("placeId") });
+  if (location && place.point) { userLat = place.point.lat; userLng = place.point.lng; hasLocation = true; }
+  /** Nobody can have chosen this village, so the closest come first */
+  const unlisted = location ? place.village : null;
+  const sortBy   = str("sort") || (unlisted ? "nearest" : "reviews");
 
   // Radius in km, or null for "any distance". A searched place always gets one
   // by default, otherwise "Αθήνα" would also list people from Thessaloniki.
@@ -713,6 +554,14 @@ export default async function ServicesPage({
     serviceMatchIds = [...ids];
   }
 
+  // The same text can be the name of a trade, however it is typed
+  // ("ydravlikos"). A certain match also lists everyone of that trade; a
+  // guess, or two trades that fit, are only offered as links (DidYouMean).
+  const categories  = await getCategories();
+  const meant       = findServices(serviceQ, categories);
+  const meantId     = meant.sure ? meant.ids[0] : "";
+  const maybeIds    = meant.sure ? [] : meant.ids.filter((id) => id !== categoryId).slice(0, 4);
+
   // ── Subscription expiry filter ───────────────────────────
   // Professionals whose free or paid period, plus the days of grace, is
   // over. The function returns only ids: subscriptions are private.
@@ -723,15 +572,24 @@ export default async function ServicesPage({
   // ── Areas chosen by the professionals (lib/areas.ts) ─────
   // Whoever chose the searched area is listed even when their base is
   // outside the radius, so they are looked up by area first.
-  const placeAreas = location && maxKm !== null
-    ? areasOfPlace({ name: location, lat: hasLocation ? userLat : null, lng: hasLocation ? userLng : null })
-    : [];
-  const { data: chosenHere } = placeAreas.length === 0 ? { data: [] } : await fetchAll((from, to) => supabase
+  const placeAreas = location && maxKm !== null ? place.areas : [];
+  // Also those who go close to it: how close is a setting of the admin
+  const lookNear = location !== "" && maxKm !== null && place.point !== null;
+  const [{ data: setting }, { data: added, error: addedError }] = !lookNear ? [{ data: null }, { data: [], error: null }] : await Promise.all([
+    supabase.from("platform_settings").select("value").eq("key", NEAR_SETTING).maybeSingle(),
+    supabase.from("service_areas").select("id").like("id", "gn-%"), // villages the admin added
+  ]);
+  mustRead("villages the admin added", addedError);
+  const nearKm    = lookNear ? nearLimit(setting?.value) : 0;
+  const askedIds  = [...new Set([...placeAreas, ...(nearKm > 0 ? idsWithin(place.point!, nearKm, (added ?? []).map((a) => a.id as string)) : [])])];
+  const isMissing = unlisted !== null && !(added ?? []).some((a) => a.id === unlisted.id);
+  const { data: chosenHere, error: chosenError } = askedIds.length === 0 ? { data: [], error: null } : await fetchAll((from, to) => supabase
     .from("professional_areas")
     .select("professional_id")
-    .in("area_id", placeAreas)
+    .in("area_id", askedIds)
     .order("professional_id").order("area_id")
     .range(from, to));
+  mustRead("who chose the areas", chosenError);
   const servingIds = [...new Set(chosenHere.map((row) => row.professional_id as string))];
 
   // Filters shared by every batch of up to 1000 rows, see fetchAll
@@ -739,8 +597,8 @@ export default async function ServicesPage({
     let query = supabase
       .from("professionals")
       .select(
-        "id, slug, first_name, last_name, avatar_url, category_id, tier, city, lat, lng, " +
-        "rating, review_count, price_text, booking_mode, booking_enabled, " +
+        "id, slug, first_name, last_name, avatar_url, category_id, category_ids, tier, city, lat, lng, " +
+        "rating, review_count, created_at, price_text, booking_mode, booking_enabled, " + `${FACTS_EMBED}, ` +
         "vacation_start, vacation_end, professional_areas(area_id)",
       )
       .eq("status",           "active")
@@ -754,13 +612,18 @@ export default async function ServicesPage({
 
     // ── DB-level filters (before TypeScript post-processing) ──
     if (categoryId) {
-      query = query.eq("category_id", categoryId);
+      query = query.contains("category_ids", [categoryId]);
     }
 
     // When a service text search was performed, limit to matching professionals.
     // An empty array means no professionals have that service name — return nothing.
     if (serviceMatchIds !== null) {
-      if (serviceMatchIds.length === 0) {
+      if (meantId) {
+        // A long list of ids does not fit in the request: then read all and compare below
+        if (serviceMatchIds.length <= MAX_IDS_IN_URL) {
+          query = query.or(doesTrade(meantId) + (serviceMatchIds.length > 0 ? `,id.in.(${serviceMatchIds.join(",")})` : ""));
+        }
+      } else if (serviceMatchIds.length === 0) {
         query = query.in("id", ["00000000-0000-0000-0000-000000000000"]); // guaranteed empty
       } else if (serviceMatchIds.length <= MAX_IDS_IN_URL) {
         query = query.in("id", serviceMatchIds);
@@ -784,8 +647,8 @@ export default async function ServicesPage({
     if (sortBy === "rating") {
       query = query.order("rating",       { ascending: false });
     } else {
-      // Default: most reviewed first
-      query = query.order("review_count", { ascending: false });
+      // Our own order: fair stars and a small push for the active (migration 152)
+      query = query.order("list_score", { ascending: false }).order("review_count", { ascending: false });
     }
 
     // Read only people who can actually match: a rectangle around
@@ -809,7 +672,7 @@ export default async function ServicesPage({
   mustRead("professionals of the search", error);
 
   // ── 4. TypeScript post-processing ────────────────────────
-  const today = new Date();
+  const today = nowInGreece().date;
 
   // Cast because Supabase can't infer row shape from a complex string select
   let typedData = rawData as unknown as DbProfessional[];
@@ -817,7 +680,7 @@ export default async function ServicesPage({
   // Long lists of ids do not fit in a request, so they are compared here instead
   if (serviceMatchIds && serviceMatchIds.length > MAX_IDS_IN_URL) {
     const wanted = new Set(serviceMatchIds);
-    typedData = typedData.filter((p) => wanted.has(p.id));
+    typedData = typedData.filter((p) => wanted.has(p.id) || p.category_ids.includes(meantId!));
   }
   if (expiredProIds.length > MAX_IDS_IN_URL) {
     const expired = new Set(expiredProIds);
@@ -829,15 +692,7 @@ export default async function ServicesPage({
   const isOpen = (pro: DbProfessional) => pro.booking_mode === "full" && open.has(pro.id);
 
   let results: ProfessionalWithDistance[] = typedData
-    .filter((pro) => {
-      // Skip professionals currently on vacation
-      if (pro.vacation_start && pro.vacation_end) {
-        const vs = new Date(pro.vacation_start);
-        const ve = new Date(pro.vacation_end);
-        if (today >= vs && today <= ve) return false;
-      }
-      return true;
-    })
+    .filter((pro) => !isOnVacation(pro, today))
     .map((pro) => ({
       ...pro,
       distanceKm:
@@ -845,6 +700,7 @@ export default async function ServicesPage({
           ? kmBetween(userLat!, userLng!, pro.lat, pro.lng)
           : null,
       parsedPrice: parsePrice(pro.price_text),
+      foundAs:     tradeOf(pro.category_ids, categoryId || meantId),
       openToday:   isOpen(pro),
     }));
 
@@ -854,11 +710,19 @@ export default async function ServicesPage({
   // A distance picked by the customer always counts: they may want to go there.
   if (location && maxKm !== null) {
     const pickedDistance = maxDistRaw !== "";
-    results = results.flatMap((p) => {
-      const serves = servesPlace((p.professional_areas ?? []).map((a) => a.area_id), placeAreas);
-      const near   = p.distanceKm !== null ? p.distanceKm <= maxKm : isSamePlace(p.city, location);
-      if (serves === false || !(near || (serves && !pickedDistance))) return [];
-      return [{ ...p, comesHere: !near }];
+    results = results.flatMap((p): ProfessionalWithDistance[] => {
+      const chosen = (p.professional_areas ?? []).map((a) => a.area_id);
+      const inside = p.distanceKm !== null ? p.distanceKm <= maxKm : isSamePlace(p.city, location);
+      const serves = servesPlace(chosen, placeAreas);
+      if (serves || (serves === null && (chosen.length === 0 || !place.point))) {
+        return inside || (serves && !pickedDistance) ? [{ ...p, comesHere: !inside }] : [];
+      }
+      // They chose other places: do they go close to this one?
+      if (pickedDistance && !inside) return [];
+      // Nobody could choose a place outside our list, so there the base counts as well
+      if ((unlisted || placeAreas.length === 0) && p.distanceKm !== null && p.distanceKm <= nearKm) return [{ ...p, near: null }];
+      const near = nearKm > 0 && place.point ? closestChosen(chosen, place.point) : null;
+      return near && near.km <= nearKm ? [{ ...p, near }] : [];
     });
   }
 
@@ -871,14 +735,46 @@ export default async function ServicesPage({
       (a, b) => (a.parsedPrice ?? Infinity) - (b.parsedPrice ?? Infinity),
     );
   } else if (sortBy === "nearest" && hasLocation) {
-    results.sort(
-      (a, b) => (a.distanceKm ?? Infinity) - (b.distanceKm ?? Infinity),
-    );
+    const km = (p: ProfessionalWithDistance) => p.near?.km ?? p.distanceKm ?? Infinity;
+    results.sort((a, b) => km(a) - km(b));
+  }
+
+  // ── A place for new members (lib/new-members.ts) ─────────
+  // Only in our own order, not in one that the visitor asked for
+  const ownOrder = sortBy !== "price" && sortBy !== "rating" && !(sortBy === "nearest" && hasLocation);
+
+  // Whoever comes here goes before whoever only goes close. In a village
+  // outside our list there is one group, by distance; elsewhere those nearby
+  // are a second one, and only while few come here.
+  if (unlisted) {
+    const choseIt = (p: ProfessionalWithDistance) => (p.professional_areas ?? []).some((a) => a.area_id === unlisted.id);
+    results = [...results.filter(choseIt), ...results.filter((p) => !choseIt(p))];
+  } else {
+    const coming = results.filter((p) => !p.near);
+    const here = ownOrder ? withNewMembers(coming, await newMemberEvery()) : coming;
+    const close = here.length < ENOUGH ? results.filter((p) => p.near).sort((a, b) => a.near!.km - b.near!.km) : [];
+    results = [...here, ...close];
   }
 
   const pages = Math.ceil(results.length / PER_PAGE);
   const page  = currentPage(str("page"), pages);
   const shown = results.slice((page - 1) * PER_PAGE, page * PER_PAGE);
+  // In a village outside our list everybody is one group, by distance
+  const coming = shown.filter((p) => unlisted || !p.near), nearby = shown.filter((p) => !unlisted && p.near);
+  /** The same search with a service chosen instead of the typed text */
+  const categoryHref = (id: string) => {
+    const q = new URLSearchParams();
+    for (const key of Object.keys(p)) if (!["page", "q", "category"].includes(key) && str(key)) q.set(key, str(key));
+    q.set("category", id);
+    return `/services?${q}`;
+  };
+  /** The same search in one of the villages that share the typed name */
+  const placeHref = (v: { id: string; name: string; where: string; lat: number; lng: number }) => {
+    const q = new URLSearchParams();
+    for (const key of Object.keys(p)) if (key !== "page" && str(key)) q.set(key, str(key));
+    for (const [key, value] of Object.entries({ location: fullName(v), placeId: v.id, lat: v.lat, lng: v.lng })) q.set(key, String(value));
+    return `/services?${q}`;
+  };
   /** This search on another page */
   const pageHref = (n: number) => {
     const q = new URLSearchParams();
@@ -893,27 +789,26 @@ export default async function ServicesPage({
   let nearbyPros: ProfessionalWithDistance[] = [];
 
   if (results.length === 0 && categoryId && hasLocation) {
-    let nearbyQuery = supabase
+    // Everybody in the rectangle around the place: a limit would cut off those without reviews
+    const box = boundingBox(userLat!, userLng!, NEARBY_KM);
+    const { data: nearby } = await fetchAll((from, to) => supabase
       .from("professionals")
       .select(
-        "id, slug, first_name, last_name, avatar_url, category_id, tier, city, lat, lng, " +
-        "rating, review_count, price_text, booking_mode, booking_enabled, " +
+        "id, slug, first_name, last_name, avatar_url, category_id, category_ids, tier, city, lat, lng, " +
+        "rating, review_count, created_at, price_text, booking_mode, booking_enabled, " + `${FACTS_EMBED}, ` +
         "vacation_start, vacation_end",
       )
       .eq("status",           "active")
       .eq("profile_complete", true)
       .is("deleted_at",       null)
-      .eq("category_id",      categoryId)
-      .order("review_count",  { ascending: false })
-      .limit(100); // sorted by distance below; the page shows the closest 6
-
-    if (expiredProIds.length > 0 && expiredProIds.length <= MAX_IDS_IN_URL) {
-      nearbyQuery = nearbyQuery.not("id", "in", `(${expiredProIds.join(",")})`);
-    }
-
-    const { data: nearby } = await nearbyQuery;
+      .contains("category_ids", [categoryId])
+      .gte("lat", box.minLat).lte("lat", box.maxLat)
+      .gte("lng", box.minLng).lte("lng", box.maxLng)
+      .order("id")
+      .range(from, to));
 
     nearbyPros = ((nearby ?? []) as unknown as DbProfessional[])
+      .filter((pro) => !isOnVacation(pro, today))
       .map((pro) => ({
         ...pro,
         distanceKm:
@@ -921,125 +816,95 @@ export default async function ServicesPage({
             ? kmBetween(userLat!, userLng!, pro.lat, pro.lng)
             : null,
         parsedPrice: parsePrice(pro.price_text),
+        foundAs:     tradeOf(pro.category_ids, categoryId),
         openToday:   isOpen(pro),
       }))
       // Unknown distance is not "nearby"
-      .filter((p) => p.distanceKm !== null && p.distanceKm <= 200 && !expiredProIds.includes(p.id))
+      .filter((p) => p.distanceKm !== null && p.distanceKm <= NEARBY_KM && !expiredProIds.includes(p.id))
       .sort((a, b) => (a.distanceKm ?? Infinity) - (b.distanceKm ?? Infinity));
   }
 
   // ── 6. Derive display strings ─────────────────────────────
-  const cat       = findCategory(await getCategories(), categoryId);
+  const cat       = findCategory(categories, categoryId || meantId);
   // Locale-aware category name (English name when available in EN locale)
   const catNameEl = cat?.nameEl ?? t("professionals");
   const catDispName = locale === "en" && cat?.nameEn ? cat.nameEn : catNameEl;
   // The large 3D object of the category, unless the admin has switched it off
   const headerObject = cat && (await getGraphics()).category3d ? cat.picture : undefined;
-  const pageTitle = location
-    ? t("catInLocation", { catName: catDispName, location })
-    : categoryId
+  const title = location
+    ? t("catInLocation", { catName: catDispName, location: placeName(location, locale) })
+    : cat
       ? catDispName
       : t("searchResults");
+  const pageTitle = title.charAt(0).toUpperCase() + title.slice(1);
 
   // ── 7. Render ─────────────────────────────────────────────
   return (
-    <div
-      style={{
-        backgroundColor: "var(--color-bg-light)",
-        minHeight:       "100vh",
-      }}
-    >
-      {/* ── Page header ── */}
-      <div
-        style={{
-          backgroundColor: headerObject ? "var(--color-primary-bg)" : "#fff",
-          borderBottom:    "1px solid var(--color-border)",
-          padding:         headerObject ? "0.75rem 1.5rem" : "1.25rem 1.5rem",
-        }}
-      >
-        <div style={{ maxWidth: "1200px", margin: "0 auto", display: "flex", alignItems: "center", justifyContent: "space-between", gap: "1rem" }}>
-         <div style={{ minWidth: 0 }}>
-          {/* Breadcrumb — uses t() keys already present in the services namespace */}
-          <p style={{ fontSize: "0.8125rem", color: "var(--color-text-muted)", margin: "0 0 0.375rem" }}>
-            <Link href="/" style={{ color: "inherit", textDecoration: "none" }}>{t("breadcrumbHome")}</Link>
-            {" / "}
-            <Link href="/services" style={{ color: "inherit", textDecoration: "none" }}>{t("breadcrumbServices")}</Link>
-            {cat && (
-              <>
-                {" / "}
-                <span style={{ color: "var(--color-text)" }}>{catDispName}</span>
-              </>
-            )}
-          </p>
+    <div className="wall" style={{ minHeight: "100vh" }}>
+      {/* For the statistics of the admin. With a text search the result says nothing about the service */}
+      {!serviceQ && (
+        <SearchCounter category={categoryId} place={location} lat={hasLocation ? userLat : null} lng={hasLocation ? userLng : null}
+          found={results.length} foundReal={results.filter((r) => !isDemoProfessional(r.id)).length} />
+      )}
 
-          <h1
-            style={{
-              fontSize:   "clamp(1.25rem, 3.5vw, 1.75rem)",
-              fontWeight: 800,
-              color:      "var(--color-text)",
-              margin:     0,
-            }}
-          >
-            {cat && !headerObject ? <CategoryLabel id={cat.id} size={24}>{pageTitle}</CategoryLabel> : pageTitle}
-          </h1>
-
-          {results.length > 0 && (
-            <p style={{ fontSize: "0.875rem", color: "var(--color-text-muted)", margin: "0.25rem 0 0" }}>
-              {t("professionalsCount", { count: results.length })}
-              {location && ` · ${location}`}
-            </p>
-          )}
-         </div>
-         {headerObject && <CategoryObject key={headerObject} name={headerObject} />}
+      {/* ── What was asked, and its object ── */}
+      <div className="wall-in" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "1rem", paddingBlock: "0.75rem 1.25rem" }}>
+        <div style={{ minWidth: 0 }}>
+          <h1 className="title-page">{cat && !headerObject ? <CategoryLabel id={cat.id} size={24}>{pageTitle}</CategoryLabel> : pageTitle}</h1>
+          <Link href="/services" className="quiet-link">{t("otherService")}</Link>
         </div>
+        {headerObject && <Travels name={`object-${headerObject}`}><div style={{ flexShrink: 0 }}><CategoryObject key={headerObject} name={headerObject} /></div></Travels>}
       </div>
+
+      {/* No place yet: ask for it before the list of all Greece. The list stays below for whoever wants it */}
+      {!location && !hasLocation && results.length > 0 && <AskPlace />}
 
       {/* ── Two-column layout ── */}
       {/* Stacked on phones: side by side, the filter button squeezed the cards off-screen */}
       <div
-        className="flex flex-col md:flex-row md:items-start md:gap-8"
-        style={{
-          maxWidth: "1200px",
-          margin:   "0 auto",
-          padding:  "1.5rem 1.5rem 3rem",
-        }}
+        className="wall-in results flex flex-col md:flex-row md:items-start md:gap-8"
+        style={{ paddingBottom: "3rem" }}
       >
         {/* ── Left: Filter sidebar (client) ── */}
-        <FiltersBar hasLocation={hasLocation} serviceQ={serviceQ} />
+        <div className={results.length > FEW || FILTERS.some((key) => str(key)) ? "md:self-stretch" : "hidden md:block md:self-stretch"}>
+          <FiltersBar hasLocation={hasLocation} serviceQ={serviceQ} />
+        </div>
 
         {/* ── Right: Results ── */}
         <div style={{ flex: 1, minWidth: 0 }}>
+          {maybeIds.length > 0 && (
+            <DidYouMean
+              label={t("didYouMean")}
+              options={maybeIds.flatMap((id) => findCategory(categories, id) ?? []).map((c) => ({
+                id: c.id, name: locale === "en" ? c.nameEn : c.nameEl, href: categoryHref(c.id),
+              }))}
+            />
+          )}
+          {place.several.length > 1 && (
+            <DidYouMean
+              label={t("whichPlace")}
+              options={place.several.map((v) => ({ id: v.id, name: placeName(fullName(v), locale), href: placeHref(v) }))}
+            />
+          )}
+          {isMissing && <MissingPlace id={unlisted.id} name={placeName(unlisted.name, locale)} />}
           {results.length > 0 ? (
             <>
-              {/* Sort bar */}
-              <div
-                style={{
-                  display:        "flex",
-                  justifyContent: "space-between",
-                  alignItems:     "center",
-                  marginBottom:   "1.25rem",
-                  flexWrap:       "wrap",
-                  gap:            "0.5rem",
-                }}
-              >
-                <p style={{ fontSize: "0.875rem", color: "var(--color-text-muted)", margin: 0 }}>
-                  {t("resultsCount", { count: results.length })}
-                </p>
-                <SortSelect hasLocation={hasLocation} />
-              </div>
-
-              {/* Professional cards grid */}
-              <div
-                style={{
-                  display:             "grid",
-                  gridTemplateColumns: "repeat(auto-fill, minmax(min(280px, 100%), 1fr))",
-                  gap:                 "1rem",
-                }}
-              >
-                {shown.map((pro) => (
-                  <ProfessionalCard key={pro.id} pro={pro} />
-                ))}
-              </div>
+              {/* With a handful of names there is nothing to put in order, so a phone leaves it out */}
+              <div className={results.length > FEW ? "results-sort" : "results-sort wide-only"}><SortSelect hasLocation={hasLocation} byDefault={unlisted ? "nearest" : "reviews"} /></div>
+              {coming.length > 0 && <NamePanel people={coming} here={location} place={place.id} />}
+              {/* They did not choose this place, but go close to it: a sheet of their own */}
+              {nearby.length > 0 && (
+                <>
+                  <div>
+                    <h2 className="title-section">{t("nearTitle")}</h2>
+                    <p style={{ margin: "0.25rem 0 0", lineHeight: 1.5, color: "var(--color-text-muted)" }}>{t("nearSub")}</p>
+                  </div>
+                  <NamePanel people={nearby} here={location} place={place.id} />
+                </>
+              )}
+              {results.length <= FEW && location && maxKm !== null && (
+                <Link href={`${pageHref(1)}&distance=${ANY_DISTANCE}`} className="quiet-link">{t("lookFurther")}</Link>
+              )}
               <Pager
                 page={page}
                 pages={pages}
@@ -1053,6 +918,9 @@ export default async function ServicesPage({
               categoryName={catDispName}
               categoryId={categoryId}
               location={location}
+              place={place.id}
+              lat={hasLocation ? userLat : null}
+              lng={hasLocation ? userLng : null}
               nearbyPros={nearbyPros}
             />
           )}

@@ -5,11 +5,17 @@
 // PRD Sections 4.4, 5, 49, 50.
 //
 // STEPS
-//   1. Category     — "Τι δουλειά κάνεις;"
+//   1. Category     — "Τι δουλειά κάνεις;", with a search field
 //   2. Booking Mode — "Πώς θέλεις να δέχεσαι κρατήσεις;"
-//   3. Plan         — 3/6/12-month plan selection + trial banner
-//   4. Profile      — name, phone, email, city, bio, price text
-//   5. Terms        — GDPR checkboxes + submit
+//   3. Profile      — name, phone, city; licence, price and bio are optional
+//   4. Check        — what was answered, the plan (12 months unless changed),
+//                     "Who told you about us?", submit
+//
+// Made for a phone held in one hand: the question stands at the top, "Next"
+// stays at the bottom of the screen, it is never dead (it says what is
+// missing), and nothing is asked twice. Whoever has no account yet gives
+// email and consent on the sign-up page, not here as well. The one tick here
+// is the professional's own: who answers for the work (lib/consent.ts).
 //
 // DB flow on submit:
 //   a) Verify auth.users session
@@ -24,24 +30,36 @@
 "use client";
 
 import { useSay } from "@/lib/say";
+import { OFFERS_TEXT, PRO_TERMS_TEXT, acceptProTerms, latestOffersAnswer, saveOffersAnswer } from "@/lib/consent";
+import { useFormat } from "@/lib/format";
 import ObjectPicture from "@/components/three/ObjectPicture";
+import { sendWaitingEmails } from "@/app/actions/send-notification-emails";
 import { sendContactMessage } from "@/app/actions/send-contact-message";
 import { CATEGORY_REQUEST_SUBJECT } from "@/lib/categories";
 import { useCategories } from "@/components/CategoriesProvider";
+import MoreTrades from "@/components/professional/MoreTrades";
+import TradesPrice from "@/components/professional/TradesPrice";
+import { groupsOf, sumOf, type TierId } from "@/lib/pricing";
 import ToolboxProgress from "@/components/professional/ToolboxProgress";
-import React, { useState, useEffect } from "react";
+import TradePicker, { TIER_LABEL } from "@/components/professional/TradePicker";
+import { isPhoneOk } from "@/components/professional/BookingExtras";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useRouter }  from "@/i18n/navigation";
 import { useLocale }        from "next-intl";
 import { useSearchParams }  from "next/navigation";
 import {
   ChevronRight, ChevronLeft,
   Check, Phone, CalendarDays, CalendarRange,
-  Star, Lock, Sparkles,
+  Star, Sparkles,
 } from "lucide-react";
 
 import { createClient }            from "@/lib/supabase/client";
-import { PLAN_OPTIONS } from "@/lib/constants";
+import { usePlans } from "@/components/PlansProvider";
+import { clearDraft, isMine, leaveForLogin, loadDraft, saveDraft, type RegistrationDraft } from "@/lib/registration-draft";
 import { LICENCE_ISSUER_MAX, LICENCE_NUMBER_MAX, licenceRule } from "@/lib/licences";
+import { describeChoice }          from "@/lib/area-choice";
+import { pointOfPlace }            from "@/lib/areas";
+import AreaPicker                  from "@/components/areas/AreaPicker";
 import Button                      from "@/components/ui/Button";
 import Input                       from "@/components/ui/Input";
 import LocationAutocomplete, {
@@ -57,12 +75,14 @@ type PlanId      = "monthly" | "semi" | "annual";
 interface WizardData {
   // Step 1
   categoryId:    string;   // "" | id of a category | "other"
+  /** What else they do, besides categoryId */
+  extraIds:      string[];
   categoryOther: string;   // description when categoryId === "other"
   // Step 2
   bookingMode:   BookingMode;
-  // Step 3
+  // Step 4, chosen beforehand; ?plan= of the price page changes it
   billingPlan:   PlanId;
-  // Step 4
+  // Step 3
   firstName:     string;
   lastName:      string;
   phone:         string;
@@ -70,17 +90,19 @@ interface WizardData {
   city:          string;   // displayName from LocationAutocomplete
   lat:           number | null;  // with lng: needed for the distance search
   lng:           number | null;
+  areas:         string[];       // ids of lib/regions.ts, the places they serve
   bio:           string;
   priceText:     string;
   licenceNumber: string;   // only in the trades of lib/licences.ts
   licenceIssuer: string;
-  // Step 5
-  termsAccepted:    boolean;
+  // Step 4
+  heardFrom:        string;   // "Who told you about us?", optional
   marketingConsent: boolean;
 }
 
 const INITIAL_DATA: WizardData = {
   categoryId:       "",
+  extraIds:         [],
   categoryOther:    "",
   bookingMode:      "contact",   // default per spec
   billingPlan:      "annual",    // default: 12-month, pre-selected per spec
@@ -91,22 +113,18 @@ const INITIAL_DATA: WizardData = {
   city:             "",
   lat:              null,
   lng:              null,
+  areas:            [],
   bio:              "",
   priceText:        "",
   licenceNumber:    "",
   licenceIssuer:    "",
-  termsAccepted:    false,
+  heardFrom:        "",
   marketingConsent: false,
 };
 
-const TOTAL_STEPS = 5;
-
-// ── Category tier metadata ─────────────────────────────────────
-const TIER_META: Record<Tier, { labelEl: string; labelEn: string }> = {
-  light:       { labelEl: "Ελαφριές Υπηρεσίες", labelEn: "Light services" },
-  trades:      { labelEl: "Τεχνικά & Ομορφιά", labelEn: "Trades and beauty" },
-  specialists: { labelEl: "Ειδικοί", labelEn: "Specialists" },
-};
+const TOTAL_STEPS = 4;
+/** The same limit as in the database (migration 135) */
+const HEARD_FROM_MAX = 120;
 
 // ── Booking mode options ───────────────────────────────────────
 const BOOKING_MODES: {
@@ -116,36 +134,51 @@ const BOOKING_MODES: {
   {
     id:    "contact",
     picture: "phone",
-    title: ["Μόνο Τηλέφωνο", "Phone only"],
-    desc:  ["Οι πελάτες βλέπουν τα στοιχεία σας και σας καλούν.", "Customers see your details and call you."],
+    title: ["Μόνο με τηλέφωνο", "By phone only"],
+    desc:  ["Οι πελάτες βλέπουν τα στοιχεία σου και σε καλούν.", "Customers see your details and call you."],
   },
   {
     id:    "date",
     picture: "calendar",
-    title: ["Κράτηση Ημερομηνίας", "Date booking"],
-    desc:  ["Οι πελάτες επιλέγουν ημερομηνία, εσείς επιβεβαιώνετε.", "Customers pick a date and you confirm it."],
+    title: ["Ραντεβού με ημέρα", "Bookings by day"],
+    desc:  ["Ο πελάτης ζητάει μια μέρα και εσύ απαντάς.", "Customers ask for a day and you answer."],
   },
   {
     id:    "full",
     picture: "clock",
-    title: ["Πλήρες Ημερολόγιο", "Full calendar"],
-    desc:  ["Κατάλογος υπηρεσιών, τιμές, ωράριο.", "Your services, prices and hours."],
-    note:  ["Χρειάζεται τουλάχιστον 1 υπηρεσία και τις ώρες σας", "Needs at least 1 service and your hours"],
+    title: ["Ραντεβού με ώρα", "Bookings by hour"],
+    desc:  ["Ο πελάτης διαλέγει υπηρεσία και ώρα από το ωράριό σου.", "Customers pick a service and a time from your hours."],
+    note:  ["Χρειάζεται τουλάχιστον 1 υπηρεσία και τις ώρες σου", "Needs at least 1 service and your hours"],
   },
 ];
 
 // ── Step titles for the progress indicator ─────────────────────
 const STEP_LABELS: [string, string][] = [
-  ["Κατηγορία", "Category"], ["Κράτηση", "Bookings"], ["Πλάνο", "Plan"], ["Προφίλ", "Profile"], ["Όροι", "Terms"],
+  ["Δουλειά", "Trade"], ["Κράτηση", "Bookings"], ["Στοιχεία", "Details"], ["Έλεγχος", "Check"],
 ];
 
 /** One of the two licence fields is filled in without the other */
 const licenceHalf = (d: WizardData) =>
   licenceRule(d.categoryId) !== undefined && !d.licenceNumber.trim() !== !d.licenceIssuer.trim();
 
-// ── Format price helper ────────────────────────────────────────
-function fmt(n: number) {
-  return Number.isInteger(n) ? `€${n}` : `€${n.toFixed(2)}`;
+/** What is missing or wrong in a step: [field, Greek, English]. Empty: the step is ready */
+type Problem = [field: "trade" | "firstName" | "lastName" | "phone" | "email" | "city" | "licence", el: string, en: string];
+function problemsOf(step: number, d: WizardData): Problem[] {
+  const list: Problem[] = [];
+  if (step === 1) {
+    if (d.categoryId === "") list.push(["trade", "Διάλεξε πρώτα τι δουλειά κάνεις.", "First choose what you do."]);
+    if (d.categoryId === "other" && !d.categoryOther.trim()) list.push(["trade", "Γράψε με λίγα λόγια τι δουλειά κάνεις.", "Write in a few words what you do."]);
+  }
+  if (step === 3) {
+    if (!d.firstName.trim()) list.push(["firstName", "Γράψε το όνομά σου.", "Write your first name."]);
+    if (!d.lastName.trim())  list.push(["lastName", "Γράψε το επώνυμό σου.", "Write your last name."]);
+    if (!d.phone.trim())     list.push(["phone", "Γράψε το τηλέφωνό σου. Εκεί σε καλούν οι πελάτες.", "Write your phone number. Customers call you there."]);
+    else if (!isPhoneOk(d.phone)) list.push(["phone", "Κάτι λείπει από το τηλέφωνο. Θέλει 10 ψηφία.", "Something is missing from the phone number. It needs 10 digits."]);
+    if (d.email.trim() && !/^\S+@\S+\.\S+$/.test(d.email.trim())) list.push(["email", "Κάτι λείπει από το email.", "Something is missing from the email."]);
+    if (!d.city.trim())      list.push(["city", "Γράψε την πόλη ή την περιοχή σου.", "Write your city or area."]);
+    if (licenceHalf(d))      list.push(["licence", "Συμπλήρωσε και τα δύο στοιχεία της άδειας, ή άφησέ τα κενά.", "Fill in both parts of the licence, or leave both empty."]);
+  }
+  return list;
 }
 
 // =============================================================
@@ -153,123 +186,43 @@ function fmt(n: number) {
 // =============================================================
 function Step1({
   data,
+  error,
   onChange,
 }: {
   data: WizardData;
+  /** Shown after a press on "Next" */
+  error?: string;
   onChange: (d: Partial<WizardData>) => void;
 }) {
   const say = useSay();
   const categories = useCategories();
-  // Categories pre-split by tier so the render stays clean
-  const byTier = (tier: Tier) => categories.filter((c) => c.tier === tier);
-  const [showOther, setShowOther] = useState(data.categoryId === "other");
-
-  function selectCategory(id: string) {
-    if (id === "other") {
-      setShowOther(true);
-      onChange({ categoryId: "other", categoryOther: data.categoryOther });
-    } else {
-      setShowOther(false);
-      onChange({ categoryId: id, categoryOther: "" });
-    }
-  }
-
+  const plan = usePlans().find((p) => p.id === data.billingPlan);
+  const main = categories.find((c) => c.id === data.categoryId);
+  const priceOf = (ids: string[]) => plan ? sumOf(plan, groupsOf(categories, ids)).total : 0;
   return (
     <div>
       <h2 style={styles.stepTitle}>{say("Τι δουλειά κάνεις;", "What do you do?")}</h2>
-      <p style={styles.stepSubtitle}>
-        {say("Επίλεξε την κύρια κατηγορία υπηρεσιών σου.", "Choose your main service category.")}
-      </p>
-
-      {/* Three tier sections */}
-      {(["light", "trades", "specialists"] as Tier[]).map((tier) => (
-        <div key={tier} style={{ marginBottom: "1.5rem" }}>
-          <p style={styles.tierLabel}>{say(TIER_META[tier].labelEl, TIER_META[tier].labelEn)}</p>
-
-          {/* Responsive grid: 3 cols desktop, 2 cols mobile */}
-          {/* pro-category-grid class provides the responsive 2→3 column breakpoint */}
-          <div className="pro-category-grid" style={{ gap: "0.5rem" }}>
-            {byTier(tier).map((cat) => {
-              const isSelected = data.categoryId === cat.id;
-              return (
-                <button
-                  key={cat.id}
-                  type="button"
-                  onClick={() => selectCategory(cat.id)}
-                  style={{
-                    ...styles.categoryCard,
-                    // a light tint, so that the teal pictures stay visible
-                    backgroundColor: isSelected
-                      ? "var(--color-primary-bg)"
-                      : "#fff",
-                    borderColor: isSelected
-                      ? "var(--color-primary)"
-                      : "var(--color-border)",
-                    color: isSelected ? "var(--color-primary-dark)" : "var(--color-text)",
-                  }}
-                  aria-pressed={isSelected}
-                >
-                  <ObjectPicture name={cat.picture} size={64} />
-                  <span
-                    style={{
-                      fontSize:   "0.8rem",
-                      fontWeight: isSelected ? 700 : 500,
-                      lineHeight: 1.3,
-                      textAlign:  "center",
-                    }}
-                  >
-                    {say(cat.nameEl, cat.nameEn)}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      ))}
-
-      {/* "Other" option */}
-      <button
-        type="button"
-        onClick={() => selectCategory("other")}
-        style={{
-          ...styles.categoryCard,
-          width:           "100%",
-          flexDirection:   "row",
-          justifyContent:  "center",
-          gap:             "0.5rem",
-          backgroundColor: data.categoryId === "other" ? "var(--color-primary-bg)" : "#fff",
-          borderColor:     data.categoryId === "other" ? "var(--color-primary)" : "var(--color-border)",
-          color:           data.categoryId === "other" ? "var(--color-primary)" : "var(--color-text-muted)",
-          fontWeight:      500,
-          fontSize:        "0.9rem",
-        }}
-      >
-        <ObjectPicture name="home" size={40} />
-        {say("Δεν βρίσκω την κατηγορία μου", "I can't find my category")}
-      </button>
-
-      {showOther && (
-        <div style={{ marginTop: "0.875rem" }}>
-          <textarea
-            placeholder={say("Περίγραψε σύντομα τι δουλειά κάνεις (π.χ. «Τεχνικός κλιματιστικών ειδικευμένος σε ηλιακά»)…", "Describe your work in a few words (e.g. “Air conditioning technician, specialised in solar”)…")}
-            value={data.categoryOther}
-            onChange={(e) =>
-              onChange({ categoryOther: e.target.value })
-            }
-            rows={3}
-            style={styles.textarea}
-          />
-          <p
-            style={{
-              fontSize: "0.8125rem",
-              color:    "var(--color-text-muted)",
-              margin:   "0.375rem 0 0",
-            }}
-          >
-            {say("Θα αξιολογήσουμε το αίτημά σου εντός 48 ωρών και θα σε ειδοποιήσουμε.", "We will look at your request within 48 hours and let you know.")}
-          </p>
+      {/* Above the long list, or nobody on a phone would see it. The chosen trade stands first,
+          or "anything else?" would ask before anything was said */}
+      {data.categoryId && data.categoryId !== "other" && (
+        <div style={{ marginBottom: "1.5rem", padding: "1rem", borderRadius: "var(--corner-in)", backgroundColor: "var(--wall)" }}>
+          {main && (
+            <p style={{ display: "flex", alignItems: "center", gap: "0.625rem", margin: "0 0 0.875rem", fontSize: "1.0625rem", fontWeight: 700, color: "var(--color-text)" }}>
+              <ObjectPicture name={main.picture} size={44} />
+              <span>{say(`Διάλεξες: ${main.nameEl}`, `Your trade: ${main.nameEn}`)}</span>
+            </p>
+          )}
+          <MoreTrades main={data.categoryId} extra={data.extraIds} onChange={(extraIds) => onChange({ extraIds })} />
+          {plan && <TradesPrice before={priceOf([data.categoryId])} after={priceOf([data.categoryId, ...data.extraIds])} months={plan.months} />}
         </div>
       )}
+      <TradePicker
+        chosen={data.categoryId}
+        other={data.categoryOther}
+        error={error}
+        onChoose={(id) => onChange({ categoryId: id, categoryOther: id === "other" ? data.categoryOther : "", extraIds: data.extraIds.filter((x) => x !== id) })}
+        onOther={(words) => onChange({ categoryId: "other", categoryOther: words })}
+      />
     </div>
   );
 }
@@ -307,7 +260,7 @@ function Step2({
                 padding:         "1rem 1.125rem",
                 border:          `2px solid ${isSelected ? "var(--color-primary)" : "var(--color-border)"}`,
                 borderRadius:    "12px",
-                backgroundColor: isSelected ? "var(--color-primary-bg)" : "#fff",
+                backgroundColor: isSelected ? "var(--color-primary-bg)" : "var(--color-bg-elevated)",
                 cursor:          "pointer",
                 textAlign:       "left",
                 width:           "100%",
@@ -321,7 +274,7 @@ function Step2({
                   height:          "20px",
                   borderRadius:    "50%",
                   border:          `2px solid ${isSelected ? "var(--color-primary)" : "var(--color-border)"}`,
-                  backgroundColor: isSelected ? "var(--color-primary)" : "transparent",
+                  backgroundColor: isSelected ? "var(--color-primary-fill)" : "transparent",
                   flexShrink:      0,
                   display:         "flex",
                   alignItems:      "center",
@@ -359,11 +312,7 @@ function Step2({
                     style={{
                       margin:          "0.375rem 0 0",
                       fontSize:        "0.775rem",
-                      color:           "var(--color-accent-text)",
-                      backgroundColor: "var(--color-accent-bg)",
-                      display:         "inline-block",
-                      padding:         "0.15rem 0.5rem",
-                      borderRadius:    "6px",
+                      color:           "var(--color-primary-text)",
                       fontWeight:      500,
                     }}
                   >
@@ -380,47 +329,46 @@ function Step2({
 }
 
 // =============================================================
-// STEP 3 — Pricing & Plan Selection
+// STEP 4, "Change" beside the plan — Pricing & Plan Selection
 // =============================================================
-function Step3({
+function PlanStep({
   data,
-  tier,
+  tiers,
   onChange,
 }: {
   data:     WizardData;
-  tier:     Tier;
+  /** The price groups of all their trades, each once */
+  tiers:    TierId[];
   onChange: (d: Partial<WizardData>) => void;
 }) {
   const say = useSay();
+  const { price: fmt } = useFormat();
+  const plans = usePlans();
   return (
     <div>
-      <h2 style={styles.stepTitle}>{say("Επίλεξε πλάνο συνδρομής", "Choose a subscription plan")}</h2>
+      <h3 style={styles.stepTitle}>{say("Επίλεξε πλάνο συνδρομής", "Choose a subscription plan")}</h3>
 
       {/* Tier badge */}
       <p style={{ margin: "0 0 1rem", fontSize: "0.875rem", color: "var(--color-text-muted)" }}>
         {say("Κατηγορία σου:", "Your category:")}{" "}
-        <strong style={{ color: "var(--color-primary)" }}>
-          {say(TIER_META[tier].labelEl, TIER_META[tier].labelEn)}
+        <strong style={{ color: "var(--color-primary-text)" }}>
+          {tiers.map((tier) => say(...TIER_LABEL[tier])).join(" + ")}
         </strong>
         {" · "}
         <span
           style={{
-            backgroundColor: "var(--color-accent-bg)",
-            color:           "var(--color-accent-text)",
-            padding:         "0.1rem 0.5rem",
-            borderRadius:    "6px",
-            fontSize:        "0.8rem",
+            color:           "var(--color-text)",
             fontWeight:      600,
           }}
         >
-          {say("Τιμή Γνωριμίας ★", "Introductory price ★")}
+          {say("Τιμή γνωριμίας", "Introductory price")}
         </span>
       </p>
 
       {/* Free trial banner */}
       <div
         style={{
-          background:    "linear-gradient(135deg, var(--color-primary-dark), var(--color-primary))",
+          background:    "linear-gradient(135deg, var(--color-primary-dark), var(--color-primary-fill))",
           borderRadius:  "12px",
           padding:       "1rem 1.25rem",
           marginBottom:  "1.5rem",
@@ -433,21 +381,20 @@ function Step3({
         <Sparkles size={22} style={{ flexShrink: 0 }} />
         <div>
           <p style={{ margin: 0, fontWeight: 700, fontSize: "0.9375rem" }}>
-            {say("6 μήνες ΔΩΡΕΑΝ, 12 για τους πρώτους 150. Ξεκινήστε χωρίς πληρωμή!", "6 months FREE, 12 for the first 150. Start without paying!")}
+            {say("6 μήνες ΔΩΡΕΑΝ, 12 για τους πρώτους 150. Ξεκίνα χωρίς πληρωμή!", "6 months FREE, 12 for the first 150. Start without paying!")}
           </p>
           <p style={{ margin: "0.2rem 0 0", fontSize: "0.8rem", opacity: 0.85 }}>
-            {say("Επιλέξτε το πλάνο που θέλετε μετά τη δωρεάν περίοδο.", "Choose the plan you want after the free period.")}
+            {say("Διάλεξε το πλάνο που θέλεις μετά τη δωρεάν περίοδο.", "Choose the plan you want after the free period.")}
           </p>
         </div>
       </div>
 
       {/* Plan cards — horizontal scroll on mobile */}
       <div style={styles.planGrid}>
-        {PLAN_OPTIONS.map((plan) => {
+        {plans.map((plan) => {
           const isSelected  = data.billingPlan === plan.id;
           const isAnnual    = plan.id === "annual";
-          const total       = plan.total[tier];
-          const perMo       = plan.perMonth[tier];
+          const { total, perMonth: perMo } = sumOf(plan, tiers);
 
           return (
             <button
@@ -467,8 +414,8 @@ function Step3({
                 backgroundColor: isSelected
                   ? "var(--color-primary-bg)"
                   : isAnnual
-                    ? "#FAFFFE"
-                    : "#fff",
+                    ? "color-mix(in srgb, var(--color-primary) 3%, var(--color-bg-elevated))"
+                    : "var(--color-bg-elevated)",
                 cursor:          "pointer",
                 flex:            "1 1 0",
                 minWidth:        "120px",
@@ -476,7 +423,7 @@ function Step3({
                 boxShadow:       isSelected ? "0 0 0 3px var(--color-primary-bg)" : "none",
               }}
             >
-              {/* "Δημοφιλέστερο" ribbon for annual */}
+              {/* Ribbon for annual: the lowest price per month, which is true; nobody has chosen yet, so not "most popular" */}
               {isAnnual && (
                 <span
                   style={{
@@ -484,8 +431,8 @@ function Step3({
                     top:             "-1px",
                     left:            "50%",
                     transform:       "translateX(-50%)",
-                    backgroundColor: "var(--color-accent)",
-                    color:           "var(--color-on-accent)",
+                    backgroundColor: "var(--color-primary-fill)",
+                    color:           "#fff",
                     fontSize:        "0.7rem",
                     fontWeight:      700,
                     padding:         "0.2rem 0.7rem",
@@ -493,7 +440,7 @@ function Step3({
                     whiteSpace:      "nowrap",
                   }}
                 >
-                  {say("Δημοφιλέστερο", "Most popular")}
+                  {say("Καλύτερη τιμή", "Best price")}
                 </span>
               )}
 
@@ -503,7 +450,7 @@ function Step3({
                   margin:     0,
                   fontWeight: 700,
                   fontSize:   "1rem",
-                  color:      isSelected ? "var(--color-primary)" : "var(--color-text)",
+                  color:      isSelected ? "var(--color-primary-text)" : "var(--color-text)",
                   marginTop:  isAnnual ? "0.5rem" : 0,
                 }}
               >
@@ -520,27 +467,6 @@ function Step3({
                 {fmt(perMo)} {say("/ μήνα", "/ month")}
               </p>
 
-              {/* Lock badge for annual */}
-              {isAnnual && (
-                <span
-                  style={{
-                    display:         "inline-flex",
-                    alignItems:      "center",
-                    gap:             "0.25rem",
-                    backgroundColor: "var(--color-primary-bg)",
-                    color:           "var(--color-primary-dark)",
-                    fontSize:        "0.7rem",
-                    fontWeight:      600,
-                    padding:         "0.2rem 0.5rem",
-                    borderRadius:    "6px",
-                    marginTop:       "0.25rem",
-                  }}
-                >
-                  <Lock size={10} />
-                  {say("Κλείδωμα Τιμής Γνωριμίας", "Introductory price locked in")}
-                </span>
-              )}
-
               {/* Selected indicator */}
               {isSelected && (
                 <span
@@ -551,7 +477,7 @@ function Step3({
                     width:           "20px",
                     height:          "20px",
                     borderRadius:    "50%",
-                    backgroundColor: "var(--color-primary)",
+                    backgroundColor: "var(--color-primary-fill)",
                     display:         "flex",
                     alignItems:      "center",
                     justifyContent:  "center",
@@ -569,7 +495,7 @@ function Step3({
         {say("Οι τιμές περιλαμβάνουν ΦΠΑ.", "Prices include VAT.")}
       </p>
 
-      {/* Founding note */}
+      {/* Who keeps the price */}
       <p
         style={{
           marginTop: "1rem",
@@ -578,25 +504,35 @@ function Step3({
           textAlign: "center",
         }}
       >
-        <Star size={12} style={{ verticalAlign: "middle", marginRight: "4px", color: "var(--color-accent)" }} />
-        {say("Οι πρώτοι 50 επαγγελματίες κλειδώνουν αυτή την τιμή για πάντα", "The first 50 professionals keep this price for ever")}
+        <Star size={12} style={{ verticalAlign: "middle", marginRight: "4px", color: "var(--color-accent-text)" }} />
+        {say("Οι πρώτοι 100 που θα πληρώσουν κρατούν την τιμή τους όσο υπάρχει το Trustia και ανανεώνουν.", "The first 100 who pay keep their price for as long as Trustia runs and they renew.")}
       </p>
     </div>
   );
 }
 
 // =============================================================
-// STEP 4 — Profile Details
+// STEP 3 — Profile Details
 // =============================================================
-function Step4({
+function Step3({
   data,
+  askEmail,
+  errorOf,
   onChange,
 }: {
   data:     WizardData;
+  /** Only with an account: without one, the sign-up page asks for it */
+  askEmail: boolean;
+  errorOf:  (field: Problem[0]) => string | undefined;
   onChange: (d: Partial<WizardData>) => void;
 }) {
   const say = useSay();
+  const locale = useLocale();
   const BIO_MAX = 500;
+  // Open from the start only for whoever has already written something there
+  const [licenceOpen, setLicenceOpen] = useState(data.licenceNumber !== "" || data.licenceIssuer !== "");
+  const [extras] = useState(data.priceText !== "" || data.bio !== "");
+  const base = useMemo(() => ({ city: data.city, lat: data.lat, lng: data.lng }), [data.city, data.lat, data.lng]);
   const licence = licenceRule(data.categoryId);
 
   function handleLocationSelect(loc: LocationResult) {
@@ -607,7 +543,7 @@ function Step4({
     <div>
       <h2 style={styles.stepTitle}>{say("Στοιχεία προφίλ", "Profile details")}</h2>
       <p style={styles.stepSubtitle}>
-        {say("Αυτά θα εμφανίζονται στο προφίλ σου για τους πελάτες.", "Customers will see these on your profile.")}
+        {say("Αυτά θα εμφανίζονται στο προφίλ σου για τους πελάτες. Δεν ελέγχουμε ποιος είσαι ούτε τι ξέρεις να κάνεις, και το προφίλ το λέει.", "Customers will see these on your profile. We do not check who you are or what you can do, and the profile says so.")}
       </p>
 
       {/* Name row */}
@@ -615,14 +551,14 @@ function Step4({
         <Input
           label={say("Όνομα *", "First name *")}
           placeholder={say("Νίκος", "Nikos")}
-          value={data.firstName}
+          value={data.firstName} error={errorOf("firstName")}
           onChange={(e) => onChange({ firstName: e.target.value })}
           autoComplete="given-name"
         />
         <Input
           label={say("Επώνυμο *", "Last name *")}
           placeholder={say("Παπαδόπουλος", "Papadopoulos")}
-          value={data.lastName}
+          value={data.lastName} error={errorOf("lastName")}
           onChange={(e) => onChange({ lastName: e.target.value })}
           autoComplete="family-name"
         />
@@ -634,19 +570,19 @@ function Step4({
           label={say("Τηλέφωνο *", "Phone *")}
           placeholder="69XXXXXXXX"
           type="tel"
-          value={data.phone}
+          value={data.phone} error={errorOf("phone")}
           onChange={(e) => onChange({ phone: e.target.value })}
           autoComplete="tel"
           inputMode="tel"
         />
-        <Input
-          label="Email *"
+        {askEmail && <Input
+          label={say("Email για τις ειδοποιήσεις", "Email for notifications")}
           placeholder="nikos@example.com"
           type="email"
-          value={data.email}
+          value={data.email} error={errorOf("email")}
           onChange={(e) => onChange({ email: e.target.value })}
           autoComplete="email"
-        />
+        />}
       </div>
 
       {/* City — LocationAutocomplete */}
@@ -659,18 +595,36 @@ function Step4({
             onSelect={handleLocationSelect}
             // Without a pick from the list the typed place counts. Otherwise nobody
             // could finish the registration while the suggestions are unavailable.
-            onTextChange={(text) => onChange({ city: text, lat: null, lng: null })}
+            // Our own list may know where it is.
+            onTextChange={(text) => onChange({ city: text, lat: null, lng: null, ...pointOfPlace(text) })}
           />
+          {errorOf("city") && <p role="alert" className="ui-field-error-msg">{errorOf("city")}</p>}
         </div>
       </div>
+
+      {/* Areas served: optional, can be changed later in the dashboard */}
+      <fieldset style={{ margin: "1.25rem 0 0", padding: "1rem", border: "1.5px solid var(--color-border)", borderRadius: "12px", minWidth: 0 }}>
+        <legend style={{ padding: "0 0.375rem", fontWeight: 700, fontSize: "0.9375rem", color: "var(--color-text)" }}>
+          {say("Πού πηγαίνεις για δουλειά; (προαιρετικό)", "Where do you go for work? (optional)")}
+        </legend>
+        <p style={{ margin: "0 0 0.875rem", fontSize: "0.8125rem", lineHeight: 1.5, color: "var(--color-text-muted)" }}>
+          {say("Αν δεν διαλέξεις, σε βρίσκουν έως 60 χλμ. από την πόλη σου. Το αλλάζεις όποτε θέλεις.", "If you choose nothing, customers find you up to 60 km from your city. You can change it any time.")}
+        </p>
+        <AreaPicker short chosen={new Set(data.areas)} onChange={(next) => onChange({ areas: [...next] })} base={base} />
+        {data.areas.length > 0 && (
+          <p aria-live="polite" style={{ margin: "0.875rem 0 0", fontSize: "0.875rem", fontWeight: 600, color: "var(--color-primary-text)" }}>
+            {describeChoice(new Set(data.areas), locale)}
+          </p>
+        )}
+      </fieldset>
 
       {/* Licence — only in the trades that need one. Not required: the
           profile then says that none was declared. */}
       {licence && (
-        <fieldset style={{ margin: "1.25rem 0 0", padding: "1rem", border: "1.5px solid var(--color-border)", borderRadius: "12px", minWidth: 0 }}>
-          <legend style={{ padding: "0 0.375rem", fontWeight: 700, fontSize: "0.9375rem", color: "var(--color-text)" }}>
-            {say(licence.el, licence.en)}
-          </legend>
+        <details open={licenceOpen} onToggle={(e) => setLicenceOpen(e.currentTarget.open)} style={styles.fold}>
+          <summary style={styles.foldTitle}>
+            {say(licence.el, licence.en)} {say("(προαιρετικό)", "(optional)")}
+          </summary>
           <p style={{ margin: "0 0 0.875rem", fontSize: "0.8125rem", lineHeight: 1.5, color: "var(--color-text-muted)" }}>
             {say(
               "Το προφίλ σου θα γράφει αν δήλωσες άδεια και αν την ελέγξαμε. Ο αριθμός δεν φαίνεται στους πελάτες. Αν δεν την έχεις τώρα, τη συμπληρώνεις αργότερα από τον πίνακα ελέγχου.",
@@ -684,18 +638,20 @@ function Step4({
               onChange={(e) => onChange({ licenceIssuer: e.target.value })} />
           </div>
           {licenceHalf(data) && (
-            <p style={{ margin: "0.625rem 0 0", fontSize: "0.8125rem", color: "var(--color-danger)" }}>
+            <p className="ui-field-error-msg" style={{ margin: "0.625rem 0 0.75rem" }}>
               {say("Συμπλήρωσε και τα δύο, ή άφησέ τα κενά.", "Fill in both, or leave both empty.")}
             </p>
           )}
-        </fieldset>
+        </details>
       )}
 
-      {/* Price text (optional) */}
+      {/* Price and a few words: folded, so that only what is needed shows */}
+      <details open={extras} style={styles.fold}>
+      <summary style={styles.foldTitle}>{say("Πρόσθεσε τιμή και λίγα λόγια για σένα (προαιρετικό)", "Add a price and a few words about you (optional)")}</summary>
       <div style={{ marginTop: "0.875rem" }}>
         <Input
           label={say("Τιμή (προαιρετικό)", "Price (optional)")}
-          placeholder={say("Από €30/ώρα", "From €30/hour")}
+          placeholder={say("Από 30 €/ώρα", "From €30/hour")}
           value={data.priceText}
           onChange={(e) => onChange({ priceText: e.target.value })}
         />
@@ -703,10 +659,11 @@ function Step4({
 
       {/* Bio textarea */}
       <div style={{ marginTop: "0.875rem" }} className="ui-field">
-        <label className="ui-field-label">
+        <label htmlFor="bio" className="ui-field-label">
           {say("Βιογραφικό (προαιρετικό)", "About you (optional)")}
         </label>
         <textarea
+          id="bio"
           placeholder={say("Λίγα λόγια για σένα, την εμπειρία σου και τις υπηρεσίες που προσφέρεις…", "A few words about you, your experience and the services you offer…")}
           value={data.bio}
           maxLength={BIO_MAX}
@@ -718,7 +675,7 @@ function Step4({
           style={{
             fontSize:  "0.775rem",
             color:     data.bio.length >= BIO_MAX * 0.9
-              ? "var(--color-warning)"
+              ? "var(--color-warning-text)"
               : "var(--color-text-muted)",
             textAlign: "right",
             margin:    "0.25rem 0 0",
@@ -727,32 +684,55 @@ function Step4({
           {data.bio.length}/{BIO_MAX}
         </p>
       </div>
+      </details>
     </div>
   );
 }
 
 // =============================================================
-// STEP 5 — Terms & Submit
+// STEP 4 — Check & Submit
 // =============================================================
-function Step5({
+function Step4({
   data,
+  tiers,
+  signedIn,
+  askOffers,
+  termsAccepted,
+  termsError,
+  onTerms,
   onChange,
+  onEdit,
   submitError,
 }: {
+  /** The price groups of all their trades, each once */
+  tiers:       TierId[];
+  signedIn:    boolean | null;
+  /** News and offers: only for an account that has never answered */
+  askOffers:   boolean;
+  termsAccepted: boolean;
+  /** Shown when the last button was pressed without the tick */
+  termsError?: string;
+  onTerms:     (accepted: boolean) => void;
+  onEdit:      (step: number) => void;
   data:        WizardData;
   onChange:    (d: Partial<WizardData>) => void;
   submitError: string | null;
 }) {
   const say = useSay();
+  const { price: fmt } = useFormat();
+  const locale = useLocale();
   // Find the selected category and plan for the summary
-  const category = useCategories().find((c) => c.id === data.categoryId);
-  const plan     = PLAN_OPTIONS.find((p) => p.id === data.billingPlan);
-  const tier     = category?.tier ?? "trades";
+  const categories = useCategories();
+  const category = categories.find((c) => c.id === data.categoryId);
+  const extra    = categories.filter((c) => category && data.extraIds.includes(c.id));
+  const plan     = usePlans().find((p) => p.id === data.billingPlan);
+  const [showPlans, setShowPlans] = useState(false);
+  const change   = (step: number) => ({ onEdit: () => onEdit(step), editLabel: say("Αλλαγή", "Change") });
   const modeMeta = BOOKING_MODES.find((m) => m.id === data.bookingMode);
 
   return (
     <div>
-      <h2 style={styles.stepTitle}>{say("Επισκόπηση & Αποδοχή", "Review and accept")}</h2>
+      <h2 style={styles.stepTitle}>{say("Όλα σωστά;", "Is everything right?")}</h2>
 
       {/* Summary card */}
       <div
@@ -764,26 +744,35 @@ function Step5({
           fontSize:     "0.875rem",
         }}
       >
-        <SummaryRow label={say("Κατηγορία", "Category")}>
+        <SummaryRow label={say("Δουλειά", "Trade")} {...change(1)}>
           {category ? <WithPicture name={category.picture}>{say(category.nameEl, category.nameEn)}</WithPicture> : data.categoryOther}
         </SummaryRow>
-        <SummaryRow label={say("Κράτηση", "Bookings")}>
+        {extra.length > 0 && <SummaryRow label={say("Κάνεις και", "You also do")} {...change(1)}>{extra.map((c) => say(c.nameEl, c.nameEn)).join(", ")}</SummaryRow>}
+        <SummaryRow label={say("Κράτηση", "Bookings")} {...change(2)}>
           {modeMeta && <WithPicture name={modeMeta.picture}>{say(...modeMeta.title)}</WithPicture>}
         </SummaryRow>
-        <SummaryRow label={say("Πλάνο", "Plan")}>
-          {plan && say(plan.labelEl, `${plan.months} months`)} —{" "}
-          {plan ? fmt(plan.total[tier]) : "—"} {say("με ΦΠΑ (μετά τη δωρεάν περίοδο)", "VAT included (after the free period)")}
-        </SummaryRow>
-        <SummaryRow label={say("Όνομα", "Name")}>
+        <SummaryRow label={say("Όνομα", "Name")} {...change(3)}>
           {data.firstName} {data.lastName}
         </SummaryRow>
-        <SummaryRow label={say("Τηλέφωνο", "Phone")}>{data.phone}</SummaryRow>
-        <SummaryRow label={say("Πόλη", "City")}>{data.city}</SummaryRow>
+        <SummaryRow label={say("Τηλέφωνο", "Phone")} {...change(3)}>{data.phone}</SummaryRow>
+        <SummaryRow label={say("Πόλη", "City")} {...change(3)}>{data.city}</SummaryRow>
+        {data.areas.length > 0 && <SummaryRow label={say("Περιοχές", "Areas")} {...change(3)}>{describeChoice(new Set(data.areas), locale)}</SummaryRow>}
         {licenceRule(data.categoryId) && (
-          <SummaryRow label={say("Άδεια", "Licence")}>
+          <SummaryRow label={say("Άδεια", "Licence")} {...change(3)}>
             {data.licenceNumber.trim() || say("Δεν δηλώθηκε", "Not declared")}
           </SummaryRow>
         )}
+
+        {/* What it costs later. The request for a new category has no plan */}
+        {data.categoryId !== "other" && plan && (
+          <SummaryRow
+            label={say("Μετά τη δωρεάν περίοδο", "After the free period")}
+            onEdit={() => setShowPlans((now) => !now)} editLabel={showPlans ? say("Κλείσε", "Close") : say("Αλλαγή", "Change")}
+          >
+            {say(plan.labelEl, `${plan.months} months`)}: {fmt(sumOf(plan, tiers).total)} {say("με ΦΠΑ", "VAT included")}
+          </SummaryRow>
+        )}
+        {showPlans && <div style={{ padding: "1rem 0" }}><PlanStep data={data} tiers={tiers} onChange={onChange} /></div>}
 
         {/* Trial reminder */}
         <div
@@ -792,7 +781,7 @@ function Step5({
             padding:         "0.625rem 0.875rem",
             backgroundColor: "var(--color-primary-bg)",
             borderRadius:    "8px",
-            color:           "var(--color-primary-dark)",
+            color:           "var(--color-primary-text)",
             fontSize:        "0.8rem",
             fontWeight:      500,
           }}
@@ -801,28 +790,22 @@ function Step5({
         </div>
       </div>
 
-      {/* GDPR checkbox — required */}
-      <label style={styles.checkboxLabel}>
-        <input
-          type="checkbox"
-          checked={data.termsAccepted}
-          onChange={(e) => onChange({ termsAccepted: e.target.checked })}
-          style={{ width: "16px", height: "16px", flexShrink: 0, marginTop: "2px" }}
+      {/* Optional. No reward is promised: there is none */}
+      <div style={{ marginBottom: "1.25rem" }}>
+        <Input
+          id="heard-from" maxLength={HEARD_FROM_MAX} autoComplete="off"
+          label={say("Ποιος σου μίλησε για εμάς; (προαιρετικό)", "Who told you about us? (optional)")}
+          placeholder={say("π.χ. ένας συνάδελφος, το Facebook", "e.g. a colleague, Facebook")}
+          value={data.heardFrom}
+          onChange={(e) => onChange({ heardFrom: e.target.value })}
         />
-        <span>
-          {say("Αποδέχομαι τους", "I accept the")}{" "}
-          <Link href="/terms" target="_blank" style={styles.link}>{say("Όρους Χρήσης", "Terms of Use")}</Link>
-          {" "}{say("και τη", "and the")}{" "}
-          <Link href="/terms" target="_blank" style={styles.link}>
-            {say("Συμφωνία Συνδρομής", "Subscription Agreement")}
-          </Link>
-          {" "}
-          <span style={{ color: "var(--color-danger)" }}>*</span>
-        </span>
-      </label>
+        <p style={{ margin: "0.375rem 0 0", fontSize: "0.8125rem", color: "var(--color-text-muted)" }}>
+          {say("Δεν φαίνεται στο προφίλ σου.", "It does not show on your profile.")}
+        </p>
+      </div>
 
       {/* Marketing checkbox — optional */}
-      <label style={{ ...styles.checkboxLabel, marginTop: "0.875rem" }}>
+      {askOffers && <label style={{ ...styles.checkboxLabel, marginBottom: "1rem" }}>
         <input
           type="checkbox"
           checked={data.marketingConsent}
@@ -830,12 +813,32 @@ function Step5({
           style={{ width: "16px", height: "16px", flexShrink: 0, marginTop: "2px" }}
         />
         <span style={{ color: "var(--color-text-muted)" }}>
-          {say(
-            "Θέλω να λαμβάνω ενημερώσεις, προσφορές και διαφημίσεις από το Trustia.gr και συνεργαζόμενες επιχειρήσεις.",
-            "I want to receive news, offers and advertising from Trustia.gr and its partners.",
-          )}
+          {say(OFFERS_TEXT.el, OFFERS_TEXT.en)}
         </span>
-      </label>
+      </label>}
+
+      {/* Who answers for what, signed with one tick. Without an account the
+          sign-up page comes first, and the person returns here for it */}
+      {signedIn === false ? (
+        <p style={{ margin: 0, fontSize: "0.8125rem", lineHeight: 1.5, color: "var(--color-text-muted)" }}>
+          {say("Μένει μόνο ένας δωρεάν λογαριασμός. Μετά γυρνάς εδώ, με όλα συμπληρωμένα.", "All that is left is a free account. Then you come back here, with everything filled in.")}
+        </p>
+      ) : data.categoryId !== "other" && (
+        <>
+          <label style={styles.checkboxLabel}>
+            <input
+              type="checkbox" checked={termsAccepted} aria-invalid={!!termsError} aria-describedby={termsError ? "terms-error" : undefined}
+              onChange={(e) => onTerms(e.target.checked)}
+              style={{ width: "20px", height: "20px", flexShrink: 0, marginTop: "1px", accentColor: "var(--color-primary)" }}
+            />
+            <span>{say(PRO_TERMS_TEXT.el, PRO_TERMS_TEXT.en)}</span>
+          </label>
+          {termsError && <p id="terms-error" role="alert" className="ui-field-error-msg">{termsError}</p>}
+          <p style={{ margin: "0.375rem 0 0 1.875rem", fontSize: "0.875rem" }}>
+            <Link href="/terms" target="_blank" style={styles.link}>{say("Διάβασε τους Όρους Χρήσης", "Read the Terms of Use")}</Link>
+          </p>
+        </>
+      )}
 
       {/* Error display */}
       {submitError && (
@@ -845,8 +848,8 @@ function Step5({
             marginTop:    "1rem",
             padding:      "0.75rem",
             borderRadius: "8px",
-            backgroundColor: "rgba(231,76,60,0.08)",
-            color:        "var(--color-danger)",
+            backgroundColor: "var(--color-danger-bg)",
+            color:        "var(--color-danger-text)",
             fontSize:     "0.875rem",
           }}
         >
@@ -861,22 +864,30 @@ function Step5({
 function SummaryRow({
   label,
   children,
+  onEdit,
+  editLabel,
 }: {
   label: string;
   children: React.ReactNode;
+  onEdit: () => void;
+  editLabel: string;
 }) {
   return (
     <div
       style={{
         display:       "flex",
-        justifyContent:"space-between",
-        gap:           "1rem",
-        padding:       "0.4rem 0",
+        alignItems:    "center",
+        flexWrap:      "wrap",
+        gap:           "0 0.75rem",
+        padding:       "0.25rem 0",
         borderBottom:  "1px solid var(--color-bg-light)",
       }}
     >
-      <span style={{ color: "var(--color-text-muted)", flexShrink: 0 }}>{label}</span>
-      <span style={{ fontWeight: 600, textAlign: "right" }}>{children}</span>
+      <span style={{ flex: "1 1 8rem", minWidth: 0, overflowWrap: "anywhere" }}>
+        <span style={{ display: "block", fontSize: "0.775rem", color: "var(--color-text-muted)" }}>{label}</span>
+        <span style={{ fontWeight: 600 }}>{children}</span>
+      </span>
+      <button type="button" onClick={onEdit} aria-label={`${editLabel}: ${label}`} style={{ ...styles.noticeButton, minHeight: "44px", padding: "0 0.25rem" }}>{editLabel}</button>
     </div>
   );
 }
@@ -884,7 +895,7 @@ function SummaryRow({
 // ── A picture in front of a word, in the summary ──────────────
 function WithPicture({ name, children }: { name?: string; children: React.ReactNode }) {
   return (
-    <span style={{ display: "inline-flex", alignItems: "center", justifyContent: "flex-end", gap: "0.375rem" }}>
+    <span style={{ display: "inline-flex", alignItems: "center", gap: "0.375rem" }}>
       {name && <ObjectPicture name={name} size={32} />}
       {children}
     </span>
@@ -923,23 +934,69 @@ export default function ProfessionalRegistrationPage() {
   const searchParams = useSearchParams();
 
   // ?ref= captures the referrer's slug so we can record the referral after sign-up
-  const refSlug = searchParams.get("ref");
+  const [refSlug, setRefSlug] = useState(searchParams.get("ref"));
 
   const categories   = useCategories();
+  const plans        = usePlans();
   const [step,         setStep]         = useState(1);
   const [data,         setData]         = useState<WizardData>(() => ({
     ...INITIAL_DATA,
     // ?plan= and ?category= come from the price pages; anything unknown is ignored
-    billingPlan: PLAN_OPTIONS.find((p) => p.id === searchParams.get("plan"))?.id ?? INITIAL_DATA.billingPlan,
+    billingPlan: plans.find((p) => p.id === searchParams.get("plan"))?.id ?? INITIAL_DATA.billingPlan,
     categoryId:  categories.find((c) => c.id === searchParams.get("category"))?.id ?? INITIAL_DATA.categoryId,
   }));
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError,  setSubmitError]  = useState<string | null>(null);
   const [thankYou,     setThankYou]     = useState(false);
+  /** "Next" was pressed with something missing: from now on the fields say what */
+  const [tried,        setTried]        = useState(false);
+  const [askOffers,    setAskOffers]    = useState(false);
+  /** Not kept with the other answers: whoever presses the last button must also tick */
+  const [termsAccepted, setTermsAccepted] = useState(false);
+  const card = useRef<HTMLDivElement>(null);
 
-  // ── Pre-fill email from the auth session ──────────────────
+  // Signed in? null until we know
+  const [signedIn, setSignedIn] = useState<boolean | null>(null);
+  const [restored, setRestored] = useState(false);
+  /** Something was answered on this visit, so there is something to keep */
+  const touched = useRef(false);
+  /** When the last answer was given, and by which account */
+  const answeredAt = useRef(0);
+  const owner      = useRef<string | null>(null);
+  /** Answers on this device that may belong to somebody else: we ask first */
+  const [found, setFound] = useState<RegistrationDraft<WizardData> | null>(null);
+
+  function restore(draft: RegistrationDraft<WizardData>) {
+    // A category or plan in the address was chosen just now, so it wins
+    // over the kept one, and the person sees the steps from the start
+    const known    = (id?: string) => id === "other" || categories.some((c) => c.id === id);
+    const category = data.categoryId || (known(draft.data.categoryId) ? draft.data.categoryId! : "");
+    const plan     = searchParams.get("plan") ? data.billingPlan : draft.data.billingPlan ?? data.billingPlan;
+    const same     = category !== "" && category === draft.data.categoryId && plan === draft.data.billingPlan;
+    touched.current    = true;
+    answeredAt.current = draft.savedAt;
+    const answers = { ...INITIAL_DATA, ...draft.data, categoryId: category, billingPlan: plan };
+    setData((prev) => ({ ...answers, email: draft.data.email || prev.email }));
+    // Never past a step that is not ready: the kept number may come from an older form
+    const wanted = Math.min(Math.max(1, draft.step), TOTAL_STEPS);
+    const open   = [1, 2, 3].find((n) => problemsOf(n, answers).length > 0) ?? TOTAL_STEPS;
+    setStep(same ? Math.min(wanted, open) : 1);
+    setRefSlug((now) => now ?? draft.ref);
+    setFound(null);
+    setRestored(true);
+  }
+
+  // ── Answers of an earlier visit, and the email of the account ──
   useEffect(() => {
     supabase.auth.getUser().then(({ data: { user } }) => {
+      setSignedIn(user !== null);
+      const draft = touched.current ? null : loadDraft<WizardData>();
+      owner.current = user?.id ?? null;
+      const mine = draft && isMine(draft, owner.current);
+      if (mine === "yes") restore(draft!);
+      else if (mine === "ask") setFound(draft);
+      else if (mine === "no") clearDraft();
+      if (user) void latestOffersAnswer(supabase, user.id).then((answer) => setAskOffers(answer === null));
       if (user?.email) {
         setData((prev) =>
           prev.email ? prev : { ...prev, email: user.email! },
@@ -949,61 +1006,78 @@ export default function ProfessionalRegistrationPage() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // ── Keep the answers on this device (lib/registration-draft.ts) ──
+  useEffect(() => {
+    if (touched.current) saveDraft({ data, step, ref: refSlug, owner: owner.current, savedAt: answeredAt.current });
+  }, [data, step, refSlug]);
+
+  /** The registration is done, or the person wants an empty form */
+  function forgetAnswers() {
+    touched.current = false;
+    clearDraft();
+  }
+
+  function startOver() {
+    forgetAnswers();
+    setData((prev) => ({ ...INITIAL_DATA, email: signedIn ? prev.email : "" }));
+    setStep(1);
+    setRestored(false);
+    setFound(null);
+  }
+
   // ── Partial data update helper ────────────────────────────
   function update(partial: Partial<WizardData>) {
+    touched.current    = true;
+    answeredAt.current = Date.now();
+    setFound(null);
     setData((prev) => ({ ...prev, ...partial }));
   }
 
-  // ── Step validation ───────────────────────────────────────
-  function isStepValid(s: number): boolean {
-    switch (s) {
-      case 1:
-        return (
-          data.categoryId !== "" &&
-          (data.categoryId !== "other" || data.categoryOther.trim() !== "")
-        );
-      case 2: return true; // always has a default
-      case 3: return true; // always has a default
-      case 4:
-        return (
-          data.firstName.trim() !== "" &&
-          data.lastName.trim()  !== "" &&
-          data.phone.trim()     !== "" &&
-          data.city.trim()      !== "" &&
-          !licenceHalf(data)
-        );
-      case 5: return data.termsAccepted;
-      default: return false;
-    }
-  }
-
   // ── Navigation ────────────────────────────────────────────
-  function goNext() {
-    if (step < TOTAL_STEPS && isStepValid(step)) {
-      setStep((s) => s + 1);
-      setSubmitError(null);
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    }
+  const problems = tried ? problemsOf(step, data) : [];
+  const errorOf  = (field: Problem[0]) => {
+    const problem = problems.find(([name]) => name === field);
+    return problem && say(problem[1], problem[2]);
+  };
+
+  function goTo(next: number) {
+    setStep(next);
+    setTried(false);
+    setSubmitError(null);
+    window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
-  function goBack() {
-    if (step > 1) {
-      setStep((s) => s - 1);
-      setSubmitError(null);
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    }
+  function goNext() {
+    if (problemsOf(step, data).length === 0) { goTo(step + 1); return; }
+    setTried(true);
+    showFirstProblem();
+  }
+
+  /** To the first field that needs something, once it has turned red */
+  function showFirstProblem() {
+    setTimeout(() => {
+      const first = card.current?.querySelector<HTMLElement>("[aria-invalid=true], .ui-field-error-msg");
+      const fold  = first?.closest("details");
+      if (fold) fold.open = true; // it may be in a part that was closed again
+      first?.scrollIntoView({ block: "center", behavior: "smooth" });
+    });
   }
 
   // ── Submit ────────────────────────────────────────────────
   async function handleSubmit() {
-    if (!isStepValid(5) || isSubmitting) return;
+    if (isSubmitting) return;
+    if (signedIn !== false && data.categoryId !== "other" && !termsAccepted) { setTried(true); showFirstProblem(); return; }
     setIsSubmitting(true);
     setSubmitError(null);
 
     // 1. Verify session
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) {
-      router.push("/login?next=/register/professional");
+      // The answers wait on this device. To the sign-up page, because most people here
+      // are new; it has a link to sign in. Not through the router's language, as in the sign-in page
+      const back = `${locale === "en" ? "/en" : ""}/register/professional`;
+      leaveForLogin();
+      router.push(`/register?next=${encodeURIComponent(back)}`);
       return;
     }
 
@@ -1014,10 +1088,10 @@ export default function ProfessionalRegistrationPage() {
         name:    `${data.firstName} ${data.lastName}`,
         email:   data.email.trim() || user.email || "",
         subject: CATEGORY_REQUEST_SUBJECT,
-        message: `${data.categoryOther.trim()}\n${data.city}, ${data.phone.trim()}`,
+        message: `${data.categoryOther.trim()}\n${data.city}, ${data.phone.trim()}${data.heardFrom.trim() && `\nΠοιος μίλησε για εμάς: ${data.heardFrom.trim()}`}`,
         locale,
       }).catch(() => ({ ok: false }));
-      if (sent.ok) setThankYou(true);
+      if (sent.ok) { forgetAnswers(); setThankYou(true); }
       else setSubmitError(say("Το αίτημά σου δεν στάλθηκε. Δοκίμασε ξανά σε λίγο.", "Your request was not sent. Please try again in a while."));
       setIsSubmitting(false);
       return;
@@ -1026,9 +1100,15 @@ export default function ProfessionalRegistrationPage() {
     try {
       const category = categories.find((c) => c.id === data.categoryId)!;
       const tier     = category.tier as Tier;
-      const plan     = PLAN_OPTIONS.find((p) => p.id === data.billingPlan)!;
+      const plan     = plans.find((p) => p.id === data.billingPlan)!;
 
-      // 3. Profile, free period and referral are saved together in the
+      // 3. The signature first: no profile without it. If saving the profile
+      // then fails, the next try keeps the date of this one.
+      if (!(await acceptProTerms(supabase, locale))) {
+        throw new Error(say("Σφάλμα εγγραφής. Δοκίμασε ξανά.", "Registration failed. Please try again."));
+      }
+
+      // Profile, free period and referral are saved together in the
       // database (register_professional, migration 023): all or nothing,
       // so a failure never leaves a half-made account. The database sets
       // the status, the dates and the price; the price shown here is sent
@@ -1052,18 +1132,32 @@ export default function ProfessionalRegistrationPage() {
 
       if (regError) {
         console.error("[register] register_professional error:", regError.message);
+        if (regError.message === "price_changed") {
+          router.refresh(); // brings the new prices, what was typed stays
+          throw new Error(say("Η τιμή μόλις άλλαξε. Δες τη νέα πιο πάνω και πάτα ξανά.", "The price has just changed. See the new one above and press again."));
+        }
         // 23505 = this account already has a professional profile
         throw new Error(regError.code === "23505"
           ? say("Φαίνεται ότι έχεις ήδη λογαριασμό επαγγελματία.", "It looks like you already have a professional account.")
-          : say("Σφάλμα εγγραφής. Παρακαλώ δοκιμάστε ξανά.", "Registration failed. Please try again."));
+          : say("Σφάλμα εγγραφής. Δοκίμασε ξανά.", "Registration failed. Please try again."));
       }
 
-      // 4. News and offers: saved only when ticked, so an earlier yes on the
-      // customer form is not undone here. The account is ready either way.
-      if (data.marketingConsent) {
-        const { error: consentError } = await supabase
-          .from("customers").update({ marketing_consent: true }).eq("user_id", user.id);
-        if (consentError) console.error("[register] consent not saved:", consentError.message);
+      forgetAnswers(); // the profile exists now
+
+      // What else they do. A service may have closed since the answers were kept.
+      // The account exists already: if this fails, the dashboard has the same list.
+      // The price of the other groups is added here too (163)
+      const extra = data.extraIds.filter((id) => categories.some((c) => c.id === id));
+      if (extra.length > 0) {
+        const { error: tradesError } = await supabase.rpc("set_my_trades", { p_extra: extra });
+        if (tradesError) console.error("[register] other trades not saved:", tradesError.message);
+      }
+
+      // 4. News and offers. An empty box counts as a no only for someone who
+      // has never answered, so an earlier yes is not undone here. The account
+      // is ready either way.
+      if (data.marketingConsent || (await latestOffersAnswer(supabase, user.id)) === null) {
+        await saveOffersAnswer(supabase, data.marketingConsent, "register_professional", locale);
       }
 
       // 5. Licence, in the trades that need one. The account exists already,
@@ -1077,20 +1171,37 @@ export default function ProfessionalRegistrationPage() {
         if (licenceError) console.error("[register] licence not saved:", licenceError.message);
       }
 
-      // 6. The first months are free (migration 026), so there is no payment step.
+      // 6. Who told them about us (migration 135). Nice to know: the account
+      // exists already, so a failure is only noted.
+      if (data.heardFrom.trim()) {
+        const { error: sourceError } = await supabase.rpc("say_who_told_you", { p_text: data.heardFrom.trim() });
+        if (sourceError) console.error("[register] who told them not saved:", sourceError.message);
+      }
+
+      // 7. The areas they serve. Like the licence: the account exists already,
+      // and the dashboard has the same list if this fails.
+      if (data.areas.length > 0) {
+        const { data: me } = await supabase.from("professionals").select("id").eq("user_id", user.id).single();
+        const { error: areasError } = await supabase.from("professional_areas")
+          .insert(data.areas.map((area_id) => ({ professional_id: me?.id, area_id })));
+        if (areasError) console.error("[register] areas not saved:", areasError.message);
+      }
+
+      // 8. The first months are free (migration 026), so there is no payment step.
       // The plan is paid later from the dashboard.
+      void sendWaitingEmails().catch(() => {}); // the welcome that the database just wrote (043)
       router.push("/dashboard?welcome=1");
     } catch (err: unknown) {
       const message =
-        err instanceof Error ? err.message : say("Σφάλμα εγγραφής. Παρακαλώ δοκιμάστε ξανά.", "Registration failed. Please try again.");
+        err instanceof Error ? err.message : say("Σφάλμα εγγραφής. Δοκίμασε ξανά.", "Registration failed. Please try again.");
       setSubmitError(message);
       setIsSubmitting(false);
     }
   }
 
-  // ── Derive tier from selected category ────────────────────
-  const selectedTier: Tier =
-    (categories.find((c) => c.id === data.categoryId)?.tier as Tier) ?? "trades";
+  // ── The price groups of everything they do ────────────────
+  const known         = groupsOf(categories, [data.categoryId, ...data.extraIds]);
+  const selectedTiers = known.length > 0 ? known : ["trades" as const];
 
   // ── Render: "other" thank-you screen ─────────────────────
   if (thankYou) return <ThankYouOther />;
@@ -1100,47 +1211,49 @@ export default function ProfessionalRegistrationPage() {
     <div
       style={{
         minHeight:       "100vh",
-        backgroundColor: "var(--color-bg-light)",
-        padding:         "2rem 1rem 4rem",
+        backgroundColor: "var(--wall)",
       }}
+      className="pro-page"
     >
-      {/* Responsive overrides — category grid: 2-col on mobile, 3-col on wider */}
       <style>{`
-        .pro-category-grid {
-          display: grid;
-          grid-template-columns: repeat(2, 1fr);
-          gap: 0.5rem;
-        }
-        @media (min-width: 480px) {
-          .pro-category-grid { grid-template-columns: repeat(3, 1fr); }
+        .pro-page { padding: 2.5rem 1.25rem 4rem; }
+        .pro-head { display: flex; flex-direction: row-reverse; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1.25rem; }
+        .pro-title { min-width: 0; }
+        .pro-title p { margin: 0.5rem 0 0; font-size: var(--type-2); color: var(--color-text); }
+        .pro-box { width: 115px; height: 92px; flex-shrink: 0; }
+        .pro-box .toolbox { margin: 0; transform: scale(0.5); transform-origin: 0 0; }
+        .pro-card { padding: 2rem; }
+        .pro-bar { margin: 1.5rem -2rem -2rem; padding: 0.875rem 2rem; border-radius: 0 0 var(--corner) var(--corner); }
+        /* On a phone the question comes first: a smaller toolbox beside the title */
+        @media (max-width: 639px) {
+          .pro-page { padding: 1rem 1.25rem 2rem; }
+          .pro-head { margin-bottom: 0.75rem; }
+          .pro-box { width: 74px; height: 59px; }
+          .pro-box .toolbox { transform: scale(0.32); }
+          .pro-line { margin-bottom: 0.875rem !important; }
+          .pro-card { padding: 1.125rem 1rem; }
+          .pro-bar button { padding-inline: 0.75rem; } /* "Back" and the long last button in one line */
+          .pro-bar { margin: 1.25rem -1rem -1.125rem; padding: 0.625rem 1rem calc(0.625rem + env(safe-area-inset-bottom)); }
+          /* An iPhone zooms the whole page into any field with smaller letters */
+          .pro-card input, .pro-card textarea { font-size: 16px !important; }
         }
       `}</style>
       <div style={{ maxWidth: "680px", margin: "0 auto" }}>
 
         {/* ── Toolbox: one tool per finished step ── */}
-        <ToolboxProgress done={step - 1} />
+        <div className="pro-head">
+        <div className="pro-box"><ToolboxProgress done={step === TOTAL_STEPS ? TOTAL_STEPS + 1 : step - 1} /></div>
 
-        {/* ── Header ── */}
-        <div style={{ textAlign: "center", marginBottom: "1.5rem" }}>
-          <p
-            style={{
-              fontSize:        "0.8rem",
-              fontWeight:      700,
-              letterSpacing:   "0.08em",
-              textTransform:   "uppercase",
-              color:           "var(--color-primary)",
-              marginBottom:    "0.375rem",
-            }}
-          >
-            {say("Εγγραφή Επαγγελματία", "Professional registration")}
-          </p>
-          <p style={{ fontSize: "0.8125rem", color: "var(--color-text-muted)", margin: 0 }}>
-            {say("Βήμα", "Step")} {step} {say("από", "of")} {TOTAL_STEPS} — {say(...STEP_LABELS[step - 1])}
-          </p>
+        {/* ── Header: as on every other page, title on the left and one object on the right ── */}
+        <div className="pro-title">
+          <h1 className="title-page">{say("Γράψου ως επαγγελματίας", "Join as a professional")}</h1>
+          <p>{say("Βήμα", "Step")} {step} {say("από", "of")} {TOTAL_STEPS}: {say(...STEP_LABELS[step - 1])}</p>
+        </div>
         </div>
 
         {/* ── Progress bar ── */}
         <div
+          className="pro-line"
           style={{
             height:          "4px",
             backgroundColor: "var(--color-border)",
@@ -1153,102 +1266,81 @@ export default function ProfessionalRegistrationPage() {
             style={{
               height:          "100%",
               width:           `${(step / TOTAL_STEPS) * 100}%`,
-              backgroundColor: "var(--color-primary)",
+              backgroundColor: "var(--color-primary-fill)",
               borderRadius:    "999px",
               transition:      "width 0.35s cubic-bezier(0.4, 0, 0.2, 1)",
             }}
           />
         </div>
 
-        {/* ── Step dots ── */}
-        <div
-          style={{
-            display:        "flex",
-            justifyContent: "space-between",
-            marginBottom:   "1.75rem",
-            padding:        "0 0.25rem",
-          }}
-        >
-          {STEP_LABELS.map((names, i) => {
-            const label    = say(...names);
-            const n         = i + 1;
-            const isDone    = n < step;
-            const isCurrent = n === step;
-            return (
-              <div
-                key={n}
-                style={{
-                  display:       "flex",
-                  flexDirection: "column",
-                  alignItems:    "center",
-                  gap:           "0.375rem",
-                }}
-              >
-                <span
-                  style={{
-                    width:           "28px",
-                    height:          "28px",
-                    borderRadius:    "50%",
-                    backgroundColor: isDone
-                      ? "var(--color-primary)"
-                      : isCurrent
-                        ? "var(--color-primary)"
-                        : "var(--color-border)",
-                    color:           isDone || isCurrent ? "#fff" : "var(--color-text-muted)",
-                    display:         "flex",
-                    alignItems:      "center",
-                    justifyContent:  "center",
-                    fontSize:        "0.75rem",
-                    fontWeight:      700,
-                    transition:      "background-color 0.25s",
-                  }}
-                >
-                  {isDone ? <Check size={13} strokeWidth={3} /> : n}
-                </span>
-                <span
-                  style={{
-                    fontSize:  "0.65rem",
-                    fontWeight: isCurrent ? 600 : 400,
-                    color:     isCurrent ? "var(--color-primary)" : "var(--color-text-muted)",
-                    whiteSpace: "nowrap",
-                  }}
-                >
-                  {label}
-                </span>
-              </div>
-            );
-          })}
-        </div>
+        {/* ── Say early that an account is needed, and that nothing gets lost ── */}
+        {(found || restored || (signedIn === false && step === 1)) && (
+          <div role="status" style={styles.notice}>
+            {/* No name here: it may be somebody else's */}
+            {found && (
+              <p style={{ margin: 0 }}>
+                {say("Σε αυτή τη συσκευή υπάρχει μια εγγραφή που δεν τελείωσε. Είναι δική σου;", "There is an unfinished registration on this device. Is it yours?")}{" "}
+                <button type="button" onClick={() => restore(found)} style={styles.noticeButton}>{say("Ναι, συνέχισέ την", "Yes, continue it")}</button>{" "}
+                <button type="button" onClick={startOver} style={styles.noticeButton}>{say("Όχι, σβήσ’ την", "No, delete it")}</button>
+              </p>
+            )}
+            {restored && (
+              <p style={{ margin: 0 }}>
+                {say("Κρατήσαμε τις απαντήσεις σου.", "We kept your answers.")}{" "}
+                <button type="button" onClick={startOver} style={styles.noticeButton}>{say("Ξεκίνα από την αρχή", "Start over")}</button>
+              </p>
+            )}
+            {signedIn === false && step === 1 && (
+              <p style={{ margin: 0 }}>
+                {say(
+                  "Στο τέλος θα χρειαστείς έναν δωρεάν λογαριασμό. Ό,τι γράφεις μένει σε αυτή τη συσκευή για 24 ώρες.",
+                  "At the end you will need a free account. Your answers stay on this device for 24 hours.",
+                )}
+              </p>
+            )}
+          </div>
+        )}
 
         {/* ── Main card ── */}
-        <div style={styles.card}>
-          {step === 1 && <Step1 data={data} onChange={update} />}
+        <div ref={card} className="pro-card" style={styles.card}>
+          {step === 1 && <Step1 data={data} onChange={update} error={errorOf("trade")} />}
           {step === 2 && <Step2 data={data} onChange={update} />}
-          {step === 3 && (
-            <Step3 data={data} tier={selectedTier} onChange={update} />
-          )}
-          {step === 4 && <Step4 data={data} onChange={update} />}
-          {step === 5 && (
-            <Step5 data={data} onChange={update} submitError={submitError} />
+          {step === 3 && <Step3 data={data} onChange={update} askEmail={signedIn === true} errorOf={errorOf} />}
+          {step === 4 && (
+            <Step4 data={data} tiers={selectedTiers} signedIn={signedIn} askOffers={askOffers}
+              termsAccepted={termsAccepted} onTerms={setTermsAccepted}
+              termsError={tried && !termsAccepted ? say("Για να ολοκληρώσεις, βάλε τικ εδώ.", "To complete the registration, tick here.") : undefined}
+              onChange={update} onEdit={goTo} submitError={submitError} />
           )}
 
-          {/* ── Navigation row ── */}
+          {/* ── Navigation row: stays at the bottom of the screen, under the thumb ── */}
           <div
+            className="pro-bar"
             style={{
+              position:        "sticky",
+              bottom:          0,
+              zIndex:          5,
               display:         "flex",
+              flexWrap:        "wrap",
+              gap:             "0.5rem",
               justifyContent:  step === 1 ? "flex-end" : "space-between",
               alignItems:      "center",
-              marginTop:       "2rem",
-              paddingTop:      "1.25rem",
               borderTop:       "1px solid var(--color-border)",
+              backgroundColor: "var(--color-bg-elevated)",
             }}
           >
+            {/* Here too, because the field itself may be out of sight. The field announces it */}
+            {problems.length > 0 && (
+              <p style={{ flex: "1 1 100%", margin: 0, fontSize: "0.875rem", fontWeight: 600, color: "var(--color-danger-text)" }}>
+                {say(problems[0][1], problems[0][2])}
+              </p>
+            )}
             {step > 1 && (
               <Button
                 variant="ghost"
                 size="md"
                 icon={ChevronLeft}
-                onClick={goBack}
+                onClick={() => goTo(step - 1)}
               >
                 {say("Πίσω", "Back")}
               </Button>
@@ -1260,7 +1352,6 @@ export default function ProfessionalRegistrationPage() {
                 size="md"
                 icon={ChevronRight}
                 iconPosition="right"
-                disabled={!isStepValid(step)}
                 onClick={goNext}
               >
                 {say("Επόμενο", "Next")}
@@ -1270,10 +1361,14 @@ export default function ProfessionalRegistrationPage() {
                 variant="primary"
                 size="md"
                 loading={isSubmitting}
-                disabled={!isStepValid(5) || isSubmitting}
+                disabled={isSubmitting}
                 onClick={handleSubmit}
               >
-                {say("Ολοκλήρωση Εγγραφής", "Complete registration")}
+                {signedIn === false
+                  ? say("Συνέχεια με λογαριασμό", "Continue with an account")
+                  : data.categoryId === "other"
+                    ? say("Στείλε το αίτημα", "Send the request")
+                    : say("Ολοκλήρωση Εγγραφής", "Complete registration")}
               </Button>
             )}
           </div>
@@ -1289,7 +1384,7 @@ export default function ProfessionalRegistrationPage() {
           }}
         >
           {say("Εγγραφή ως πελάτης;", "Signing up as a customer?")}{" "}
-          <Link href="/register" style={styles.link}>{say("Εδώ →", "Here →")}</Link>
+          <Link href="/register" style={styles.link}>{say("Εδώ", "Here")}</Link>
         </p>
       </div>
     </div>
@@ -1301,10 +1396,17 @@ export default function ProfessionalRegistrationPage() {
 // =============================================================
 const styles = {
   card: {
-    backgroundColor: "#fff",
-    borderRadius:    "16px",
-    padding:         "2rem",
-    boxShadow:       "0 2px 24px rgba(0,0,0,0.07)",
+    backgroundColor: "var(--color-bg-elevated)",
+    borderRadius:    "var(--corner)",
+  } satisfies React.CSSProperties,
+
+  notice: {
+    display: "flex", flexDirection: "column" as const, gap: "0.375rem", marginBottom: "1rem", color: "var(--color-text)", fontSize: "0.875rem", lineHeight: 1.5,
+  } satisfies React.CSSProperties,
+
+  noticeButton: {
+    padding: 0, border: "none", background: "none", font: "inherit", fontWeight: 600,
+    color: "var(--color-primary-text)", textDecoration: "underline", cursor: "pointer",
   } satisfies React.CSSProperties,
 
   stepTitle: {
@@ -1319,34 +1421,6 @@ const styles = {
     color:        "var(--color-text-muted)",
     margin:       "0 0 1.5rem",
     lineHeight:   1.55,
-  } satisfies React.CSSProperties,
-
-  tierLabel: {
-    fontSize:     "0.8rem",
-    fontWeight:   700,
-    textTransform: "uppercase" as const,
-    letterSpacing: "0.06em",
-    color:        "var(--color-text-muted)",
-    margin:       "0 0 0.625rem",
-  } satisfies React.CSSProperties,
-
-  categoryGrid: {
-    display:             "grid",
-    gridTemplateColumns: "repeat(3, 1fr)",
-    gap:                 "0.5rem",
-  } satisfies React.CSSProperties,
-
-  categoryCard: {
-    display:        "flex",
-    flexDirection:  "column" as const,
-    alignItems:     "center",
-    gap:            "0.375rem",
-    padding:        "0.75rem 0.5rem",
-    border:         "1.5px solid",
-    borderRadius:   "10px",
-    cursor:         "pointer",
-    transition:     "border-color 0.15s, background-color 0.15s",
-    background:     "none",
   } satisfies React.CSSProperties,
 
   planGrid: {
@@ -1369,9 +1443,17 @@ const styles = {
     boxSizing:    "border-box" as const,
   } satisfies React.CSSProperties,
 
+  fold: {
+    marginTop: "0.875rem", padding: "0 1rem 0.125rem", border: "1.5px solid var(--color-border)", borderRadius: "12px",
+  } satisfies React.CSSProperties,
+
+  foldTitle: {
+    padding: "0.75rem 0", fontSize: "0.9375rem", fontWeight: 600, color: "var(--color-text)", cursor: "pointer",
+  } satisfies React.CSSProperties,
+
   fieldRow: {
     display:             "grid",
-    gridTemplateColumns: "1fr 1fr",
+    gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 8rem), 1fr))",
     gap:                 "0.75rem",
   } satisfies React.CSSProperties,
 
@@ -1386,7 +1468,7 @@ const styles = {
   } satisfies React.CSSProperties,
 
   link: {
-    color:          "var(--color-primary)",
+    color:          "var(--color-primary-text)",
     textDecoration: "underline",
   } satisfies React.CSSProperties,
 } as const;

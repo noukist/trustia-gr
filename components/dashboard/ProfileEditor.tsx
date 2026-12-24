@@ -26,22 +26,27 @@
 
 "use client";
 
+import { useReady } from "@/hooks/useReady";
 import ObjectPicture from "@/components/three/ObjectPicture";
 import CategoryLabel from "@/components/ui/CategoryLabel";
 import { IconText } from "@/components/ui/ServiceIcons";
-import React, { useState, useRef, useCallback } from "react";
+import React, { useState, useRef, useCallback, useEffect } from "react";
 import { Check, AlertCircle, Camera, Loader2, Info, TreePalm } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useTranslations }      from "next-intl";
 import { useSay }               from "@/lib/say";
-import { Link }                 from "@/i18n/navigation";
 import { shrinkPhoto } from "@/lib/shrink-photo";
+import { isOnVacation } from "@/lib/open-today";
 import { createClient }         from "@/lib/supabase/client";
 import Input                    from "@/components/ui/Input";
 import Button                   from "@/components/ui/Button";
 import LocationAutocomplete     from "@/components/ui/LocationAutocomplete";
 import { useCategories } from "@/components/CategoriesProvider";
 import { findCategory } from "@/lib/categories";
+import HolidayJobs from "@/components/dashboard/HolidayJobs";
+import ChangeCategory from "@/components/dashboard/ChangeCategory";
 import type { LocationResult }  from "@/components/ui/LocationAutocomplete";
+import { AVATAR_COLORS } from "@/lib/theme";
 
 // ── Types ──────────────────────────────────────────────────────
 interface InitialData {
@@ -72,57 +77,12 @@ interface ProfileEditorProps {
   isOAuthAccount: boolean;
 }
 
-// ── Profile completion (mirrors dashboard/page.tsx calcCompletion) ──
-// Returns key identifiers ("completionMissingPhoto" etc.) instead of
-// translated strings so the caller can localise them.
-function calcCompletion(data: {
-  avatar_url:  string | null;
-  bio:         string;
-  price_text:  string;
-}): { percent: number; missingKeys: string[] } {
-  const base    = 50;
-  const checks  = [
-    { done: !!data.avatar_url,          key: "completionMissingPhoto" },
-    { done: data.bio.trim().length > 5, key: "completionMissingBio"   },
-    { done: !!data.price_text.trim(),   key: "completionMissingPrice" },
-  ];
-  const weights = [20, 20, 10];
-  const bonus   = checks.reduce((s, c, i) => s + (c.done ? weights[i] : 0), 0);
-  const missingKeys = checks.filter((c) => !c.done).map((c) => c.key);
-  return { percent: base + bonus, missingKeys };
-}
-
-// ── Tiny progress bar ─────────────────────────────────────────
-function ProgressBar({ value, color = "var(--color-primary)" }: { value: number; color?: string }) {
-  return (
-    <div
-      style={{
-        width:           "100%",
-        height:          "8px",
-        borderRadius:    "999px",
-        backgroundColor: "var(--color-bg-light)",
-        border:          "1px solid var(--color-border)",
-        overflow:        "hidden",
-      }}
-    >
-      <div
-        style={{
-          width:           `${value}%`,
-          height:          "100%",
-          borderRadius:    "999px",
-          backgroundColor: color,
-          transition:      "width 0.4s ease",
-        }}
-      />
-    </div>
-  );
-}
-
 // ── Field wrapper ─────────────────────────────────────────────
-function FieldGroup({ label, children, hint }: { label: string; children: React.ReactNode; hint?: string }) {
+function FieldGroup({ label, children, hint, htmlFor }: { label: string; children: React.ReactNode; hint?: string; htmlFor?: string }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "0.375rem" }}>
       <label
+        htmlFor={htmlFor}
         style={{
           fontSize:   "0.8125rem",
           fontWeight: 600,
@@ -152,6 +112,7 @@ export default function ProfileEditor({
 }: ProfileEditorProps) {
   const t = useTranslations("dashboard.profile");
   const say = useSay();
+  const router = useRouter();
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const supabase     = createClient();
@@ -175,19 +136,19 @@ export default function ProfileEditor({
   });
 
   // ── UI states ─────────────────────────────────────────────
+  // Arrival within two hours instead of an exact hour: how it stands now, and what they chose here
+  const [arrivalNow,     setArrivalNow]     = useState<boolean | null>(null);
+  const [arrivalChosen,  setArrivalChosen]  = useState<boolean | null>(null);
+  useEffect(() => {
+    createClient().rpc("arrival_minutes", { p_professional_id: professionalId })
+      .then(({ data, error }) => { if (!error) setArrivalNow(data !== null); });
+  }, [professionalId]);
   const [isSaving,       setIsSaving]       = useState(false);
   const [isUploading,    setIsUploading]    = useState(false);
   const [uploadError,    setUploadError]    = useState<string | null>(null);
   const [toast,          setToast]          = useState<"success" | "error" | null>(null);
   const [showCatNote,    setShowCatNote]    = useState(false);
   const [errors,         setErrors]         = useState<Record<string, string>>({});
-
-  // ── Derived: completion ───────────────────────────────────
-  const completion = calcCompletion({
-    avatar_url: form.avatar_url,
-    bio:        form.bio,
-    price_text: form.price_text,
-  });
 
   const cat = findCategory(useCategories(), initialData.category_id);
 
@@ -318,6 +279,8 @@ export default function ProfileEditor({
           bio:              form.bio.trim() || null,
           price_text:       form.price_text.trim() || null,
           booking_mode:     form.booking_mode,
+          // Only a choice they made: otherwise the category decides (migration 132)
+          ...(arrivalChosen !== null && { arrival_window: arrivalChosen }),
           avatar_url:       form.avatar_url,
           profile_complete: isComplete,
           // Store null in DB when the field is blank (means "no vacation")
@@ -329,6 +292,8 @@ export default function ProfileEditor({
 
       if (error) throw error;
       showToast("success");
+      // A new name may wait for a person (migration 156): the note about it is at the top of the page
+      router.refresh();
     } catch (err) {
       console.error("[ProfileEditor] save error:", err);
       showToast("error");
@@ -364,66 +329,22 @@ export default function ProfileEditor({
 
   // ── Initials avatar (fallback) ─────────────────────────────
   const initialsText   = `${form.first_name.charAt(0)}${form.last_name.charAt(0)}`.toUpperCase();
-  const avatarColors   = ["var(--color-primary)", "var(--color-primary-dark)", "var(--color-accent)", "#27AE60", "#8B5CF6"];
-  const avatarColorIdx = (form.first_name.charCodeAt(0) + form.last_name.charCodeAt(0)) % avatarColors.length;
+  const ready = useReady();
+  const avatarColorIdx = (form.first_name.charCodeAt(0) + form.last_name.charCodeAt(0)) % AVATAR_COLORS.length;
 
   // ── Render ────────────────────────────────────────────────
   return (
     <>
       <form onSubmit={handleSave} noValidate>
+        {/* Closed for the moment before the page is ready: text typed then would be lost */}
+        <fieldset disabled={!ready} style={{ display: "contents" }}>
         <div style={{ display: "flex", flexDirection: "column", gap: "1.5rem" }}>
-
-          {/* ── Profile completion indicator ── */}
-          <div
-            style={{
-              backgroundColor: "#fff",
-              border:          "1.5px solid var(--color-border)",
-              borderRadius:    "14px",
-              padding:         "1.25rem 1.5rem",
-            }}
-          >
-            <div
-              style={{
-                display:        "flex",
-                justifyContent: "space-between",
-                alignItems:     "baseline",
-                marginBottom:   "0.625rem",
-                flexWrap:       "wrap",
-                gap:            "0.5rem",
-              }}
-            >
-              <p style={{ fontWeight: 700, color: "var(--color-text)", margin: 0, fontSize: "0.9375rem" }}>
-                {t("completionTitle")}
-              </p>
-              <span
-                style={{
-                  fontWeight: 800,
-                  fontSize:   "1.25rem",
-                  color:      completion.percent === 100 ? "#27AE60" : "var(--color-primary)",
-                }}
-              >
-                {completion.percent}%
-              </span>
-            </div>
-            <ProgressBar
-              value={completion.percent}
-              color={completion.percent === 100 ? "#27AE60" : "var(--color-primary)"}
-            />
-            {completion.missingKeys.length > 0 && (
-              <p style={{ fontSize: "0.8125rem", color: "var(--color-text-muted)", margin: "0.5rem 0 0" }}>
-                {t("completionMissing", {
-                  list: completion.missingKeys.map((k) => t(k as Parameters<typeof t>[0])).join(", "),
-                })}
-              </p>
-            )}
-          </div>
 
           {/* ── Photo upload ── */}
           <div
             style={{
-              backgroundColor: "#fff",
-              border:          "1.5px solid var(--color-border)",
-              borderRadius:    "14px",
+              backgroundColor: "var(--color-bg-elevated)",
+              borderRadius:    "var(--corner)",
               padding:         "1.5rem",
             }}
           >
@@ -483,7 +404,7 @@ export default function ProfileEditor({
                       width:           "96px",
                       height:          "96px",
                       borderRadius:    "50%",
-                      backgroundColor: avatarColors[avatarColorIdx],
+                      backgroundColor: AVATAR_COLORS[avatarColorIdx],
                       display:         "flex",
                       alignItems:      "center",
                       justifyContent:  "center",
@@ -529,11 +450,11 @@ export default function ProfileEditor({
                       width:           "28px",
                       height:          "28px",
                       borderRadius:    "50%",
-                      backgroundColor: "var(--color-primary)",
+                      backgroundColor: "var(--color-primary-fill)",
                       display:         "flex",
                       alignItems:      "center",
                       justifyContent:  "center",
-                      border:          "2px solid #fff",
+                      border:          "2px solid var(--color-bg-elevated)",
                     }}
                   >
                     <Camera size={14} color="#fff" />
@@ -554,8 +475,8 @@ export default function ProfileEditor({
                     padding:         "0.5rem 1rem",
                     border:          "1.5px solid var(--color-primary)",
                     borderRadius:    "8px",
-                    backgroundColor: "#fff",
-                    color:           "var(--color-primary)",
+                    backgroundColor: "var(--color-bg-elevated)",
+                    color:           "var(--color-primary-text)",
                     fontWeight:      600,
                     fontSize:        "0.875rem",
                     fontFamily:      "inherit",
@@ -579,7 +500,7 @@ export default function ProfileEditor({
                   {t("uploadHint")}
                 </p>
                 {uploadError && (
-                  <p style={{ fontSize: "0.775rem", color: "#E74C3C", margin: "0.25rem 0 0", display: "flex", alignItems: "center", gap: "0.25rem" }}>
+                  <p style={{ fontSize: "0.775rem", color: "var(--color-danger-text)", margin: "0.25rem 0 0", display: "flex", alignItems: "center", gap: "0.25rem" }}>
                     <AlertCircle size={12} />
                     {uploadError}
                   </p>
@@ -601,9 +522,8 @@ export default function ProfileEditor({
           {/* ── Personal details card ── */}
           <div
             style={{
-              backgroundColor: "#fff",
-              border:          "1.5px solid var(--color-border)",
-              borderRadius:    "14px",
+              backgroundColor: "var(--color-bg-elevated)",
+              borderRadius:    "var(--corner)",
               padding:         "1.5rem",
               display:         "flex",
               flexDirection:   "column",
@@ -688,14 +608,17 @@ export default function ProfileEditor({
               label={`${t("cityLabel")} *`}
               hint={t("cityHint")}
             >
-              <LocationAutocomplete
-                placeholder={t("cityPlaceholder")}
-                defaultValue={form.city}
-                onSelect={handleLocationSelect}
-                // Without a pick from the list the typed place counts, as in the registration
-                onTextChange={(text) => setForm((prev) => ({ ...prev, city: text, lat: null, lng: null }))}
-                error={errors.city}
-              />
+              {/* In a box of its own: the field asks for 180px of its row, which in this column was height */}
+              <div>
+                <LocationAutocomplete
+                  placeholder={t("cityPlaceholder")}
+                  defaultValue={form.city}
+                  onSelect={handleLocationSelect}
+                  // Without a pick from the list the typed place counts, as in the registration
+                  onTextChange={(text) => setForm((prev) => ({ ...prev, city: text, lat: null, lng: null }))}
+                  error={errors.city}
+                />
+              </div>
             </FieldGroup>
 
           </div>
@@ -703,9 +626,8 @@ export default function ProfileEditor({
           {/* ── Profile content card ── */}
           <div
             style={{
-              backgroundColor: "#fff",
-              border:          "1.5px solid var(--color-border)",
-              borderRadius:    "14px",
+              backgroundColor: "var(--color-bg-elevated)",
+              borderRadius:    "var(--corner)",
               padding:         "1.5rem",
               display:         "flex",
               flexDirection:   "column",
@@ -726,9 +648,10 @@ export default function ProfileEditor({
             </p>
 
             {/* Bio textarea */}
-            <FieldGroup label={t("bioOptional")}>
+            <FieldGroup label={t("bioOptional")} htmlFor="profile-bio">
               <div style={{ position: "relative" }}>
                 <textarea
+                  id="profile-bio"
                   value={form.bio}
                   onChange={(e) => setField("bio", e.target.value)}
                   maxLength={520}          // slightly above limit so user sees the error
@@ -737,7 +660,7 @@ export default function ProfileEditor({
                   style={{
                     width:        "100%",
                     padding:      "0.75rem",
-                    border:       `1.5px solid ${errors.bio ? "#E74C3C" : "var(--color-border)"}`,
+                    border:       `1.5px solid ${errors.bio ? "var(--color-danger-text)" : "var(--color-border)"}`,
                     borderRadius: "8px",
                     fontSize:     "0.9rem",
                     fontFamily:   "inherit",
@@ -755,7 +678,7 @@ export default function ProfileEditor({
                     bottom:    "0.5rem",
                     right:     "0.75rem",
                     fontSize:  "0.75rem",
-                    color:     form.bio.length > 500 ? "#E74C3C" : "var(--color-text-muted)",
+                    color:     form.bio.length > 500 ? "var(--color-danger-text)" : "var(--color-text-muted)",
                     fontWeight: form.bio.length > 500 ? 700 : 400,
                   }}
                 >
@@ -763,7 +686,7 @@ export default function ProfileEditor({
                 </span>
               </div>
               {errors.bio && (
-                <p style={{ fontSize: "0.775rem", color: "#E74C3C", margin: 0 }}>{errors.bio}</p>
+                <p style={{ fontSize: "0.775rem", color: "var(--color-danger-text)", margin: 0 }}>{errors.bio}</p>
               )}
             </FieldGroup>
 
@@ -779,9 +702,8 @@ export default function ProfileEditor({
           {/* ── Booking mode card ── */}
           <div
             style={{
-              backgroundColor: "#fff",
-              border:          "1.5px solid var(--color-border)",
-              borderRadius:    "14px",
+              backgroundColor: "var(--color-bg-elevated)",
+              borderRadius:    "var(--corner)",
               padding:         "1.5rem",
             }}
           >
@@ -813,7 +735,7 @@ export default function ProfileEditor({
                       border:          active
                         ? "2px solid var(--color-primary)"
                         : "1.5px solid var(--color-border)",
-                      backgroundColor: active ? "var(--color-primary-bg)" : "#fff",
+                      backgroundColor: active ? "var(--color-primary-bg)" : "var(--color-bg-elevated)",
                       cursor:          "pointer",
                       transition:      "border-color 0.15s, background-color 0.15s",
                     }}
@@ -845,7 +767,7 @@ export default function ProfileEditor({
                         <p
                           style={{
                             fontSize:   "0.75rem",
-                            color:      "var(--color-accent)",
+                            color:      "var(--color-accent-text)",
                             fontWeight: 600,
                             margin:     "0.2rem 0 0",
                           }}
@@ -858,14 +780,29 @@ export default function ProfileEditor({
                 );
               })}
             </div>
+
+            {/* Only the calendar books an hour. Hidden until we know how it stands */}
+            {form.booking_mode === "full" && arrivalNow !== null && (
+              <label style={{ display: "flex", alignItems: "flex-start", gap: "0.75rem", marginTop: "1rem", padding: "0.875rem 1rem", borderRadius: "12px", backgroundColor: "var(--color-bg-light)", cursor: "pointer" }}>
+                <input
+                  type="checkbox"
+                  checked={arrivalChosen ?? arrivalNow}
+                  onChange={(e) => setArrivalChosen(e.target.checked)}
+                  style={{ width: "20px", height: "20px", marginTop: "2px", accentColor: "var(--color-primary)", flexShrink: 0 }}
+                />
+                <span style={{ fontSize: "0.875rem", lineHeight: 1.5, color: "var(--color-text)" }}>
+                  <strong>{say("Άφιξη μέσα σε δύο ώρες", "Arrival within two hours")}</strong><br />
+                  {say("Ο πελάτης βλέπει «16:00 με 18:00» αντί για ακριβή ώρα. Έτσι, αν η προηγούμενη δουλειά αργήσει, είσαι ακόμα στην ώρα σου.", "The customer sees “16:00 to 18:00” instead of an exact hour. If the job before takes longer, you are still on time.")}
+                </span>
+              </label>
+            )}
           </div>
 
           {/* ── Vacation mode ── */}
           <div
             style={{
-              backgroundColor: "#fff",
-              border:          "1.5px solid var(--color-border)",
-              borderRadius:    "14px",
+              backgroundColor: "var(--color-bg-elevated)",
+              borderRadius:    "var(--corner)",
               padding:         "1.5rem",
             }}
           >
@@ -887,12 +824,7 @@ export default function ProfileEditor({
 
             {/* Status banner when currently on vacation */}
             {(() => {
-              const today = new Date().toISOString().slice(0, 10);
-              const onVacation =
-                form.vacation_start &&
-                form.vacation_end   &&
-                form.vacation_start <= today &&
-                today               <= form.vacation_end;
+              const onVacation = isOnVacation(form);
               return onVacation ? (
                 <div
                   style={{
@@ -902,7 +834,7 @@ export default function ProfileEditor({
                     borderRadius:    "8px",
                     fontSize:        "0.8375rem",
                     fontWeight:      600,
-                    color:           "#92400E",
+                    color:           "var(--color-warning-text)",
                     marginBottom:    "1rem",
                   }}
                 >
@@ -914,10 +846,10 @@ export default function ProfileEditor({
             {/* Date range inputs */}
             <div style={{ display: "flex", gap: "0.875rem", flexWrap: "wrap", alignItems: "flex-end" }}>
               <div style={{ flex: 1, minWidth: "140px", display: "flex", flexDirection: "column", gap: "0.375rem" }}>
-                <label style={{ fontSize: "0.8125rem", fontWeight: 600, color: "var(--color-text)" }}>
+                <label htmlFor="vacation_start" style={{ fontSize: "0.8125rem", fontWeight: 600, color: "var(--color-text)" }}>
                   {t("vacationFrom")}
                 </label>
-                <input
+                <input id="vacation_start"
                   type="date"
                   value={form.vacation_start}
                   onChange={(e) => setField("vacation_start", e.target.value)}
@@ -935,10 +867,10 @@ export default function ProfileEditor({
                 />
               </div>
               <div style={{ flex: 1, minWidth: "140px", display: "flex", flexDirection: "column", gap: "0.375rem" }}>
-                <label style={{ fontSize: "0.8125rem", fontWeight: 600, color: "var(--color-text)" }}>
+                <label htmlFor="vacation_end" style={{ fontSize: "0.8125rem", fontWeight: 600, color: "var(--color-text)" }}>
                   {t("vacationTo")}
                 </label>
-                <input
+                <input id="vacation_end"
                   type="date"
                   value={form.vacation_end}
                   onChange={(e) => setField("vacation_end", e.target.value)}
@@ -984,14 +916,14 @@ export default function ProfileEditor({
                 {t("vacationSaveHint")}
               </p>
             )}
+            <HolidayJobs professionalId={professionalId} from={form.vacation_start} to={form.vacation_end} />
           </div>
 
           {/* ── Category (read-only + change request) ── */}
           <div
             style={{
-              backgroundColor: "#fff",
-              border:          "1.5px solid var(--color-border)",
-              borderRadius:    "14px",
+              backgroundColor: "var(--color-bg-elevated)",
+              borderRadius:    "var(--corner)",
               padding:         "1.5rem",
             }}
           >
@@ -1031,7 +963,7 @@ export default function ProfileEditor({
                   background:     "none",
                   border:         "none",
                   cursor:         "pointer",
-                  color:          "var(--color-primary)",
+                  color:          "var(--color-primary-text)",
                   fontSize:       "0.8125rem",
                   fontWeight:     600,
                   fontFamily:     "inherit",
@@ -1044,28 +976,7 @@ export default function ProfileEditor({
             </div>
 
             {showCatNote && (
-              <div
-                style={{
-                  display:         "flex",
-                  alignItems:      "flex-start",
-                  gap:             "0.5rem",
-                  marginTop:       "0.75rem",
-                  padding:         "0.875rem",
-                  backgroundColor: "color-mix(in srgb, var(--color-accent) 8%, transparent)",
-                  border:          "1px solid color-mix(in srgb, var(--color-accent) 30%, transparent)",
-                  borderRadius:    "8px",
-                }}
-              >
-                <Info size={15} style={{ color: "var(--color-accent)", flexShrink: 0, marginTop: "1px" }} />
-                <p style={{ fontSize: "0.8125rem", color: "#92400E", margin: 0, lineHeight: 1.5 }}>
-                  {t("changeCategoryNotePre")}{" "}
-                  {/* A new tab, so that unsaved changes of the profile stay */}
-                  <Link href="/contact" target="_blank" style={{ color: "#92400E", fontWeight: 700 }}>
-                    {say("Επικοινωνία", "Contact")}
-                  </Link>{" "}
-                  {t("changeCategoryNotePost")}
-                </p>
-              </div>
+              <ChangeCategory categoryId={initialData.category_id} tier={initialData.tier} onDone={() => setShowCatNote(false)} />
             )}
           </div>
 
@@ -1091,6 +1002,7 @@ export default function ProfileEditor({
           </div>
 
         </div>
+        </fieldset>
       </form>
 
       {/* ── Toast notification ── */}
@@ -1107,7 +1019,7 @@ export default function ProfileEditor({
             alignItems:      "center",
             gap:             "0.625rem",
             padding:         "0.875rem 1.25rem",
-            backgroundColor: toast === "success" ? "#166534" : "#991B1B",
+            backgroundColor: toast === "success" ? "var(--color-success-fill)" : "var(--color-danger-fill)",
             color:           "#fff",
             borderRadius:    "12px",
             boxShadow:       "0 8px 24px rgba(0,0,0,0.2)",

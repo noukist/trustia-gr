@@ -23,10 +23,12 @@
 import React, { useState } from "react";
 import { useRouter, usePathname } from "@/i18n/navigation";
 import { useSearchParams }        from "next/navigation";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import { placeName } from "@/lib/places";
 import { SlidersHorizontal, X, RotateCcw, Search, MapPin } from "lucide-react";
 import { ANY_DISTANCE, DEFAULT_RADIUS_KM } from "@/lib/location";
 import LocationAutocomplete, { type LocationResult } from "@/components/ui/LocationAutocomplete";
+import { useFormat } from "@/lib/format";
 
 // ── Types ──────────────────────────────────────────────────────
 interface FiltersBarProps {
@@ -38,7 +40,9 @@ interface FiltersBarProps {
 
 // ── Component ──────────────────────────────────────────────────
 export default function FiltersBar({ hasLocation, serviceQ = "" }: FiltersBarProps) {
+  const locale      = useLocale();
   const t           = useTranslations("services");
+  const fmt         = useFormat();
   const router      = useRouter();
   const pathname    = usePathname();
   const searchParams = useSearchParams();
@@ -48,7 +52,7 @@ export default function FiltersBar({ hasLocation, serviceQ = "" }: FiltersBarPro
     { value: "",    label: t("filterAll") },
     { value: "3",   label: "3★ +" },
     { value: "4",   label: "4★ +" },
-    { value: "4.5", label: "4.5★ +" },
+    { value: "4.5", label: `${fmt.rating(4.5)}★ +` },
   ] as const;
 
   const MODE_OPTIONS = [
@@ -60,11 +64,11 @@ export default function FiltersBar({ hasLocation, serviceQ = "" }: FiltersBarPro
 
   const DISTANCE_OPTIONS = [
     { value: ANY_DISTANCE, label: t("filterAnyDistance") },
-    { value: "5",   label: "≤ 5 km" },
-    { value: "10",  label: "≤ 10 km" },
-    { value: "30",  label: "≤ 30 km" },
-    { value: "60",  label: "≤ 60 km" },
-    { value: "120", label: "≤ 120 km" },
+    { value: "5",   label: `≤ ${fmt.distance(5)}` },
+    { value: "10",  label: `≤ ${fmt.distance(10)}` },
+    { value: "30",  label: `≤ ${fmt.distance(30)}` },
+    { value: "60",  label: `≤ ${fmt.distance(60)}` },
+    { value: "120", label: `≤ ${fmt.distance(120)}` },
   ] as const;
 
   // Mobile panel open/close state
@@ -168,11 +172,9 @@ export default function FiltersBar({ hasLocation, serviceQ = "" }: FiltersBarPro
       <div>
         <p
           style={{
-            fontSize:      "0.75rem",
+            fontSize:      "var(--type-1)",
             fontWeight:    700,
-            textTransform: "uppercase",
-            letterSpacing: "0.06em",
-            color:         "var(--color-text-muted)",
+            color:         "var(--color-text)",
             margin:        "0 0 0.625rem",
           }}
         >
@@ -191,11 +193,11 @@ export default function FiltersBar({ hasLocation, serviceQ = "" }: FiltersBarPro
               border:          "1.5px solid var(--color-primary)",
               borderRadius:    "8px",
               fontSize:        "0.8125rem",
-              color:           "var(--color-primary-dark)",
+              color:           "var(--color-primary-text)",
               fontWeight:      500,
             }}
           >
-            <MapPin size={12} style={{ flexShrink: 0, color: "var(--color-primary)" }} />
+            <MapPin size={12} style={{ flexShrink: 0, color: "var(--color-primary-text)" }} />
             <span
               style={{
                 flex:         1,
@@ -205,7 +207,7 @@ export default function FiltersBar({ hasLocation, serviceQ = "" }: FiltersBarPro
                 minWidth:     0,
               }}
             >
-              {currentLocation}
+              {placeName(currentLocation, locale)}
             </span>
             <button
               type="button"
@@ -227,6 +229,7 @@ export default function FiltersBar({ hasLocation, serviceQ = "" }: FiltersBarPro
         ) : (
           /* Location autocomplete input */
           <LocationAutocomplete
+            nearMe
             onSelect={setLocation}
             placeholder={t("filterLocationPlaceholder")}
           />
@@ -237,11 +240,9 @@ export default function FiltersBar({ hasLocation, serviceQ = "" }: FiltersBarPro
       <form onSubmit={submitSearch} style={{ display: "flex", flexDirection: "column", gap: "0.375rem" }}>
         <p
           style={{
-            fontSize:      "0.75rem",
+            fontSize:      "var(--type-1)",
             fontWeight:    700,
-            textTransform: "uppercase",
-            letterSpacing: "0.06em",
-            color:         "var(--color-text-muted)",
+            color:         "var(--color-text)",
             margin:        0,
           }}
         >
@@ -366,9 +367,11 @@ export default function FiltersBar({ hasLocation, serviceQ = "" }: FiltersBarPro
           }}
         >
           {/* Toggle switch */}
-          <span
+          <button
+            type="button"
             role="switch"
             aria-checked={currentAvail === "1"}
+            aria-label={t("filterAvailable")}
             onClick={() =>
               setFilter("available", currentAvail === "1" ? "" : "1")
             }
@@ -378,12 +381,14 @@ export default function FiltersBar({ hasLocation, serviceQ = "" }: FiltersBarPro
               height:          "22px",
               borderRadius:    "999px",
               backgroundColor: currentAvail === "1"
-                ? "var(--color-primary)"
+                ? "var(--color-primary-fill)"
                 : "var(--color-border)",
               position:        "relative",
               cursor:          "pointer",
               transition:      "background-color 0.2s",
               flexShrink:      0,
+              border:          "none",
+              padding:         0,
             }}
           >
             <span
@@ -399,7 +404,7 @@ export default function FiltersBar({ hasLocation, serviceQ = "" }: FiltersBarPro
                 boxShadow:       "0 1px 3px rgba(0,0,0,0.2)",
               }}
             />
-          </span>
+          </button>
           {t("filterAvailable")}
         </label>
       </FilterGroup>
@@ -440,10 +445,11 @@ export default function FiltersBar({ hasLocation, serviceQ = "" }: FiltersBarPro
             display:         "inline-flex",
             alignItems:      "center",
             gap:             "0.5rem",
-            padding:         "0.5rem 1rem",
+            height:          "44px",
+            padding:         "0 1rem",
             border:          "1.5px solid var(--color-border)",
             borderRadius:    "8px",
-            backgroundColor: "#fff",
+            backgroundColor: "var(--color-bg-elevated)",
             cursor:          "pointer",
             fontSize:        "0.875rem",
             fontWeight:      600,
@@ -455,7 +461,7 @@ export default function FiltersBar({ hasLocation, serviceQ = "" }: FiltersBarPro
           {activeCount > 0 && (
             <span
               style={{
-                backgroundColor: "var(--color-primary)",
+                backgroundColor: "var(--color-primary-fill)",
                 color:           "#fff",
                 borderRadius:    "999px",
                 padding:         "0 6px",
@@ -472,9 +478,9 @@ export default function FiltersBar({ hasLocation, serviceQ = "" }: FiltersBarPro
       {/* ── Mobile: filter panel (slide-down) ────────────── */}
       {mobileOpen && (
         <div
-          className="md:hidden"
+          className="filter-panel md:hidden"
           style={{
-            backgroundColor: "#fff",
+            backgroundColor: "var(--color-bg-elevated)",
             border:          "1.5px solid var(--color-border)",
             borderRadius:    "12px",
             padding:         "1.25rem",
@@ -548,7 +554,7 @@ export default function FiltersBar({ hasLocation, serviceQ = "" }: FiltersBarPro
               <span
                 style={{
                   marginLeft:      "0.5rem",
-                  backgroundColor: "var(--color-primary)",
+                  backgroundColor: "var(--color-primary-fill)",
                   color:           "#fff",
                   borderRadius:    "999px",
                   padding:         "0 6px",
@@ -598,11 +604,9 @@ function FilterGroup({
     <div>
       <p
         style={{
-          fontSize:      "0.75rem",
+          fontSize:      "var(--type-1)",
           fontWeight:    700,
-          textTransform: "uppercase",
-          letterSpacing: "0.06em",
-          color:         "var(--color-text-muted)",
+          color:         "var(--color-text)",
           margin:        "0 0 0.625rem",
         }}
       >
@@ -633,7 +637,7 @@ function RadioChip({
         padding:         "0.3rem 0.75rem",
         borderRadius:    "999px",
         border:          `1.5px solid ${selected ? "var(--color-primary)" : "var(--color-border)"}`,
-        backgroundColor: selected ? "var(--color-primary)" : "#fff",
+        backgroundColor: selected ? "var(--color-primary-fill)" : "var(--color-bg-elevated)",
         color:           selected ? "#fff" : "var(--color-text)",
         fontSize:        "0.8125rem",
         fontWeight:      selected ? 600 : 400,

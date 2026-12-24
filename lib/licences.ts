@@ -52,8 +52,9 @@ export function licenceRule(categoryId: string): LicenceRule | undefined {
 export const LICENCE_NUMBER_MAX = 60;
 export const LICENCE_ISSUER_MAX = 120;
 
-/** What the public may know: the answer of public_licence() */
+/** What the public may know, for each trade: a row of public_licences() (161) */
 export interface PublicLicence {
+  category_id: string;
   status:     "declared" | "verified";
   checked_at: string | null;
 }

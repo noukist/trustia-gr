@@ -2,8 +2,10 @@
 // app/actions/inbox.ts
 // =============================================================
 // Server Actions of the shared inbox (admin tab "Εισερχόμενα"). Each one
-// calls a function of migration 029, which checks the caller's rights
-// and that no colleague has the message.
+// calls a function of migrations 029 and 040, which checks the caller's
+// rights and that no colleague has the message. An answer is saved first
+// and then sent by the Edge Function "inbox-email": whatever happens to
+// the sending, the text is not lost.
 // =============================================================
 
 "use server";
@@ -43,7 +45,35 @@ export async function setMessageClosed(id: string, closed: boolean): Promise<Sta
   return call("inbox_set_closed", { p_id: id, p_closed: closed });
 }
 
-/** note: only the staff sees it. out: the answer to the customer. */
-export async function writeEntry(id: string, kind: "note" | "out", body: string): Promise<StaffResult> {
-  return call("inbox_write", { p_id: id, p_kind: kind, p_body: body });
+/** Only the staff sees it */
+export async function writeNote(id: string, body: string): Promise<StaffResult> {
+  return call("inbox_write", { p_id: id, p_kind: "note", p_body: body });
+}
+
+const NOT_SENT: Record<string, string> = {
+  daily_limit: "Τελείωσαν τα email της ημέρας. Πάτα «Στείλε ξανά» αύριο.",
+  not_ready:   "Το email του Trustia δεν έχει συνδεθεί ακόμα.",
+  not_waiting: "Στέλνεται ήδη ή έχει σταλεί. Η σελίδα ενημερώθηκε.",
+  not_allowed: "Δεν έχεις δικαίωμα για αυτό.",
+};
+
+/** Also for a second attempt: the database gives each answer out only once */
+export async function sendAnswer(entry: string): Promise<StaffResult> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.functions.invoke("inbox-email", { body: { entry }, signal: AbortSignal.timeout(20_000) });
+  if (error) console.error("[inbox] not sent:", error.message);
+  revalidatePath("/[locale]/admin", "page");
+  return data?.result === "sent" ? { ok: true } : { ok: false, message: NOT_SENT[data?.result] ?? "Δεν στάλθηκε. Δοκίμασε ξανά." };
+}
+
+/** saved: the text is kept, even if the email did not leave */
+export async function answerCustomer(id: string, body: string): Promise<StaffResult & { saved: boolean }> {
+  const supabase = await createClient();
+  const { data: entry, error } = await supabase.rpc("inbox_write", { p_id: id, p_kind: "out", p_body: body });
+  if (error) {
+    if (error.message === "taken") revalidatePath("/[locale]/admin", "page");
+    if (!REASONS[error.message]) console.error("[inbox] inbox_write:", error.message);
+    return { ok: false, saved: false, message: REASONS[error.message] ?? "Δεν αποθηκεύτηκε. Δοκίμασε ξανά." };
+  }
+  return { ...await sendAnswer(entry as string), saved: true };
 }
