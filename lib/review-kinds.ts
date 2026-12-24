@@ -11,7 +11,7 @@ import type { Say } from "@/lib/say";
 
 export type ReviewKind = "verified" | "invitation" | "founding" | "phone" | "user";
 
-/** null: a review without a badge */
+/** null: a review without a badge. New ones always have something behind them (140) */
 export function reviewKind(type: string, say: Say): { badge: string; meaning: string } | null {
   switch (type) {
     case "verified": return {
@@ -38,3 +38,8 @@ export function reviewKind(type: string, say: Say): { badge: string; meaning: st
     default: return null;
   }
 }
+
+/** What to do first, for somebody without a booking, a link or an opened number */
+export const contactFirst = (say: Say) => say(
+  "Κριτική γράφεις αφού κλείσεις ραντεβού ή ανοίξεις το τηλέφωνο του επαγγελματία εδώ. Αν σου έκανε δουλειά αλλιώς, ζήτα του έναν σύνδεσμο.",
+  "You can write a review once you book or open the professional's phone number here. If they did a job for you some other way, ask them for a link.");

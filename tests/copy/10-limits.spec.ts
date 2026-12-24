@@ -49,6 +49,7 @@ test("Λ3 writing and deleting a review stops after three times", async () => {
   expect((await c.auth.signInWithPassword({ email, password: PASSWORD })).error).toBeNull();
   const { id } = await must(root.from("customers").select("id").eq("user_id", data.user!.id).single());
   const row = { customer_id: id, professional_id: (await pro("pro2")).id, rating: 4, text: "ok" };
+  await must(root.from("person_events").insert({ user_id: data.user!.id, type: "phone_revealed", professional_id: row.professional_id }).select("id")); // a review needs a contact first
   const n = await accepted(6, async () => {
     const r = await c.from("reviews").insert(row);
     await c.from("reviews").delete().eq("customer_id", row.customer_id);

@@ -51,6 +51,7 @@ const REASON_LABELS: Record<string, string> = {
   spam:          "Spam",
   other:         "Άλλο",
   did_it_happen: "Συχνές διαφωνίες αν έγινε η δουλειά",
+  many_reviews:  "Πολλές κριτικές μαζί",
   not_customer:  "Η δουλειά δεν έγινε ποτέ",
   personal_info: "Προσωπικά στοιχεία",
 };

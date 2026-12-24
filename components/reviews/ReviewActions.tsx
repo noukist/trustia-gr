@@ -20,6 +20,8 @@
 import { useState }           from "react";
 import { Link, useRouter }    from "@/i18n/navigation";
 import { useSay }             from "@/lib/say";
+import { contactFirst }       from "@/lib/review-kinds";
+import { createClient }       from "@/lib/supabase/client";
 import { useTranslations }    from "next-intl";
 import { PenLine, LogIn }     from "lucide-react";
 import WriteReviewModal, {
@@ -69,6 +71,21 @@ export default function ReviewActions({
   const [modalOpen, setModalOpen] = useState(
     (!!inviteCode || openNow) && !existingReview && !!customerId,
   );
+
+  // A review needs something behind it. The database decides; this asks it before
+  // anybody writes for nothing. Asked at the press: the number may have been opened a moment ago
+  const [first, setFirst] = useState(false);
+  const [asking, setAsking] = useState(false);
+  async function start() {
+    if (!existingReview && !completedBookingId && !inviteCode) {
+      setAsking(true);
+      const { data } = await createClient().rpc("i_saw_phone", { p_professional_id: professionalId });
+      setAsking(false);
+      if (data === false) return setFirst(true);
+    }
+    setFirst(false);
+    setModalOpen(true);
+  }
 
   // After a successful review write / edit — refresh server data
   function handleSuccess() {
@@ -123,8 +140,9 @@ export default function ReviewActions({
     <>
       <button
         type="button"
-        onClick={() => setModalOpen(true)}
-
+        onClick={start}
+        disabled={asking}
+        aria-busy={asking}
         style={{
           display:         "inline-flex",
           alignItems:      "center",
@@ -150,6 +168,8 @@ export default function ReviewActions({
         <PenLine size={14} />
         {label}
       </button>
+
+      <p role="status" style={{ margin: first ? "0.75rem 0 0" : 0, fontSize: "0.875rem", lineHeight: 1.6, color: "var(--color-text)" }}>{first && contactFirst(say)}</p>
 
       {modalOpen && (
         <WriteReviewModal

@@ -7,7 +7,8 @@
 //   • existingReview → pre-fills stars + text, sends UPDATE on submit
 //   • no existingReview  → blank form, sends INSERT on submit
 //   • completedBookingId → type='verified' (weight 2.0), green note
-//   • no completedBookingId → type='user' (weight 0.5)
+//   • no completedBookingId → an invitation, or the phone number was opened
+//     here. The database decides, and refuses the rest (migration 140)
 //
 // ONE-TAP QUESTIONS (migration 085): only when we know of a job, that is
 // for a verified or invited review. The database drops the rest anyway.
@@ -31,6 +32,7 @@ import { sendWaitingEmails } from "@/app/actions/send-notification-emails";
 import { createClient }       from "@/lib/supabase/client";
 import OneTapQuestions        from "@/components/reviews/OneTapQuestions";
 import { FIRST_REVIEW_WORDS } from "@/lib/first-reviews";
+import { contactFirst } from "@/lib/review-kinds";
 import { NO_ANSWERS, type Answers } from "@/lib/review-facts";
 
 // ── Types ─────────────────────────────────────────────────────
@@ -240,6 +242,9 @@ export default function WriteReviewModal({
     if (error?.message === "too_many_today") {
       // Written and deleted several times today (migration 050)
       setValidationMsg(say("Έγραψες και έσβησες αυτή την κριτική αρκετές φορές σήμερα. Δοκίμασε ξανά αύριο.", "You wrote and deleted this review several times today. Try again tomorrow."));
+      setStatus("idle");
+    } else if (error?.message === "need_contact") {
+      setValidationMsg(contactFirst(say));
       setStatus("idle");
     } else if (error) {
       console.error("[WriteReviewModal] error:", error.message);

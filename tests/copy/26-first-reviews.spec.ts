@@ -35,7 +35,7 @@ test.beforeEach(async () => {
   await cleanSlate();
   await must(root.from("review_invitations").delete().not("id", "is", null).select("id"));
   await must(root.from("person_events").delete().in("type", ["phone_revealed", "review_asked"]).select("id"));
-  await setting("first_review_links", 5); await setting("first_reviews_until", 10); await setting("phone_review_days", 3);
+  await setting("first_review_links", 5); await setting("first_reviews_until", 10); await setting("phone_review_days", 3); await setting("many_reviews_day", 6);
 });
 
 test("Κ70 a new cleaner asks two old customers: each link opens only for its own person", async ({ as, page }) => {
@@ -167,9 +167,8 @@ test("Χ91 around the pages: no yes, somebody else's link, own email, invented k
   const yes = { declared_text: FIRST_REVIEW_WORDS.customer.id };
   expect(await write("customer2", { invitation_id: id, ...yes })).toBe("other_email");
   expect(await write("customer", { invitation_id: id })).toBe("say_yes");
-  // Without a link it is an ordinary review, whatever the browser calls it
-  expect(await write("customer2", yes)).toBe("ok");
-  expect(await reviewOf("customer2", "pro3")).toMatchObject({ type: "user", weight: 0.5, declared_text: null, declared_at: null });
+  // Without a link there is nothing behind it, whatever the browser calls it
+  expect(await write("customer2", yes)).toBe("need_contact");
   // A link made directly in the table is a normal one, and names nobody
   const anna = await dbAs("pro3");
   await must(anna.from("review_invitations").insert({ professional_id: pid, code: "Direct1234567", kind: "first", for_email: PEOPLE.customer.email }).select("id"));
@@ -248,7 +247,7 @@ test("Κ72 a phone number, one message, a bad review, and a plumber who says he 
   await dialog.getByLabel(/Η κριτική σου/).fill("Ήρθε, πήρε 80 ευρώ και η βρύση στάζει ακόμα.");
   await dialog.getByRole("button", { name: "Δημοσίευση" }).click();
   await expect(petros.getByRole("dialog", { name: WINDOW })).toHaveCount(0);
-  expect(await reviewOf("customer2", "pro")).toMatchObject({ type: "phone", weight: 0.5, rating: 1 });
+  expect(await reviewOf("customer2", "pro")).toMatchObject({ type: "phone", weight: 1, rating: 1 });
   const badge = petros.getByText("Είδε το τηλέφωνο στο Trustia").first();
   await badge.click();
   await expect(petros.getByText("Αν έγινε δουλειά, δεν το ξέρουμε.", { exact: false }).first()).toBeVisible();
@@ -301,6 +300,79 @@ test("Κ73 a booking that the professional denies: the customer still writes", a
   await expect(maria.getByText("δεν κρίνουμε ποιος έχει δίκιο", { exact: false }).first()).toBeVisible();
 });
 
+test("Κ74 trust is not for sale: no review without a booking, a link or an opened number", async ({ as }) => {
+  const nikos = await pro("pro");
+  await must(root.from("phone_reveal_limits").delete().eq("user_id", (await dbAs("customer2")).uid).select("user_id"));
+  const petros = await as("customer2");
+  await petros.setViewportSize(PHONE);
+  await petros.goto(`/professional/${nikos.slug}`);
+  await petros.getByRole("button", { name: "Γράψε κριτική", exact: true }).first().click();
+  await expect(petros.getByText("Κριτική γράφεις αφού κλείσεις ραντεβού", { exact: false })).toBeVisible();
+  await expect(petros.getByRole("dialog", { name: WINDOW })).toHaveCount(0);
+  await petros.getByText("Κριτική γράφεις αφού κλείσεις ραντεβού", { exact: false }).scrollIntoViewIfNeeded();
+  await shot(petros, "6-what-first");
+
+  // Around the page: the database says the same, whatever the browser claims
+  const c = await dbAs("customer2"), customer_id = await customerId("customer2");
+  const write = async (extra: Record<string, unknown>) =>
+    (await c.from("reviews").insert({ professional_id: nikos.id, customer_id, rating: 1, ...extra })).error?.message ?? "ok";
+  for (const type of ["user", "phone", "verified", "invitation", "founding"]) expect(await write({ type, weight: 2 }), type).toBe("need_contact");
+  const waiting = await makeBooking("customer2", "pro", { status: "pending", booking_date: day(3) });
+  expect(await write({ booking_id: waiting.id })).toBe("need_contact"); // asked for, but nothing happened yet
+  await must(root.from("bookings").delete().eq("id", waiting.id).select("id"));
+  expect(await must(root.from("reviews").select("id"))).toEqual([]);
+
+  // He opens the number, on the same page, and writes
+  await petros.getByRole("button", { name: "Τηλέφωνο", exact: true }).click();
+  await expect(petros.getByText("Με στέλνει το Trustia!").last()).toBeVisible();
+  await expect.poll(async () => (await c.rpc("i_saw_phone", { p_professional_id: nikos.id })).data).toBe(true);
+  await petros.getByRole("button", { name: "Γράψε κριτική", exact: true }).first().click();
+  const dialog = petros.getByRole("dialog", { name: WINDOW });
+  await dialog.getByRole("radio", { name: "2 αστέρια" }).click();
+  await dialog.getByRole("button", { name: "Δημοσίευση" }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(await reviewOf("customer2", "pro")).toMatchObject({ type: "phone", weight: 1, rating: 2 });
+
+  // One from a booking weighs twice as much: (2 + 2 × 5) / 3
+  const job = await makeBooking("customer", "pro", { status: "completed" });
+  await must((await dbAs("customer")).from("reviews").insert({ professional_id: nikos.id, customer_id: await customerId("customer"), booking_id: job.id, rating: 5 }).select("id"));
+  expect(await stars("pro")).toEqual({ rating: 4, review_count: 2 });
+
+  // A booking after the call: he changes his words, and the review now comes from a booking
+  const later = await makeBooking("customer2", "pro", { status: "completed" });
+  await must(c.from("reviews").update({ rating: 5 }).eq("customer_id", customer_id).select("id"));
+  expect(await reviewOf("customer2", "pro")).toMatchObject({ type: "verified", weight: 2, booking_id: later.id });
+});
+
+test("Κ75 many reviews in one day: staff find one report, and nothing is hidden", async ({ as }) => {
+  await setting("many_reviews_day", 4);
+  const p = await pro("pro3");
+  const add = async (n: number) => {
+    const c = await must(root.from("customers").insert({ display_name: `Φίλος ${n}` }).select("id").single()) as { id: string };
+    await must(root.from("reviews").insert({ professional_id: p.id, customer_id: c.id, rating: 5, type: "invitation", weight: 1, status: "active" }).select("id"));
+  };
+  const reports = () => must(root.from("reports").select("details, reporter_id").eq("reason", "many_reviews")) as Promise<{ details: string; reporter_id: string | null }[]>;
+  for (const n of [1, 2, 3]) await add(n);
+  expect(await reports()).toEqual([]);
+  await Promise.all([4, 5, 6].map(add));
+  const all = await reports();
+  expect(all).toHaveLength(1);
+  expect(all[0].reporter_id).toBeNull();
+  const admin = await as("admin");
+  await admin.goto("/admin?tab=reports");
+  await expect(admin.getByText("Πολλές κριτικές μαζί")).toBeVisible();
+  await expect(admin.getByText("4 κριτικές σε 24 ώρες", { exact: false })).toBeVisible();
+  expect((await stars("pro3")).review_count).toBe(6);
+  // Settled by staff: not again on the same day. Switched off: never
+  await must(root.from("reports").update({ status: "dismissed" }).eq("reason", "many_reviews").select("id"));
+  await add(7);
+  expect(await reports()).toHaveLength(1);
+  await must(root.from("reports").delete().eq("reason", "many_reviews").select("id"));
+  await setting("many_reviews_day", 0);
+  await add(8);
+  expect(await reports()).toEqual([]);
+});
+
 test("Χ93 five plumbers, a colleague, a booking, a review: who gets the message and who does not", async () => {
   const nikos = await pro("pro");
   const more = await must(root.from("professionals").insert([1, 2].map((n) => ({
@@ -321,13 +393,12 @@ test("Χ93 five plumbers, a colleague, a booking, a review: who gets the message
     expect(await asked("customer2")).toEqual([]);
     expect(await asked("newcomer")).toEqual([]);
 
-    // Νίκος looks at a competitor: no message, and his review has no badge
+    // Νίκος looks at a competitor: no message, and no review without a booking or a link
     await looked("pro", more[0].id, 4);
     await run();
     expect(await asked("pro")).toEqual([]);
     const { error } = await (await dbAs("pro")).from("reviews").insert({ professional_id: more[0].id, customer_id: await customerId("pro"), rating: 1, type: "phone" });
-    expect(error).toBeNull();
-    expect(await must(root.from("reviews").select("type").eq("professional_id", more[0].id).single())).toEqual({ type: "user" });
+    expect(error?.message).toBe("need_contact");
 
     // Switched off by the admin
     await must(root.from("person_events").delete().eq("type", "review_asked").select("id"));

@@ -156,13 +156,10 @@ export default async function ReviewsTab({ professionalId }: { professionalId: s
 
   // ── Summary stats ─────────────────────────────────────────
 
-  // Weighted average: Σ(rating × weight) / Σ(weight)
-  // Counted by the database, which also knows when the first reviews stop counting (migration 140)
-  const { data: standing } = await supabase.from("professionals").select("rating").eq("id", professionalId).maybeSingle<{ rating: number | null }>();
-  const weightedAvg    = Number(standing?.rating ?? 0);
-
-  // Simple average for display
-  const simpleAvg      = rows.reduce((s, r) => s + r.rating, 0) / rows.length;
+  // The same number that customers see. Counted by the database, which knows what counts (private.review_counts, migration 140)
+  const { data: standing } = await supabase.from("professionals").select("rating, review_count").eq("id", professionalId).maybeSingle<{ rating: number | null; review_count: number | null }>();
+  const stars   = Number(standing?.rating ?? 0);
+  const counted = standing?.review_count ?? 0;
 
   const countVerified   = rows.filter((r) => r.type === "verified").length;
   const countInvitation = rows.filter((r) => r.type === "invitation").length;
@@ -203,12 +200,12 @@ export default async function ReviewsTab({ professionalId }: { professionalId: s
               lineHeight: 1,
             }}
           >
-            {simpleAvg.toFixed(1)}
+            {counted > 0 ? stars.toFixed(1) : "–"}
           </p>
           <Stars
-            rating={Math.round(simpleAvg)}
+            rating={stars}
             size="1.1rem"
-            ariaLabel={t("starsAriaLabel", { rating: simpleAvg.toFixed(1) })}
+            ariaLabel={t("starsAriaLabel", { rating: stars.toFixed(1) })}
           />
           <p
             style={{
@@ -217,7 +214,7 @@ export default async function ReviewsTab({ professionalId }: { professionalId: s
               margin:   "0.375rem 0 0",
             }}
           >
-            {t("count", { count: rows.length })}
+            {t("count", { count: counted })}
           </p>
         </div>
 
@@ -264,26 +261,6 @@ export default async function ReviewsTab({ professionalId }: { professionalId: s
             </div>
           )}
         </div>
-
-        {/* Weighted score note (trust-based scoring) */}
-        {rows.length > 1 && (
-          <div
-            style={{
-              marginLeft:      "auto",
-              textAlign:       "right",
-              fontSize:        "0.775rem",
-              color:           "var(--color-text-muted)",
-              lineHeight:      1.5,
-            }}
-          >
-            <p style={{ margin: "0 0 0.125rem", fontWeight: 700, color: "var(--color-text)" }}>
-              {t("weightedScore")}
-            </p>
-            <p style={{ margin: 0, fontSize: "1.1rem", fontWeight: 800, color: "var(--color-primary-text)" }}>
-              {weightedAvg.toFixed(1)}
-            </p>
-          </div>
-        )}
       </div>
 
       <ReviewFacts facts={facts} say={(greek, english) => (locale === "en" ? english : greek)} />

@@ -553,7 +553,6 @@
       "countVerifiedLabel": "Επαληθευμένες",
       "countInvitationLabel": "Πρόσκλησης",
       "countUserLabel": "Κοινές",
-      "weightedScore": "Σταθμισμένη βαθμ.",
       "starsAriaLabel": "{rating} / 5 αστέρια",
       "noText": "Μόνο βαθμολογία, χωρίς σχόλιο."
     },

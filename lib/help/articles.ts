@@ -158,7 +158,7 @@ export const ARTICLES: Article[] = [
         ["Επαληθευμένη: το ραντεβού κλείστηκε στο Trustia και έγινε. Μετράει διπλά.", "Verified: the appointment was booked on Trustia and took place. It counts double."],
         ["Με πρόσκληση: τη ζήτησε ο επαγγελματίας από πελάτη του. Μετράει μία φορά.", "By invitation: the professional asked a customer for it. It counts once."],
         ["Από παλιό πελάτη: ένας καινούριος επαγγελματίας ζήτησε τη γνώμη πελάτη που είχε πριν το Trustia. Μετράει μία φορά, μέχρι να μαζευτούν αρκετές επαληθευμένες.", "From an earlier customer: a new professional asked a customer they had before Trustia. It counts once, until there are enough verified ones."],
-        ["Είδε το τηλέφωνο στο Trustia, ή χωρίς σήμα: δεν ξέρουμε αν έγινε δουλειά. Μετράει μισή.", "Saw the phone number on Trustia, or no badge: we do not know whether there was a job. It counts half."],
+        ["Είδε το τηλέφωνο στο Trustia: δεν ξέρουμε αν έγινε δουλειά. Μετράει μία φορά.", "Saw the phone number on Trustia: we do not know whether there was a job. It counts once."],
       ] },
       { p: ["Κανένας επαγγελματίας δεν μπορεί να σβήσει κριτική ή να πληρώσει για καλύτερη βαθμολογία. Για να αφαιρεθεί εντελώς μια δική σου, γράψε μας.", "No professional can delete a review or pay for a better rating. To have your own removed completely, write to us."] },
       { p: ["Αν μια κριτική είναι ψεύτικη, προσβλητική ή δείχνει προσωπικά στοιχεία, πάτα «Αναφορά» από κάτω της. Τη βλέπει άνθρωπος. Αν κατεβεί, ο συγγραφέας της μαθαίνει τον λόγο.", "If a review is fake, insulting or shows personal details, press “Report” under it. A person looks at it. If it is taken down, its author is told why."] },

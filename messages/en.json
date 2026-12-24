@@ -553,7 +553,6 @@
       "countVerifiedLabel": "Verified",
       "countInvitationLabel": "Invitation",
       "countUserLabel": "Standard",
-      "weightedScore": "Weighted score",
       "starsAriaLabel": "{rating} / 5 stars",
       "noText": "Rating only, no comment."
     },

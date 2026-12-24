@@ -19,7 +19,13 @@
 --      gets ONE message some days later (setting phone_review_days, 3):
 --      "If they came, you can leave a review." Their review says that they
 --      saw the number here, which is all we know. Type 'phone', and it
---      counts half, as before.
+--      counts once: half of a review from a booking.
+--   3. TRUST IS NOT FOR SALE (Stathi, 24 December 2026)  A review needs
+--      something behind it: a booking that took place, a link from the
+--      professional, or their number opened here while signed in. Without one
+--      the database refuses it ('need_contact'). Older reviews stay.
+--   4. MANY AT ONCE  When a professional gets many reviews in a day (setting
+--      many_reviews_day, 6) staff find one report about it. Nothing is hidden.
 --
 -- Safe to run again. The site that is live now works with it unchanged.
 -- =============================================================
@@ -27,6 +33,7 @@
 -- ── 0. Settings, texts, columns ───────────────────────────────
 INSERT INTO public.platform_settings (key, value, description) VALUES
   ('first_review_links',  '5'::jsonb,  'How many old customers a professional may ask for a first review'),
+  ('many_reviews_day', '6'::jsonb, 'Staff get a report when a professional gets so many reviews in 24 hours (0 = never)'),
   ('first_reviews_until', '10'::jsonb, 'From so many reviews from bookings on, the first reviews no longer count'),
   ('phone_review_days',   '3'::jsonb,  'Days after looking at a phone number until the one message about a review; 0 = never')
 ON CONFLICT (key) DO NOTHING;
@@ -95,17 +102,7 @@ BEGIN
 END;
 $$;
 
--- maria+1@… and maria@… are one mailbox; Gmail does not read the dots either
-CREATE OR REPLACE FUNCTION private.mailbox(p_email text)
-RETURNS text
-LANGUAGE sql IMMUTABLE
-SET search_path = ''
-AS $$
-  SELECT CASE WHEN host IN ('gmail.com', 'googlemail.com') THEN replace(name, '.', '') || '@gmail.com' ELSE name || '@' || host END
-  FROM (SELECT split_part(split_part(lower(btrim(p_email)), '@', 1), '+', 1) AS name, split_part(lower(btrim(p_email)), '@', 2) AS host) parts;
-$$;
-REVOKE EXECUTE ON FUNCTION private.mailbox(text) FROM PUBLIC, anon, authenticated;
-
+-- One mailbox has many spellings: maria+1@… is maria@… (public.mailbox, 071)
 -- Errors the site knows: not_yours, say_yes, bad_email, own_email,
 -- too_long, already_asked, first_limit
 CREATE OR REPLACE FUNCTION public.ask_first_review(p_email text, p_note text, p_yes text)
@@ -122,10 +119,10 @@ BEGIN
   IF p_yes IS DISTINCT FROM 'first-review-professional-1' THEN RAISE EXCEPTION 'say_yes'; END IF;
   IF mail !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' OR length(mail) > 254 THEN RAISE EXCEPTION 'bad_email'; END IF;
   IF length(p_note) > 80 THEN RAISE EXCEPTION 'too_long'; END IF;
-  IF EXISTS (SELECT 1 FROM auth.users u WHERE u.id = auth.uid() AND private.mailbox(u.email) = private.mailbox(mail)) THEN RAISE EXCEPTION 'own_email'; END IF;
+  IF EXISTS (SELECT 1 FROM auth.users u WHERE u.id = auth.uid() AND public.mailbox(u.email) = public.mailbox(mail)) THEN RAISE EXCEPTION 'own_email'; END IF;
 
   PERFORM pg_advisory_xact_lock(hashtextextended('invite:' || pro::text, 0));
-  IF EXISTS (SELECT 1 FROM public.review_invitations i WHERE i.professional_id = pro AND private.mailbox(i.for_email) = private.mailbox(mail) AND i.expires_at > now()) THEN
+  IF EXISTS (SELECT 1 FROM public.review_invitations i WHERE i.professional_id = pro AND public.mailbox(i.for_email) = public.mailbox(mail) AND i.expires_at > now()) THEN
     RAISE EXCEPTION 'already_asked';
   END IF;
   -- A link that ended or was cancelled before anybody used it gives its place back
@@ -263,6 +260,18 @@ BEGIN
       kept.left_clean := NEW.left_clean;
       kept.call_again := NEW.call_again;
     END IF;
+    -- Written before we knew anything, and changed after a booking or a call: now it has something behind it
+    IF OLD.type IN ('user', 'phone') THEN
+      SELECT b.id INTO kept.booking_id FROM bookings b
+      WHERE b.customer_id = OLD.customer_id AND b.professional_id = OLD.professional_id AND b.status = 'completed'
+        AND NOT EXISTS (SELECT 1 FROM reviews r WHERE r.booking_id = b.id)
+      ORDER BY b.booking_date DESC NULLS LAST LIMIT 1;
+      IF kept.booking_id IS NOT NULL THEN
+        kept.type := 'verified'; kept.weight := 2.0;
+      ELSIF public.i_saw_phone(OLD.professional_id) THEN
+        kept.type := 'phone'; kept.weight := 1.0;
+      END IF;
+    END IF;
     RETURN kept;
   END IF;
 
@@ -299,9 +308,11 @@ BEGIN
       RAISE EXCEPTION 'other_email';
     END IF;
   ELSE
-    -- "phone": they looked at the number here. Whether there was a job, we do not know
-    NEW.type := CASE WHEN public.i_saw_phone(NEW.professional_id) THEN 'phone' ELSE 'user' END;
-    NEW.weight := 0.5; NEW.booking_id := NULL; NEW.invitation_id := NULL;
+    IF NOT public.i_saw_phone(NEW.professional_id) THEN
+      RAISE EXCEPTION 'need_contact' USING ERRCODE = '42501';
+    END IF;
+    -- They looked at the number here. Whether there was a job, we do not know
+    NEW.type := 'phone'; NEW.weight := 1.0; NEW.booking_id := NULL; NEW.invitation_id := NULL;
   END IF;
 
   IF NEW.type <> 'founding' THEN NEW.declared_text := NULL; END IF;
@@ -326,18 +337,30 @@ $$;
 REVOKE EXECUTE ON FUNCTION public.first_reviews_count(uuid) FROM PUBLIC;
 GRANT  EXECUTE ON FUNCTION public.first_reviews_count(uuid) TO anon, authenticated;
 
+-- Does a review of this kind count for this professional? The only place that decides
+CREATE OR REPLACE FUNCTION private.review_counts(p_type text, p_professional_id uuid)
+RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path = ''
+AS $$
+  SELECT CASE p_type
+    WHEN 'founding' THEN public.first_reviews_count(p_professional_id)
+    ELSE true END;
+$$;
+REVOKE EXECUTE ON FUNCTION private.review_counts(text, uuid) FROM PUBLIC, anon, authenticated;
+
 CREATE OR REPLACE FUNCTION private.recount_rating(p_professional_id uuid)
 RETURNS void
 LANGUAGE sql SECURITY DEFINER
 SET search_path = ''
 AS $$
-  -- Weights: from a booking 2, invited or first 1, the rest 0.5
+  -- Weights: from a booking 2, invited or first 1, a number seen here 1
   UPDATE public.professionals p SET rating = n.rating, review_count = n.reviews
   FROM (SELECT coalesce(round(sum(r.rating * r.weight) / nullif(sum(r.weight), 0), 2), 0) AS rating, count(*) AS reviews
         FROM public.reviews r
         WHERE r.professional_id = p_professional_id AND r.deleted_at IS NULL AND r.status = 'active'
-          AND (r.type <> 'founding' OR public.first_reviews_count(p_professional_id))) n
-  WHERE p.id = p_professional_id;
+          AND private.review_counts(r.type::text, r.professional_id)) n
+  WHERE p.id = p_professional_id AND (p.rating, p.review_count) IS DISTINCT FROM (n.rating, n.reviews);
 $$;
 REVOKE EXECUTE ON FUNCTION private.recount_rating(uuid) FROM PUBLIC, anon, authenticated;
 
@@ -369,6 +392,42 @@ DROP TRIGGER IF EXISTS trg_recount_first_reviews ON public.platform_settings;
 CREATE TRIGGER trg_recount_first_reviews AFTER UPDATE OF value ON public.platform_settings
   FOR EACH ROW WHEN (NEW.key = 'first_reviews_until' AND NEW.value IS DISTINCT FROM OLD.value)
   EXECUTE FUNCTION private.recount_first_reviews();
+
+-- ── 4b. Many reviews at once ──────────────────────────────────
+-- Friends, or somebody's revenge: a person looks. The report has no reporter,
+-- because the one who wrote the last review did not report anything
+ALTER TABLE public.reports ALTER COLUMN reporter_id DROP NOT NULL;
+
+CREATE OR REPLACE FUNCTION private.many_reviews()
+RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  most  integer := private.whole_setting('many_reviews_day', 6);
+  today record;
+BEGIN
+  IF most = 0 THEN RETURN NULL; END IF;
+  -- Two at the same moment must not open two reports
+  PERFORM pg_advisory_xact_lock(hashtextextended('many_reviews:' || NEW.professional_id::text, 0));
+  SELECT count(*) AS reviews, count(*) FILTER (WHERE r.rating >= 4) AS good, count(*) FILTER (WHERE r.rating <= 2) AS bad,
+         count(*) FILTER (WHERE r.type = 'verified') AS booked
+  INTO today FROM public.reviews r
+  WHERE r.professional_id = NEW.professional_id AND r.deleted_at IS NULL AND r.created_at > now() - interval '24 hours';
+  IF today.reviews >= most AND NOT EXISTS (
+      SELECT 1 FROM public.reports o WHERE o.target_type = 'professional' AND o.target_id = NEW.professional_id
+        AND o.reason = 'many_reviews' AND (o.status = 'pending' OR o.created_at > now() - interval '24 hours')) THEN
+    INSERT INTO public.reports (reporter_id, target_type, target_id, reason, details)
+    VALUES (NULL, 'professional', NEW.professional_id, 'many_reviews',
+            today.reviews || ' κριτικές σε 24 ώρες: ' || today.good || ' με 4 ή 5 αστέρια, ' || today.bad || ' με 1 ή 2. Από κράτηση: ' || today.booked || '. Δεν κρύφτηκε τίποτα.');
+  END IF;
+  RETURN NULL;
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION private.many_reviews() FROM PUBLIC, anon, authenticated;
+DROP TRIGGER IF EXISTS trg_many_reviews ON public.reviews;
+CREATE TRIGGER trg_many_reviews AFTER INSERT ON public.reviews
+  FOR EACH ROW EXECUTE FUNCTION private.many_reviews();
 
 -- ── 5. "If they came, you can leave a review" ─────────────────
 -- Once per customer and professional, noted in the history of the person.

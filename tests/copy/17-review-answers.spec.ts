@@ -1,6 +1,6 @@
 // The four one-tap questions of a review (migration 085): optional, only
 // after a real job, counted once, totals from 3 answers, private one by one.
-import { test, expect, root, must, cleanSlate, dbAs, visitor, makeBooking, customerId, pro, day, type Person } from "./lib";
+import { test, expect, root, must, cleanSlate, dbAs, visitor, makeBooking, customerId, pro, day, sawPhone, type Person } from "./lib";
 
 test.beforeEach(cleanSlate);
 
@@ -68,6 +68,7 @@ test("Π46 the profile shows every total from 3 answers up, the list only the st
 
 test("Χ55 without a job there are no questions, and answers sent anyway are dropped", async ({ as }) => {
   const page = await as("customer2");
+  await sawPhone("customer2", "pro2");
   await page.goto(`/professional/${(await pro("pro2")).slug}`);
   await page.getByRole("button", { name: /κριτική/i }).first().click();
   await expect(page.getByRole("radio", { name: "5 αστέρια" })).toBeVisible();
@@ -75,7 +76,7 @@ test("Χ55 without a job there are no questions, and answers sent anyway are dro
   const db = await dbAs("customer2");
   expect((await db.from("reviews").insert({ professional_id: (await pro("pro2")).id, customer_id: await customerId("customer2"), rating: 1, type: "verified", on_time: false, call_again: false })).error).toBeNull();
   const row = await must(root.from("reviews").select("id, type, on_time, call_again").single()) as { id: string };
-  expect(row).toMatchObject({ type: "user", on_time: null, call_again: null });
+  expect(row).toMatchObject({ type: "phone", on_time: null, call_again: null });
   await db.from("reviews").update({ on_time: false }).eq("id", row.id);
   expect(await must(root.from("reviews").select("on_time").single())).toEqual({ on_time: null });
 });

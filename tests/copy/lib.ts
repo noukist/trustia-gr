@@ -82,6 +82,11 @@ export async function cleanSlate() {
     await must(root.from(table).delete().neq("id", all).select("id"));
 }
 
+/** The person opened the phone number here: a review needs that, a booking or a link (migration 140) */
+export async function sawPhone(who: Person, whom: Person) {
+  await must(root.from("person_events").insert({ user_id: (await dbAs(who)).uid, type: "phone_revealed", professional_id: (await pro(whom)).id }).select("id"));
+}
+
 // ── Buttons of a booking ──────────────────────────────────────
 // Two names each: before and after the bookings page of migration 031.
 // The first name can go once 031 is on master.
