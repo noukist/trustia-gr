@@ -41,7 +41,7 @@ import TradePicker, { TIER_LABEL } from "@/components/professional/TradePicker";
 import { isPhoneOk } from "@/components/professional/BookingExtras";
 import React, { useEffect, useRef, useState } from "react";
 import { Link, useRouter }  from "@/i18n/navigation";
-import { useLocale }        from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useSearchParams }  from "next/navigation";
 import {
   ChevronRight, ChevronLeft,
@@ -543,7 +543,7 @@ function Step3({
     <div>
       <h2 style={styles.stepTitle}>{say("Στοιχεία προφίλ", "Profile details")}</h2>
       <p style={styles.stepSubtitle}>
-        {say("Αυτά θα εμφανίζονται στο προφίλ σου για τους πελάτες. Δεν ελέγχουμε ποιος είσαι ούτε τι ξέρεις να κάνεις, και το προφίλ το λέει.", "Customers will see these on your profile. We do not check who you are or what you can do, and the profile says so.")}
+        {say("Αυτά θα εμφανίζονται στο προφίλ σου για τους πελάτες.", "Customers will see these on your profile.")}
       </p>
 
       {/* Name row */}
@@ -701,6 +701,7 @@ function Step4({
   submitError: string | null;
 }) {
   const say = useSay();
+  const common = useTranslations("common");
   // Find the selected category and plan for the summary
   const category = useCategories().find((c) => c.id === data.categoryId);
   const plan     = usePlans().find((p) => p.id === data.billingPlan);
@@ -801,6 +802,9 @@ function Step4({
         </p>
       ) : data.categoryId !== "other" && (
         <>
+          <p style={{ margin: "0 0 0.875rem", fontSize: "0.875rem", lineHeight: 1.55, color: "var(--color-text-muted)" }}>
+            {common("whoIsResponsible")}
+          </p>
           <label style={styles.checkboxLabel}>
             <input
               type="checkbox" checked={termsAccepted} aria-invalid={!!termsError} aria-describedby={termsError ? "terms-error" : undefined}

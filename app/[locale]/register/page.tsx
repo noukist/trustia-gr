@@ -78,6 +78,7 @@ function FacebookIcon() {
 // ---------------------------------------------------------------
 export default function RegisterPage() {
   const t      = useTranslations("auth");
+  const common = useTranslations("common");
   const locale = useLocale();
   const router = useRouter();
 
@@ -538,6 +539,13 @@ export default function RegisterPage() {
                 </button>
               </div>
             </div>
+
+            {/* A professional reads it at the end of their own registration */}
+            {!forPro && (
+              <p style={{ margin: "0 0 0.875rem", fontSize: "0.8375rem", lineHeight: 1.5, color: "var(--color-text-muted)" }}>
+                {common("whoIsResponsible")}
+              </p>
+            )}
 
             {/* ── GDPR checkboxes (PRD §4.6) ── */}
             <div style={{ display: "flex", flexDirection: "column", gap: "0.875rem", marginBottom: "1.75rem" }}>

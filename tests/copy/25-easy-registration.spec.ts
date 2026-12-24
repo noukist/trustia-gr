@@ -10,6 +10,7 @@ const { defaultBrowserType, ...iphone } = devices["iPhone 13"];
 test.use(iphone);
 test.beforeEach(cleanSlate);
 
+const RESPONSIBLE = "Εμείς δίνουμε την τεχνολογία. Για τη δουλειά και για όσα γράφετε, υπεύθυνοι είστε εσείς.";
 const next = (page: Page) => page.getByRole("button", { name: "Επόμενο" });
 const source = async (id: string) => (await must(root.from("professional_sources").select("heard_from").eq("professional_id", id)))[0]?.heard_from;
 
@@ -100,6 +101,7 @@ test("Ζ33 who told them about us is saved, the plan can be changed, and the adm
   await page.getByLabel("Ποιος σου μίλησε για εμάς; (προαιρετικό)").fill("Ο ξάδερφος   ο Τάκης");
   await expect(page.getByRole("checkbox"), "offers: asked, because this account never answered").toHaveCount(2);
   // Without the tick nothing is saved, and the page says where it is missing
+  await expect(page.getByText(RESPONSIBLE)).toBeVisible();
   const done = page.getByRole("button", { name: "Ολοκλήρωση Εγγραφής" }), tick = page.getByRole("checkbox", { name: PRO_TERMS_TEXT.el });
   await expect(tick).not.toBeChecked();
   await done.click();
@@ -203,4 +205,18 @@ test("Ζ36 who answers for the job: one line at the booking button, no tick, and
 
   await terms.goto("/en/terms");
   await expect(terms.getByText("We are responsible for what we say ourselves.")).toBeVisible();
+});
+
+test("Ζ37 who is responsible: read once in each registration, without another tick", async ({ page }) => {
+  await page.goto("/register");
+  await expect(page.getByText(RESPONSIBLE)).toBeVisible();
+  await expect(page.getByRole("checkbox"), "the terms and the offers, as before").toHaveCount(2);
+
+  // A professional reads it at the end of their own registration (Ζ33), so not here too
+  await page.goto("/register?next=/register/professional");
+  await expect(page.getByRole("checkbox")).toHaveCount(2);
+  await expect(page.getByText(RESPONSIBLE)).toHaveCount(0);
+
+  await page.goto("/en/register");
+  await expect(page.getByText("We provide the technology.")).toBeVisible();
 });
