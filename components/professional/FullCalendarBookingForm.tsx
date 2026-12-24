@@ -38,7 +38,7 @@ import { nowInGreece }                              from "@/lib/open-today";
 import { freeSlots, minToTime, timeToMin }          from "@/lib/slots";
 import { PhotoPicker, useNewPhotos } from "@/components/booking/PhotoPicker";
 import { addBookingPhotos } from "@/lib/booking-photos";
-import { DemoBookingNote, BookingSent, refusalText, type AgainBooking, type SentBooking, PhoneField, isPhoneOk, useCustomerPhone } from "@/components/professional/BookingExtras";
+import { DemoBookingNote, BookingSent, refusalText, type AgainBooking, type SentBooking, PhoneField, isPhoneOk, phoneError, useCustomerPhone } from "@/components/professional/BookingExtras";
 
 // ── Types ─────────────────────────────────────────────────────
 
@@ -176,9 +176,7 @@ export default function FullCalendarBookingForm({
   async function handleSubmit() {
     setError("");
     if (!isPhoneOk(phone)) {
-      setError(locale === "en"
-        ? "The phone number is not valid. Correct it or leave it empty."
-        : "Το τηλέφωνο δεν είναι σωστό. Διόρθωσέ το ή άφησέ το κενό.");
+      setError(phoneError(say));
       return;
     }
     setSubmitting(true);

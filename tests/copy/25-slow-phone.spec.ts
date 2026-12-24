@@ -74,3 +74,18 @@ test("Κ34 the bell arrives late: the page does not wait for it", async ({ as })
   await expect.poll(async () => (await must(root.from("professionals").select("bio").eq("id", id).single())).bio, { timeout: 3000 }).toBe(text);
   await expect(page.getByText("Το προφίλ ενημερώθηκε!")).toBeVisible({ timeout: 1000 });
 });
+
+// The keyboard is in the box before the page's code has arrived
+test("Κ35 the keyboard keeps its place even when it was there before the page was ready", async ({ page }) => {
+  await must(root.from("missing_services").delete().neq("key", "").select("key"));
+  let go = () => {}; const held = new Promise<void>((r) => { go = r; });
+  await page.route(/_next\/static\/.*\.js/, async (r) => { await held; await r.continue(); });
+  await page.goto(`/services?missing=${encodeURIComponent("επισκευή ποδηλάτων")}`, { waitUntil: "commit" });
+  const box = page.locator("#missing"), send = box.getByRole("button", { name: "Στείλε" });
+  await send.focus(); go();
+  await page.waitForLoadState("networkidle");
+  await expect(send).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(box.getByRole("status")).toBeVisible();
+  await expect(box).toBeFocused({ timeout: 3000 });
+});

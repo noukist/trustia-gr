@@ -67,7 +67,7 @@ test("Ρ4 the emails say until when to answer, why it is off, and whether it was
     expect(about({ answerBy }, kind, true).text).toMatch(/Answer: by Tuesday,? 12 January, 10:00/);
   }
   expect(about({ answerBy }, "confirmed").text).not.toContain("έως");
-  expect(about({ reason: "busy" }, "declined").text).toContain("Λόγος: Δεν υπάρχει χρόνος τότε");
+  expect(about({ reason: "busy" }, "declined").text).not.toContain("Λόγος"); // its own sentence says it (migration 116)
   expect(about({ reason: "urgent" }, "cancelled_by_professional", true).text).toContain("Reason: Something came up");
   expect(about({ reason: null }, "declined").text).not.toContain("Λόγος");
   expect(about({ wasAccepted: false }, "cancelled_by_customer").subject).toBe("Ο πελάτης πήρε πίσω το αίτημα");

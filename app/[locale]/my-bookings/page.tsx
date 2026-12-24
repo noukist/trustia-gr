@@ -60,6 +60,7 @@ interface DbBooking extends Proposal {
   booking_mode:    string;
   status:          string;
   cancelled_by:    string | null;
+  cancel_reason:   string | null;
   description:     string | null;
   // Full-calendar mode extras
   start_time:   string | null;
@@ -110,7 +111,7 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
     const { data, error } = await supabase
       .from("bookings")
       .select(
-        "id, professional_id, booking_date, booking_mode, status, cancelled_by, description, " +
+        "id, professional_id, booking_date, booking_mode, status, cancelled_by, cancel_reason, description, " +
         "start_time, end_time, total_price, services, created_at, response_deadline, customer_happened, " +
         "proposed_by, proposed_date, proposed_start, " +
         "professionals(user_id, first_name, last_name, slug, category_id, avatar_url)",
@@ -269,8 +270,9 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
             const canTryAnswer = SITE_IS_DEMO && isPending && !!pro && (!pro.user_id || isDemoProfessional(booking.professional_id));
             const started = hasStarted(booking.booking_date, booking.start_time);
             // A "no" or no answer at all, and there is still time to ask someone else
-            const needsAnother = !!pro && !started
-              && (["declined", "expired"].includes(booking.status) || (booking.status === "cancelled" && booking.cancelled_by !== "customer"));
+            const neverCame    = booking.status === "no_show" && booking.cancel_reason === "professional_absent";
+            const needsAnother = !!pro && (neverCame || !started)
+              && (neverCame || ["declined", "expired"].includes(booking.status) || (booking.status === "cancelled" && booking.cancelled_by !== "customer"));
 
             const dateLabel = new Date(booking.booking_date).toLocaleDateString(dateLocale, {
               weekday: "long",
@@ -461,6 +463,7 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
                     categoryId={pro.category_id}
                     time={booking.start_time?.slice(0, 5) ?? null}
                     locale={locale}
+                    dayPassed={neverCame}
                   />
                 )}
 
@@ -487,7 +490,7 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
                     <Link href={`/bookings/${booking.id}`} style={{ padding: "0.375rem 0", fontSize: "0.875rem", fontWeight: 700, color: "var(--color-primary-text)" }}>
                       {say("Δες το ραντεβού", "See the appointment")}
                     </Link>
-                    {pro?.slug && ["completed", "cancelled", "no_show", "expired"].includes(booking.status) && (
+                    {!neverCame && pro?.slug && ["completed", "cancelled", "no_show", "expired"].includes(booking.status) && (
                       <Link href={`/professional/${pro.slug}?again=${booking.id}`} style={{ fontSize: "0.875rem", fontWeight: 700, color: "var(--color-primary-dark)" }}>
                         {say("Κλείσε ξανά", "Book again")}
                       </Link>

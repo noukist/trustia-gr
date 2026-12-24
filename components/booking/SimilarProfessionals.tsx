@@ -23,12 +23,14 @@ interface Similar {
   distance_km: number | null; is_free: boolean; can_send: boolean;
 }
 
-export default async function SimilarProfessionals({ bookingId, categoryId, time, locale }: {
+export default async function SimilarProfessionals({ bookingId, categoryId, time, locale, dayPassed = false }: {
   bookingId:  string;
   categoryId: string;
   /** "10:00", or null for a booking without an hour */
   time:       string | null;
   locale:     string;
+  /** The day is over: no "free then" and no sending the same day again, only the profiles */
+  dayPassed?: boolean;
 }) {
   const say = (greek: string, english: string) => (locale === "en" ? english : greek);
   const supabase = await createClient();
@@ -70,13 +72,13 @@ export default async function SimilarProfessionals({ bookingId, categoryId, time
                     {pro.distance_km ? ` · ${pro.distance_km} ${say("χλμ.", "km")}` : ""}
                   </span>
                 </span>
-                {pro.is_free && (
+                {pro.is_free && !dayPassed && (
                   <span style={{ padding: "0.2rem 0.625rem", borderRadius: "var(--radius-full)", backgroundColor: "var(--color-primary-bg)", color: "var(--color-primary-text)", fontSize: "0.775rem", fontWeight: 700 }}>
                     {time ? say(`Ελεύθερη ώρα στις ${time}`, `Free at ${time}`) : say("Δουλεύει αυτή τη μέρα", "Works that day")}
                   </span>
                 )}
               </Link>
-              {pro.can_send
+              {pro.can_send && !dayPassed
                 ? <SendToAnotherButton bookingId={bookingId} professionalId={pro.id} name={`${pro.first_name} ${pro.last_name}`} />
                 : <Button size="sm" variant="outline" href={`/professional/${pro.slug}`}>{say("Δες το προφίλ", "See the profile")}</Button>}
             </li>

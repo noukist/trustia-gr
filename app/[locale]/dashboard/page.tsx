@@ -51,6 +51,7 @@ import PortfolioEditor from "@/components/dashboard/PortfolioEditor";
 import BookingsTab          from "@/components/dashboard/BookingsTab";
 import ProfileQr from "@/components/dashboard/ProfileQr";
 import ProfileSteps from "@/components/dashboard/ProfileSteps";
+import WaitingRequests from "@/components/dashboard/WaitingRequests";
 import { PushInvite } from "@/components/push/PushSwitch";
 import ReviewsTab           from "@/components/dashboard/ReviewsTab";
 import AvailabilityEditor   from "@/components/dashboard/AvailabilityEditor";
@@ -374,6 +375,9 @@ function OverviewTab({
           <CategoryLabel id={cat?.id}>{en ? cat?.nameEn : cat?.nameEl}{pro.city ? ` · ${placeName(pro.city, en ? "en" : "el")}` : ""}</CategoryLabel>
         </p>
       </div>
+
+      {/* ── Who waits for an answer: before any number ── */}
+      <WaitingRequests professionalId={pro.id} en={en} />
 
       {/* ── Stats grid ── */}
       <div
