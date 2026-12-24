@@ -214,6 +214,8 @@ export default async function BookingsTab({
         return (
           <div
             key={booking.id}
+            role="group"
+            aria-label={[booking.customer_name, dateLabel + timeLabel].filter(Boolean).join(", ")}
             style={{
               backgroundColor: "var(--color-bg-elevated)",
               border:          isPending

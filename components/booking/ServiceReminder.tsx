@@ -10,12 +10,13 @@
 
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { BellRing } from "lucide-react";
 import { useLocale } from "next-intl";
 import { setServiceReminder } from "@/app/actions/booking";
 import { dayLabel } from "@/lib/bookings";
 import { SEASONS } from "@/lib/reminders";
+import { useKeepFocus } from "@/hooks/useKeepFocus";
 import { useSay } from "@/lib/say";
 
 export default function ServiceReminder({ categoryId, bookingId, initialNext }: {
@@ -31,6 +32,8 @@ export default function ServiceReminder({ categoryId, bookingId, initialNext }: 
   const [failed, setFailed] = useState(false);
   const [saving, startSaving] = useTransition();
   const season = SEASONS[categoryId];
+  const box = useRef<HTMLDivElement>(null);
+  useKeepFocus(box, next, !saving);
 
   function change(on: boolean) {
     setFailed(false);
@@ -41,7 +44,7 @@ export default function ServiceReminder({ categoryId, bookingId, initialNext }: 
   }
 
   return (
-    <div>
+    <div ref={box}>
       <label style={{ display: "flex", alignItems: "center", gap: "0.75rem", cursor: saving ? "wait" : "pointer", minHeight: "44px" }}>
         <BellRing size={20} aria-hidden="true" style={{ color: "var(--color-primary)", flexShrink: 0 }} />
         <span style={{ flex: 1, fontSize: "0.9375rem", color: "var(--color-text)" }}>

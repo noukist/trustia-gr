@@ -22,8 +22,9 @@
 
 "use client";
 
+import { useKeepFocus } from "@/hooks/useKeepFocus";
 import { useSay } from "@/lib/say";
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import { nowInGreece } from "@/lib/open-today";
 import { createClient } from "@/lib/supabase/client";
 import { Plus, Check, AlertCircle, Loader2, X } from "lucide-react";
@@ -94,6 +95,14 @@ export default function AvailabilityEditor({
   const [status,   setStatus]   = useState<"idle" | "success" | "error">("idle");
   const [errMsg,   setErrMsg]   = useState("");
   const [loadFailed, setLoadFailed] = useState(false);
+
+  // A slot or a day that was removed takes its button with it
+  const hoursBox   = useRef<HTMLDivElement>(null);
+  const daysOffBox = useRef<HTMLDivElement>(null);
+  const saveBox    = useRef<HTMLDivElement>(null);
+  useKeepFocus(hoursBox, schedule);
+  useKeepFocus(daysOffBox, blocked);
+  useKeepFocus(saveBox, status, !saving);
 
   // ── Load existing slots from DB ──────────────────────────────
   const load = useCallback(async () => {
@@ -287,6 +296,8 @@ export default function AvailabilityEditor({
     setTimeout(() => setStatus("idle"), 3500);
   }
 
+  const dayOff = (date: string) => new Date(date + "T12:00:00").toLocaleDateString(say("el-GR", "en-GB"), { day: "2-digit", month: "short", year: "numeric" });
+
   // ── Loading skeleton ─────────────────────────────────────────
   if (loading) {
     return (
@@ -360,7 +371,7 @@ export default function AvailabilityEditor({
         </div>
 
         {/* Day rows */}
-        <div style={{ padding: "0.25rem 1.5rem" }}>
+        <div ref={hoursBox} style={{ padding: "0.25rem 1.5rem" }}>
           {DAYS.map((day, idx) => {
             const ds = schedule[day.id];
             return (
@@ -387,7 +398,7 @@ export default function AvailabilityEditor({
                     type="button"
                     role="switch"
                     aria-checked={ds.enabled}
-                    aria-label={`${say(day.label, day.en)} ${ds.enabled ? say("ανοιχτά", "open") : say("κλειστά", "closed")}`}
+                    aria-label={say(`${day.label} ανοιχτά`, `${day.en} open`)}
                     onClick={() => toggleDay(day.id)}
                     style={{
                       width:           "40px",
@@ -449,6 +460,8 @@ export default function AvailabilityEditor({
                 {/* Time windows (shown when enabled) */}
                 {ds.enabled && (
                   <div
+                    role="group"
+                    aria-label={say(`Ώρες: ${day.label}`, `Hours: ${day.en}`)}
                     style={{
                       marginLeft:     "52px",
                       display:        "flex",
@@ -494,12 +507,12 @@ export default function AvailabilityEditor({
                           }
                           style={{
                             ...timeInputStyle,
-                            ...(w.start >= w.end && { border: "1.5px solid var(--color-danger-text)" }),
+                            border: `1.5px solid ${w.start >= w.end ? "var(--color-danger-text)" : "var(--color-border)"}`,
                           }}
                         />
                         {/* Validation hint */}
                         {w.start >= w.end && (
-                          <span style={{ fontSize: "0.75rem", color: "var(--color-danger-text)" }}>
+                          <span role="alert" style={{ fontSize: "0.75rem", color: "var(--color-danger-text)" }}>
                             {say("Η ώρα λήξης πρέπει να είναι μεταγενέστερη", "The end time must be later than the start")}
                           </span>
                         )}
@@ -508,7 +521,7 @@ export default function AvailabilityEditor({
                           <button
                             type="button"
                             onClick={() => removeWindow(day.id, w.tempId)}
-                            aria-label={say("Αφαίρεση χρονικού παραθύρου", "Remove time slot")}
+                            aria-label={say(`Αφαίρεση: ${day.label} ${w.start} έως ${w.end}`, `Remove: ${day.en} ${w.start} to ${w.end}`)}
                             style={iconBtnStyle}
                           >
                             <X size={13} />
@@ -520,6 +533,7 @@ export default function AvailabilityEditor({
                     {/* Add time window */}
                     <button
                       type="button"
+                      aria-label={say(`Προσθήκη παραθύρου: ${day.label}`, `Add time slot: ${day.en}`)}
                       onClick={() => addWindow(day.id)}
                       style={{
                         display:    "inline-flex",
@@ -585,6 +599,7 @@ export default function AvailabilityEditor({
         </div>
 
         <div
+          ref={daysOffBox}
           style={{
             padding:       "1.25rem 1.5rem",
             display:       "flex",
@@ -606,6 +621,8 @@ export default function AvailabilityEditor({
               aria-label={say("Ημέρα που δεν δουλεύεις", "Day you are not working")}
               value={newDate}
               min={nowInGreece().date}
+              aria-label={say("Μέρα που δεν δουλεύεις", "Day you don't work")}
+              min={todayISO()}
               onChange={e => setNewDate(e.target.value)}
               style={timeInputStyle}
             />
@@ -667,15 +684,11 @@ export default function AvailabilityEditor({
                       fontWeight:      500,
                     }}
                   >
-                    {new Date(b.date + "T12:00:00").toLocaleDateString(say("el-GR", "en-GB"), {
-                      day:   "2-digit",
-                      month: "short",
-                      year:  "numeric",
-                    })}
+                    {dayOff(b.date)}
                     <button
                       type="button"
                       onClick={() => removeBlockedDate(b.tempId)}
-                      aria-label={say("Αφαίρεση", "Remove")}
+                      aria-label={say(`Αφαίρεση: ${dayOff(b.date)}`, `Remove: ${dayOff(b.date)}`)}
                       style={{
                         background: "none",
                         border:     "none",
@@ -697,6 +710,7 @@ export default function AvailabilityEditor({
       {/* ── Status banners ───────────────────────────────────── */}
       {status === "success" && (
         <div
+          role="status"
           style={{
             display:         "flex",
             alignItems:      "center",
@@ -716,6 +730,7 @@ export default function AvailabilityEditor({
       )}
       {status === "error" && (
         <div
+          role="alert"
           style={{
             display:         "flex",
             alignItems:      "center",
@@ -734,6 +749,7 @@ export default function AvailabilityEditor({
       )}
 
       {/* ── Save button ──────────────────────────────────────── */}
+      <div ref={saveBox}>
       <button
         type="button"
         onClick={handleSave}
@@ -763,6 +779,7 @@ export default function AvailabilityEditor({
         }
         {saving ? say("Αποθήκευση…", "Saving…") : say("Αποθήκευση Προγράμματος", "Save schedule")}
       </button>
+      </div>
     </div>
   );
 }
