@@ -95,6 +95,17 @@ BEGIN
 END;
 $$;
 
+-- maria+1@… and maria@… are one mailbox; Gmail does not read the dots either
+CREATE OR REPLACE FUNCTION private.mailbox(p_email text)
+RETURNS text
+LANGUAGE sql IMMUTABLE
+SET search_path = ''
+AS $$
+  SELECT CASE WHEN host IN ('gmail.com', 'googlemail.com') THEN replace(name, '.', '') || '@gmail.com' ELSE name || '@' || host END
+  FROM (SELECT split_part(split_part(lower(btrim(p_email)), '@', 1), '+', 1) AS name, split_part(lower(btrim(p_email)), '@', 2) AS host) parts;
+$$;
+REVOKE EXECUTE ON FUNCTION private.mailbox(text) FROM PUBLIC, anon, authenticated;
+
 -- Errors the site knows: not_yours, say_yes, bad_email, own_email,
 -- too_long, already_asked, first_limit
 CREATE OR REPLACE FUNCTION public.ask_first_review(p_email text, p_note text, p_yes text)
@@ -111,10 +122,10 @@ BEGIN
   IF p_yes IS DISTINCT FROM 'first-review-professional-1' THEN RAISE EXCEPTION 'say_yes'; END IF;
   IF mail !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' OR length(mail) > 254 THEN RAISE EXCEPTION 'bad_email'; END IF;
   IF length(p_note) > 80 THEN RAISE EXCEPTION 'too_long'; END IF;
-  IF EXISTS (SELECT 1 FROM auth.users u WHERE u.id = auth.uid() AND lower(u.email) = mail) THEN RAISE EXCEPTION 'own_email'; END IF;
+  IF EXISTS (SELECT 1 FROM auth.users u WHERE u.id = auth.uid() AND private.mailbox(u.email) = private.mailbox(mail)) THEN RAISE EXCEPTION 'own_email'; END IF;
 
   PERFORM pg_advisory_xact_lock(hashtextextended('invite:' || pro::text, 0));
-  IF EXISTS (SELECT 1 FROM public.review_invitations i WHERE i.professional_id = pro AND i.for_email = mail AND i.expires_at > now()) THEN
+  IF EXISTS (SELECT 1 FROM public.review_invitations i WHERE i.professional_id = pro AND private.mailbox(i.for_email) = private.mailbox(mail) AND i.expires_at > now()) THEN
     RAISE EXCEPTION 'already_asked';
   END IF;
   -- A link that ended or was cancelled before anybody used it gives its place back
@@ -176,15 +187,40 @@ END;
 $$;
 
 -- ── 2. Who looked at a number ─────────────────────────────────
--- A professional of the same trade looks at numbers for other reasons
+-- The browser reports the look by itself (increment_phone_reveal), so anybody
+-- could report one that never was. Only a number that reveal_phone() really
+-- gave this person is noted (it keeps them for 24 hours, migration 032)
+CREATE OR REPLACE FUNCTION private.only_real_looks()
+RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER
+SET search_path = ''
+AS $$
+BEGIN
+  IF auth.uid() IS NOT NULL AND NOT EXISTS (
+      SELECT 1 FROM public.phone_reveal_limits l WHERE l.user_id = NEW.user_id AND l.professional_id = NEW.professional_id) THEN
+    RETURN NULL;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION private.only_real_looks() FROM PUBLIC, anon, authenticated;
+DROP TRIGGER IF EXISTS trg_only_real_looks ON public.person_events;
+CREATE TRIGGER trg_only_real_looks BEFORE INSERT ON public.person_events
+  FOR EACH ROW WHEN (NEW.type = 'phone_revealed') EXECUTE FUNCTION private.only_real_looks();
+
+-- A professional of the same trade looks at numbers for other reasons.
+-- category_ids (all the trades of one person) comes with migration 160; read
+-- through jsonb, this works before it and after it
 CREATE OR REPLACE FUNCTION private.same_trade(p_user uuid, p_professional_id uuid)
 RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER
 SET search_path = ''
 AS $$
   SELECT EXISTS (
-    SELECT 1 FROM public.professionals mine JOIN public.professionals other ON other.category_id = mine.category_id
-    WHERE mine.user_id = p_user AND mine.deleted_at IS NULL AND other.id = p_professional_id);
+    SELECT 1 FROM public.professionals mine, public.professionals other
+    WHERE mine.user_id = p_user AND mine.deleted_at IS NULL AND other.id = p_professional_id
+      AND (jsonb_build_array(mine.category_id) || coalesce(to_jsonb(mine) -> 'category_ids', '[]'))
+          ?| ARRAY(SELECT jsonb_array_elements_text(jsonb_build_array(other.category_id) || coalesce(to_jsonb(other) -> 'category_ids', '[]'))));
 $$;
 REVOKE EXECUTE ON FUNCTION private.same_trade(uuid, uuid) FROM PUBLIC, anon, authenticated;
 

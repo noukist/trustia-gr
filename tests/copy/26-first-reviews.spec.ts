@@ -150,6 +150,10 @@ test("Χ90 five first links at the same moment do not pass a limit of three", as
 test("Χ91 around the pages: no yes, somebody else's link, own email, invented kinds", async () => {
   expect((await ask("pro3", PEOPLE.customer.email, "")).said).toBe("say_yes");
   expect((await ask("pro3", ` ${PEOPLE.pro3.email.toUpperCase()} `)).said).toBe("own_email");
+  // The same mailbox under another spelling is still her own, or the same customer
+  expect((await ask("pro3", PEOPLE.pro3.email.replace("@", "+1@"))).said).toBe("own_email");
+  expect((await ask("pro3", "maria.papa@gmail.com")).said).toBe("ok");
+  expect((await ask("pro3", "mariapapa+trustia@gmail.com")).said).toBe("already_asked");
   expect((await ask("pro3", "oxi-email")).said).toBe("bad_email");
   expect((await ask("customer", "allos@trustia.test")).said).toBe("not_yours");
   expect((await visitor().rpc("ask_first_review", { p_email: "a@b.gr", p_note: "", p_yes: "x" })).error).not.toBeNull();
@@ -336,6 +340,21 @@ test("Χ93 five plumbers, a colleague, a booking, a review: who gets the message
     await must(root.from("person_events").delete().in("professional_id", more.map((m) => m.id)).select("id"));
     await must(root.from("professionals").delete().in("id", more.map((m) => m.id)).select("id"));
   }
+});
+
+test("Χ95 the phone badge needs a number that was really opened", async () => {
+  const c = await dbAs("customer2"), nikos = await pro("pro");
+  await must(root.from("phone_reveal_limits").delete().eq("user_id", c.uid).select("user_id"));
+  const looks = () => must(root.from("person_events").select("id").eq("user_id", c.uid).eq("type", "phone_revealed"));
+  // Saying so is not enough
+  expect((await c.rpc("increment_phone_reveal", { prof_id: nikos.id })).error).toBeNull();
+  expect(await looks()).toEqual([]);
+  expect((await c.rpc("i_saw_phone", { p_professional_id: nikos.id })).data).toBe(false);
+  // Opening it is
+  expect((await c.rpc("reveal_phone", { p_professional_id: nikos.id })).data?.phone).toBeTruthy();
+  await c.rpc("increment_phone_reveal", { prof_id: nikos.id });
+  expect(await looks()).toHaveLength(1);
+  expect((await c.rpc("i_saw_phone", { p_professional_id: nikos.id })).data).toBe(true);
 });
 
 test("Χ94 the two lines are the same sentences here and in the database; the email has words", async () => {
