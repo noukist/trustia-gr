@@ -3,8 +3,8 @@
 -- =============================================================
 -- One profile, as many trades as the person does.
 --
---   professionals.category_id    the main trade, as before: it decides the
---                                price and which staff group looks after them
+--   professionals.category_id    the main trade, as before: it decides
+--                                which staff group looks after them
 --   professionals.category_ids   every trade, the main one first. Searches
 --                                read this one. Only set_my_trades() adds to it.
 --   bookings.category_id         which trade the job was for, when we know it
