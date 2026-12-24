@@ -12,7 +12,7 @@
 //   3. A word counts more if few articles have it, and more in the title
 //      than in the text.
 //
-// tests/help/ holds 100 questions with the right article, and says how
+// tests/help/ holds 110 questions with the right article, and says how
 // often this finds it. Run them after every change here or in articles.ts.
 // =============================================================
 
@@ -99,8 +99,19 @@ function indexOf(locale: string): Index {
 
 export interface Hit { slug: string; score: number }
 
-/** Best first. Empty when nothing answers the question well enough */
+/**
+ * Best first. Empty when nothing answers the question well enough.
+ * People ask in their own language, whatever the page is in: Greek letters
+ * are looked up in the Greek texts, and Latin ones that find nothing as
+ * Greeklish are tried as English.
+ */
 export function searchHelp(question: string, locale: string, limit = 5): Hit[] {
+  if (/\p{Script=Greek}/u.test(question)) return searchIn(question, "el", limit);
+  const hits = searchIn(question, locale, limit);
+  return hits.length ? hits : searchIn(question, locale === "en" ? "el" : "en", limit);
+}
+
+function searchIn(question: string, locale: string, limit: number): Hit[] {
   const asked = words(question.slice(0, 500), locale).slice(0, 30);
   if (!asked.length) return [];
   const index = indexOf(locale);

@@ -98,5 +98,15 @@
 ["el","εισιτήρια πλοίου για Θάσο",null],
 ["el","ασδφγη",null],
 ["en","best restaurants in Athens",null],
-["en","write me a poem",null]
+["en","write me a poem",null],
+  ["el", "δεν υπάρχει υδραυλικός στην πόλη μου", "nothing-found"],
+  ["el", "ειδοποιήστε με όταν βρεθεί ηλεκτρολόγος στο νησί", "nothing-found"],
+  ["el", "μπορώ να στείλω φωτογραφία από τη βλάβη", "book"],
+  ["el", "ποιος βλέπει τις φωτογραφίες που έστειλα με το αίτημα", "book"],
+  ["el", "φαίνεται το όνομά μου στην κριτική;", "reviews"],
+  ["el", "πώς κάνω αναφορά σε μια κριτική", "reviews"],
+  ["el", "δεν έχετε την υπηρεσία που ψάχνω", "nothing-found"],
+  ["el", "λείπει η κατηγορία που θέλω, θα την προσθέσετε;", "nothing-found"],
+  ["en", "there is no plumber in my town", "nothing-found"],
+  ["en", "can I add a photo of the problem", "book"]
 ]

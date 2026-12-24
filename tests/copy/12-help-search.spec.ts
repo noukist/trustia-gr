@@ -33,11 +33,11 @@ test("Β1 the articles are in order", () => {
     for (const [, token] of everything.matchAll(/\{(\w+)\}/g)) expect(TOKENS, `number in ${a.slug}`).toContain(token);
     expect(everything, `${a.slug}: prices come from the price page`).not.toMatch(/€|\d\s?ευρώ/);
   }
-  expect(questions).toHaveLength(100);
+  expect(questions).toHaveLength(110);
   for (const [, question, slug] of questions) if (slug) expect(ARTICLES.map((a) => a.slug), question).toContain(slug);
 });
 
-test("Β2 the search finds the right article for 100 questions", () => {
+test("Β2 the search finds the right article for 110 questions", () => {
   for (const [name, half] of [["improving", 0], ["measuring", 1]] as const) {
     const mine = questions.filter((_, i) => i % 2 === half);
     let first = 0, three = 0, nothing = 0;
@@ -55,4 +55,9 @@ test("Β2 the search finds the right article for 100 questions", () => {
     expect(three / answerable, "among the first three").toBeGreaterThanOrEqual(WANTED.three);
     expect(nothing / none, "rightly nothing").toBeGreaterThanOrEqual(WANTED.nothing);
   }
+});
+
+test("Β6 a question in the other language finds its article too", () => {
+  expect(searchHelp("πώς ακυρώνω το ραντεβού", "en", 1)[0]?.slug, "Greek on the English page").toBe("change-or-cancel");
+  expect(searchHelp("forgot my password", "el", 1)[0]?.slug, "English on the Greek page").toBe("sign-in");
 });
