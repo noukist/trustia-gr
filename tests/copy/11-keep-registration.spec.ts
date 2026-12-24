@@ -32,6 +32,7 @@ async function fillEverything(page: Page, phone: string) {
 async function finish(page: Page, email: string, phone: string) {
   await expect(page.getByText(KEPT)).toBeVisible();
   await expect(page.getByText(NOTICE)).toHaveCount(0);
+  await page.getByRole("checkbox", { name: /ευθύνομαι εγώ/ }).check();
   await page.getByRole("button", { name: "Ολοκλήρωση Εγγραφής" }).click();
   await expect(page).toHaveURL(/dashboard/);
   const [row] = await must(root.from("professionals").select("first_name, last_name, city, category_id").eq("phone", phone));

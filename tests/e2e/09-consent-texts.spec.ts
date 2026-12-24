@@ -9,17 +9,18 @@
 import { test, expect } from "./fixtures";
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
-import { OFFERS_TEXT } from "../../lib/consent";
+import { OFFERS_TEXT, PRO_TERMS_TEXT } from "../../lib/consent";
 
-test("the consent text on the page is the one in the database", () => {
+for (const [text, kind] of [[OFFERS_TEXT, "offers"], [PRO_TERMS_TEXT, "pro_terms"]] as const)
+test(`the consent text on the page is the one in the database: ${text.id}`, () => {
   const folder = path.join(__dirname, "../../supabase/migrations");
   const sql    = readdirSync(folder).map((f) => readFileSync(path.join(folder, f), "utf8")).join("\n");
   const quote  = (s: string) => `'${s.replace(/'/g, "''")}'`;
-  const row    = new RegExp(`\\(${quote(OFFERS_TEXT.id)}, 'offers',\\s*('(?:[^']|'')*'),\\s*('(?:[^']|'')*')\\)`).exec(sql);
+  const row    = new RegExp(`\\(${quote(text.id)}, '${kind}',\\s*('(?:[^']|'')*'),\\s*('(?:[^']|'')*')\\)`).exec(sql);
 
-  expect(row, `no row ${OFFERS_TEXT.id} in consent_texts`).not.toBeNull();
-  expect(row![1]).toBe(quote(OFFERS_TEXT.el));
-  expect(row![2]).toBe(quote(OFFERS_TEXT.en));
+  expect(row, `no row ${text.id} in consent_texts`).not.toBeNull();
+  expect(row![1]).toBe(quote(text.el));
+  expect(row![2]).toBe(quote(text.en));
 });
 
 test("the sign-up form shows that text, with the box empty", async ({ page }) => {

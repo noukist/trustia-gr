@@ -2,6 +2,7 @@
 // in sight, the trade is found by typing, "Next" says what is missing,
 // nothing is asked twice. And "Who told you about us?" (migration 135)
 import { devices, type Page } from "@playwright/test";
+import { PRO_TERMS_TEXT } from "../../lib/consent";
 import { test, expect, root, must, cleanSlate, signIn, visitor, dbAs, pro, API, KEY, PASSWORD } from "./lib";
 
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -97,13 +98,23 @@ test("Ζ33 who told them about us is saved, the plan can be changed, and the adm
   await page.getByRole("button", { name: /^Αλλαγή: Μετά τη δωρεάν/ }).click();
   await page.getByRole("button", { name: /6 Μήνες/ }).click();
   await page.getByLabel("Ποιος σου μίλησε για εμάς; (προαιρετικό)").fill("Ο ξάδερφος   ο Τάκης");
-  await expect(page.getByRole("checkbox"), "offers: asked, because this account never answered").toHaveCount(1);
-  await expect(page.getByText(/αποδέχεσαι τους/)).toBeVisible();
-  await page.getByRole("button", { name: "Ολοκλήρωση Εγγραφής" }).click();
+  await expect(page.getByRole("checkbox"), "offers: asked, because this account never answered").toHaveCount(2);
+  // Without the tick nothing is saved, and the page says where it is missing
+  const done = page.getByRole("button", { name: "Ολοκλήρωση Εγγραφής" }), tick = page.getByRole("checkbox", { name: PRO_TERMS_TEXT.el });
+  await expect(tick).not.toBeChecked();
+  await done.click();
+  await expect(page.getByText("Για να ολοκληρώσεις, βάλε τικ εδώ.")).toBeInViewport();
+  expect(await must(root.from("professionals").select("id").eq("user_id", me.id))).toEqual([]);
+  await tick.check();
+  await done.click();
   await expect(page).toHaveURL(/dashboard/);
 
   const [row] = await must(root.from("professionals").select("id, billing_plan, email").eq("user_id", me.id));
   expect(row).toMatchObject({ billing_plan: "semi", email: me.email });
+  const signed = await must(root.from("consents").select("granted, source, locale, created_at").eq("user_id", me.id).eq("text_id", PRO_TERMS_TEXT.id));
+  expect(signed).toHaveLength(1);
+  expect(signed[0]).toMatchObject({ granted: true, source: "register_professional", locale: "el" });
+  expect(Date.now() - Date.parse(signed[0].created_at), "with the date").toBeLessThan(60_000);
   await expect.poll(() => source(row.id)).toBe("Ο ξάδερφος ο Τάκης");
   const admin = await as("admin");
   await admin.goto("/admin?tab=professionals");
@@ -139,4 +150,22 @@ test("Ζ34 nobody else reads or writes who told them, and the first answer stays
   expect(asVisitor.status, "a visitor has no right to the table").toBe(401);
   expect((await db.from("professional_sources").select("heard_from")).data, "the owner reads only their own").toHaveLength(1);
   await must(root.from("professional_sources").delete().eq("professional_id", mine.id).select());
+});
+
+test("Ζ35 no profile when the signature could not be saved", async ({ page, problems }) => {
+  const me = await newcomer(page);
+  await page.route(/rpc\/set_consent/, (route) => route.fulfill({ status: 400, json: { message: "unknown_consent" } }));
+  await page.goto("/register/professional?category=plumber");
+  await next(page).click();
+  await next(page).click();
+  await page.getByLabel("Όνομα *").fill("Χωρίς");
+  await page.getByLabel("Επώνυμο *").fill("Υπογραφή");
+  await page.getByLabel("Τηλέφωνο *").fill("2100000035");
+  await page.getByPlaceholder("π.χ. Θεσσαλονίκη").fill("Λάρισα");
+  await next(page).click();
+  await page.getByRole("checkbox", { name: PRO_TERMS_TEXT.el }).check();
+  await page.getByRole("button", { name: "Ολοκλήρωση Εγγραφής" }).click();
+  await expect(page.getByText("Σφάλμα εγγραφής. Δοκίμασε ξανά.")).toBeVisible();
+  expect(await must(root.from("professionals").select("id").eq("user_id", me.id))).toEqual([]);
+  expect(problems).toEqual([]);
 });

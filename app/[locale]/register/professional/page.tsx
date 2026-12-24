@@ -14,7 +14,8 @@
 // Made for a phone held in one hand: the question stands at the top, "Next"
 // stays at the bottom of the screen, it is never dead (it says what is
 // missing), and nothing is asked twice. Whoever has no account yet gives
-// email and consent on the sign-up page, not here as well.
+// email and consent on the sign-up page, not here as well. The one tick here
+// is the professional's own: who answers for the work (lib/consent.ts).
 //
 // DB flow on submit:
 //   a) Verify auth.users session
@@ -29,7 +30,7 @@
 "use client";
 
 import { useSay } from "@/lib/say";
-import { OFFERS_TEXT, latestOffersAnswer, saveOffersAnswer } from "@/lib/consent";
+import { OFFERS_TEXT, PRO_TERMS_TEXT, acceptProTerms, latestOffersAnswer, saveOffersAnswer } from "@/lib/consent";
 import ObjectPicture from "@/components/three/ObjectPicture";
 import { sendWaitingEmails } from "@/app/actions/send-notification-emails";
 import { sendContactMessage } from "@/app/actions/send-contact-message";
@@ -679,6 +680,9 @@ function Step4({
   tier,
   signedIn,
   askOffers,
+  termsAccepted,
+  termsError,
+  onTerms,
   onChange,
   onEdit,
   submitError,
@@ -687,6 +691,10 @@ function Step4({
   signedIn:    boolean | null;
   /** News and offers: only for an account that has never answered */
   askOffers:   boolean;
+  termsAccepted: boolean;
+  /** Shown when the last button was pressed without the tick */
+  termsError?: string;
+  onTerms:     (accepted: boolean) => void;
   onEdit:      (step: number) => void;
   data:        WizardData;
   onChange:    (d: Partial<WizardData>) => void;
@@ -785,18 +793,28 @@ function Step4({
         </span>
       </label>}
 
-      {/* Terms: the last button accepts them. Without an account the sign-up
-          page comes first, and the person returns here for that button */}
-      <p style={{ margin: 0, fontSize: "0.8125rem", lineHeight: 1.5, color: "var(--color-text-muted)" }}>
-        {signedIn === false
-          ? say("Μένει μόνο ένας δωρεάν λογαριασμός. Μετά γυρνάς εδώ, με όλα συμπληρωμένα.", "All that is left is a free account. Then you come back here, with everything filled in.")
-          : data.categoryId !== "other" && (
-            <>
-              {say("Με την ολοκλήρωση αποδέχεσαι τους", "By completing the registration you accept the")}{" "}
-              <Link href="/terms" target="_blank" style={styles.link}>{say("Όρους Χρήσης και τη Συμφωνία Συνδρομής", "Terms of Use and the Subscription Agreement")}</Link>.
-            </>
-          )}
-      </p>
+      {/* Who answers for what, signed with one tick. Without an account the
+          sign-up page comes first, and the person returns here for it */}
+      {signedIn === false ? (
+        <p style={{ margin: 0, fontSize: "0.8125rem", lineHeight: 1.5, color: "var(--color-text-muted)" }}>
+          {say("Μένει μόνο ένας δωρεάν λογαριασμός. Μετά γυρνάς εδώ, με όλα συμπληρωμένα.", "All that is left is a free account. Then you come back here, with everything filled in.")}
+        </p>
+      ) : data.categoryId !== "other" && (
+        <>
+          <label style={styles.checkboxLabel}>
+            <input
+              type="checkbox" checked={termsAccepted} aria-invalid={!!termsError} aria-describedby={termsError ? "terms-error" : undefined}
+              onChange={(e) => onTerms(e.target.checked)}
+              style={{ width: "20px", height: "20px", flexShrink: 0, marginTop: "1px", accentColor: "var(--color-primary)" }}
+            />
+            <span>{say(PRO_TERMS_TEXT.el, PRO_TERMS_TEXT.en)}</span>
+          </label>
+          {termsError && <p id="terms-error" role="alert" className="ui-field-error-msg">{termsError}</p>}
+          <p style={{ margin: "0.375rem 0 0 1.875rem", fontSize: "0.875rem" }}>
+            <Link href="/terms" target="_blank" style={styles.link}>{say("Διάβασε τους Όρους Χρήσης", "Read the Terms of Use")}</Link>
+          </p>
+        </>
+      )}
 
       {/* Error display */}
       {submitError && (
@@ -909,6 +927,8 @@ export default function ProfessionalRegistrationPage() {
   /** "Next" was pressed with something missing: from now on the fields say what */
   const [tried,        setTried]        = useState(false);
   const [askOffers,    setAskOffers]    = useState(false);
+  /** Not kept with the other answers: whoever presses the last button must also tick */
+  const [termsAccepted, setTermsAccepted] = useState(false);
   const card = useRef<HTMLDivElement>(null);
 
   // Signed in? null until we know
@@ -1005,8 +1025,12 @@ export default function ProfessionalRegistrationPage() {
 
   function goNext() {
     if (problemsOf(step, data).length === 0) { goTo(step + 1); return; }
-    // To the first field that needs something, once it has turned red
     setTried(true);
+    showFirstProblem();
+  }
+
+  /** To the first field that needs something, once it has turned red */
+  function showFirstProblem() {
     setTimeout(() => {
       const first = card.current?.querySelector<HTMLElement>("[aria-invalid=true], .ui-field-error-msg");
       const fold  = first?.closest("details");
@@ -1018,6 +1042,7 @@ export default function ProfessionalRegistrationPage() {
   // ── Submit ────────────────────────────────────────────────
   async function handleSubmit() {
     if (isSubmitting) return;
+    if (signedIn !== false && data.categoryId !== "other" && !termsAccepted) { setTried(true); showFirstProblem(); return; }
     setIsSubmitting(true);
     setSubmitError(null);
 
@@ -1053,7 +1078,13 @@ export default function ProfessionalRegistrationPage() {
       const tier     = category.tier as Tier;
       const plan     = plans.find((p) => p.id === data.billingPlan)!;
 
-      // 3. Profile, free period and referral are saved together in the
+      // 3. The signature first: no profile without it. If saving the profile
+      // then fails, the next try keeps the date of this one.
+      if (!(await acceptProTerms(supabase, locale))) {
+        throw new Error(say("Σφάλμα εγγραφής. Δοκίμασε ξανά.", "Registration failed. Please try again."));
+      }
+
+      // Profile, free period and referral are saved together in the
       // database (register_professional, migration 023): all or nothing,
       // so a failure never leaves a half-made account. The database sets
       // the status, the dates and the price; the price shown here is sent
@@ -1307,7 +1338,10 @@ export default function ProfessionalRegistrationPage() {
           {step === 2 && <Step2 data={data} onChange={update} />}
           {step === 3 && <Step3 data={data} onChange={update} askEmail={signedIn === true} errorOf={errorOf} />}
           {step === 4 && (
-            <Step4 data={data} tier={selectedTier} signedIn={signedIn} askOffers={askOffers} onChange={update} onEdit={goTo} submitError={submitError} />
+            <Step4 data={data} tier={selectedTier} signedIn={signedIn} askOffers={askOffers}
+              termsAccepted={termsAccepted} onTerms={setTermsAccepted}
+              termsError={tried && !termsAccepted ? say("Για να ολοκληρώσεις, βάλε τικ εδώ.", "To complete the registration, tick here.") : undefined}
+              onChange={update} onEdit={goTo} submitError={submitError} />
           )}
 
           {/* ── Navigation row: stays at the bottom of the screen, under the thumb ── */}

@@ -22,6 +22,7 @@ test("Ζ1 register as a professional, with a typed town and no list to pick from
   await page.getByPlaceholder("π.χ. Θεσσαλονίκη").fill("Λάρισα");
   expect((await (await suggestions).json()).predictions).toEqual([]);
   await next.click();
+  await page.getByRole("checkbox", { name: /ευθύνομαι εγώ/ }).check();
   await page.getByRole("button", { name: "Ολοκλήρωση Εγγραφής" }).click();
   await expect(page).toHaveURL(/dashboard/);
   const [row] = await must(root.from("professionals").select("city, category_id").eq("user_id", made.data.user!.id));
