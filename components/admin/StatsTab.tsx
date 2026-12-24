@@ -177,7 +177,7 @@ export default function StatsTab({ data, choice, categoryNames, coverage }: {
           {coverage && <p style={{ margin: "0.5rem 0 0" }}><Link href="/admin?tab=coverage" style={{ display: "inline-flex", alignItems: "center", minHeight: 44, fontWeight: 600, color: "var(--color-primary-text, var(--color-primary-dark))" }}>Πού λείπουν επαγγελματίες, πόλη με πόλη</Link></p>}
         </Section>
 
-        <Section id="stat-wanted" title="Τι ψάχνουν περισσότερο" note="Αναζητήσεις ανά υπηρεσία.">
+        <Section id="stat-wanted" title="Τι ψάχνουν περισσότερο" note="Αναζητήσεις ανά υπηρεσία. Κατά προσέγγιση: όποιος ψάχνει πολλές φορές, μετράει πολλές.">
           {data.wanted.length === 0 ? <p style={{ ...CARD, margin: 0, padding: "1.25rem" }}>Τίποτα σε αυτό το διάστημα.</p> : (
             <ol className="stat-rows" style={CARD}>
               {data.wanted.map((w) => <li key={w.category_id}><b>{name(w.category_id)}</b><span>{nf.format(w.searches)}</span></li>)}
