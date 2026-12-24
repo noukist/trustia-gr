@@ -25,7 +25,7 @@ test.afterAll(fresh);
 async function lateBy(days: number) {
   const eleni = await pro("pro2");
   sql(`UPDATE subscriptions SET payment_status = 'verified' WHERE professional_id = '${eleni.id}';
-    UPDATE subscriptions SET ends_at = now() - interval '${days} days' WHERE professional_id = '${eleni.id}';
+    UPDATE subscriptions SET starts_at = now() - interval '1 year ${days} days', ends_at = now() - interval '${days} days' WHERE professional_id = '${eleni.id}';
     SELECT private.pause_if_late('${eleni.id}'), private.reprice('${eleni.id}');`);
   return eleni;
 }

@@ -27,7 +27,8 @@ BEGIN
     ('subscriptions',      'subscriptions_tier_check',          'tier IN (''free'', ''light'', ''trades'', ''specialists'')'),
     ('subscriptions',      'subscriptions_billing_plan_check',  'billing_plan IN (''monthly'', ''semi'', ''annual'')'),
     ('subscriptions',      'subscriptions_payment_status_check','payment_status IN (''pending'', ''verified'', ''failed'', ''refunded'')'),
-    ('subscriptions',      'subscriptions_period_check',        'ends_at > starts_at'),
+    -- Equal: a renewal that waits for its payment has no length yet (125)
+    ('subscriptions',      'subscriptions_period_check',        'ends_at >= starts_at'),
     -- Weekly hours have a day and two times; a day off has its date
     ('availability_slots', 'availability_slots_shape_check',    'CASE WHEN is_blocked THEN blocked_date IS NOT NULL ELSE day_of_week IS NOT NULL AND start_time IS NOT NULL AND end_time > start_time END')
   ) AS v(tbl, name, rule) LOOP

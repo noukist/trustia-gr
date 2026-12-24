@@ -50,7 +50,8 @@ It tells people something? Add a row to `notifications`; the email and the phone
 ### Facts that live in two places
 | Fact | Also in | Harm today | Fix | Size |
 |---|---|---|---|---|
-| Areas of Greece | only in `lib/constants.ts`; the database keeps their ids as plain text | a wrong id is accepted | table `service_areas` (PR 67), then a link to it | small, after PR 67 |
+| Areas of Greece | `lib/regions.ts` and the table `service_areas` (a test compares them); `professional_areas` keeps ids as plain text | a wrong id is accepted | a link from `professional_areas` to `service_areas` | small |
+| Who comes up for a place, and the places of new members | `search_professionals()` and, for the pages of areas, `lib/areaPages.ts` with `lib/new-members.ts` | none: stories Χ71, Χ77 and Χ100 compare them | the pages of areas ask the function too | small |
 | Period and plan of a subscription | `starts_at` and `start_date`, `ends_at` and `end_date`, `billing_plan` and `plan_type`, `is_founding` and `founding_member`, `total_amount` and `amount_paid` | none: no page reads the second of each pair, only the function that creates a subscription writes some | stop writing them, then drop | small |
 | Hour of a booking | `start_time` and `booking_time`; `duration_minutes` and `total_duration`; `status` and `no_show` | none seen on live | the calendar form still writes `booking_time`: stop, then drop it and `total_duration`, then `no_show` | small, after PR 45 |
 | Category lists and prices | `lib/constants.ts` as a spare copy | an old price could be shown if the database is away | after PR 43 keep only the names there | small |

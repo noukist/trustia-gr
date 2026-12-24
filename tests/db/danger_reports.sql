@@ -31,7 +31,7 @@ select pg_temp.eq('every Global admin too', count(*)::text, (select count(distin
 from notifications where kind = 'danger_report' and user_id not in (select id from who);
 
 -- A professional about a customer: reason of migration 157, target is a booking of theirs
-insert into bookings (id, professional_id, customer_name, booking_date) select '00000000-0000-4000-8000-00000000d151', id, 'Πελάτης', current_date from pro;
+insert into bookings (id, professional_id, customer_id, customer_name, booking_date) select '00000000-0000-4000-8000-00000000d151', id, (select id from customers limit 1), 'Πελάτης', current_date from pro;
 insert into reports (reporter_id, target_type, target_id, reason) select id, 'booking', '00000000-0000-4000-8000-00000000d151', 'customer_danger' from who where n = 5;
 select pg_temp.eq('danger from a customer', count(*)::text, '1') from notifications where kind = 'danger_report' and body like '%από πελάτη%' and user_id = (select id from who where n = 1);
 

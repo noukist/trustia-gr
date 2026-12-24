@@ -4,16 +4,14 @@ Written 24 December 2026, after a review of the whole code. **After the dark the
 the same files. Each step is 10-15 minutes, changes nothing that a visitor sees, and ends with `npm run check:all`.
 
 ## Worth doing, in this order
-1. **Search by service name asks for everyone.** Written, waiting: migration 097 answers in the database, and the change of
-   `services/page.tsx` is tested on top of PR 53 (118 of 118 stories). Name search on a copy with 10,000 professionals:
-   from 262 to 136 thousandths of a second, and one page of people travels instead of all. It also finds more: the old way
-   stopped reading at 10,000 services without a word. Checked on 204 search pages: all 204 give the same people, in the same
-   order, as the old rules with that limit taken away. Goes in after PR 53.
-   **Not ready for live as it is:** PR 67 changes who is listed for a place (also people whose closest chosen area is within
-   `near_areas_km`, see its `lib/nearby.ts`). First 097 must take the area ids within that limit and return the closest
-   chosen area with its distance; then compare the pages again, with PR 67 as the old side.
-2. **"Open today" is read for the whole country** on every search (`lib/open-today.ts`). Solved by the same change as 1.
-3. **Prices are read out of free text** (`parsePrice`). Sorting by price is a guess when someone writes "20-50€ + ΦΠΑ".
+1. **Done: search by service name asked for everyone**, and "open today" was read for the whole country on every search.
+   Migration 170 answers in the database (`lib/search-professionals.ts`). With 10,000 professionals on a copy: a typed service
+   from 820 to 156 thousandths of a second, a trade in Athens from 264 to 96, only a place from 604 to 198. Checked on 1,190
+   pages against the old search: the same people, order, words and numbers. The tools are not in the repository, the rules are
+   held by `tests/copy/29-search-in-database.spec.ts`.
+2. **The page of an area** (`/[category]/[area]`) still reads all of a trade and applies the same rules in TypeScript.
+   Let it ask `search_professionals()` too, then `withNewMembers()` has one home.
+3. **Prices are read out of free text** (`first_number()`). Sorting by price is a guess when someone writes "20-50€ + ΦΠΑ".
    Steps: a number column filled from the text; the form asks for the number; sort in the database.
 4. **The three largest pages**: professional registration (1,392 lines), dashboard (1,315), profile (1,238).
    One step of the form, or one section, per file. Start with registration: it is where a mistake costs a person.
