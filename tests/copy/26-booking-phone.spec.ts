@@ -121,3 +121,15 @@ test("Τ45 an account that is deleted takes along what was put away", async () =
   sql(`BEGIN; UPDATE public.customers SET deleted_at = now() WHERE id = '${await customerId("customer")}';
        DO $$ BEGIN IF EXISTS (SELECT 1 FROM private.closed_booking_contacts WHERE phone = '${PHONE}') THEN RAISE EXCEPTION 'still there'; END IF; END $$; ROLLBACK;`);
 });
+
+test("Τ46 what was put away is deleted when the time of the booking has come, even if nothing else closes", async () => {
+  const [past, ahead] = await Promise.all([4, 5].map((d) => makeBooking("customer", "pro2", { ...contact, booking_date: day(d) })));
+  await act("pro2", past.id, "decline");
+  await act("pro2", ahead.id, "decline");
+  sql(`UPDATE private.closed_booking_contacts SET keep_until = now() - interval '1 minute' WHERE booking_id = '${past.id}'`);
+  // The hourly job itself, exactly as it is planned
+  const job = sql("SELECT schedule || '|' || command FROM cron.job WHERE jobname = 'forget-closed-contacts' AND active");
+  expect(job).toMatch(/^40 \* \* \* \*\|DELETE/);
+  sql(job.slice(job.indexOf("|") + 1));
+  expect(sql(`SELECT booking_id FROM private.closed_booking_contacts WHERE booking_id IN ('${past.id}', '${ahead.id}')`)).toBe(ahead.id);
+});

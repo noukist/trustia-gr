@@ -8,8 +8,8 @@
 --   1. When a booking closes that way, the phone and the email leave the
 --      row that the professional can read. They wait in a private table
 --      that no browser reaches, because the customer may still send the
---      same request to somebody else, and are deleted once the day of the
---      booking has come.
+--      same request to somebody else. An hourly job deletes them once the
+--      time of the booking has come.
 --   2. send_to_another() takes them from there. The rest is as in 041.
 --   3. set_booking_phone(): the customer adds, changes or removes the
 --      number while the booking is open.
@@ -17,7 +17,7 @@
 -- Needs 041. Safe to run again, before or after the merge: the code that
 -- is live simply finds no phone in a closed booking. Bookings that closed
 -- earlier are left as they are.
--- To go back: drop the triggers trg_z_put_contact_away (bookings) and
+-- To go back: SELECT cron.unschedule('forget-closed-contacts'), drop the triggers trg_z_put_contact_away (bookings) and
 -- trg_forget_contacts (customers), and run send_to_another() of 041 again.
 -- =============================================================
 
@@ -35,8 +35,6 @@ REVOKE ALL ON private.closed_booking_contacts FROM PUBLIC, anon, authenticated;
 CREATE OR REPLACE FUNCTION private.put_contact_away()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 BEGIN
-  -- Each closing also clears what has become too old
-  DELETE FROM private.closed_booking_contacts WHERE keep_until <= now();
   -- A customer who cancelled cannot send the request on: nothing to keep
   IF (NEW.customer_phone IS NOT NULL OR NEW.customer_email IS NOT NULL)
      AND NOT (NEW.status::text = 'cancelled' AND NEW.cancelled_by IS NOT DISTINCT FROM 'customer')
@@ -57,6 +55,9 @@ DROP TRIGGER IF EXISTS trg_z_put_contact_away ON public.bookings;
 CREATE TRIGGER trg_z_put_contact_away BEFORE UPDATE ON public.bookings
   FOR EACH ROW WHEN (NEW.status::text IN ('declined', 'expired', 'cancelled') AND OLD.status IS DISTINCT FROM NEW.status)
   EXECUTE FUNCTION private.put_contact_away();
+
+-- Every hour: what nobody needs any more. The same name replaces the job
+SELECT cron.schedule('forget-closed-contacts', '40 * * * *', 'DELETE FROM private.closed_booking_contacts WHERE keep_until <= now()');
 
 -- An account that is deleted takes them along
 CREATE OR REPLACE FUNCTION private.forget_contacts()
