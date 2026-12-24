@@ -9,24 +9,27 @@ const refused = (r: { data: unknown; error: unknown }) => r.error !== null || (r
 const answers = async (uid: string) =>
   must(root.from("consents").select("text_id, granted, source, locale").eq("user_id", uid).order("id"));
 
-test("Π10 asked once about offers: yes is kept with its text, and taken back in the profile", async ({ as }) => {
+test("Π10 never asked about offers: no pop-up anywhere, the switch in the profile is off and keeps each answer", async ({ as }) => {
   const { uid } = await dbAs("customer2");
   await must(root.from("consents").delete().eq("user_id", uid).select("id"));
   const page = await as("customer2");
-  await page.goto("/profile");
-  const question = page.locator(".offers-prompt");
-  await question.getByRole("button", { name: "Ναι" }).click();
-  await expect(question).toHaveCount(0);
-  const yes = { text_id: OFFERS_TEXT.id, granted: true, source: "prompt", locale: "el" };
-  expect(await answers(uid)).toEqual([yes]);
+  // The pop-up used to cover the search on the home page and the tabs of the dashboard
+  for (const path of ["/", "/my-bookings", "/profile"]) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { name: "Θέλεις νέα και προσφορές;" })).toHaveCount(0);
+  }
+  expect(await answers(uid)).toEqual([]); // looking at pages is not an answer
 
-  await page.reload();
   const offers = page.locator("#offers-emails input");
+  await expect(offers).not.toBeChecked();
+  await offers.click();
+  const yes = { text_id: OFFERS_TEXT.id, granted: true, source: "settings", locale: "el" };
+  await expect.poll(() => answers(uid)).toEqual([yes]);
+  await page.reload();
   await expect(offers).toBeChecked();
-  await expect(question).toHaveCount(0);
   await offers.click();
   // The earlier yes stays: we can show what held on each day
-  await expect.poll(() => answers(uid)).toEqual([yes, { ...yes, granted: false, source: "settings" }]);
+  await expect.poll(() => answers(uid)).toEqual([yes, { ...yes, granted: false }]);
   expect((await must(root.from("customers").select("marketing_consent").eq("user_id", uid).single())).marketing_consent).toBe(false);
 });
 

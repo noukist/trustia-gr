@@ -6,7 +6,9 @@
 //
 // FEATURES
 //   - Google OAuth button  → calls signInWithGoogle() directly
-//   - Facebook OAuth button → calls signInWithFacebook() directly
+//   - Facebook OAuth button → only while FACEBOOK_SIGN_IN is on (lib/auth/providers.ts),
+//     the same switch the sign-in and sign-up pages obey. A button that
+//     cannot work must not stand between a visitor and a phone number.
 //   - "ή με email" divider
 //   - "Σύνδεση με Email" link → /login (preserves current URL as ?next=)
 //   - "Εγγραφή δωρεάν" link → /register
@@ -21,7 +23,7 @@
 //
 //   {showModal && (
 //     <LoginPromptModal
-//       message="Συνδεθείτε για να δείτε τα στοιχεία επικοινωνίας"
+//       message="Μπες στον λογαριασμό σου για να δεις το τηλέφωνο."
 //       onClose={() => setShowModal(false)}
 //     />
 //   )}
@@ -36,6 +38,7 @@ import { useDialogFocus } from "@/hooks/useDialogFocus";
 import { useTranslations }             from "next-intl";
 import { hereForLogin } from "@/lib/own-link";
 import { signInWithGoogle, signInWithFacebook } from "@/lib/auth/helpers";
+import { FACEBOOK_SIGN_IN }            from "@/lib/auth/providers";
 
 // ── Props ──────────────────────────────────────────────────────
 interface LoginPromptModalProps {
@@ -248,7 +251,8 @@ export default function LoginPromptModal({
             {loadingGoogle ? tc("loading") : t("continueGoogle")}
           </button>
 
-          {/* Facebook */}
+          {/* Facebook: shown only while the provider is switched on */}
+          {FACEBOOK_SIGN_IN && (
           <button
             type="button"
             onClick={handleFacebook}
@@ -282,6 +286,7 @@ export default function LoginPromptModal({
               </>
             )}
           </button>
+          )}
 
           {/* Divider */}
           <div

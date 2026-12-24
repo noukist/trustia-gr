@@ -164,7 +164,7 @@
     "pageStatus": "Page {page} of {pages}",
     "pageNav": "Pages of results",
     "noResults": "Nobody found: {catName}",
-    "noResultsSub": "There are no registered professionals for this search yet.",
+    "noResultsSub": "Nobody has signed up for this job here yet.",
     "nearbySub": "Professionals in nearby areas:",
     "notifyTitle": "Want to be notified?",
     "didYouMean": "Did you mean:",
@@ -325,8 +325,8 @@
     "callAction": "Call",
     "bookOnline": "Book Online",
     "phoneBtn": "Phone",
-    "loginToSeePhone": "Log in to view the professional's contact details.",
-    "loginToBook": "Log in to make a booking."
+    "loginToSeePhone": "Sign in to see the phone number.",
+    "loginToBook": "Sign in to ask for an appointment."
   },
 
   "auth": {
@@ -377,7 +377,7 @@
     "loginLink": "Log in",
     "proRegisterCta": "Are you a professional?",
     "proRegisterLink": "Register as Professional →",
-    "loginRequired": "Please log in",
+    "loginRequired": "Sign in or sign up, free",
     "loginWithEmail": "Log In with Email",
     "registerFreeLink": "Register free →",
     "errors": {
@@ -716,7 +716,7 @@
     "proPageTitle": "From sign-up to your own page in 4 steps",
     "proPageSub": "The same price, however much you work.",
     "proPageStep1Title": "Sign Up",
-    "proPageStep1Desc": "Just 2 minutes. 6 months completely FREE, 12 for the first 150. No credit card needed.",
+    "proPageStep1Desc": "Just 2 minutes. No credit card needed.",
     "proPageStep2Title": "Create Your Profile",
     "proPageStep2Desc": "Photos, services, prices, schedule. Visible across Greece in minutes.",
     "proPageStep3Title": "Receive Bookings",
@@ -812,8 +812,8 @@
 
     "pricingLabel": "Pricing",
     "pricingIntroTitle": "Introductory price",
-    "pricingIntroSub": "Three tiers. Choose the duration that suits you. Lock in the price forever.",
-    "pricingBanner": "6 months FREE, 12 for the first 150 — Start without payment!",
+    "pricingIntroSub": "Three groups of trades, one monthly price each.",
+    "pricingBanner": "6 months free, 12 for the first 150. You start without paying.",
     "pricingBannerNote": "No credit card needed",
     "pricingPopular": "Most Popular",
     "pricingLockBadge": "Lock In",
@@ -851,12 +851,9 @@
     "feat4Desc": "Your own QR code opens your profile. Print it on cards and give one to every customer.",
     "feat5Title": "Profile Analytics",
     "feat5Desc": "How many saw your profile, how often your phone number was opened, and your bookings and reviews.",
-    "feat6Title": "Price Lock Forever",
-    "feat6Desc": "The first 50 lock in today's price forever, even if prices go up.",
 
     "finalCtaTitle": "Ready to get started?",
     "finalCtaDesc1": "Sign up in 2 minutes. No credit card needed.",
-    "finalCtaDesc2": "The first 6 months are completely free, 12 for the first 150.",
     "finalCtaBtn": "Get Started Free",
     "finalCtaNote": "No credit card needed · Cancel anytime"
   },

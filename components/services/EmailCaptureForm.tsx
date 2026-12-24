@@ -105,7 +105,7 @@ export default function EmailCaptureForm({
         }}
       >
         <Check size={16} />
-        {say("Θα σας ειδοποιήσουμε μόλις βρεθεί επαγγελματίας", "We will email you as soon as we find a professional")}: {categoryName}
+        {say("Θα σε ειδοποιήσουμε μόλις βρεθεί επαγγελματίας", "We will email you as soon as we find a professional")}: {categoryName}
         {location ? `, ${location}` : ""}
       </div>
     );
@@ -123,7 +123,7 @@ export default function EmailCaptureForm({
           value={email}
           onChange={(e) => { setEmail(e.target.value); setError(""); }}
           placeholder="email@example.com"
-          aria-label={say("Το email σας", "Your email")}
+          aria-label={say("Το email σου", "Your email")}
           required
           disabled={loading}
           style={{

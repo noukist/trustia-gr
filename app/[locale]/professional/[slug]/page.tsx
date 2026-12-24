@@ -864,8 +864,12 @@ export default async function ProfessionalProfilePage({
               </Section>
             )}
 
-            {/* What we checked and what we did not. Left out when it could not be read. */}
-            {!licenceResult?.error && (
+            {/* What we checked and what we did not. Left out when it could not be read.
+                A trade with a licence rule has something to tell (declared, checked,
+                or missing), so it keeps its card here. A trade without one would get
+                a headed card that only says "nothing": that sentence is one quiet
+                line under the reviews instead (below). */}
+            {!licenceResult?.error && pro.category_ids.some((id) => licenceRule(id)) && (
               <Section title={say("Τι έχουμε ελέγξει", "What we have checked")}>
                 <WhatWeChecked trades={pro.category_ids.map((id) => ({ id, name: tradeName(id), licence: ((licenceResult?.data ?? []) as PublicLicence[]).find((l) => l.category_id === id) ?? null }))} />
               </Section>
@@ -1158,6 +1162,13 @@ export default async function ProfessionalProfilePage({
                 </div>
               )}
             </Section>
+
+            {/* The same honesty for a trade without a licence rule, as one line */}
+            {!licenceResult?.error && !pro.category_ids.some((id) => licenceRule(id)) && (
+              <div style={{ margin: "-0.5rem 0.25rem 1.25rem" }}>
+                <WhatWeChecked trades={[]} />
+              </div>
+            )}
 
           </div>
 
