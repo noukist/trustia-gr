@@ -18,7 +18,7 @@ const person = (first_name: string, rest: object = {}) => ({
 });
 interface Row { id: string; first_name: string; created_at: string; review_count: number; distance_km: number }
 const search = async (question: object) =>
-  await must(visitor().rpc("search_professionals", { p_category: "pools", p_lat: 40.94, p_lng: 24.41, p_per_page: 100, ...question })) as { total: number; people: Row[] };
+  await must(visitor().rpc("search_professionals", { p_category: "pools", p_lat: 40.94, p_lng: 24.41, p_per_page: 50, ...question })) as { total: number; people: Row[] };
 const ours = async (question: object) => {
   const ids = new Set((await must(root.from("professionals").select("id").eq("last_name", NAME))).map((p: { id: string }) => p.id));
   return (await search(question)).people.filter((p) => ids.has(p.id));
@@ -66,4 +66,13 @@ test("Χ101 a visitor who asks the database directly gets no contact details and
 
   // "%" and "_" are letters, so they do not list everybody; a quote is only a quote
   for (const p_name of ["%", "_", "\\", "' OR 1=1 --"]) expect((await ours({ p_name, p_category: null })), p_name).toEqual([]);
+});
+
+test("Χ102 whoever asks the database directly gets from 1 to 50 people at a time, never an error", async () => {
+  await must(root.from("professionals").insert(Array.from({ length: 55 }, (_, i) => person(`Πλήθος${i}`))).select("id"));
+  for (const [asked, given] of [[0, 1], [-5, 1], [null, 1], [7, 7], [50, 50], [51, 50], [2147483647, 50]] as const) {
+    const { total, people } = await search({ p_per_page: asked });
+    expect(people.length, `asked for ${asked}`).toBe(given);
+    expect(total).toBeGreaterThanOrEqual(55);
+  }
 });
