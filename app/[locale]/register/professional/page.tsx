@@ -30,6 +30,7 @@ import { sendWaitingEmails } from "@/app/actions/send-notification-emails";
 import { sendContactMessage } from "@/app/actions/send-contact-message";
 import { CATEGORY_REQUEST_SUBJECT } from "@/lib/categories";
 import { useCategories } from "@/components/CategoriesProvider";
+import MoreTrades from "@/components/professional/MoreTrades";
 import ToolboxProgress from "@/components/professional/ToolboxProgress";
 import React, { useEffect, useRef, useState } from "react";
 import { Link, useRouter }  from "@/i18n/navigation";
@@ -60,6 +61,8 @@ type PlanId      = "monthly" | "semi" | "annual";
 interface WizardData {
   // Step 1
   categoryId:    string;   // "" | id of a category | "other"
+  /** What else they do, besides categoryId */
+  extraIds:      string[];
   categoryOther: string;   // description when categoryId === "other"
   // Step 2
   bookingMode:   BookingMode;
@@ -84,6 +87,7 @@ interface WizardData {
 
 const INITIAL_DATA: WizardData = {
   categoryId:       "",
+  extraIds:         [],
   categoryOther:    "",
   bookingMode:      "contact",   // default per spec
   billingPlan:      "annual",    // default: 12-month, pre-selected per spec
@@ -173,7 +177,7 @@ function Step1({
       onChange({ categoryId: "other", categoryOther: data.categoryOther });
     } else {
       setShowOther(false);
-      onChange({ categoryId: id, categoryOther: "" });
+      onChange({ categoryId: id, categoryOther: "", extraIds: data.extraIds.filter((x) => x !== id) });
     }
   }
 
@@ -183,6 +187,13 @@ function Step1({
       <p style={styles.stepSubtitle}>
         {say("Επίλεξε την κύρια κατηγορία υπηρεσιών σου.", "Choose your main service category.")}
       </p>
+
+      {/* Above the long list, or nobody on a phone would see it */}
+      {data.categoryId && data.categoryId !== "other" && (
+        <div style={{ marginBottom: "1.5rem", padding: "1rem", borderRadius: "12px", border: "1.5px solid var(--color-border)", backgroundColor: "var(--color-bg-elevated)" }}>
+          <MoreTrades main={data.categoryId} extra={data.extraIds} onChange={(extraIds) => onChange({ extraIds })} />
+        </div>
+      )}
 
       {/* Three tier sections */}
       {(["light", "trades", "specialists"] as Tier[]).map((tier) => (
@@ -751,7 +762,9 @@ function Step5({
 }) {
   const say = useSay();
   // Find the selected category and plan for the summary
-  const category = useCategories().find((c) => c.id === data.categoryId);
+  const categories = useCategories();
+  const category = categories.find((c) => c.id === data.categoryId);
+  const extra    = categories.filter((c) => category && data.extraIds.includes(c.id));
   const plan     = usePlans().find((p) => p.id === data.billingPlan);
   const tier     = category?.tier ?? "trades";
   const modeMeta = BOOKING_MODES.find((m) => m.id === data.bookingMode);
@@ -773,6 +786,7 @@ function Step5({
         <SummaryRow label={say("Κατηγορία", "Category")}>
           {category ? <WithPicture name={category.picture}>{say(category.nameEl, category.nameEn)}</WithPicture> : data.categoryOther}
         </SummaryRow>
+        {extra.length > 0 && <SummaryRow label={say("Κάνεις και", "You also do")}>{extra.map((c) => say(c.nameEl, c.nameEn)).join(", ")}</SummaryRow>}
         <SummaryRow label={say("Κράτηση", "Bookings")}>
           {modeMeta && <WithPicture name={modeMeta.picture}>{say(...modeMeta.title)}</WithPicture>}
         </SummaryRow>
@@ -1126,6 +1140,14 @@ export default function ProfessionalRegistrationPage() {
       }
 
       forgetAnswers(); // the profile exists now
+
+      // What else they do. A service may have closed since the answers were kept.
+      // The account exists already: if this fails, the dashboard has the same list
+      const extra = data.extraIds.filter((id) => categories.some((c) => c.id === id));
+      if (extra.length > 0) {
+        const { error: tradesError } = await supabase.rpc("set_my_trades", { p_extra: extra });
+        if (tradesError) console.error("[register] other trades not saved:", tradesError.message);
+      }
 
       // 4. News and offers. An empty box counts as a no only for someone who
       // has never answered, so an earlier yes is not undone here. The account

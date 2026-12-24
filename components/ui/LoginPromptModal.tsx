@@ -95,8 +95,10 @@ export default function LoginPromptModal({
   }
 
   // ── /login URL with ?next= so the user returns here after login ──
-  const loginHref    = `/login?next=${encodeURIComponent(pathname)}`;
-  const registerHref = `/register?next=${encodeURIComponent(pathname)}`;
+  // With what they were searching for (?trade=, lib/trades.ts). It opens on a press, so there is a window
+  const back         = encodeURIComponent(pathname + (typeof window === "undefined" ? "" : window.location.search));
+  const loginHref    = `/login?next=${back}`;
+  const registerHref = `/register?next=${back}`;
 
   return (
     /* ── Backdrop ── */

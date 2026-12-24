@@ -45,6 +45,8 @@ import { mustRead } from "@/lib/supabase/must-read";
 import { openToday }     from "@/lib/open-today";
 import { fetchAll }      from "@/lib/supabase/fetch-all";
 import { findCategory } from "@/lib/categories";
+import { doesTrade, profileHref, tradeOf } from "@/lib/trades";
+import AlsoDoes from "@/components/ui/AlsoDoes";
 import { getCategories } from "@/lib/categories-server";
 import { ANY_DISTANCE, DEFAULT_RADIUS_KM, boundingBox, kmBetween } from "@/lib/location";
 import { isSamePlace, placeName } from "@/lib/places";
@@ -73,6 +75,8 @@ interface DbProfessional {
   last_name:    string;
   avatar_url:   string | null;
   category_id:  string;
+  /** Every trade, the main one first */
+  category_ids: string[];
   tier:         string;
   city:         string | null;
   lat:          number | null;
@@ -96,6 +100,8 @@ interface ProfessionalWithDistance extends DbProfessional {
   parsedPrice: number | null;
   /** Based far away, but chose this area in the dashboard */
   comesHere?:  boolean;
+  /** The trade that was searched for, if there was one */
+  foundAs:     string | null;
   /** Has working hours left today */
   openToday:   boolean;
 }
@@ -166,7 +172,7 @@ async function countRealPros(categoryId: string): Promise<number> {
   const { count } = await supabase
     .from("professionals")
     .select("id", { count: "exact", head: true })
-    .eq("category_id", categoryId)
+    .contains("category_ids", [categoryId])
     .eq("status", "active")
     .eq("profile_complete", true)
     .is("deleted_at", null)
@@ -214,7 +220,7 @@ function ProfessionalCard({ pro }: { pro: ProfessionalWithDistance }) {
   const t        = useTranslations("services");
   const locale   = useLocale();
   const name     = `${pro.first_name} ${pro.last_name}`;
-  const cat      = findCategory(use(getCategories()), pro.category_id);
+  const cat      = findCategory(use(getCategories()), pro.foundAs ?? pro.category_id);
   // One line of what customers answered, only if most said yes
   const fact = strongestFact(pro.review_facts, (greek, english) => (locale === "en" ? english : greek));
   // Show English category name when available and locale is EN
@@ -227,7 +233,7 @@ function ProfessionalCard({ pro }: { pro: ProfessionalWithDistance }) {
     full:    t("modeFull"),
   };
   const modeMeta = { color: MODE_COLOR[pro.booking_mode] ?? MODE_COLOR.contact, label: modeLabel[pro.booking_mode] ?? pro.booking_mode };
-  const href     = pro.slug ? `/professional/${pro.slug}` : "#";
+  const href     = profileHref(pro, pro.foundAs);
 
   return (
     <Link
@@ -326,6 +332,7 @@ function ProfessionalCard({ pro }: { pro: ProfessionalWithDistance }) {
                 <CategoryLabel id={cat.id}>{catName}</CategoryLabel>
               </p>
             )}
+            <AlsoDoes trades={pro.category_ids} except={pro.foundAs ?? pro.category_id} />
             {pro.city && (
               <p
                 style={{
@@ -829,7 +836,7 @@ export default async function ServicesPage({
     let query = supabase
       .from("professionals")
       .select(
-        "id, slug, first_name, last_name, avatar_url, category_id, tier, city, lat, lng, " +
+        "id, slug, first_name, last_name, avatar_url, category_id, category_ids, tier, city, lat, lng, " +
         "rating, review_count, price_text, booking_mode, booking_enabled, " + `${FACTS_EMBED}, ` +
         "vacation_start, vacation_end, professional_areas(area_id)",
       )
@@ -844,7 +851,7 @@ export default async function ServicesPage({
 
     // ── DB-level filters (before TypeScript post-processing) ──
     if (categoryId) {
-      query = query.eq("category_id", categoryId);
+      query = query.contains("category_ids", [categoryId]);
     }
 
     // When a service text search was performed, limit to matching professionals.
@@ -853,7 +860,7 @@ export default async function ServicesPage({
       if (meantId) {
         // A long list of ids does not fit in the request: then read all and compare below
         if (serviceMatchIds.length <= MAX_IDS_IN_URL) {
-          query = query.or(`category_id.eq."${meantId}"` + (serviceMatchIds.length > 0 ? `,id.in.(${serviceMatchIds.join(",")})` : ""));
+          query = query.or(doesTrade(meantId) + (serviceMatchIds.length > 0 ? `,id.in.(${serviceMatchIds.join(",")})` : ""));
         }
       } else if (serviceMatchIds.length === 0) {
         query = query.in("id", ["00000000-0000-0000-0000-000000000000"]); // guaranteed empty
@@ -912,7 +919,7 @@ export default async function ServicesPage({
   // Long lists of ids do not fit in a request, so they are compared here instead
   if (serviceMatchIds && serviceMatchIds.length > MAX_IDS_IN_URL) {
     const wanted = new Set(serviceMatchIds);
-    typedData = typedData.filter((p) => wanted.has(p.id) || p.category_id === meantId);
+    typedData = typedData.filter((p) => wanted.has(p.id) || p.category_ids.includes(meantId!));
   }
   if (expiredProIds.length > MAX_IDS_IN_URL) {
     const expired = new Set(expiredProIds);
@@ -940,6 +947,7 @@ export default async function ServicesPage({
           ? kmBetween(userLat!, userLng!, pro.lat, pro.lng)
           : null,
       parsedPrice: parsePrice(pro.price_text),
+      foundAs:     tradeOf(pro.category_ids, categoryId || meantId),
       openToday:   isOpen(pro),
     }));
 
@@ -998,14 +1006,14 @@ export default async function ServicesPage({
     let nearbyQuery = supabase
       .from("professionals")
       .select(
-        "id, slug, first_name, last_name, avatar_url, category_id, tier, city, lat, lng, " +
+        "id, slug, first_name, last_name, avatar_url, category_id, category_ids, tier, city, lat, lng, " +
         "rating, review_count, price_text, booking_mode, booking_enabled, " + `${FACTS_EMBED}, ` +
         "vacation_start, vacation_end",
       )
       .eq("status",           "active")
       .eq("profile_complete", true)
       .is("deleted_at",       null)
-      .eq("category_id",      categoryId)
+      .contains("category_ids", [categoryId])
       .order("review_count",  { ascending: false })
       .limit(100); // sorted by distance below; the page shows the closest 6
 
@@ -1023,6 +1031,7 @@ export default async function ServicesPage({
             ? kmBetween(userLat!, userLng!, pro.lat, pro.lng)
             : null,
         parsedPrice: parsePrice(pro.price_text),
+        foundAs:     tradeOf(pro.category_ids, categoryId),
         openToday:   isOpen(pro),
       }))
       // Unknown distance is not "nearby"

@@ -3,7 +3,7 @@
 // =============================================================
 // What a person changes about their own account without writing to us.
 // The database decides what is allowed: change_my_category() and
-// delete_my_account(), migration 046.
+// delete_my_account(), migration 046, and set_my_trades(), migration 160.
 // =============================================================
 
 "use server";
@@ -30,6 +30,17 @@ export async function changeCategory(categoryId: string): Promise<AccountResult>
   if (!user) return { ok: false, error: "signed_out" };
   const { error } = await supabase.rpc("change_my_category", { p_category_id: categoryId });
   if (error) return failure("change_my_category", error.message);
+  revalidatePath("/[locale]/dashboard", "page");
+  return { ok: true };
+}
+
+/** What they do besides the main trade: the whole list each time */
+export async function saveTrades(extra: string[]): Promise<AccountResult> {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { ok: false, error: "signed_out" };
+  const { error } = await supabase.rpc("set_my_trades", { p_extra: extra });
+  if (error) return failure("set_my_trades", error.message);
   revalidatePath("/[locale]/dashboard", "page");
   return { ok: true };
 }

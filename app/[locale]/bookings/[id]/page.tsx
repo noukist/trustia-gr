@@ -45,7 +45,7 @@ type PageParams = Promise<{ locale: string; id: string }>;
 
 interface Booking extends Proposal {
   booking_mode: string;
-  id: string; customer_id: string; professional_id: string; status: string; cancelled_by: string | null;
+  id: string; customer_id: string; professional_id: string; category_id: string | null; status: string; cancelled_by: string | null;
   booking_date: string; start_time: string | null; end_time: string | null;
   description: string | null; address: string | null;
   customer_name: string | null; customer_phone: string | null; customer_email: string | null;
@@ -122,7 +122,7 @@ export default async function BookingPage({ params }: { params: PageParams }) {
     supabase.from("bookings").select(
       "id, customer_id, professional_id, status, cancelled_by, booking_date, start_time, end_time, description, address, " +
       "customer_name, customer_phone, customer_email, decline_reason, cancel_reason, services, total_price, created_at, " +
-      "response_deadline, repeat_of, booking_mode, proposed_by, proposed_date, proposed_start, customer_happened, professional_happened, " +
+      "category_id, response_deadline, repeat_of, booking_mode, proposed_by, proposed_date, proposed_start, customer_happened, professional_happened, " +
       "professionals(user_id, first_name, last_name, slug, category_id)",
     ).eq("id", id).maybeSingle(),
     supabase.from("customers").select("id").eq("user_id", user.id).maybeSingle(),
@@ -141,13 +141,15 @@ export default async function BookingPage({ params }: { params: PageParams }) {
   const pro        = b.professionals;
   const proName    = pro ? `${pro.first_name} ${pro.last_name}` : say("Επαγγελματίας", "Professional");
   const other      = isCustomer ? proName : b.customer_name?.trim() || say("Πελάτης", "Customer");
-  const category   = pro ? findCategory(categories, pro.category_id) : null;
+  // Empty when the professional has several trades and we do not know which one it was
+  const category   = findCategory(categories, b.category_id);
+  const trade      = b.category_id ?? pro?.category_id ?? "";
   const started    = hasStarted(b.booking_date, b.start_time);
   const canSayDone = canSayHappened(b.booking_date, b.start_time);
   const answered   = isCustomer ? b.customer_happened : b.professional_happened;
   const time       = b.start_time?.slice(0, 5) ?? null;
   // After an air conditioning or heating job: "remind me next year"
-  const offersReminder = isCustomer && b.status === "completed" && !!pro && Object.hasOwn(SEASONS, pro.category_id);
+  const offersReminder = isCustomer && b.status === "completed" && !!pro && Object.hasOwn(SEASONS, trade);
 
   const [{ data: phone }, { data: reviews }, { data: reminder }] = await Promise.all([
     isCustomer && b.status === "confirmed" ? supabase.rpc("booking_phone", { p_booking_id: b.id }) : { data: null },
@@ -155,7 +157,7 @@ export default async function BookingPage({ params }: { params: PageParams }) {
       ? supabase.from("reviews").select("id").eq("customer_id", b.customer_id).eq("professional_id", b.professional_id).is("deleted_at", null).limit(1)
       : { data: null },
     offersReminder
-      ? supabase.from("service_reminders").select("next_on").eq("customer_id", b.customer_id).eq("category_id", pro.category_id).maybeSingle()
+      ? supabase.from("service_reminders").select("next_on").eq("customer_id", b.customer_id).eq("category_id", trade).maybeSingle()
       : { data: null },
   ]);
   const reviewed = !!reviews?.length;
@@ -267,7 +269,7 @@ export default async function BookingPage({ params }: { params: PageParams }) {
           </div>
           {offersReminder && (
             <div style={{ borderTop: "1px solid var(--color-border)", paddingTop: "0.5rem" }}>
-              <ServiceReminder categoryId={pro.category_id} bookingId={b.id} initialNext={reminder?.next_on ?? null} />
+              <ServiceReminder categoryId={trade} bookingId={b.id} initialNext={reminder?.next_on ?? null} />
             </div>
           )}
         </section>
@@ -292,7 +294,7 @@ export default async function BookingPage({ params }: { params: PageParams }) {
         </section>
       )}
 
-      {offerOthers && <SimilarProfessionals bookingId={b.id} categoryId={pro.category_id} time={time} locale={locale} />}
+      {offerOthers && <SimilarProfessionals bookingId={b.id} categoryId={trade} time={time} locale={locale} />}
 
       {/* ── The facts ── */}
       <section style={{ ...card, display: "flex", flexDirection: "column", gap: "0.875rem", fontSize: "0.9375rem", color: "var(--color-text)" }}>
@@ -301,7 +303,7 @@ export default async function BookingPage({ params }: { params: PageParams }) {
             {isCustomer && pro?.slug ? <Link href={`/professional/${pro.slug}`} style={link}>{other}</Link> : <IconText icon={User}>{other}</IconText>}{" "}
             {isCustomer && <DemoLabel id={b.professional_id} />}
           </h2>
-          {isCustomer && category && (
+          {category && (
             <p style={{ margin: "0.25rem 0 0", fontSize: "0.875rem", color: "var(--color-text-muted)" }}>
               <CategoryLabel id={category.id}>{en ? category.nameEn : category.nameEl}</CategoryLabel>
             </p>

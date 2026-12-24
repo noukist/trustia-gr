@@ -1,0 +1,191 @@
+// One profile, several trades (migrations 160 to 162): found in all of them,
+// a licence for each, and the review knows by itself what it is about
+import { test, expect, pro, root, must, cleanSlate, dbAs, hasMigration, customerId, makeBooking, visitor, PEOPLE } from "./lib";
+
+test.skip(!hasMigration("162"), "several trades come with migrations 160 to 162");
+
+const trades = async (id: string) => (await must(root.from("professionals").select("category_ids").eq("id", id).single())).category_ids as string[];
+/** Anna, cleaner (contact only), also paints and is an electrician */
+const more = async (extra: string[]) => must((await dbAs("pro3")).rpc("set_my_trades", { p_extra: extra }).select().then((r) => ({ data: true, error: r.error })));
+
+test.beforeEach(async () => {
+  await cleanSlate();
+  await must(root.from("audit_log").delete().eq("action", "professional.trades").select("id"));
+  await must(root.from("person_events").delete().eq("type", "phone_revealed").select("id"));
+  await must(root.from("professional_licences").delete().neq("category_id", "").select("category_id"));
+  for (const p of ["pro", "pro2", "pro3"] as const) {
+    const { id, category_id } = await pro(p);
+    await must(root.from("professionals").update({ category_ids: [category_id] }).eq("id", id).select("id"));
+  }
+});
+test.afterAll(async () => {
+  const { id, category_id } = await pro("pro3");
+  await must(root.from("professionals").update({ category_ids: [category_id] }).eq("id", id).select("id"));
+});
+
+test("Ψ1 a cleaner adds painter in the dashboard and is found as both, on one card with both names", async ({ as, page }) => {
+  const anna = await as("pro3");
+  await anna.goto("/dashboard?tab=profile");
+  await anna.locator("#more-trades").selectOption("painter");
+  await anna.locator("#more-trades").selectOption("electrician");
+  await anna.getByRole("button", { name: "Αποθήκευση επαγγελμάτων" }).click();
+  await expect(anna.locator("#trades").getByText("Αποθηκεύτηκε", { exact: true })).toBeVisible();
+  // Electricians need a licence, painters do not
+  await expect(anna.locator("#licence-number-electrician")).toBeVisible();
+  await expect(anna.locator("#licence-number-painter")).toHaveCount(0);
+
+  const { id, slug } = await pro("pro3");
+  expect((await trades(id)).sort()).toEqual(["electrician", "house-cleaning", "painter"]);
+  for (const trade of ["painter", "house-cleaning"]) {
+    await page.goto(`/services?category=${trade}`);
+    const card = page.locator(`a[href*="/professional/${slug}?trade=${trade}"]`);
+    await expect(card).toHaveCount(1);
+    await expect(card).toContainText("Κάνει και:");
+  }
+  await page.goto("/services?category=plumber");
+  await expect(page.locator(`a[href*="/professional/${slug}"]`)).toHaveCount(0);
+  // In words, too
+  await page.goto(`/services?q=${encodeURIComponent("ελαιοχρωματιστής")}`);
+  await expect(page.locator(`a[href*="/professional/${slug}?trade=painter"]`)).toHaveCount(1);
+  // One address for Google
+  await page.goto(`/professional/${slug}?trade=painter`);
+  expect(await page.locator("link[rel=canonical]").getAttribute("href")).toMatch(new RegExp(`/professional/${slug}$`));
+});
+
+test("Ψ2 nobody gets a trade in another way, or one that does not exist", async () => {
+  const anna = await dbAs("pro3"), { id } = await pro("pro3");
+  await anna.from("professionals").update({ category_ids: ["house-cleaning", "plumber"], category_id: "plumber" }).eq("id", id);
+  expect(await trades(id)).toEqual(["house-cleaning"]);
+  expect((await anna.rpc("set_my_trades", { p_extra: ["astronaut"] })).error?.message).toBe("unknown_category");
+  expect((await (await dbAs("customer")).rpc("set_my_trades", { p_extra: ["painter"] })).error?.message).toBe("not_yours");
+  expect((await visitor().rpc("set_my_trades", { p_extra: ["painter"] })).error).not.toBeNull();
+  // Twice the same, the main one again, nothing: still a clean list
+  await more(["painter", "painter", "house-cleaning"]);
+  expect(await trades(id)).toEqual(["house-cleaning", "painter"]);
+  // Two trades cost what one costs
+  expect((await must(root.from("professionals").select("tier").eq("id", id).single())).tier).toBe("light");
+  // Not without end
+  let last = "";
+  for (let i = 0; i < 25 && !last; i++) last = (await anna.rpc("set_my_trades", { p_extra: i % 2 ? ["painter"] : [] })).error?.message ?? "";
+  expect(last).toBe("too_many");
+});
+
+test("Ψ3 the search follows to the phone number, and the review says it by itself", async ({ as }) => {
+  await more(["painter", "electrician"]);
+  const { id, slug } = await pro("pro3");
+  const maria = await as("customer");
+  await maria.goto("/services?category=painter");
+  await maria.locator(`a[href*="/professional/${slug}"]`).first().click();
+  await maria.waitForURL(/trade=painter/);
+  await maria.getByRole("button", { name: "Εμφάνιση τηλεφώνου" }).first().click();
+  await expect(maria.locator("a[href^='tel:']:visible").first()).toBeVisible();
+  await expect.poll(async () => (await must(root.from("person_events").select("details").eq("type", "phone_revealed").eq("professional_id", id)))
+    .map((e) => e.details.trade)).toEqual(["painter"]);
+
+  // Another day, straight to the profile: no trade in the address
+  await maria.goto(`/professional/${slug}`);
+  await maria.getByRole("button", { name: "Γράψε κριτική" }).first().click();
+  const form = maria.getByRole("dialog");
+  await expect(form.getByText("Ελαιοχρωματιστής")).toBeVisible();
+  await form.getByRole("radio", { name: "5 αστέρια" }).click();
+  await form.getByRole("button", { name: /Δημοσίευση/ }).click();
+  await expect.poll(async () => (await must(root.from("reviews").select("type, category_id").eq("professional_id", id))))
+    .toEqual([{ type: "user", category_id: "painter" }]); // a phone number seen is not a verified job
+  await maria.goto(`/professional/${slug}`);
+  await expect(maria.locator("article", { hasText: "για: Ελαιοχρωματιστής" })).toHaveCount(1);
+});
+
+test("Ψ4 one press corrects it; without a search nothing shows and nothing is guessed", async ({ as }) => {
+  await more(["painter", "electrician"]);
+  const { id, slug } = await pro("pro3");
+  const c = await dbAs("customer"), c2 = await dbAs("customer2");
+  await must(c.rpc("increment_phone_reveal", { prof_id: id, p_trade: "painter" }).then((r) => ({ data: true, error: r.error })));
+  await must(c2.rpc("increment_phone_reveal", { prof_id: id }).then((r) => ({ data: true, error: r.error }))); // as the older site calls it
+
+  const maria = await as("customer");
+  await maria.goto(`/professional/${slug}`);
+  await maria.getByRole("button", { name: "Γράψε κριτική" }).first().click();
+  const form = maria.getByRole("dialog");
+  await form.getByRole("button", { name: "Άλλη δουλειά;" }).click();
+  await form.getByRole("button", { name: "Ηλεκτρολόγος" }).click();
+  await form.getByRole("radio", { name: "4 αστέρια" }).click();
+  await form.getByRole("button", { name: /Δημοσίευση/ }).click();
+  await expect.poll(async () => (await must(root.from("reviews").select("category_id"))).map((r) => r.category_id)).toEqual(["electrician"]);
+
+  const other = await as("customer2");
+  await other.goto(`/professional/${slug}`);
+  await other.getByRole("button", { name: "Γράψε κριτική" }).first().click();
+  await other.waitForLoadState("networkidle");
+  await expect(other.getByRole("dialog").getByText("Άλλη δουλειά;")).toHaveCount(0);
+  // A trade that the professional does not have is not believed, and it cannot change later
+  await must(c2.from("reviews").insert({ professional_id: id, customer_id: await customerId("customer2"), rating: 5, type: "user", category_id: "plumber" }).select("id"));
+  await must(c2.from("reviews").update({ category_id: "painter" }).eq("customer_id", await customerId("customer2")).select("id"));
+  expect((await must(root.from("reviews").select("category_id").eq("customer_id", await customerId("customer2")).single())).category_id).toBeNull();
+});
+
+test("Ψ5 a booking keeps the trade, and its verified review takes it", async () => {
+  await must((await dbAs("pro2")).rpc("set_my_trades", { p_extra: ["painter"] }).then((r) => ({ data: true, error: r.error })));
+  const { id } = await pro("pro2"), c = await dbAs("customer");
+  const trade = async (extra: object) => {
+    const b = await makeBooking("customer", "pro2", extra as Record<string, unknown>);
+    return { id: b.id, category_id: (b as unknown as { category_id: string | null }).category_id };
+  };
+  expect((await trade({})).category_id).toBeNull();
+  expect((await trade({ category_id: "plumber" })).category_id).toBeNull();
+  const done = await trade({ category_id: "painter", status: "completed" });
+  expect(done.category_id).toBe("painter");
+  await c.from("bookings").update({ category_id: "electrician" }).eq("id", done.id);
+  expect((await must(root.from("bookings").select("category_id").eq("id", done.id).single())).category_id).toBe("painter");
+  await must(c.from("reviews").insert({ professional_id: id, customer_id: await customerId("customer"), booking_id: done.id, rating: 5, type: "verified" }).select("id"));
+  expect(await must(root.from("reviews").select("type, category_id").single())).toEqual({ type: "verified", category_id: "painter" });
+  // With one trade there is nothing to ask or to know
+  expect(((await makeBooking("customer", "pro")) as unknown as { category_id: string }).category_id).toBe("plumber");
+});
+
+test("Ψ6 the professional sees how many found them as what, never who, and nobody else sees it", async ({ as }) => {
+  await more(["painter"]);
+  const { id } = await pro("pro3");
+  for (const [who, trade] of [["customer", "painter"], ["customer2", "painter"], ["customer", "house-cleaning"]] as const)
+    await must((await dbAs(who)).rpc("increment_phone_reveal", { prof_id: id, p_trade: trade }).then((r) => ({ data: true, error: r.error })));
+  // The same day: one line for each person, and the last search counts
+  const finds = await must((await dbAs("pro3")).rpc("my_trade_finds")) as { category_id: string; people: number }[];
+  expect(Object.fromEntries(finds.map((f) => [f.category_id, f.people]))).toEqual({ painter: 1, "house-cleaning": 1 });
+  expect(Object.keys(finds[0]).sort()).toEqual(["category_id", "people"]);
+  expect(await must((await dbAs("customer")).rpc("my_trade_finds"))).toEqual([]);
+  expect((await visitor().rpc("my_trade_finds")).error).not.toBeNull();
+  expect((await visitor().rpc("my_trade_with", { p_professional_id: id })).error).not.toBeNull();
+  const anna = await as("pro3");
+  await anna.goto("/dashboard?tab=profile");
+  await expect(anna.locator("#trades")).toContainText("Τι έψαχναν όσοι σε βρήκαν");
+});
+
+test("Ψ7 a licence for each trade: staff of one trade answers for that trade only", async () => {
+  await more(["electrician", "plumber"]);
+  const { id } = await pro("pro3");
+  const anna = await dbAs("pro3"), admin = await dbAs("admin"), member = await dbAs("customer2");
+  const declare = (trade: string | null) => anna.rpc("declare_licence", { p_number: `Α-${trade}`, p_issuer: "Περιφέρεια", ...(trade && { p_category_id: trade }) });
+  for (const t of ["electrician", "plumber"]) expect((await declare(t)).error).toBeNull();
+  expect((await declare("hvac")).error?.message).toBe("unknown_category");
+
+  const group = await must(admin.rpc("save_staff_group", { p_id: null, p_name: `Άδειες ${Date.now()}`, p_description: "", p_grants: [
+    { permission: "pros.view", scopeType: "category", scopeId: "electrician" }, { permission: "licences.check", scopeType: "category", scopeId: "electrician" }] })) as string;
+  try {
+    await must(admin.rpc("add_staff_member", { p_email: PEOPLE.customer2.email, p_role_id: group }));
+    expect((await must(member.rpc("licences_to_check")) as { category_id: string }[]).map((l) => l.category_id)).toEqual(["electrician"]);
+    const name = (await must(root.from("professionals").select("first_name, last_name").eq("id", id).single()));
+    const answer = (trade: string | null) => member.rpc("check_licence", { p_professional_id: id, p_number: `Α-${trade}`, p_name: `${name.first_name} ${name.last_name}`, p_ok: true, ...(trade && { p_category_id: trade }) });
+    expect((await answer("plumber")).error?.message).toBe("not_allowed");
+    expect((await answer(null)).error?.message).toBe("not_allowed"); // the main trade is a cleaner
+    expect((await answer("electrician")).error).toBeNull();
+    // The person herself is looked after by whoever has cleaners: no new rights over her profile
+    expect((await must(member.rpc("professional_contacts")) as { id: string }[]).map((p) => p.id)).not.toContain(id);
+  } finally {
+    await admin.rpc("remove_staff_member", { p_user_id: member.uid, p_role_id: group });
+    await admin.rpc("delete_staff_group", { p_id: group });
+  }
+  const shown = await must(visitor().rpc("public_licences", { p_professional_id: id })) as { category_id: string; status: string }[];
+  expect(Object.fromEntries(shown.map((l) => [l.category_id, l.status]))).toEqual({ electrician: "verified", plumber: "declared" });
+  // Without the trade its licence does not show; it is still there if the trade comes back
+  await more(["plumber"]);
+  expect((await must(visitor().rpc("public_licences", { p_professional_id: id })) as { category_id: string }[]).map((l) => l.category_id)).toEqual(["plumber"]);
+});

@@ -8,7 +8,7 @@
 --   professionals.category_ids   every trade, the main one first. Searches
 --                                read this one. Only set_my_trades() adds to it.
 --   bookings.category_id         which trade the job was for, when we know it
---   reviews.category_id          the same, copied from the booking
+--   reviews.category_id          the same for a review: filled by 162
 --
 -- "When we know it": the customer came from the search of one trade, or the
 -- professional has only one. Otherwise it stays empty; nobody is asked.
@@ -139,24 +139,6 @@ DROP TRIGGER IF EXISTS trg_trade ON public.bookings;
 CREATE TRIGGER trg_trade BEFORE INSERT ON public.bookings
   FOR EACH ROW EXECUTE FUNCTION private.booking_trade();
 
--- A review takes it from its booking, whatever the browser sent
-CREATE OR REPLACE FUNCTION private.review_trade()
-RETURNS trigger
-LANGUAGE plpgsql SECURITY DEFINER
-SET search_path = ''
-AS $$
-BEGIN
-  NEW.category_id := (SELECT b.category_id FROM public.bookings b
-                      WHERE b.id = NEW.booking_id AND b.professional_id = NEW.professional_id
-                        AND b.customer_id = NEW.customer_id);
-  RETURN NEW;
-END;
-$$;
-REVOKE EXECUTE ON FUNCTION private.review_trade() FROM PUBLIC, anon, authenticated;
-DROP TRIGGER IF EXISTS trg_trade ON public.reviews;
-CREATE TRIGGER trg_trade BEFORE INSERT ON public.reviews
-  FOR EACH ROW EXECUTE FUNCTION private.review_trade();
-
 -- Until today everybody had one trade, and could not change it once there
 -- was a job or a review (046): so for these we know. Without the triggers:
 -- no emails, no new dates
@@ -168,13 +150,6 @@ BEGIN
     UPDATE public.bookings b SET category_id = p.category_id FROM public.professionals p
     WHERE p.id = b.professional_id AND b.category_id IS NULL AND cardinality(p.category_ids) = 1;
     ALTER TABLE public.bookings ENABLE TRIGGER USER;
-  END IF;
-  IF EXISTS (SELECT 1 FROM public.reviews r JOIN public.bookings b ON b.id = r.booking_id
-             WHERE r.category_id IS NULL AND b.category_id IS NOT NULL) THEN
-    ALTER TABLE public.reviews DISABLE TRIGGER USER;
-    UPDATE public.reviews r SET category_id = b.category_id FROM public.bookings b
-    WHERE b.id = r.booking_id AND r.category_id IS NULL AND b.category_id IS NOT NULL;
-    ALTER TABLE public.reviews ENABLE TRIGGER USER;
   END IF;
 END $$;
 

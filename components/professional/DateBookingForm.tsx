@@ -40,6 +40,8 @@ interface DateBookingFormProps {
   proName:        string;   // full name — "Νίκος Παπαδόπουλος"
   /** "Book again": what the last booking had */
   again?:         AgainBooking | null;
+  /** The trade they were searching for; the database keeps it only if it is one of the professional's */
+  trade?:         string | null;
   onClose:        () => void;
 }
 
@@ -53,6 +55,7 @@ export default function DateBookingForm({
   professionalId,
   proName,
   again,
+  trade = null,
   onClose,
 }: DateBookingFormProps) {
   const t          = useTranslations("profile");
@@ -141,6 +144,7 @@ export default function DateBookingForm({
         .insert({
           professional_id: professionalId,
           customer_id:     customerId,
+          category_id:     trade,
           // Stamp customer contact so the professional sees who booked
           customer_name:   customerName,
           customer_phone:  phone.trim() || null,
