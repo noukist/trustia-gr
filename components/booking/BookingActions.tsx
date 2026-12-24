@@ -15,7 +15,8 @@ import { useLocale } from "next-intl";
 import { CalendarClock, Check, CircleAlert, X } from "lucide-react";
 import Button from "@/components/ui/Button";
 import { useSay, type Say } from "@/lib/say";
-import { REASONS, momentLabel, myReasonLabel, timeLabel, type BookingAction, type BookingSide, type Proposal } from "@/lib/bookings";
+import { Link } from "@/i18n/navigation";
+import { REASONS, declineReply, momentLabel, myReasonLabel, timeLabel, type BookingAction, type BookingSide, type Proposal } from "@/lib/bookings";
 import { answerTime, changeBooking, playAnswer, playOtherTime, proposeTime, type BookingError } from "@/app/actions/booking";
 import OtherTimeForm, { type TimedBooking } from "./OtherTimeForm";
 
@@ -193,18 +194,27 @@ export default function BookingActions(props: BookingActionsProps) {
               : say("Τι έγινε;", "What happened?")}
           </legend>
           <p style={{ margin: "0 0 0.75rem", fontSize: "0.8125rem", color: "var(--color-text-muted)" }}>
-            {isPro ? say("Μόλις διαλέξεις, το μαθαίνει ο πελάτης.", "Once you choose, the customer is told.")
+            {asking === "decline" ? say("Διάλεξε, και ο πελάτης παίρνει έτοιμη, ευγενική απάντηση.", "Choose, and the customer gets a ready, polite answer.")
+              : isPro ? say("Μόλις διαλέξεις, το μαθαίνει ο πελάτης.", "Once you choose, the customer is told.")
                    : say("Μόλις διαλέξεις, το μαθαίνει ο επαγγελματίας.", "Once you choose, the professional is told.")}
           </p>
           <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
-            {REASONS[asking][side].map((reason) => (
-              <Button key={reason} variant="outline" fullWidth {...button(asking + reason)} onClick={() => change(asking, reason)}>
-                {myReasonLabel(reason, side, say)}
+            {/* A "no" to this hour may be a "yes" to another: offered first, before the job is lost */}
+            {asking === "decline" && moves && (
+              <Button fullWidth icon={CalendarClock} disabled={working} onClick={openMoving}>
+                {say("Μπορώ άλλη μέρα ή ώρα", "I can on another day or time")}
+              </Button>
+            )}
+            {[...REASONS[asking][side], null].map((reason) => (
+              <Button key={reason ?? "none"} variant="outline" fullWidth {...button(asking + (reason ?? ""))} onClick={() => change(asking, reason)}>
+                {asking !== "decline" ? (reason ? myReasonLabel(reason, side, say) : say("Άλλος λόγος", "Another reason")) : (
+                  <span style={{ display: "block", padding: "0.25rem 0", whiteSpace: "normal" }}>
+                    <span style={{ display: "block" }}>{reason ? myReasonLabel(reason, side, say) : say("Άλλος λόγος", "Another reason")}</span>
+                    <span style={{ display: "block", fontSize: "0.8125rem", fontWeight: 400, lineHeight: 1.45, color: "var(--color-text-muted)" }}>{declineReply(reason, say)}</span>
+                  </span>
+                )}
               </Button>
             ))}
-            <Button variant="outline" fullWidth {...button(asking)} onClick={() => change(asking)}>
-              {say("Άλλος λόγος", "Another reason")}
-            </Button>
             <Button variant="ghost" fullWidth disabled={working} onClick={() => setAsking(null)}>
               {say("Πίσω, δεν αλλάζω κάτι", "Back, change nothing")}
             </Button>
@@ -242,6 +252,12 @@ export default function BookingActions(props: BookingActionsProps) {
       )}
 
       {result && <ActionResult ok={result.ok}>{result.text}</ActionResult>}
+      {/* Requests from far away usually mean that the areas are not set */}
+      {result?.ok && pressed === "declinefar" && (
+        <Link href="/dashboard?tab=areas" style={{ display: "inline-flex", alignItems: "center", minHeight: "44px", fontSize: "0.875rem", fontWeight: 600, color: "var(--color-primary-text)" }}>
+          {say("Διάλεξε τις περιοχές σου, για να έρχονται λιγότερα από μακριά", "Choose your areas, so that fewer come from far away")}
+        </Link>
+      )}
     </div>
   );
 }

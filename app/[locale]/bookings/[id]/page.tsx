@@ -35,7 +35,7 @@ import { findCategory } from "@/lib/categories";
 import { getCategories } from "@/lib/categories-server";
 import { SITE_IS_DEMO, isDemoProfessional } from "@/lib/demo";
 import {
-  STATUS_STYLE, canSayHappened, dayLabel, greekTime, hasStarted, momentLabel, reasonLabel, statusLabel,
+  STATUS_STYLE, canSayHappened, dayLabel, declineReply, greekTime, hasStarted, momentLabel, reasonLabel, statusLabel,
   type BookingSide, type Proposal,
 } from "@/lib/bookings";
 import { SEASONS } from "@/lib/reminders";
@@ -88,7 +88,7 @@ function story(b: Booking, side: BookingSide, other: string, ask: boolean, revie
         : [say("Πώς πήγε;", "How did it go?"), say("Γράψε δυο λόγια, καλά ή κακά. Βοηθάς τον επόμενο να διαλέξει.", "Write a few words, good or bad. You help the next person choose.")]
       : [say("Η δουλειά έγινε", "The job is done"), say("Ζητήσαμε από τον πελάτη μια κριτική.", "We asked the customer for a review.")];
     case "declined": return customer
-      ? [say("Αυτή τη φορά δεν γίνεται", "Not this time"), say(`Δεν υπάρχει διαθεσιμότητα: ${other}.`, `${other} is not available.`)]
+      ? [say("Αυτή τη φορά δεν γίνεται", "Not this time"), say(`Η απάντηση από: ${other}`, `The answer from ${other}`)]
       : [say("Είπες ότι δεν μπορείς", "You said you can't"), say("Ο πελάτης ειδοποιήθηκε. Δεν χρειάζεται κάτι άλλο.", "We have told the customer. There is nothing else you need to do.")];
     case "expired": if (b.proposed_by === "professional") return [say("Το αίτημα έκλεισε", "The request closed"),
         customer ? say("Δεν απάντησες στην πρόταση για άλλη ώρα. Μπορείς να στείλεις νέο αίτημα.", "You did not answer the proposal for another time. You can send a new request.")
@@ -161,7 +161,8 @@ export default async function BookingPage({ params }: { params: PageParams }) {
   const reviewed = !!reviews?.length;
   const ask      = b.status === "confirmed" && started && answered === null;
   const [title, text] = story(b, side, other, ask, reviewed, say, en);
-  const reason   = reasonLabel(b.status === "declined" ? b.decline_reason : b.cancel_reason, say);
+  const declined = b.status === "declined";
+  const reason   = declined ? null : reasonLabel(b.cancel_reason, say);
 
   // Others are offered after a "no", and once half of the time to answer has passed
   // eslint-disable-next-line react-hooks/purity -- a server component runs once per request
@@ -232,6 +233,12 @@ export default async function BookingPage({ params }: { params: PageParams }) {
           )}
           <h1 style={{ fontSize: "clamp(1.375rem, 5vw, 1.75rem)", fontWeight: 800, letterSpacing: "-0.02em", lineHeight: 1.25, color: "var(--color-text)", margin: "0 0 0.5rem" }}>{title}</h1>
           <p style={{ fontSize: "1rem", lineHeight: 1.6, color: "var(--color-text-muted)", margin: 0 }}>{text}</p>
+          {/* The ready reply, as the customer reads it. The professional sees what was sent */}
+          {declined && (
+            <blockquote style={{ margin: "0.75rem 0 0", padding: "0.75rem 1rem", borderLeft: "3px solid var(--color-accent)", borderRadius: "0 10px 10px 0", backgroundColor: "var(--color-accent-bg)", fontSize: "1rem", lineHeight: 1.6, color: "var(--color-text)" }}>
+              {declineReply(b.decline_reason, say)}
+            </blockquote>
+          )}
           {reason && closed && (
             <p style={{ fontSize: "0.9375rem", color: "var(--color-text)", margin: "0.5rem 0 0" }}><strong>{say("Λόγος:", "Reason:")}</strong> {reason}</p>
           )}
