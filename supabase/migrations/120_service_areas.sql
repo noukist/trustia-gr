@@ -5,10 +5,10 @@
 --    nobody can change it through the site. Rows made by tools/area-table.mts.
 -- 2. areas_near(): the areas an address belongs to, as in areasOfPlace().
 --
--- "Others nearby" use them since 132.
+-- "Others nearby" use them since 133.
 --
 -- Safe to run twice. Changes no existing row and nothing the site uses today.
--- Back (after going back from 132 and 121):
+-- Back (after going back from 133 and 121):
 --       DROP FUNCTION public.areas_near(numeric, numeric); DROP TABLE public.service_areas;
 -- =============================================================
 
