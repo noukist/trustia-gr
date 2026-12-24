@@ -209,7 +209,7 @@ const KINDS: Record<string, Kind> = {
       steps: (say) => [
         [say("Βάλε φωτογραφίες της δουλειάς σου", "Add photos of your work"), say("Ένα «πριν και μετά» δείχνει περισσότερα από κάθε περιγραφή.", "A \"before and after\" says more than any description."), "/dashboard?tab=profile"],
         [say("Διάλεξε τις περιοχές σου", "Choose your areas"), say("Εμφανίζεσαι εκεί που πραγματικά πηγαίνεις.", "You appear in the places you actually go to."), "/dashboard?tab=areas"],
-        [say("Ζήτησε την πρώτη κριτική", "Ask for your first review"), say("Στείλε το link σε έναν πελάτη σου ή δείξε του τον κωδικό QR.", "Send the link to a customer of yours, or show them the QR code."), "/dashboard?tab=reviews"],
+        [say("Ζήτησε την πρώτη κριτική", "Ask for your first review"), say("Στείλε έναν προσωπικό σύνδεσμο σε πελάτη που είχες ήδη.", "Send a personal link to a customer you already had."), "/dashboard?tab=reviews"],
       ],
     },
   },

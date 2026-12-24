@@ -3,7 +3,7 @@
 // what visitors then see. Stories Κ1 to Κ12. The bookings tab is in 03 and 11.
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
-import { cleanSlate, customerId, day, dbAs, expect, makeBooking, must, pro, root, test } from "./lib";
+import { cleanSlate, customerId, day, dbAs, expect, makeBooking, must, pro, root, test, sawPhone } from "./lib";
 
 const PHOTO = join(__dirname, "..", "..", "public", "brand", "app-512.png");
 const slots = async () => must(root.from("availability_slots").select("day_of_week, start_time, end_time, is_blocked, blocked_date")
@@ -234,22 +234,25 @@ test("Κ10 answer a review in public, change the answer, take it back", async ({
   await expect(page.getByText("Ευχαριστώ πολύ!")).toHaveCount(0);
 });
 
-test("Κ11 ask for a review with a QR: the customer writes it once, a cancelled one does not open", async ({ as }) => {
-  const { id } = await pro("pro3");
-  await must(root.from("review_invitations").delete().eq("professional_id", id).select("id"));
+test("Κ11 ask for a review with a QR: the code opens the page, and alone it is not enough", async ({ as }) => {
+  const { id, slug } = await pro("pro3");
+  await must(root.from("person_events").delete().eq("professional_id", id).select("id"));
   const anna = await as("pro3");
+  await anna.context().grantPermissions(["clipboard-read", "clipboard-write"]);
   await anna.goto("/dashboard?tab=reviews");
-  await anna.getByPlaceholder(/Μαρία, βρύση/).fill("Κυρία Σούλα");
-  await anna.getByRole("button", { name: "Φτιάξε QR" }).click();
-  await expect(anna.getByText("Κυρία Σούλα")).toBeVisible();
-  const { code } = (await must(root.from("review_invitations").select("*").eq("professional_id", id)))[0];
+  const box = anna.getByRole("region", { name: "Τελείωσες μια δουλειά; Ζήτα κριτική" });
+  await expect(box.getByText(/Γράφει όποιος άνοιξε το τηλέφωνό σου/)).toBeVisible();
+  await box.getByRole("button", { name: "Αντιγραφή" }).click();
+  expect(await anna.evaluate(() => navigator.clipboard.readText())).toContain(`/professional/${slug}?review=1`);
+  // Whoever scans it without a call or an appointment here reads what to do first
   const maria = await as("customer");
-  await maria.goto(`/invite/${code}`);
-  await expect(maria.getByText(/Άννα/).first()).toBeVisible();
-  await anna.getByRole("button", { name: "Ακύρωση πρόσκλησης" }).click();
-  await expect(anna.getByText(/έληξε/)).toBeVisible();
+  await maria.goto(`/professional/${slug}?review=1`);
+  await expect(maria.getByText(/Για να γράψεις κριτική, άνοιξε πρώτα εδώ το τηλέφωνο/)).toBeVisible();
+  await expect(maria.getByRole("dialog", { name: "Γράψε κριτική" })).toHaveCount(0);
+  // After opening the number, the same code opens the window
+  await sawPhone("customer", "pro3");
   await maria.reload();
-  await expect(maria.locator("form textarea")).toHaveCount(0);
+  await expect(maria.getByRole("dialog", { name: "Γράψε κριτική" })).toBeVisible();
 });
 
 test("Κ12 the plan can be changed, the referral link copied, the cards printed", async ({ as }) => {

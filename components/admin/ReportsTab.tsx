@@ -62,6 +62,7 @@ const REASON_LABELS: Record<string, string> = {
   customer_abuse:  "Απειλές ή προσβολές από πελάτη",
   customer_fake:   "Ψεύτικο αίτημα πελάτη",
   did_it_happen: "Συχνές διαφωνίες αν έγινε η δουλειά",
+  many_reviews:  "Πολλές κριτικές μαζί",
   not_customer:  "Η δουλειά δεν έγινε ποτέ",
   personal_info: "Προσωπικά στοιχεία",
 };

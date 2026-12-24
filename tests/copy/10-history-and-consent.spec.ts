@@ -49,6 +49,7 @@ test("Χ20 nobody says yes for someone else, and nobody rewrites an answer", asy
 test("Α4 the admin sees what each person did, and only the admin", async () => {
   const c = await dbAs("customer"), p = await pro("pro");
   await makeBooking("customer", "pro");
+  await must(c.rpc("reveal_phone", { p_professional_id: p.id })); // only a number that was opened is noted
   await must(c.rpc("increment_phone_reveal", { prof_id: p.id }).then((r) => ({ ...r, data: true })));
   await must(c.rpc("increment_phone_reveal", { prof_id: p.id }).then((r) => ({ ...r, data: true })));
   const mine = (who: typeof c) => who.from("person_events").select("type").eq("user_id", c.uid).eq("professional_id", p.id);

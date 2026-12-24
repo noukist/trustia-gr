@@ -61,6 +61,7 @@ test("Τ22 views and phones count for the day, and made-up profiles only when as
   const real = await pro("pro2");
   const old = await read(), oldAll = await read(true);
   await must(visitor().rpc("increment_profile_view", { prof_id: real.id }));
+  await must((await dbAs("customer")).rpc("reveal_phone", { p_professional_id: real.id })); // only a number that was opened counts
   await must((await dbAs("customer")).rpc("increment_phone_reveal", { prof_id: real.id }));
   const now = await read(), nowAll = await read(true);
   expect([now.now.views - old.now.views, now.now.phones - old.now.phones]).toEqual([1, 1]);

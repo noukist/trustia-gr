@@ -41,7 +41,7 @@ import ServiceReminder         from "@/components/booking/ServiceReminder";
 import { SEASONS }             from "@/lib/reminders";
 import SimilarProfessionals    from "@/components/booking/SimilarProfessionals";
 import { SITE_IS_DEMO, isDemoProfessional } from "@/lib/demo";
-import { badgeOf, canSayHappened, hasStarted, isForgotten, momentLabel, type Proposal } from "@/lib/bookings";
+import { badgeOf, canReview, canSayHappened, hasStarted, isForgotten, momentLabel, type Proposal } from "@/lib/bookings";
 import { formatter } from "@/lib/format";
 
 // ── Next.js 16: params are a Promise ─────────────────────────
@@ -499,8 +499,7 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
                       </Link>
                     )}
                     {/* Review: from the hour of the appointment on, where we have a pro */}
-                    {pro && customer && (booking.status === "completed" || (booking.status === "confirmed" && booking.customer_happened === null
-                      && canSayHappened(booking.booking_date, booking.start_time))) && (
+                    {pro && customer && canReview(booking) && (
                       <ReviewButton
                         open={booking.status === "confirmed"}
                         bookingId={booking.id}

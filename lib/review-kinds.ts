@@ -11,12 +11,12 @@ import type { Say } from "@/lib/say";
 
 export type ReviewKind = "verified" | "invitation" | "founding" | "phone" | "user";
 
-/** null: a review without a badge */
+/** null: a review without a badge. New ones always have something behind them (140) */
 export function reviewKind(type: string, say: Say): { badge: string; meaning: string } | null {
   switch (type) {
     case "verified": return {
       badge:   say("✓ Επαληθευμένη", "✓ Verified"),
-      meaning: say("Έγινε κράτηση στο Trustia, και δηλώθηκε ότι η δουλειά έγινε.", "There was a booking on Trustia, and the job was marked as done."),
+      meaning: say("Κλείστηκε ραντεβού στο Trustia, ο επαγγελματίας το δέχτηκε και η ώρα του πέρασε.", "There was an appointment on Trustia, the professional accepted it and its time has passed."),
     };
     // A booking whose job the professional denies: both sides are told, nobody is judged
     case "denied": return {
@@ -28,7 +28,7 @@ export function reviewKind(type: string, say: Say): { badge: string; meaning: st
       meaning: say("Ο επαγγελματίας διάλεξε ποιον να ρωτήσει. Τη δουλειά δεν την ελέγξαμε.", "The professional chose whom to ask. We did not check the job."),
     };
     case "founding": return {
-      badge:   say("Από παλιό πελάτη, όπως δηλώνουν", "From an earlier customer, as both say"),
+      badge:   say("Από τους πρώτους πελάτες", "From the first customers"),
       meaning: say("Ο επαγγελματίας διάλεξε ποιον να ρωτήσει. Η δουλειά έγινε πριν το Trustia και δεν την ελέγξαμε.", "The professional chose whom to ask. The job was done before Trustia and we did not check it."),
     };
     case "phone": return {
@@ -38,3 +38,13 @@ export function reviewKind(type: string, say: Say): { badge: string; meaning: st
     default: return null;
   }
 }
+
+/** What to do first. A link or a QR code alone is not enough (migration 140) */
+export const contactFirst = (say: Say) => say(
+  "Για να γράψεις κριτική, άνοιξε πρώτα εδώ το τηλέφωνο του επαγγελματία. Αν κλείσατε ραντεβού, γράφεις μόλις περάσει.",
+  "To write a review, open the professional's phone number here first. If you have an appointment, you can write once it has passed.");
+
+/** After deleting a review: a new one waits (migration 140) */
+export const waitAfterDelete = (say: Say, day?: string) => day
+  ? say(`Έσβησες την κριτική σου. Νέα μπορείς να γράψεις από ${day}.`, `You deleted your review. You can write a new one from ${day}.`)
+  : say("Έσβησες την κριτική σου πριν από λίγο καιρό. Νέα μπορείς να γράψεις αργότερα.", "You deleted your review a short while ago. You can write a new one later.");

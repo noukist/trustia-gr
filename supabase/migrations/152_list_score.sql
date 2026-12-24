@@ -14,7 +14,8 @@
 --   Push        0.05 for each of four signs, at most three of them count:
 --                 answers    in 90 days at least 3 different customers asked, and
 --                            8 of 10 requests were answered within 24 hours
---                 reviews    in 90 days a review after a booking or an invitation
+--                 reviews    in 90 days a review after a booking, an opened phone number
+--                            or an older invitation
 --                 profile    photo, description, price and a picture of a job
 --                 customers  in 30 days at least 3 different people with an
 --                            account came through the professional's own link or QR
@@ -35,17 +36,20 @@
 -- ── 1. What a review weighs ──────────────────────────────────
 CREATE OR REPLACE FUNCTION private.review_weight(p_type text)
 RETURNS numeric LANGUAGE sql IMMUTABLE SET search_path = '' AS $$
-  SELECT CASE p_type WHEN 'verified' THEN 2.0 WHEN 'invitation' THEN 1.0 WHEN 'founding' THEN 1.0 ELSE 0.5 END; -- the last: we do not know of a job
+  SELECT CASE p_type WHEN 'verified' THEN 2.0 WHEN 'invitation' THEN 1.0 WHEN 'founding' THEN 1.0
+    WHEN 'phone' THEN 1.0 -- they opened the phone number here: half of a booking (140)
+    ELSE 0.5 END;          -- older ones, with nothing behind them
 $$;
 REVOKE EXECUTE ON FUNCTION private.review_weight(text) FROM PUBLIC, anon, authenticated;
 
--- 140 decides when the first reviews ('founding') stop counting. Without 140 there are none
+-- 140 decides WHICH reviews count: a first review only at the start.
+-- Until 140 has run, all of them count, as before
 DO $$
 BEGIN
-  IF to_regprocedure('public.first_reviews_count(uuid)') IS NULL THEN
-    CREATE FUNCTION public.first_reviews_count(p_professional_id uuid)
+  IF to_regprocedure('private.review_counts(text, uuid)') IS NULL THEN
+    CREATE FUNCTION private.review_counts(p_type text, p_professional_id uuid)
     RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS 'SELECT true';
-    REVOKE EXECUTE ON FUNCTION public.first_reviews_count(uuid) FROM PUBLIC, anon, authenticated;
+    REVOKE EXECUTE ON FUNCTION private.review_counts(text, uuid) FROM PUBLIC, anon, authenticated;
   END IF;
 END $$;
 
@@ -102,7 +106,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
   SELECT p.id,
     EXISTS (SELECT 1 FROM answers a WHERE a.pro = p.id),
     EXISTS (SELECT 1 FROM public.reviews r WHERE r.professional_id = p.id AND r.status = 'active' AND r.deleted_at IS NULL
-            AND r.type IN ('verified', 'invitation') AND r.created_at > now() - interval '90 days'),
+            AND r.type IN ('verified', 'phone', 'invitation') AND r.created_at > now() - interval '90 days'),
     p.profile_complete AND p.avatar_url IS NOT NULL AND length(btrim(coalesce(p.bio, ''))) > 5
       AND (coalesce(p.price_text, '') <> '' OR EXISTS (SELECT 1 FROM public.professional_services s WHERE s.professional_id = p.id AND s.active AND s.price > 0))
       AND EXISTS (SELECT 1 FROM public.portfolio_photos f WHERE f.professional_id = p.id AND f.deleted_at IS NULL),
@@ -141,7 +145,7 @@ BEGIN
   WITH stars AS (
     SELECT r.professional_id AS pro, sum(r.rating * private.review_weight(r.type::text)) AS total, sum(private.review_weight(r.type::text)) AS weight
     FROM public.reviews r WHERE r.status = 'active' AND r.deleted_at IS NULL AND (p_id IS NULL OR r.professional_id = p_id)
-      AND (r.type <> 'founding' OR public.first_reviews_count(r.professional_id))
+      AND private.review_counts(r.type::text, r.professional_id)
     GROUP BY 1
   ), fresh AS (
     SELECT g.professional_id AS pro, round(
@@ -178,7 +182,7 @@ BEGIN
                count(*) AS reviews
         FROM public.reviews r
         WHERE r.professional_id = p_professional_id AND r.deleted_at IS NULL AND r.status = 'active'
-          AND (r.type <> 'founding' OR public.first_reviews_count(p_professional_id))) n
+          AND private.review_counts(r.type::text, r.professional_id)) n
   WHERE p.id = p_professional_id;
   PERFORM private.refresh_list_scores(p_professional_id);
 END;

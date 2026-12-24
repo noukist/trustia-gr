@@ -41,20 +41,21 @@ test("Λ2 a name never becomes a link in an email", async () => {
   for (const { title } of titles) expect(title).not.toMatch(/\/\/|\w\.\w/);
 });
 
-test("Λ3 writing and deleting a review stops after three times", async () => {
-  // A customer of its own: the count lasts a day, longer than one run on a kept copy
+test("Λ3 writing and deleting a review again and again does not work", async () => {
+  // A customer of its own: the wait lasts a month, longer than one run on a kept copy
   const email = `reviewer-${Date.now()}@example.com`;
   const { data } = await root.auth.admin.createUser({ email, password: PASSWORD, email_confirm: true });
   const c = visitor();
   expect((await c.auth.signInWithPassword({ email, password: PASSWORD })).error).toBeNull();
   const { id } = await must(root.from("customers").select("id").eq("user_id", data.user!.id).single());
   const row = { customer_id: id, professional_id: (await pro("pro2")).id, rating: 4, text: "ok" };
+  await must(root.from("person_events").insert({ user_id: data.user!.id, type: "phone_revealed", professional_id: row.professional_id }).select("id")); // a review needs a contact first
   const n = await accepted(6, async () => {
     const r = await c.from("reviews").insert(row);
     await c.from("reviews").delete().eq("customer_id", row.customer_id);
     return r;
   });
-  expect(n).toBe(3);
+  expect(n).toBe(1); // the next one waits (migration 140)
   await root.auth.admin.deleteUser(data.user!.id);
 });
 

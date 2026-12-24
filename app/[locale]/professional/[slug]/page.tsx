@@ -124,6 +124,8 @@ interface DbReview {
   created_at: string;
   /** Which trade it is about, when we know (migration 162) */
   category_id: string | null;
+  /** The author corrected the stars or the text (migration 140) */
+  edited_at:  string | null;
   /** "Μαρία Π.", or null: shown as "Ανώνυμος" (migration 106) */
   author_name: string | null;
   /** The professional says that this job never happened (migration 131) */
@@ -339,7 +341,7 @@ export default async function ProfessionalProfilePage({
     supabase
       .from("reviews")
       .select(
-        "id, rating, text, type, weight, created_at, category_id, " +
+        "id, rating, text, type, weight, created_at, category_id, edited_at, " +
         "author_name, professional_disagrees, review_replies(text)",
       )
       .eq("professional_id", pro.id)
@@ -383,6 +385,9 @@ export default async function ProfessionalProfilePage({
   let reviewCustomerId:         string | null = null;
   let reviewCompletedBookingId: string | null = null;
   let takenDown:                string | null = null;
+  let reviewSawPhone = false;
+  // Until when they may correct their review, or wait after deleting it
+  let reviewUntil:              string | null = null;
   let reviewExisting: { id: string; rating: number; text: string | null; type: string } | null = null;
   let isFavorited = false;
   let again: AgainBooking | null = null;
@@ -419,15 +424,9 @@ export default async function ProfessionalProfilePage({
       reviewCustomerId = custRow.id;
 
       // Step 2: parallel — completed booking + existing review + favorite
-      const [bookingRes, reviewRes, favoriteRes, againRes, downRes] = await Promise.all([
-        supabase
-          .from("bookings")
-          .select("id")
-          .eq("professional_id", pro.id)
-          .eq("customer_id", custRow.id)
-          .eq("status", "completed")
-          .limit(1)
-          .maybeSingle(),
+      const [bookingRes, reviewRes, favoriteRes, againRes, downRes, untilRes, phoneRes] = await Promise.all([
+        // Accepted, and its time has come (migration 140)
+        supabase.rpc("my_booking_to_review", { p_professional_id: pro.id }),
         supabase
           .from("reviews")
           .select("id, rating, text, type")
@@ -453,6 +452,8 @@ export default async function ProfessionalProfilePage({
               .maybeSingle()
           : { data: null },
         supabase.rpc("my_review_down", { p_professional_id: pro.id }),
+        supabase.rpc("my_review_until", { p_professional_id: pro.id }),
+        supabase.rpc("i_saw_phone", { p_professional_id: pro.id }),
       ]);
       const reason = REVIEW_REASONS[downRes.data as ReviewReason]?.author(say);
       if (reason) takenDown = say(`Κατεβάσαμε την κριτική σου. Λόγος: ${reason}.`, `We took your review down. Reason: ${reason}.`);
@@ -462,8 +463,10 @@ export default async function ProfessionalProfilePage({
         againTrade = againRes.data.category_id;
       }
 
-      reviewCompletedBookingId = bookingRes.data?.id ?? null;
+      reviewCompletedBookingId = (bookingRes.data as string | null) ?? null;
       reviewExisting = reviewRes.data ?? null;
+      reviewSawPhone = phoneRes.data === true;
+      reviewUntil = (untilRes.data as string | null) ?? null;
       isFavorited = !!favoriteRes.data;
     }
   }
@@ -1037,7 +1040,7 @@ export default async function ProfessionalProfilePage({
                 <Link href="/reviews-policy" style={{ color: "var(--color-primary-text)", fontWeight: 600 }}>{say("Πώς λειτουργούν οι κριτικές;", "How do reviews work?")}</Link>
               </p>
               <p style={{ margin: "-0.5rem 0 1rem", fontSize: "0.8125rem", lineHeight: 1.55, color: "var(--color-text-muted)" }}>
-                {say("Τις γράφουν οι χρήστες, και ο καθένας ευθύνεται για τη δική του. Το σήμα λέει από πού ήρθε κάθε κριτική, όχι αν όσα γράφει είναι αλήθεια.", "Users write them, and each is responsible for their own. The badge says where a review came from, not whether what it says is true.")}
+                {(await getTranslations("common"))("whoIsResponsible")}
               </p>
               <ReviewFacts facts={pro.review_facts} say={say} />
               {reviews.length === 0 ? (
@@ -1052,10 +1055,11 @@ export default async function ProfessionalProfilePage({
                     customerId={reviewCustomerId}
                     existingReview={reviewExisting}
                     completedBookingId={reviewCompletedBookingId}
-                    inviteCode={inviteState === "other_email" ? null : inviteCode}
-                    firstReview={inviteState === "first"}
-                    openNow={reviewNow}
+                    inviteCode={inviteState === "first" ? inviteCode : null}
+                      sawPhone={reviewSawPhone}
+                    openNow={reviewNow || inviteState === "normal"}
                     takenDown={takenDown}
+                      until={reviewUntil}
                   />
                 </div>
               ) : (
@@ -1104,6 +1108,7 @@ export default async function ProfessionalProfilePage({
                             {fmt.ago(review.created_at)}
                             {/* With one trade it says nothing new */}
                             {pro.category_ids.length > 1 && review.category_id && ` · ${say("για", "for")}: ${tradeName(review.category_id)}`}
+                            {review.edited_at && ` · ${say("διορθώθηκε", "corrected")} ${fmt.long(review.edited_at)}`}
                           </p>
                         </div>
                         <ReviewBadge disagrees={review.professional_disagrees} type={review.type} counts={review.type !== "founding" || firstOnesCount} />
@@ -1153,10 +1158,11 @@ export default async function ProfessionalProfilePage({
                       customerId={reviewCustomerId}
                       existingReview={reviewExisting}
                       completedBookingId={reviewCompletedBookingId}
-                      inviteCode={inviteState === "other_email" ? null : inviteCode}
-                      firstReview={inviteState === "first"}
-                      openNow={reviewNow}
+                      inviteCode={inviteState === "first" ? inviteCode : null}
+                      sawPhone={reviewSawPhone}
+                      openNow={reviewNow || inviteState === "normal"}
                       takenDown={takenDown}
+                      until={reviewUntil}
                     />
                   </div>
                 </div>

@@ -6,11 +6,12 @@
 // LOGIC
 //   • existingReview → pre-fills stars + text, sends UPDATE on submit
 //   • no existingReview  → blank form, sends INSERT on submit
-//   • completedBookingId → type='verified' (weight 2.0), green note
-//   • no completedBookingId → type='user' (weight 0.5)
+//   • completedBookingId → an accepted booking whose time has come: green note
+//   • inviteCode → the link for a first review; otherwise the phone number was
+//     opened here. The database decides, and refuses the rest (migration 140)
 //
 // ONE-TAP QUESTIONS (migration 085): only when we know of a job, that is
-// for a verified or invited review. The database drops the rest anyway.
+// for a review from a booking. The database drops the rest anyway.
 //
 // DB TRIGGER: recalculate_professional_rating() fires after INSERT
 // or UPDATE on reviews, so professionals.rating is always fresh.
@@ -32,6 +33,7 @@ import { createClient }       from "@/lib/supabase/client";
 import ReviewTrade           from "@/components/reviews/ReviewTrade";
 import OneTapQuestions        from "@/components/reviews/OneTapQuestions";
 import { FIRST_REVIEW_WORDS } from "@/lib/first-reviews";
+import { contactFirst, reviewKind, waitAfterDelete } from "@/lib/review-kinds";
 import { NO_ANSWERS, type Answers } from "@/lib/review-facts";
 
 // ── Types ─────────────────────────────────────────────────────
@@ -49,12 +51,10 @@ interface WriteReviewModalProps {
   /** customers.id of the current user — must be non-null to render */
   customerId:        string;
   existingReview:    ExistingReview | null;
-  /** If customer has a completed booking, the review becomes 'verified' */
+  /** An accepted booking whose time has come: the review becomes 'verified' */
   completedBookingId: string | null;
-  /** Invite code from ?invite= URL param — makes the review type='invitation' */
+  /** The code of a first review, for an old customer: one line instead of the four questions (migration 140) */
   inviteCode?: string | null;
-  /** The invitation is for an old customer: one line instead of the four questions (migration 140) */
-  firstReview?: boolean;
   onClose:   () => void;
   onSuccess: () => void;
 }
@@ -119,7 +119,6 @@ export default function WriteReviewModal({
   existingReview,
   completedBookingId,
   inviteCode = null,
-  firstReview = false,
   onClose,
   onSuccess,
 }: WriteReviewModalProps) {
@@ -132,9 +131,9 @@ export default function WriteReviewModal({
     "idle" | "saving" | "success" | "error"
   >("idle");
   const [validationMsg, setValidationMsg] = useState("");
-  const knownJob = existingReview ? ["verified", "invitation"].includes(existingReview.type) : !!completedBookingId || (!!inviteCode && !firstReview);
+  const knownJob = existingReview ? ["verified", "invitation"].includes(existingReview.type) : !!completedBookingId;
   // A booking says more than an invitation, so then no such line is needed
-  const oldCustomer = firstReview && !completedBookingId && !existingReview;
+  const oldCustomer = !!inviteCode && !completedBookingId && !existingReview;
   /** Only when they corrected what we knew */
   const [trade, setTrade] = useState<string | null>(null);
   // null = the earlier answers are not here (yet): then they are not sent, so nothing is lost
@@ -187,17 +186,9 @@ export default function WriteReviewModal({
     setStatus("saving");
     const supabase = createClient();
 
-    // ── Determine review type + weight ──────────────────────
-    // Priority: verified (completed booking) > invitation > user
-    // The database checks and sets both again (migration 022).
-    const isVerified   = !!completedBookingId;
-    const isInvitation = !isVerified && !!inviteCode;
-    const type   = isVerified ? "verified" : isInvitation ? "invitation" : "user";
-    const weight = isVerified ? 2.0       : isInvitation ? 1.0          : 0.5;
-
     // Resolve invitation_id from the invite code (needed for FK)
     let invitationId: string | null = null;
-    if (isInvitation && inviteCode) {
+    if (oldCustomer) {
       const { data: inv } = await supabase
         .rpc("open_invitation", { p_code: inviteCode })
         .maybeSingle<{ id: string }>();
@@ -231,8 +222,7 @@ export default function WriteReviewModal({
           rating,
           ...(knownJob && answers),
           text:            text.trim() || null,
-          type,
-          weight,
+          type:            completedBookingId ? "verified" : oldCustomer ? "founding" : "phone", // the database sets it, and the weight
           ...(oldCustomer && { declared_text: FIRST_REVIEW_WORDS.customer.id }),
           status:          "active",
         }));
@@ -241,9 +231,15 @@ export default function WriteReviewModal({
       // (trg_count_invitation_use, migration 022).
     }
 
-    if (error?.message === "too_many_today") {
-      // Written and deleted several times today (migration 050)
-      setValidationMsg(say("Έγραψες και έσβησες αυτή την κριτική αρκετές φορές σήμερα. Δοκίμασε ξανά αύριο.", "You wrote and deleted this review several times today. Try again tomorrow."));
+    if (error?.message === "wait_after_delete") {
+      setValidationMsg(waitAfterDelete(say));
+      setStatus("idle");
+    } else if (error?.message === "review_locked") {
+      // The window stayed open while the last day passed
+      setValidationMsg(say("Πέρασε ο χρόνος για διορθώσεις. Η κριτική σου μένει όπως είναι.", "The time for corrections has passed. Your review stays as it is."));
+      setStatus("idle");
+    } else if (error?.message === "need_contact") {
+      setValidationMsg(contactFirst(say));
       setStatus("idle");
     } else if (error) {
       console.error("[WriteReviewModal] error:", error.message);
@@ -367,7 +363,7 @@ export default function WriteReviewModal({
               color:           isVerified ? "var(--color-success-text)" : "var(--color-primary-text)",
             }}
           >
-            {isVerified ? t("verifiedBadge") : oldCustomer ? say("Από παλιό πελάτη, όπως δηλώνουν", "From an earlier customer, as both say") : inviteCode && !existingReview ? t("invitedBadge") : t("userReviewNote")}
+            {isVerified ? t("verifiedBadge") : oldCustomer ? reviewKind("founding", say)?.badge : t("userReviewNote")}
           </div>
 
           {!existingReview && (
