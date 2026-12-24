@@ -145,7 +145,7 @@ BEGIN
   WITH stars AS (
     SELECT r.professional_id AS pro, sum(r.rating * private.review_weight(r.type::text)) AS total, sum(private.review_weight(r.type::text)) AS weight
     FROM public.reviews r WHERE r.status = 'active' AND r.deleted_at IS NULL AND (p_id IS NULL OR r.professional_id = p_id)
-      AND private.review_counts(r.type::text, r.professional_id)
+      AND r.counts AND private.review_counts(r.type::text, r.professional_id)
     GROUP BY 1
   ), fresh AS (
     SELECT g.professional_id AS pro, round(
@@ -182,7 +182,7 @@ BEGIN
                count(*) AS reviews
         FROM public.reviews r
         WHERE r.professional_id = p_professional_id AND r.deleted_at IS NULL AND r.status = 'active'
-          AND private.review_counts(r.type::text, r.professional_id)) n
+          AND r.counts AND private.review_counts(r.type::text, r.professional_id)) n
   WHERE p.id = p_professional_id;
   PERFORM private.refresh_list_scores(p_professional_id);
 END;

@@ -32,7 +32,7 @@ import { sendWaitingEmails } from "@/app/actions/send-notification-emails";
 import { createClient }       from "@/lib/supabase/client";
 import OneTapQuestions        from "@/components/reviews/OneTapQuestions";
 import { FIRST_REVIEW_WORDS } from "@/lib/first-reviews";
-import { contactFirst, reviewKind, waitAfterDelete } from "@/lib/review-kinds";
+import { contactFirst, tooSoon, reviewKind, waitAfterDelete } from "@/lib/review-kinds";
 import { NO_ANSWERS, type Answers } from "@/lib/review-facts";
 
 // ── Types ─────────────────────────────────────────────────────
@@ -233,6 +233,9 @@ export default function WriteReviewModal({
     } else if (error?.message === "review_locked") {
       // The window stayed open while the last day passed
       setValidationMsg(say("Πέρασε ο χρόνος για διορθώσεις. Η κριτική σου μένει όπως είναι.", "The time for corrections has passed. Your review stays as it is."));
+      setStatus("idle");
+    } else if (error?.message === "review_too_soon") {
+      setValidationMsg(tooSoon(say));
       setStatus("idle");
     } else if (error?.message === "need_contact") {
       setValidationMsg(contactFirst(say));

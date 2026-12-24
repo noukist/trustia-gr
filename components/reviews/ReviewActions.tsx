@@ -8,7 +8,8 @@
 //
 //   customerId === null  → "Log in to review" link
 //   customerId + no existingReview  → "Write a review" button
-//   customerId + existingReview     → "Edit your review" button
+//   customerId + existingReview     → "Edit your review" button for a month,
+//                                     then "Write a new review" (migration 141)
 //   takenDown                       → why it was taken down (migration 105)
 //
 // On modal success: calls router.refresh() to reload the review
@@ -21,7 +22,7 @@ import { useState }           from "react";
 import { Link, useRouter }    from "@/i18n/navigation";
 import { useSay }             from "@/lib/say";
 import { formatter } from "@/lib/format";
-import { contactFirst, waitAfterDelete } from "@/lib/review-kinds";
+import { contactAgain, contactFirst, waitAfterDelete } from "@/lib/review-kinds";
 import { createClient }       from "@/lib/supabase/client";
 import { useLocale, useTranslations } from "next-intl";
 import { PenLine, LogIn }     from "lucide-react";
@@ -49,8 +50,10 @@ interface ReviewActionsProps {
   openNow?:           boolean;
   /** Why staff took this customer's review down, in words; null = they did not */
   takenDown?:         string | null;
-  /** Until when they may correct their review, or wait after deleting it; null = neither (migration 140) */
+  /** Until when they may correct their latest review; null = no longer (migration 140) */
   until?:             string | null;
+  /** They deleted one: from when a new one */
+  wait?:              string | null;
 }
 
 // ── Component ─────────────────────────────────────────────────
@@ -60,13 +63,14 @@ export default function ReviewActions({
   professionalName,
   professionalSlug,
   customerId,
-  existingReview,
+  existingReview: latest,
   completedBookingId,
-  inviteCode = null,
+  inviteCode: invite = null,
   sawPhone = false,
   openNow = false,
   takenDown = null,
   until = null,
+  wait = null,
 }: ReviewActionsProps) {
   const t      = useTranslations("profile");
   const router = useRouter();
@@ -74,9 +78,14 @@ export default function ReviewActions({
   const locale = useLocale();
   const day    = until ? formatter(locale === "en").long(until) : undefined;
 
+  // After a month the latest review stays as it is, and the next one is a new one.
+  // The link for a first review is only for somebody who has written nothing
+  const existingReview = until ? latest : null;
+  const inviteCode     = latest ? null : invite;
+
   // One of the three things that let somebody write, or the link for a first review
   const ready = !!completedBookingId || !!inviteCode || sawPhone;
-  const came  = (!!inviteCode || openNow) && !existingReview && !until && !!customerId;
+  const came  = (!!inviteCode || openNow) && !existingReview && !wait && !!customerId;
 
   // Whoever came to write finds the window open, or what to do first
   const [modalOpen, setModalOpen] = useState(
@@ -145,22 +154,12 @@ export default function ReviewActions({
   }
 
   // ── Deleted a while ago → from when a new one ─────────────
-  if (!existingReview && day) {
-    return <p role="status" style={{ margin: 0, fontSize: "0.875rem", lineHeight: 1.6, color: "var(--color-text-muted)" }}>{waitAfterDelete(say, day)}</p>;
-  }
-
-  // ── The days for corrections have passed → it stays, or goes ──
-  if (existingReview && !day) {
-    return (
-      <div>
-        <p style={{ margin: 0, fontSize: "0.875rem", lineHeight: 1.6, color: "var(--color-text-muted)" }}>{say("Πέρασε ο χρόνος για διορθώσεις. Η κριτική σου μένει όπως είναι.", "The time for corrections has passed. Your review stays as it is.")}</p>
-        <DeleteReview reviewId={existingReview.id} until={null} />
-      </div>
-    );
+  if (!existingReview && wait) {
+    return <p role="status" style={{ margin: 0, fontSize: "0.875rem", lineHeight: 1.6, color: "var(--color-text-muted)" }}>{waitAfterDelete(say, formatter(locale === "en").long(wait))}</p>;
   }
 
   // ── Logged in → open review modal ─────────────────────────
-  const label = existingReview ? t("editReview") : t("writeReview");
+  const label = existingReview ? t("editReview") : latest ? say("Γράψε νέα κριτική", "Write a new review") : t("writeReview");
 
   return (
     <>
@@ -195,12 +194,20 @@ export default function ReviewActions({
         {label}
       </button>
 
-      <p role="status" style={{ margin: first ? "0.75rem 0 0" : 0, fontSize: "0.875rem", lineHeight: 1.6, color: "var(--color-text)" }}>{first && contactFirst(say)}</p>
+      <p role="status" style={{ margin: first ? "0.75rem 0 0" : 0, fontSize: "0.875rem", lineHeight: 1.6, color: "var(--color-text)" }}>{first && (latest ? contactAgain(say) : contactFirst(say))}</p>
 
       {existingReview && day && (
         <>
           <p style={{ margin: "0.5rem 0 0", fontSize: "0.8125rem", color: "var(--color-text-muted)" }}>{say(`Τη διορθώνεις μέχρι ${day}.`, `You can correct it until ${day}.`)}</p>
           <DeleteReview reviewId={existingReview.id} until={day} />
+        </>
+      )}
+
+      {/* The days for corrections have passed: it stays, or goes */}
+      {latest && !existingReview && (
+        <>
+          <p style={{ margin: "0.5rem 0 0", fontSize: "0.8125rem", color: "var(--color-text-muted)" }}>{say("Η προηγούμενη κριτική σου δεν αλλάζει πια.", "Your earlier review can no longer be changed.")}</p>
+          <DeleteReview reviewId={latest.id} until={null} />
         </>
       )}
 

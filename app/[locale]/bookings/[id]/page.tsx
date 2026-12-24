@@ -158,16 +158,16 @@ export default async function BookingPage({ params }: { params: PageParams }) {
   // After an air conditioning or heating job: "remind me next year"
   const offersReminder = isCustomer && b.status === "completed" && !!pro && Object.hasOwn(SEASONS, pro.category_id);
 
-  const [{ data: phone }, { data: reviews }, { data: reminder }] = await Promise.all([
+  const [{ data: phone }, { data: written }, { data: reminder }] = await Promise.all([
     isCustomer && b.status === "confirmed" ? supabase.rpc("booking_phone", { p_booking_id: b.id }) : { data: null },
     b.status === "completed" || b.status === "no_show" || (b.status === "confirmed" && started)
-      ? supabase.from("reviews").select("id").eq("customer_id", b.customer_id).eq("professional_id", b.professional_id).is("deleted_at", null).limit(1)
+      ? supabase.rpc("booking_reviewed", { p_booking_id: b.id }) // a later job can have its own review (migration 141)
       : { data: null },
     offersReminder
       ? supabase.from("service_reminders").select("next_on").eq("customer_id", b.customer_id).eq("category_id", pro.category_id).maybeSingle()
       : { data: null },
   ]);
-  const reviewed = !!reviews?.length;
+  const reviewed = written === true;
   const ask      = b.status === "confirmed" && started && answered === null;
   const [title, text] = story(b, side, other, ask, reviewed, say, en);
   const reason   = reasonLabel(b.status === "declined" ? b.decline_reason : b.cancel_reason, say);

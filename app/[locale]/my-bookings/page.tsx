@@ -128,6 +128,10 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
     }
   }
 
+  // Which jobs they can still write about: not twice in a month (migration 141)
+  const { data: toReview } = customer ? await supabase.rpc("my_bookings_to_review") : { data: null };
+  const writable = new Set((toReview ?? []) as string[]);
+
   // The yearly service reminders this customer asked for
   const { data: reminders } = customer
     ? await supabase.from("service_reminders").select("category_id, next_on").eq("customer_id", customer.id)
@@ -492,7 +496,7 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
                       </Link>
                     )}
                     {/* Review: from the hour of the appointment on, where we have a pro */}
-                    {pro && customer && canReview(booking) && (
+                    {pro && customer && writable.has(booking.id) && canReview(booking) && (
                       <ReviewButton
                         open={booking.status === "confirmed"}
                         bookingId={booking.id}
