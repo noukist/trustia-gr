@@ -450,6 +450,8 @@ body:has(.wall) header:has(nav) { background-color: var(--wall) !important; }
 .profile-object { flex-shrink: 0; width: clamp(96px, 28vw, 128px); }
 .profile-facts { display: flex; flex-wrap: wrap; gap: 0.375rem 1.25rem; margin: 0 0 1.25rem; padding: 0; list-style: none; font-size: var(--type-2); font-weight: 600; color: var(--color-text); }
 .profile-facts svg { color: var(--color-primary-text); }
+/* On a computer the names must start on the first screen */
+.wall-in .category-object { max-width: 160px; }
 .results-sort { display: flex; justify-content: flex-end; margin-bottom: 0.875rem; }
 @media (max-width: 767px) {
   .results-sort.wide-only { display: none; }

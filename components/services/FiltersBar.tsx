@@ -170,11 +170,9 @@ export default function FiltersBar({ hasLocation, serviceQ = "" }: FiltersBarPro
       <div>
         <p
           style={{
-            fontSize:      "0.75rem",
+            fontSize:      "var(--type-1)",
             fontWeight:    700,
-            textTransform: "uppercase",
-            letterSpacing: "0.06em",
-            color:         "var(--color-text-muted)",
+            color:         "var(--color-text)",
             margin:        "0 0 0.625rem",
           }}
         >
@@ -239,11 +237,9 @@ export default function FiltersBar({ hasLocation, serviceQ = "" }: FiltersBarPro
       <form onSubmit={submitSearch} style={{ display: "flex", flexDirection: "column", gap: "0.375rem" }}>
         <p
           style={{
-            fontSize:      "0.75rem",
+            fontSize:      "var(--type-1)",
             fontWeight:    700,
-            textTransform: "uppercase",
-            letterSpacing: "0.06em",
-            color:         "var(--color-text-muted)",
+            color:         "var(--color-text)",
             margin:        0,
           }}
         >
@@ -605,11 +601,9 @@ function FilterGroup({
     <div>
       <p
         style={{
-          fontSize:      "0.75rem",
+          fontSize:      "var(--type-1)",
           fontWeight:    700,
-          textTransform: "uppercase",
-          letterSpacing: "0.06em",
-          color:         "var(--color-text-muted)",
+          color:         "var(--color-text)",
           margin:        "0 0 0.625rem",
         }}
       >
