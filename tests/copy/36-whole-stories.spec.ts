@@ -152,7 +152,7 @@ test("Ι2 another time from both sides: everybody reads the same hours, and whos
   await maria.goto(`/bookings/${b.id}`);
   await heading(maria, "Μπορείς άλλη ώρα;");
   await expect(maria.getByText(/^Νέα πρόταση:/)).toContainText("17:00 με 19:00");
-  const [news] = await must(root.from("notifications").select("body").eq("kind", "time_proposed").eq("user_id", (await dbAs("customer")).uid));
+  const [news] = await must(root.from("notifications").select("body").eq("kind", "time_proposed").eq("booking_id", b.id).eq("user_id", (await dbAs("customer")).uid));
   expect(news.body).toContain("άφιξη 17:00 με 19:00");
   await maria.getByRole("button", { name: "Ναι, με βολεύει" }).click();
   await heading(maria, "Το ραντεβού κλείστηκε");
