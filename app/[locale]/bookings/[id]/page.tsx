@@ -37,6 +37,7 @@ import { jobPlaceLine } from "@/lib/job-place";
 import { createClient } from "@/lib/supabase/server";
 import { findCategory } from "@/lib/categories";
 import { getCategories } from "@/lib/categories-server";
+import { REVIEW_REASONS, type ReviewReason } from "@/lib/review-reasons";
 import { SITE_IS_DEMO, isDemoProfessional } from "@/lib/demo";
 import {
   STATUS_STYLE, canReview, canSayHappened, dayLabel, greekTime, hasStarted, isForgotten, momentLabel, reasonLabel, statusLabel, declineReply,
@@ -194,8 +195,21 @@ export default async function BookingPage({ params }: { params: PageParams }) {
     isCustomer ? { data: null } : supabase.rpc("customer_facts", { p_booking_id: b.id }).maybeSingle<Fact>(),
   ]);
   const reviewed = written === true;
+  // Taken down by the staff: then no "thank you", but the reason, as on the
+  // profile. A newer review that is up (migration 141) comes first
+  let down: string | undefined;
+  if (isCustomer && reviewed) {
+    const [{ data: why }, { count: up }] = await Promise.all([
+      supabase.rpc("my_review_down", { p_professional_id: b.professional_id }),
+      supabase.from("reviews").select("id", { count: "exact", head: true })
+        .eq("professional_id", b.professional_id).eq("customer_id", b.customer_id).eq("status", "active").is("deleted_at", null),
+    ]);
+    if (up === 0) down = REVIEW_REASONS[why as ReviewReason]?.author(say);
+  }
   const ask      = b.status === "confirmed" && arrivalOver(b) && answered === null;
-  const [title, text] = story(b, side, other, ask, reviewed, say, en);
+  const [title, text] = down
+    ? [say("Κατεβάσαμε την κριτική σου", "We took your review down"), say(`Λόγος: ${down}.`, `Reason: ${down}.`)]
+    : story(b, side, other, ask, reviewed, say, en);
   const declined = b.status === "declined";
   const reason   = declined ? null : reasonLabel(b.cancel_reason, say);
 
@@ -215,7 +229,7 @@ export default async function BookingPage({ params }: { params: PageParams }) {
 
   // ── The four steps at the top ──
   const steps = [say("Αίτημα", "Request"), say("Απάντηση", "Answer"), say("Ραντεβού", "Appointment"), say("Κριτική", "Review")];
-  const reached = { pending: 1, confirmed: 2, completed: reviewed ? 4 : 3 }[b.status];
+  const reached = { pending: 1, confirmed: 2, completed: reviewed && !down ? 4 : 3 }[b.status];
   const closed  = reached === undefined;
 
   // ── Google Calendar: a link that the person opens; nothing is sent by us ──
@@ -272,7 +286,9 @@ export default async function BookingPage({ params }: { params: PageParams }) {
             </span>
           )}
           <h1 className="title-section" style={{ marginBottom: "0.5rem" }}>{title}</h1>
-          <p style={{ fontSize: "1rem", lineHeight: 1.6, color: "var(--color-text-muted)", margin: 0 }}>{text}</p>
+          <p style={{ fontSize: "1rem", lineHeight: 1.6, color: "var(--color-text-muted)", margin: 0 }}>
+            {text}{down && <>{" "}<Link href="/contact" style={link}>{say("Γράψε μας αν διαφωνείς", "Write to us if you disagree")}</Link></>}
+          </p>
           {b.customer_happened !== null && b.professional_happened !== null && b.customer_happened !== b.professional_happened && (
             <p style={{ fontSize: "0.9375rem", lineHeight: 1.6, color: "var(--color-text)", margin: "0.5rem 0 0" }}>
               {say("Λέτε διαφορετικά πράγματα για το αν έγινε. Μιλήστε μεταξύ σας: το Trustia δεν κρίνει ποιος έχει δίκιο.", "You say different things about whether it was done. Please talk to each other: Trustia does not judge who is right.")}

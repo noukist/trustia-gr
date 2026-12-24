@@ -1,6 +1,6 @@
 // Staff take a review down and put it back (migration 105), and every new
 // review carries a first name and an initial (migration 106).
-import { test, expect, root, must, cleanSlate, dbAs, visitor, customerId, pro, sawPhone, type Person } from "./lib";
+import { test, day, makeBooking, expect, root, must, cleanSlate, dbAs, visitor, customerId, pro, sawPhone, type Person } from "./lib";
 
 test.beforeEach(cleanSlate);
 
@@ -47,8 +47,8 @@ test("Ζ21 the admin takes a reported review down, the customer learns why, and 
   await expect(mine.getByText("στον τοίχο της πλατείας")).toHaveCount(0);
 
   await admin.goto("/admin?tab=history&area=review");
-  await expect(admin.getByText("Κατέβηκε κριτική για")).toBeVisible();
-  await expect(admin.getByText("Γράφει τηλέφωνο")).toBeVisible();
+  await expect(admin.getByText("Κατέβηκε κριτική για").first()).toBeVisible();
+  await expect(admin.getByText("Γράφει τηλέφωνο").first()).toBeVisible();
 
   // The way back, from the settled reports
   await admin.goto("/admin?tab=reports");
@@ -167,4 +167,28 @@ test("Χ62 nobody chooses the name, contact details never become one, and it goe
   } finally {
     await must(root.from("customers").update({ display_name: "Μαρία Πελάτη", deleted_at: null }).eq("id", id).select("id"));
   }
+});
+
+test("Ζ26 a review of a booking is taken down: the booking gives the reason and no thanks, until it is back", async ({ as }) => {
+  const b = await makeBooking("customer", "pro2", { status: "completed", booking_date: day(-2) });
+  const id = await reviewBy("customer", "pro2", "Είναι απατεώνας", { type: "verified", weight: 2, booking_id: b.id });
+  const page = await as("customer");
+  await page.goto(`/bookings/${b.id}`);
+  await expect(page.getByRole("heading", { name: "Ευχαριστούμε για την κριτική!" })).toBeVisible();
+
+  expect(await down("admin", id, "inappropriate")).toBe("ok");
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Κατεβάσαμε την κριτική σου" })).toBeVisible();
+  await expect(page.getByText("Λόγος: προσβλητικό ή ακατάλληλο κείμενο.")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Γράψε μας αν διαφωνείς" })).toBeVisible();
+  await expect(page.getByText("Ευχαριστούμε για την κριτική!")).toHaveCount(0);
+  // The other side only hears about its own profile, not why the customer's words went
+  const other = await as("pro2");
+  await other.goto(`/bookings/${b.id}`);
+  await expect(other.getByRole("heading", { level: 1 }).first()).toBeVisible();
+  await expect(other.getByText("Κατεβάσαμε")).toHaveCount(0);
+
+  expect(await back("admin", id)).toBe("ok");
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Ευχαριστούμε για την κριτική!" })).toBeVisible();
 });
