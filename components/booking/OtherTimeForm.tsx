@@ -14,6 +14,7 @@
 
 import { useRef, useState } from "react";
 import { useLocale } from "next-intl";
+import FreeDays from "@/components/booking/FreeDays";
 import Button from "@/components/ui/Button";
 import { timeLabel, type BookingSide } from "@/lib/bookings";
 import { nowInGreece } from "@/lib/open-today";
@@ -44,6 +45,7 @@ export default function OtherTimeForm({ booking, side, booked, working, onSend, 
   const [start, setStart] = useState(fromSlots ? "" : booking.start_time?.slice(0, 5) ?? "");
   const [slots, setSlots] = useState<string[] | "loading" | "failed" | null>(null);
 
+  const minutes = booking.start_time && booking.end_time ? timeToMin(booking.end_time) - timeToMin(booking.start_time) : 30;
   const asked = useRef(""); // the day whose hours we wait for
 
   async function pickDay(day: string) {
@@ -53,7 +55,6 @@ export default function OtherTimeForm({ booking, side, booked, working, onSend, 
     setStart("");
     if (!day) return setSlots(null);
     setSlots("loading");
-    const minutes = booking.start_time && booking.end_time ? timeToMin(booking.end_time) - timeToMin(booking.start_time) : 30;
     const found = await freeSlots(createClient(), booking.professional_id, day, minutes).catch(() => "failed" as const);
     if (asked.current === day) setSlots(found); // another day may have been picked meanwhile
   }
@@ -80,9 +81,10 @@ export default function OtherTimeForm({ booking, side, booked, working, onSend, 
               : say("Μόλις πει ναι ο πελάτης, το ραντεβού κλείνει.", "Once the customer says yes, it is booked.")}
         </span>
       </p>
+      {fromSlots && <FreeDays professionalId={booking.professional_id} minutes={minutes} value={date} onPick={pickDay} />}
       <div style={{ display: "flex", flexWrap: "wrap", gap: "0.75rem" }}>
         <label style={label}>
-          {say("Μέρα", "Day")}
+          {fromSlots ? say("Ή άλλη μέρα", "Or another day") : say("Μέρα", "Day")}
           <input type="date" required value={date} min={nowInGreece().date} onChange={(e) => pickDay(e.target.value)} style={field} />
         </label>
         {!fromSlots && (

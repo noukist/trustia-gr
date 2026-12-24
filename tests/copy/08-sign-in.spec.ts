@@ -45,3 +45,23 @@ test("Χ19 the email of an account changes only after the new address says yes",
   await c.auth.updateUser({ email: `allo.${Date.now()}@trustia.test` });
   expect((await root.auth.admin.getUserById(made.data.user!.id)).data.user!.email).toBe(email);
 });
+
+test("Ε24 the link of the sign-up email opened twice: the account is still ready, and signed out it leads to the sign-in", async ({ page, context }) => {
+  const email = `dyo.fores.${Date.now()}@trustia.test`, start = Date.now() - 1000;
+  await page.goto("/register");
+  await page.locator("input[type=email]").fill(email);
+  for (const field of await page.locator("input[type=password]").all()) await field.fill(PASSWORD);
+  for (const box of await page.locator("form input[type=checkbox]").all()) await box.check();
+  await page.locator("form button[type=submit]").click();
+  const { link } = await newestEmail(email, start);
+  const ready = page.getByRole("heading", { name: "Ο λογαριασμός σου είναι έτοιμος" });
+  await page.goto(link);
+  await expect(ready).toBeVisible();
+  await page.reload();
+  await expect(ready).toBeVisible();
+
+  await context.clearCookies();
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Ο σύνδεσμος δεν ισχύει πια" })).toBeVisible();
+  await expect(page.getByRole("main").getByRole("link", { name: "Σύνδεση" })).toBeVisible();
+});

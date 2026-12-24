@@ -22,6 +22,7 @@
 
 "use client";
 
+import FreeDays from "@/components/booking/FreeDays";
 import LateHourNote from "@/components/professional/LateHourNote";
 import { ModeLabel } from "@/components/ui/ServiceIcons";
 import LandingObjects from "@/components/three/LandingObjects";
@@ -96,6 +97,7 @@ export default function FullCalendarBookingForm({
   const [selectedDate,     setSelectedDate]     = useState("");
   const [availableSlots,   setAvailableSlots]   = useState<string[]>([]);
   const [loadingSlots,     setLoadingSlots]     = useState(false);
+  const [slotsFailed,      setSlotsFailed]      = useState(false); // not the same as "no free hour"
   const [selectedSlot,     setSelectedSlot]     = useState<string | null>(null);
   const [description,      setDescription]      = useState(again?.description ?? "");
   const say = useSay();
@@ -133,6 +135,7 @@ export default function FullCalendarBookingForm({
       return;
     }
     setLoadingSlots(true);
+    setSlotsFailed(false);
     setAvailableSlots([]);
     setSelectedSlot(null);
 
@@ -140,6 +143,7 @@ export default function FullCalendarBookingForm({
       setAvailableSlots(await freeSlots(createClient(), professionalId, date, totalDuration));
     } catch (err) {
       console.error("[FullCalendarBookingForm] fetchSlots error:", err);
+      setSlotsFailed(true);
       setAvailableSlots([]);
     } finally {
       setLoadingSlots(false);
@@ -489,6 +493,11 @@ export default function FullCalendarBookingForm({
         <Card onClose={onClose} title={t("bookingFullStep2")}>
           {stepIndicator}
 
+          <FreeDays
+            professionalId={professionalId} minutes={totalDuration} value={selectedDate}
+            onPick={(day) => { setSelectedDate(day); setSelectedSlot(null); setValidationMsg(""); }}
+          />
+
           {/* Date picker */}
           <div style={{ marginBottom: "1.25rem" }}>
             <label htmlFor="booking-date" style={{ display: "block", fontWeight: 600, fontSize: "0.875rem", color: "var(--color-text)", marginBottom: "0.5rem" }}>
@@ -519,6 +528,11 @@ export default function FullCalendarBookingForm({
                   <Loader2 size={16} style={{ animation: "spin 1s linear infinite" }} />
                   {t("bookingFullLoadingSlots")}
                 </div>
+              ) : slotsFailed ? (
+                <p role="alert" style={{ fontSize: "0.875rem", color: "var(--color-danger-text)", margin: 0 }}>
+                  {say("Δεν φορτώθηκαν οι ώρες.", "The hours did not load.")}{" "}
+                  <Button size="sm" variant="ghost" onClick={() => fetchSlots(selectedDate)}>{say("Δοκίμασε ξανά", "Try again")}</Button>
+                </p>
               ) : availableSlots.length === 0 ? (
                 <p style={{ fontSize: "0.875rem", color: "var(--color-text-muted)", margin: 0 }}>
                   {t("bookingFullNoSlots")}
@@ -651,7 +665,7 @@ export default function FullCalendarBookingForm({
         </div>
 
         <div style={{ marginBottom: "1.25rem" }}>
-          <JobPlaceField value={jobPlace} start={searchedPlace} onChange={setJobPlace} />
+          <JobPlaceField professionalId={professionalId} value={jobPlace} start={searchedPlace} onChange={setJobPlace} />
         </div>
 
         <div style={{ marginBottom: "1.25rem" }}>

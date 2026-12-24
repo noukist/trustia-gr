@@ -28,6 +28,7 @@ import { createClient } from "@/lib/supabase/client";
 import { SITE_IS_DEMO } from "@/lib/demo";
 import { useSay, type Say } from "@/lib/say";
 import LocationAutocomplete from "@/components/ui/LocationAutocomplete";
+import { farPlace, type FarPlace } from "@/app/actions/job-place";
 import { placeName } from "@/lib/places";
 import type { FoundPlace } from "@/lib/area-choice";
 
@@ -216,8 +217,19 @@ export function useJobPlace() {
 }
 
 /** Only a place from the list is kept, never what was typed: an address belongs in the description, if at all */
-export function JobPlaceField({ value, start, onChange }: { value: JobPlace | null; start: string; onChange: (place: JobPlace | null) => void }) {
+export function JobPlaceField({ professionalId, value, start, onChange }: { professionalId: string; value: JobPlace | null; start: string; onChange: (place: JobPlace | null) => void }) {
   const say = useSay();
+  const locale = useLocale();
+  // With the place it was found for: an answer that comes late says nothing about the next place
+  const [far, setFar] = useState<{ id: string; answer: FarPlace | null } | null>(null);
+  const id = value?.id;
+  useEffect(() => {
+    if (!id) return;
+    let open = true;
+    farPlace(professionalId, id).then((answer) => { if (open) setFar({ id, answer }); }).catch(() => {}); // it only informs
+    return () => { open = false; };
+  }, [professionalId, id]);
+  const tooFar = far && far.id === id ? far.answer : null;
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "0.375rem" }}>
       <span style={{ fontSize: "0.8125rem", fontWeight: 600, color: "var(--color-text)" }}>
@@ -237,6 +249,14 @@ export function JobPlaceField({ value, start, onChange }: { value: JobPlace | nu
       <span style={{ fontSize: "0.75rem", color: "var(--color-text-muted)" }}>
         {say("Για να ξέρει ο επαγγελματίας πόσο μακριά είναι.", "So that the professional knows how far it is.")}
       </span>
+      <div aria-live="polite">
+        {tooFar && (
+          <p style={{ margin: "0.25rem 0 0", padding: "0.75rem 0.875rem", borderRadius: "10px", backgroundColor: "var(--color-accent-bg)", color: "var(--color-text)", fontSize: "0.875rem", lineHeight: 1.5 }}>
+            <strong>{say(`Είναι μακριά, περίπου ${tooFar.km} χλμ. Δουλεύει κοντά σε: ${placeName(tooFar.from, locale)}.`, `This is far, about ${tooFar.km} km. They work near: ${placeName(tooFar.from, locale)}.`)}</strong>{" "}
+            {say("Πάρε πρώτα ένα τηλέφωνο, για να μάθεις αν έρχεται ως εκεί.", "Call first, to ask if they come that far.")}
+          </p>
+        )}
+      </div>
     </div>
   );
 }
