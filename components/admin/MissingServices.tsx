@@ -8,8 +8,9 @@
 
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { hideMissingService } from "@/app/actions/staff";
+import { useKeepFocus } from "@/hooks/useKeepFocus";
 import Button from "@/components/ui/Button";
 import { Link } from "@/i18n/navigation";
 import { isAdminTab } from "@/lib/access/permissions";
@@ -21,6 +22,9 @@ export default function MissingServices({ rows: initial, onCreate }: { rows: Mis
   const [all, setAll]     = useState(false);
   const [busy, setBusy]   = useState("");
   const [error, setError] = useState("");
+  // The row that was just hidden takes its buttons with it
+  const box = useRef<HTMLElement>(null);
+  useKeepFocus(box, rows, !busy);
   const shown = rows.filter((r) => all || !r.hidden), hidden = rows.filter((r) => r.hidden).length;
 
   async function hide(row: MissingServiceRow) {
@@ -33,7 +37,7 @@ export default function MissingServices({ rows: initial, onCreate }: { rows: Mis
 
   if (rows.length === 0) return null;
   return (
-    <section className="cats-box" aria-label="Τι λείπει, λένε οι επισκέπτες">
+    <section ref={box} className="cats-box" aria-label="Τι λείπει, λένε οι επισκέπτες">
       <h3>Τι λείπει, λένε οι επισκέπτες</h3>
       <p className="cats-hint">Ο καθένας μπορεί να πατήσει πολλές φορές, οπότε οι αριθμοί είναι ένδειξη.
         {/* The page of PR 60: the link appears once that page exists */}

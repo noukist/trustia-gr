@@ -12,6 +12,7 @@
 import { useEffect, useRef, useState } from "react";
 import { EyeOff, Loader2, Undo2 } from "lucide-react";
 import { restoreReview, takeDownReview } from "@/app/actions/staff";
+import { useKeepFocus } from "@/hooks/useKeepFocus";
 import { REVIEW_REASONS, type ReviewReason } from "@/lib/review-reasons";
 
 interface Props {
@@ -40,6 +41,7 @@ export default function ReviewStanding({ reviewId, down, reported, onChange }: P
   // The form closes and the page gets shorter: on a phone the answer would be off the screen
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => { if (result?.ok) box.current?.scrollIntoView({ block: "center" }); }, [result]);
+  useKeepFocus(box, `${open} ${down}`, !busy);
 
   async function takeDown() {
     if (!reason) return setResult({ ok: false, text: "Διάλεξε πρώτα λόγο." });

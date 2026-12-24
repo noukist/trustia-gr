@@ -11,9 +11,10 @@
 
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useRef } from "react";
 import { MAX_BOOKING_PHOTOS, addBookingPhotos, deleteBookingPhoto, readBookingPhotos, type BookingPhoto } from "@/lib/booking-photos";
 import { createClient } from "@/lib/supabase/client";
+import { useKeepFocus } from "@/hooks/useKeepFocus";
 import { useSay } from "@/lib/say";
 import { ActionResult } from "./BookingActions";
 import { AddPhotoButton, PhotoGrid } from "./PhotoPicker";
@@ -30,6 +31,9 @@ export default function BookingPhotos({ bookingId, mine, canAdd }: {
   const [photos, setPhotos] = useState<BookingPhoto[] | null>(null);
   const [working, setWorking] = useState<string | null>(null); // "add", or the path being deleted
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const box = useRef<HTMLDivElement>(null);
+  useKeepFocus(box, photos?.length, working === null);
 
   const read = useCallback(async () => {
     try { setPhotos(await readBookingPhotos(createClient(), bookingId)); }
@@ -79,7 +83,7 @@ export default function BookingPhotos({ bookingId, mine, canAdd }: {
   if (!result && !photos?.length && !(photos && canAdd)) return null;
 
   return (
-    <div role="group" aria-label={say("Φωτογραφίες του προβλήματος", "Photos of the problem")} style={{ display: "flex", flexDirection: "column", gap: "0.625rem" }}>
+    <div ref={box} role="group" aria-label={say("Φωτογραφίες του προβλήματος", "Photos of the problem")} style={{ display: "flex", flexDirection: "column", gap: "0.625rem" }}>
       <PhotoGrid photos={(photos ?? []).map((p) => ({ key: p.path, url: p.url }))} onRemove={mine ? remove : undefined} removing={working === "add" ? null : working} />
       {photos && canAdd && <AddPhotoButton room={MAX_BOOKING_PHOTOS - photos.length} busy={working === "add"} disabled={working !== null} onPhotos={add} />}
       {result && <ActionResult ok={result.ok}>{result.text}</ActionResult>}

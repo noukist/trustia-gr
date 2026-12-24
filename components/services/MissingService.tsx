@@ -11,12 +11,13 @@
 
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useLocale } from "next-intl";
 import { useSearchParams } from "next/navigation";
 import Button from "@/components/ui/Button";
 import { useCategories } from "@/components/CategoriesProvider";
 import { Link } from "@/i18n/navigation";
+import { useKeepFocus } from "@/hooks/useKeepFocus";
 import type { SiteCategory } from "@/lib/categories";
 import { normalize } from "@/lib/location";
 import { useSay } from "@/lib/say";
@@ -40,6 +41,8 @@ export default function MissingService() {
   const [have, setHave]     = useState<SiteCategory[]>([]);
   const [status, setStatus] = useState<"idle" | "sending" | "sent">("idle");
   const [error, setError]   = useState("");
+  const box = useRef<HTMLElement>(null);
+  useKeepFocus(box, status, status !== "sending");
 
   async function send(e: React.FormEvent | null, anyway = false) {
     e?.preventDefault();
@@ -59,7 +62,7 @@ export default function MissingService() {
   }
 
   return (
-    <section id="missing" style={{ scrollMarginTop: "96px", maxWidth: "560px", margin: "0 auto", padding: "1.5rem", border: "1.5px solid var(--color-border)", borderRadius: "14px", backgroundColor: "var(--color-bg-elevated, #fff)", color: "var(--color-text)" }}>
+    <section ref={box} id="missing" style={{ scrollMarginTop: "96px", maxWidth: "560px", margin: "0 auto", padding: "1.5rem", border: "1.5px solid var(--color-border)", borderRadius: "14px", backgroundColor: "var(--color-bg-elevated, #fff)", color: "var(--color-text)" }}>
       <h2 style={{ margin: "0 0 0.25rem", fontSize: "1.0625rem", fontWeight: 700 }}>{say("Ποια υπηρεσία λείπει;", "Which service is missing?")}</h2>
       {status === "sent" ? (
         <p role="status" style={{ margin: 0, fontSize: "0.9375rem", lineHeight: 1.6, overflowWrap: "anywhere" }}>

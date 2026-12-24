@@ -19,11 +19,14 @@
 "use client";
 
 import LandingObjects from "@/components/three/LandingObjects";
-import React, { useState }  from "react";
+import React, { useRef, useState }  from "react";
 import { X, CalendarDays, AlertCircle, Loader2 } from "lucide-react";
 import { useTranslations }   from "next-intl";
 import { sendWaitingEmails } from "@/app/actions/send-notification-emails";
 import Button from "@/components/ui/Button";
+import { useDialogFocus } from "@/hooks/useDialogFocus";
+import { useEscape } from "@/hooks/useEscape";
+import { useKeepFocus } from "@/hooks/useKeepFocus";
 import { createClient }      from "@/lib/supabase/client";
 import { useSay }            from "@/lib/say";
 import { nowInGreece }       from "@/lib/open-today";
@@ -64,6 +67,11 @@ export default function DateBookingForm({
   const newPhotos = useNewPhotos();
   const [lostPhotos, setLostPhotos] = useState(0);
   const [error,       setError]       = useState("");
+
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useDialogFocus(dialogRef);
+  useKeepFocus(dialogRef, `${submitting} ${!!sent}`);
+  useEscape(onClose);
 
   // ── Submit ─────────────────────────────────────────────────
   async function handleSubmit(e: React.FormEvent) {
@@ -177,6 +185,10 @@ export default function DateBookingForm({
       }}
     >
       <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label={say(`Ραντεβού: ${proName}`, `Booking: ${proName}`)}
         onClick={(e) => e.stopPropagation()}
         style={{
           backgroundColor: "#fff",
@@ -194,7 +206,7 @@ export default function DateBookingForm({
         <button
           type="button"
           onClick={onClose}
-          aria-label="Close"
+          aria-label={say("Κλείσιμο", "Close")}
           style={{
             position:  "absolute",
             top:       "1rem",

@@ -630,6 +630,8 @@ export default async function ProfessionalProfilePage({
             maxWidth:       "1100px",
             margin:         "0 auto",
             display:        "flex",
+            flexWrap:       "wrap",
+            gap:            "0.5rem",
             justifyContent: "space-between",
             alignItems:     "center",
           }}
@@ -652,7 +654,7 @@ export default async function ProfessionalProfilePage({
           </Link>
 
           {/* Right group: Favorite + Share + Report */}
-          <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "0.5rem" }}>
             <FavoriteButton
               professionalId={pro.id}
               customerId={reviewCustomerId}

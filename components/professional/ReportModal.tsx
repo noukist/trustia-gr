@@ -25,8 +25,9 @@
 "use client";
 
 import ObjectPicture from "@/components/three/ObjectPicture";
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { X, Flag }                          from "lucide-react";
+import { useDialogFocus } from "@/hooks/useDialogFocus";
 import { useTranslations }                  from "next-intl";
 import { createClient }                     from "@/lib/supabase/client";
 import { useSay }                           from "@/lib/say";
@@ -84,6 +85,9 @@ export default function ReportModal({
   const [details, setDetails] = useState("");
   const [status,  setStatus]  = useState<"idle" | "saving" | "success" | "error">("idle");
   const [validationMsg, setValidationMsg] = useState("");
+
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useDialogFocus(dialogRef);
 
   // ── Close on Escape ───────────────────────────────────────
   useEffect(() => {
@@ -153,6 +157,7 @@ export default function ReportModal({
 
       {/* Dialog */}
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-label={title}

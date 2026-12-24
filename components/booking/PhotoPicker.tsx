@@ -16,6 +16,7 @@ import { useEffect, useRef, useState } from "react";
 import { Camera, Loader2, X } from "lucide-react";
 import Button from "@/components/ui/Button";
 import { MAX_BOOKING_PHOTOS, PHOTO_TYPES } from "@/lib/booking-photos";
+import { useKeepFocus } from "@/hooks/useKeepFocus";
 import { useSay } from "@/lib/say";
 import { shrinkPhoto } from "@/lib/shrink-photo";
 import { ActionResult } from "./BookingActions";
@@ -155,8 +156,10 @@ export function useNewPhotos() {
 
 export function PhotoPicker({ value, disabled }: { value: ReturnType<typeof useNewPhotos>; disabled?: boolean }) {
   const say = useSay();
+  const box = useRef<HTMLDivElement>(null);
+  useKeepFocus(box, value.photos.length);
   return (
-    <div role="group" aria-labelledby="booking-photos-label" style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
+    <div ref={box} role="group" aria-labelledby="booking-photos-label" style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
       <span id="booking-photos-label" style={{ fontSize: "0.8125rem", fontWeight: 600, color: "var(--color-text)" }}>
         {say("Φωτογραφία του προβλήματος (προαιρετική)", "Photo of the problem (optional)")}
       </span>

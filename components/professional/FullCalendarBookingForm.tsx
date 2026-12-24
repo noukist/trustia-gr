@@ -24,12 +24,15 @@
 
 import { ModeLabel } from "@/components/ui/ServiceIcons";
 import LandingObjects from "@/components/three/LandingObjects";
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import { X, ChevronLeft, Loader2 }   from "lucide-react";
 import { useTranslations, useLocale }               from "next-intl";
 import { sendWaitingEmails } from "@/app/actions/send-notification-emails";
 import Button from "@/components/ui/Button";
 import { useSay } from "@/lib/say";
+import { useDialogFocus } from "@/hooks/useDialogFocus";
+import { useEscape } from "@/hooks/useEscape";
+import { useKeepFocus } from "@/hooks/useKeepFocus";
 import { createClient }                             from "@/lib/supabase/client";
 import { nowInGreece }                              from "@/lib/open-today";
 import { freeSlots, minToTime, timeToMin }          from "@/lib/slots";
@@ -100,11 +103,7 @@ export default function FullCalendarBookingForm({
   const totalPrice       = selectedServices.reduce((sum, s) => sum + Number(s.price), 0);
 
   // ── Close on Escape ───────────────────────────────────────
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  useEscape(onClose);
 
   // ── Prevent body scroll ───────────────────────────────────
   useEffect(() => {
@@ -469,10 +468,11 @@ export default function FullCalendarBookingForm({
 
           {/* Date picker */}
           <div style={{ marginBottom: "1.25rem" }}>
-            <label style={{ display: "block", fontWeight: 600, fontSize: "0.875rem", color: "var(--color-text)", marginBottom: "0.5rem" }}>
+            <label htmlFor="booking-date" style={{ display: "block", fontWeight: 600, fontSize: "0.875rem", color: "var(--color-text)", marginBottom: "0.5rem" }}>
               {t("bookingDateLabel")}
             </label>
             <input
+              id="booking-date"
               type="date"
               value={selectedDate}
               min={todayISO()}
@@ -487,10 +487,10 @@ export default function FullCalendarBookingForm({
 
           {/* Time slots */}
           {selectedDate && (
-            <div style={{ marginBottom: "1.25rem" }}>
-              <label style={{ display: "block", fontWeight: 600, fontSize: "0.875rem", color: "var(--color-text)", marginBottom: "0.625rem" }}>
+            <div role="group" aria-labelledby="booking-time-label" style={{ marginBottom: "1.25rem" }}>
+              <span id="booking-time-label" style={{ display: "block", fontWeight: 600, fontSize: "0.875rem", color: "var(--color-text)", marginBottom: "0.625rem" }}>
                 {t("bookingFullPickTime")}
-              </label>
+              </span>
               {loadingSlots ? (
                 <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", color: "var(--color-text-muted)", fontSize: "0.875rem" }}>
                   <Loader2 size={16} style={{ animation: "spin 1s linear infinite" }} />
@@ -508,6 +508,7 @@ export default function FullCalendarBookingForm({
                       <button
                         key={slot}
                         type="button"
+                        aria-pressed={isSelected}
                         onClick={() => { setSelectedSlot(slot); setValidationMsg(""); }}
                         style={{
                           padding:         "0.5rem 0.875rem",
@@ -604,10 +605,11 @@ export default function FullCalendarBookingForm({
 
         {/* Description */}
         <div style={{ marginBottom: "1.25rem" }}>
-          <label style={{ display: "block", fontWeight: 600, fontSize: "0.875rem", color: "var(--color-text)", marginBottom: "0.5rem" }}>
+          <label htmlFor="booking-desc" style={{ display: "block", fontWeight: 600, fontSize: "0.875rem", color: "var(--color-text)", marginBottom: "0.5rem" }}>
             {t("bookingDescLabel")}
           </label>
           <textarea
+            id="booking-desc"
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             rows={3}
@@ -693,8 +695,15 @@ function Card({
   title?:   string;
 }) {
   const tc = useTranslations("common");
+  const box = useRef<HTMLDivElement>(null);
+  useDialogFocus(box);
+  useKeepFocus(box, children); // every step has other buttons
   return (
     <div
+      ref={box}
+      role="dialog"
+      aria-modal="true"
+      aria-label={title ?? "Κράτηση"}
       onClick={(e) => e.stopPropagation()}
       style={{
         backgroundColor: "#fff", borderRadius: "20px",
