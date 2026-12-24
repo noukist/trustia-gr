@@ -26,6 +26,7 @@
 
 "use client";
 
+import { useReady } from "@/hooks/useReady";
 import ObjectPicture from "@/components/three/ObjectPicture";
 import CategoryLabel from "@/components/ui/CategoryLabel";
 import { IconText } from "@/components/ui/ServiceIcons";
@@ -366,12 +367,15 @@ export default function ProfileEditor({
 
   // ── Initials avatar (fallback) ─────────────────────────────
   const initialsText   = `${form.first_name.charAt(0)}${form.last_name.charAt(0)}`.toUpperCase();
+  const ready = useReady();
   const avatarColorIdx = (form.first_name.charCodeAt(0) + form.last_name.charCodeAt(0)) % AVATAR_COLORS.length;
 
   // ── Render ────────────────────────────────────────────────
   return (
     <>
       <form onSubmit={handleSave} noValidate>
+        {/* Closed for the moment before the page is ready: text typed then would be lost */}
+        <fieldset disabled={!ready} style={{ display: "contents" }}>
         <div style={{ display: "flex", flexDirection: "column", gap: "1.5rem" }}>
 
           {/* ── Profile completion indicator ── */}
@@ -1072,6 +1076,7 @@ export default function ProfileEditor({
           </div>
 
         </div>
+        </fieldset>
       </form>
 
       {/* ── Toast notification ── */}
