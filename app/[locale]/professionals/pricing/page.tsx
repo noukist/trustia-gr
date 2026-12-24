@@ -74,8 +74,8 @@ export default async function PricingPage({ params }: Props) {
       picture: "list",
       q: say("Πώς βρίσκω την τιμή μου;", "How do I find my price?"),
       a: say(
-        "Η τιμή εξαρτάται από την κύρια κατηγορία που δηλώνεις στην εγγραφή. Βρες την στις λίστες πιο πάνω.",
-        "The price depends on the main category you choose when you register. Find it in the lists above.",
+        "Βρες το επάγγελμά σου στις λίστες πιο πάνω. Αν κάνεις κι άλλα, όσα είναι στην ίδια ομάδα τα πληρώνεις μία φορά. Αν είναι σε δύο ομάδες, πληρώνεις και τις δύο.",
+        "Find your trade in the lists above. If you do other work too, trades in the same group are paid once. If they are in two groups, you pay for both.",
       ),
     },
     {

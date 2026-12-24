@@ -51,6 +51,8 @@ interface ActionPanelProps {
   services?:      ServiceItem[];
   /** "Book again" from an older booking: the form opens by itself, filled in */
   again?:         AgainBooking | null;
+  /** The trade they were searching for (lib/trades.ts), or null */
+  trade?:         string | null;
   /** The profile renders this twice and hides one; only the visible one may open */
   wide?:          boolean;
 }
@@ -63,6 +65,7 @@ export default function ActionPanel({
   proName,
   services = [],
   again = null,
+  trade = null,
   wide = false,
 }: ActionPanelProps) {
   const t = useTranslations("profile");
@@ -109,7 +112,7 @@ export default function ActionPanel({
     // Non-fatal — UI is never blocked by this call.
     const supabase = createClient();
     supabase
-      .rpc("increment_phone_reveal", { prof_id: professionalId })
+      .rpc("increment_phone_reveal", { prof_id: professionalId, p_trade: trade })
       .then(({ error }) => {
         if (error) console.warn("[ActionPanel] phone reveal track:", error.message);
       });
@@ -438,6 +441,7 @@ export default function ActionPanel({
           professionalId={professionalId}
           proName={proName}
           again={again}
+          trade={trade}
           onClose={() => setModal(null)}
         />
       )}
@@ -448,6 +452,7 @@ export default function ActionPanel({
           proName={proName}
           services={services}
           again={again}
+          trade={trade}
           onClose={() => setModal(null)}
         />
       )}

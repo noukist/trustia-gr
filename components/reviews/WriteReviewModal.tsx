@@ -29,6 +29,7 @@ import { useDialogFocus } from "@/hooks/useDialogFocus";
 import { useTranslations }    from "next-intl";
 import { sendWaitingEmails } from "@/app/actions/send-notification-emails";
 import { createClient }       from "@/lib/supabase/client";
+import ReviewTrade           from "@/components/reviews/ReviewTrade";
 import OneTapQuestions        from "@/components/reviews/OneTapQuestions";
 import { NO_ANSWERS, type Answers } from "@/lib/review-facts";
 
@@ -127,6 +128,8 @@ export default function WriteReviewModal({
     "idle" | "saving" | "success" | "error"
   >("idle");
   const [validationMsg, setValidationMsg] = useState("");
+  /** The trade that the form shows; null = we do not know, or they chose not to show it */
+  const [trade, setTrade] = useState<string | null>(null);
   const knownJob = existingReview ? ["verified", "invitation"].includes(existingReview.type) : !!completedBookingId || !!inviteCode;
   // null = the earlier answers are not here (yet): then they are not sent, so nothing is lost
   const [answers, setAnswers] = useState<Answers | null>(existingReview ? null : NO_ANSWERS);
@@ -218,6 +221,7 @@ export default function WriteReviewModal({
           customer_id:     customerId,
           booking_id:      completedBookingId ?? null,
           invitation_id:   invitationId,
+          category_id:     trade, // as shown above the stars; empty stays empty (162)
           rating,
           ...(knownJob && answers),
           text:            text.trim() || null,
@@ -246,7 +250,7 @@ export default function WriteReviewModal({
         onClose();
       }, 1900);
     }
-  }, [rating, text, answers, knownJob, existingReview, completedBookingId, inviteCode, professionalId, customerId, t, say, onSuccess, onClose]);
+  }, [rating, text, trade, answers, knownJob, existingReview, completedBookingId, inviteCode, professionalId, customerId, t, say, onSuccess, onClose]);
 
   // ── Derived UI strings ─────────────────────────────────────
   const title     = existingReview ? t("editReview") : t("writeReview");
@@ -357,6 +361,10 @@ export default function WriteReviewModal({
           >
             {isVerified ? t("verifiedBadge") : inviteCode && !existingReview ? t("invitedBadge") : t("userReviewNote")}
           </div>
+
+          {!existingReview && (
+            <ReviewTrade professionalId={professionalId} bookingId={completedBookingId} value={trade} onChange={setTrade} disabled={status === "saving" || status === "success"} />
+          )}
 
           {/* Star picker */}
           <div style={{ marginBottom: "1.25rem" }}>
