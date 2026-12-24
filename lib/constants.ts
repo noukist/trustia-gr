@@ -46,11 +46,11 @@ export interface Category {
 }
 
 // NOTE: The old TierPricing / TIERS object has been removed.
-// Use PLAN_OPTIONS (below) as the single source of truth for pricing.
+// Prices live in the database (see lib/pricing.ts); PLAN_OPTIONS below is the fallback.
 // PLAN_OPTIONS reflects the correct "Τιμή Γνωριμίας" figures from PRD §49.
 
 // -------------------------------------------------------------
-// CATEGORIES — All 51 service categories
+// CATEGORIES — All 53 service categories
 // Each category is assigned to a tier which determines its price
 // The ID is used in URLs: trustia.gr/services/plumber
 // The emoji is temporary — we'll replace with Lucide icons later
@@ -83,12 +83,13 @@ export const CATEGORIES: Category[] = [
   { id: "security-doors", nameEl: "Πόρτες Ασφαλείας", nameEn: "Security Doors", icon: "DoorOpen", emoji: "🚪", tier: "trades" },
   { id: "drainage", nameEl: "Αποχέτευση / Αποφράξεις", nameEn: "Drainage", icon: "Droplets", emoji: "🚰", tier: "trades" },
   { id: "drywall", nameEl: "Γυψοσανίδες", nameEn: "Drywall", icon: "LayoutGrid", emoji: "📐", tier: "trades" },
-  { id: "flooring", nameEl: "Πατώματα / Δάπεδα", nameEn: "Flooring", icon: "Layers", emoji: "🪵", tier: "trades" },
+  { id: "flooring", nameEl: "Ξύλινα Δάπεδα / Laminate", nameEn: "Wooden Floors / Laminate", icon: "Layers", emoji: "🪵", tier: "trades" },
   { id: "tiles-marble", nameEl: "Πλακάκια / Μάρμαρα", nameEn: "Tiles / Marble", icon: "Grid3x3", emoji: "🧱", tier: "trades" },
   { id: "plastering", nameEl: "Σοβατίσματα", nameEn: "Plastering", icon: "HardHat", emoji: "🏗️", tier: "trades" },
   { id: "carpentry", nameEl: "Ξυλουργικές", nameEn: "Carpentry", icon: "Axe", emoji: "🪚", tier: "trades" },
   { id: "railings", nameEl: "Κάγκελα / Μεταλλουργεία", nameEn: "Railings / Metalwork", icon: "Fence", emoji: "⚙️", tier: "trades" },
   { id: "heating", nameEl: "Θέρμανση / Φυσικό Αέριο", nameEn: "Heating / Natural Gas", icon: "Flame", emoji: "🔥", tier: "trades" },
+  { id: "boiler-service", nameEl: "Συντήρηση Καυστήρα / Λέβητα", nameEn: "Boiler / Burner Service", icon: "Heater", emoji: "♨️", tier: "trades" },
   { id: "wallpaper", nameEl: "Ταπετσαρίες", nameEn: "Wallpaper", icon: "Image", emoji: "🖼️", tier: "trades" },
   { id: "glass-glazing", nameEl: "Τζάμια / Υαλοπίνακες", nameEn: "Glass / Glazing", icon: "GlassWater", emoji: "🪞", tier: "trades" },
   { id: "alarms-cctv", nameEl: "Συναγερμοί / Κάμερες", nameEn: "Alarms / CCTV", icon: "Camera", emoji: "📹", tier: "trades" },
@@ -125,6 +126,7 @@ export const POPULAR_CATEGORY_IDS = [
   "plumber",
   "electrician",
   "house-cleaning",
+  "babysitting",
   "painter",
   "hvac",
   "nail-tech",
@@ -133,300 +135,29 @@ export const POPULAR_CATEGORY_IDS = [
   "renovation",
   "locksmith",
   "pest-control",
-  "solar-panels",
 ];
 
 // -------------------------------------------------------------
-// REGIONS & AREAS — Geolocation hierarchy for Greece
-// Level 1: Region (Περιφέρεια)
-// Level 2: Municipality (Δήμος)  
-// Level 3: Area (Περιοχή)
-//
-// We start with Thessaloniki and Athens metro areas
-// More areas are added through the admin panel as needed
+// REGIONS & AREAS — see lib/regions.ts
 // -------------------------------------------------------------
-export interface Area {
-  id: string;
-  name: string;
-  municipalityId: string;
-}
-
-export interface Municipality {
-  id: string;
-  name: string;
-  regionId: string;
-  areas: Area[];
-}
-
-export interface Region {
-  id: string;
-  name: string;
-  municipalities: Municipality[];
-}
-
-export const REGIONS: Region[] = [
-  {
-    id: "thessaloniki",
-    name: "Θεσσαλονίκη",
-    municipalities: [
-      {
-        id: "thessaloniki-center",
-        name: "Δήμος Θεσσαλονίκης",
-        regionId: "thessaloniki",
-        areas: [
-          { id: "kentro", name: "Κέντρο", municipalityId: "thessaloniki-center" },
-          { id: "ano-poli", name: "Άνω Πόλη", municipalityId: "thessaloniki-center" },
-          { id: "charilaou", name: "Χαριλάου", municipalityId: "thessaloniki-center" },
-          { id: "toumpa", name: "Τούμπα", municipalityId: "thessaloniki-center" },
-          { id: "depo", name: "Ντεπώ", municipalityId: "thessaloniki-center" },
-        ],
-      },
-      {
-        id: "kalamaria",
-        name: "Δήμος Καλαμαριάς",
-        regionId: "thessaloniki",
-        areas: [
-          { id: "kalamaria", name: "Καλαμαριά", municipalityId: "kalamaria" },
-        ],
-      },
-      {
-        id: "pylaia-chortiatis",
-        name: "Δήμος Πυλαίας-Χορτιάτη",
-        regionId: "thessaloniki",
-        areas: [
-          { id: "pylaia", name: "Πυλαία", municipalityId: "pylaia-chortiatis" },
-          { id: "chortiatis", name: "Χορτιάτης", municipalityId: "pylaia-chortiatis" },
-          { id: "panorama", name: "Πανόραμα", municipalityId: "pylaia-chortiatis" },
-        ],
-      },
-      {
-        id: "thermis",
-        name: "Δήμος Θέρμης",
-        regionId: "thessaloniki",
-        areas: [
-          { id: "thermi", name: "Θέρμη", municipalityId: "thermis" },
-          { id: "kato-scholari", name: "Κάτω Σχολάρι", municipalityId: "thermis" },
-          { id: "trilofo", name: "Τρίλοφος", municipalityId: "thermis" },
-          { id: "mikra", name: "Μίκρα", municipalityId: "thermis" },
-          { id: "vasilika", name: "Βασιλικά", municipalityId: "thermis" },
-        ],
-      },
-      {
-        id: "neapoli-sykies",
-        name: "Δήμος Νεάπολης-Συκεών",
-        regionId: "thessaloniki",
-        areas: [
-          { id: "neapoli", name: "Νεάπολη", municipalityId: "neapoli-sykies" },
-          { id: "sykies", name: "Συκιές", municipalityId: "neapoli-sykies" },
-          { id: "pefka", name: "Πεύκα", municipalityId: "neapoli-sykies" },
-        ],
-      },
-      {
-        id: "pavlou-mela",
-        name: "Δήμος Παύλου Μελά",
-        regionId: "thessaloniki",
-        areas: [
-          { id: "stavroupoli", name: "Σταυρούπολη", municipalityId: "pavlou-mela" },
-          { id: "polixni", name: "Πολίχνη", municipalityId: "pavlou-mela" },
-          { id: "efkarpia", name: "Ευκαρπία", municipalityId: "pavlou-mela" },
-        ],
-      },
-      {
-        id: "ampelokipoi-menemeni",
-        name: "Δήμος Αμπελοκήπων-Μενεμένης",
-        regionId: "thessaloniki",
-        areas: [
-          { id: "ampelokipoi", name: "Αμπελόκηποι", municipalityId: "ampelokipoi-menemeni" },
-          { id: "menemeni", name: "Μενεμένη", municipalityId: "ampelokipoi-menemeni" },
-        ],
-      },
-      {
-        id: "evosmos-kordelio",
-        name: "Δήμος Ευόσμου-Κορδελιού",
-        regionId: "thessaloniki",
-        areas: [
-          { id: "evosmos", name: "Εύοσμος", municipalityId: "evosmos-kordelio" },
-          { id: "kordelio", name: "Κορδελιό", municipalityId: "evosmos-kordelio" },
-        ],
-      },
-      {
-        id: "delta",
-        name: "Δήμος Δέλτα",
-        regionId: "thessaloniki",
-        areas: [
-          { id: "sindos", name: "Σίνδος", municipalityId: "delta" },
-          { id: "kalochori", name: "Καλοχώρι", municipalityId: "delta" },
-        ],
-      },
-      {
-        id: "thermaikos",
-        name: "Δήμος Θερμαϊκού",
-        regionId: "thessaloniki",
-        areas: [
-          { id: "peraia", name: "Περαία", municipalityId: "thermaikos" },
-          { id: "nei-epivates", name: "Νέοι Επιβάτες", municipalityId: "thermaikos" },
-          { id: "agia-triada", name: "Αγία Τριάδα", municipalityId: "thermaikos" },
-        ],
-      },
-    ],
-  },
-  {
-    id: "attiki",
-    name: "Αττική",
-    municipalities: [
-      {
-        id: "athens-center",
-        name: "Δήμος Αθηναίων",
-        regionId: "attiki",
-        areas: [
-          { id: "athens-kentro", name: "Κέντρο Αθήνας", municipalityId: "athens-center" },
-          { id: "kolonaki", name: "Κολωνάκι", municipalityId: "athens-center" },
-          { id: "exarchia", name: "Εξάρχεια", municipalityId: "athens-center" },
-          { id: "pagkrati", name: "Παγκράτι", municipalityId: "athens-center" },
-          { id: "koukaki", name: "Κουκάκι", municipalityId: "athens-center" },
-        ],
-      },
-      {
-        id: "glyfada",
-        name: "Δήμος Γλυφάδας",
-        regionId: "attiki",
-        areas: [
-          { id: "glyfada", name: "Γλυφάδα", municipalityId: "glyfada" },
-        ],
-      },
-      {
-        id: "marousi",
-        name: "Δήμος Αμαρουσίου",
-        regionId: "attiki",
-        areas: [
-          { id: "marousi", name: "Μαρούσι", municipalityId: "marousi" },
-        ],
-      },
-      {
-        id: "kifisia",
-        name: "Δήμος Κηφισιάς",
-        regionId: "attiki",
-        areas: [
-          { id: "kifisia", name: "Κηφισιά", municipalityId: "kifisia" },
-        ],
-      },
-      {
-        id: "piraeus",
-        name: "Δήμος Πειραιά",
-        regionId: "attiki",
-        areas: [
-          { id: "piraeus", name: "Πειραιάς", municipalityId: "piraeus" },
-        ],
-      },
-      {
-        id: "peristeri",
-        name: "Δήμος Περιστερίου",
-        regionId: "attiki",
-        areas: [
-          { id: "peristeri", name: "Περιστέρι", municipalityId: "peristeri" },
-        ],
-      },
-    ],
-  },
-  {
-    id: "patra",
-    name: "Πάτρα",
-    municipalities: [
-      {
-        id: "patra-center",
-        name: "Δήμος Πατρέων",
-        regionId: "patra",
-        areas: [
-          { id: "patra-kentro", name: "Κέντρο Πάτρας", municipalityId: "patra-center" },
-        ],
-      },
-    ],
-  },
-  {
-    id: "irakleio",
-    name: "Ηράκλειο",
-    municipalities: [
-      {
-        id: "irakleio-center",
-        name: "Δήμος Ηρακλείου",
-        regionId: "irakleio",
-        areas: [
-          { id: "irakleio-kentro", name: "Κέντρο Ηρακλείου", municipalityId: "irakleio-center" },
-        ],
-      },
-    ],
-  },
-  {
-    id: "larisa",
-    name: "Λάρισα",
-    municipalities: [
-      {
-        id: "larisa-center",
-        name: "Δήμος Λαρισαίων",
-        regionId: "larisa",
-        areas: [
-          { id: "larisa-kentro", name: "Κέντρο Λάρισας", municipalityId: "larisa-center" },
-        ],
-      },
-    ],
-  },
-  {
-    id: "volos",
-    name: "Βόλος",
-    municipalities: [
-      {
-        id: "volos-center",
-        name: "Δήμος Βόλου",
-        regionId: "volos",
-        areas: [
-          { id: "volos-kentro", name: "Κέντρο Βόλου", municipalityId: "volos-center" },
-        ],
-      },
-    ],
-  },
-];
-
-// -------------------------------------------------------------
-// HELPER — Flatten all areas into a single searchable list
-// Used by the autocomplete search on the homepage
-// Each area includes its full path: "Κάτω Σχολάρι, Θέρμη, Θεσσαλονίκη"
-// -------------------------------------------------------------
-export function getAllAreas(): { id: string; name: string; fullPath: string; regionId: string }[] {
-  const areas: { id: string; name: string; fullPath: string; regionId: string }[] = [];
-
-  // Loop through every region → municipality → area
-  // and build a flat list with the full location path
-  for (const region of REGIONS) {
-    for (const municipality of region.municipalities) {
-      for (const area of municipality.areas) {
-        areas.push({
-          id: area.id,
-          name: area.name,
-          // Full path shown in autocomplete: "Κάτω Σχολάρι, Θέρμη, Θεσσαλονίκη"
-          fullPath: `${area.name}, ${municipality.name.replace("Δήμος ", "")}, ${region.name}`,
-          regionId: region.id,
-        });
-      }
-    }
-  }
-
-  return areas;
-}
+export { REGIONS } from "./regions";
+export type { Area, Municipality, Region, Side } from "./regions";
 
 // -------------------------------------------------------------
 // SUBSCRIPTION PLANS — Billing period options (PRD Section 49)
 //
 // These are the "Τιμή Γνωριμίας" (Founding / Introductory) prices.
-// First 50 professionals lock this rate forever.
+// The first 100 who pay keep their price (docs/member-prices.md).
 //
 // DB mapping (billing_plan enum):
-//   "3mo"  → "monthly"   (shortest commitment)
 //   "6mo"  → "semi"      (semi-annual)
 //   "12mo" → "annual"    (recommended — locks founding price)
+//   "3mo"  → "monthly"   not offered any more (Stathi, 24 December 2026). It stays
+//                        in the database for whoever chose it: STORED_PLANS below
 // -------------------------------------------------------------
 export interface PlanOption {
   /** Matches the billing_plan DB enum value */
-  id:        "monthly" | "semi" | "annual";
+  id:        "semi" | "annual";
   /** Duration label in Greek */
   labelEl:   string;
   /** Number of months in this billing period */
@@ -438,18 +169,11 @@ export interface PlanOption {
 }
 
 /**
- * The three billing-period choices shown during professional registration.
+ * The two billing-period choices shown during professional registration.
  * Prices sourced from PRD Section 49 — Τιμή Γνωριμίας.
  * Import this wherever pricing is displayed instead of hardcoding numbers.
  */
 export const PLAN_OPTIONS: PlanOption[] = [
-  {
-    id:       "monthly",
-    labelEl:  "3 Μήνες",
-    months:   3,
-    total:    { light: 12,   trades: 30,   specialists: 54    },
-    perMonth: { light: 4,    trades: 10,   specialists: 18    },
-  },
   {
     id:       "semi",
     labelEl:  "6 Μήνες",
@@ -465,6 +189,10 @@ export const PLAN_OPTIONS: PlanOption[] = [
     perMonth: { light: 2.75, trades: 7,    specialists: 12.50 },
   },
 ];
+
+/** Every plan a subscription may have, with its months: also the old one of 3, which nobody can choose any more */
+export const STORED_PLANS = { monthly: 3, semi: 6, annual: 12 } as const;
+export type StoredPlan = keyof typeof STORED_PLANS;
 
 // -------------------------------------------------------------
 // HELPER — Get all categories for a specific tier

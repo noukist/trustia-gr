@@ -9,7 +9,7 @@
 //   3. Session + pro row        → render dashboard
 //
 // TABS (via ?tab= URL param)
-//   overview     (default) — stats, completion, quick actions
+//   overview     (default) — stats, what the profile still needs, quick actions
 //   profile      — placeholder
 //   bookings     — placeholder
 //   reviews      — placeholder
@@ -20,30 +20,70 @@
 //   subscriptions row (latest, for the professional)
 // =============================================================
 
-import React          from "react";
-import Link           from "next/link";
-import { redirect }   from "next/navigation";
+import { callName } from "@/lib/greeting";
+import { placeName } from "@/lib/places";
+import { useSay } from "@/lib/say";
+import ObjectPicture from "@/components/three/ObjectPicture";
+import CategoryLabel from "@/components/ui/CategoryLabel";
+import React, { use }          from "react";
+import { Link }          from "@/i18n/navigation";   // locale-aware Link
+import { redirect }       from "next/navigation";     // redirect — we prefix locale manually below
 import type { Metadata } from "next";
 import {
   CheckCircle2, AlertCircle, ExternalLink,
   Eye, Phone, Calendar, Star,
-  CreditCard, Clock, Building2,
+  CreditCard, Clock, Building2, Lock,
 } from "lucide-react";
 
 import { createClient }  from "@/lib/supabase/server";
-import { CATEGORIES, PLAN_OPTIONS } from "@/lib/constants";
-import { setRequestLocale } from "next-intl/server";
+import { groupsOf, toPlans, type PlanOption } from "@/lib/pricing";
+import { STORED_PLANS, type StoredPlan } from "@/lib/constants";
+import { getPlans } from "@/lib/prices-server";
+import { findCategory } from "@/lib/categories";
+import { getCategories } from "@/lib/categories-server";
+import { setRequestLocale, getTranslations } from "next-intl/server";
+import { useLocale, useTranslations } from "next-intl";
 import DashboardNav    from "@/components/dashboard/DashboardNav";
 import Button          from "@/components/ui/Button";
 import ProfileEditor   from "@/components/dashboard/ProfileEditor";
-
-export const metadata: Metadata = {
-  title: "Dashboard | Trustia.gr",
-};
+import ServicesEditor  from "@/components/dashboard/ServicesEditor";
+import { mustRead } from "@/lib/supabase/must-read";
+import PortfolioEditor from "@/components/dashboard/PortfolioEditor";
+import BookingsTab          from "@/components/dashboard/BookingsTab";
+import ProfileQr from "@/components/dashboard/ProfileQr";
+import ProfileSteps from "@/components/dashboard/ProfileSteps";
+import WaitingRequests from "@/components/dashboard/WaitingRequests";
+import ListPlace from "@/components/dashboard/ListPlace";
+import { PushInvite } from "@/components/push/PushSwitch";
+import ReviewsTab           from "@/components/dashboard/ReviewsTab";
+import AvailabilityEditor   from "@/components/dashboard/AvailabilityEditor";
+import BusinessPageEditor  from "@/components/dashboard/BusinessPageEditor";
+import TradesEditor, { type TradeFind } from "@/components/dashboard/TradesEditor";
+import LicenceEditor        from "@/components/dashboard/LicenceEditor";
+import ReferralsTab         from "@/components/dashboard/ReferralsTab";
+import PayNowButton         from "@/components/dashboard/PayNowButton";
+import PlanChooser          from "@/components/dashboard/PlanChooser";
+import MembershipCard       from "@/components/dashboard/MembershipCard";
+import type { Membership }  from "@/lib/member-deals";
+import PaymentDemo          from "@/components/payments/PaymentDemo";
+import { PAYMENTS_DEMO }    from "@/lib/payments";
+import EmailTrouble from "@/components/profile/EmailTrouble";
+import ProfileStanding from "@/components/dashboard/ProfileStanding";
+import EmailSettings        from "@/components/profile/EmailSettings";
+import AreasEditor          from "@/components/dashboard/AreasEditor";
+import { useFormat } from "@/lib/format";
+import DeleteAccount        from "@/components/profile/DeleteAccount";
 
 // ── Next.js 16: params/searchParams are Promises ─────────────
 type PageSearchParams = Promise<Record<string, string | string[] | undefined>>;
 type PageParams       = Promise<{ locale: string }>;
+
+// Dynamic metadata — layout template appends "| Trustia.gr"
+export async function generateMetadata({ params }: { params: PageParams }): Promise<Metadata> {
+  const { locale } = await params;
+  const t = await getTranslations({ locale, namespace: "dashboard" });
+  return { title: t("title") };
+}
 
 // ── DB row types ──────────────────────────────────────────────
 
@@ -56,6 +96,8 @@ interface DbProfessional {
   email:           string;
   avatar_url:      string | null;
   category_id:     string;
+  /** Every trade, the main one first (migration 160) */
+  category_ids:    string[];
   tier:            "light" | "trades" | "specialists";
   city:            string | null;
   lat:             number | null;
@@ -65,67 +107,42 @@ interface DbProfessional {
   booking_mode:    "contact" | "date" | "full";
   rating:          number;
   review_count:    number;
-  profile_complete:boolean;
-  status:          string;
-  created_at:      string;
+  profile_views:   number;   // lifetime profile page views (browser-only)
+  phone_reveals:   number;   // lifetime phone-reveal clicks by logged-in users
+  profile_complete: boolean;
+  status:           string;
+  created_at:       string;
+  vacation_start:   string | null;
+  vacation_end:     string | null;
 }
 
 interface DbSubscription {
   id:                  string;
+  professional_id:     string;
   tier:                "light" | "trades" | "specialists";
-  billing_plan:        "monthly" | "semi" | "annual";
+  billing_plan:        StoredPlan;
   monthly_price:       number;
   total_amount:        number;
   payment_reference:   string;
   payment_status:      "pending" | "verified" | "failed" | "refunded";
-  is_founding:         boolean;
   starts_at:           string;
+  /** The end of what they have, a free place included */
   ends_at:             string;
+  /** An unpaid renewal: it has no period of its own yet */
+  is_renewal:          boolean;
 }
 
-// ── Display labels ────────────────────────────────────────────
+// Bank, IRIS and PayPal details below are placeholders (an all-zero IBAN),
+// so they stay hidden: nobody must send money to them. Fill in the real
+// details and set this to true to show them.
+const MANUAL_PAYMENTS_READY = false;
 
-const TIER_LABEL: Record<string, string> = {
-  light:       "Ελαφριές Υπηρεσίες",
-  trades:      "Τεχνικά & Ομορφιά",
-  specialists: "Ειδικοί",
-};
+/** A paid plan can be renewed this many days before it ends (same in migration 023) */
+const RENEWAL_WINDOW_DAYS = 30;
 
-const PLAN_LABEL: Record<string, string> = {
-  monthly: "3 Μήνες",
-  semi:    "6 Μήνες",
-  annual:  "12 Μήνες (Ετήσιο)",
-};
-
-const PAYMENT_STATUS_LABEL: Record<string, { label: string; color: string }> = {
-  pending:  { label: "Εκκρεμεί πληρωμή", color: "#D97706" },
-  verified: { label: "Πληρωμένη",         color: "#27AE60" },
-  failed:   { label: "Αποτυχία πληρωμής", color: "#E74C3C" },
-  refunded: { label: "Επιστροφή",         color: "#6B7280" },
-};
+// ── Display label helpers (return maps from t() inside components) ─
 
 // ── Helpers ───────────────────────────────────────────────────
-
-/** Profile completion: returns 0-100 and list of missing field names */
-function calcCompletion(pro: DbProfessional): {
-  percent: number;
-  missing: { field: string; label: string; weight: number }[];
-} {
-  // Required fields are always filled at registration → 50% base
-  const base = 50;
-
-  // Optional fields that improve completeness + search ranking
-  const optionals = [
-    { field: "avatar_url", label: "Φωτογραφία προφίλ", weight: 20, done: !!pro.avatar_url },
-    { field: "bio",        label: "Βιογραφικό",         weight: 20, done: !!pro.bio && pro.bio.length > 5 },
-    { field: "price_text", label: "Τιμή υπηρεσίας",     weight: 10, done: !!pro.price_text },
-  ];
-
-  const earnedBonus = optionals.filter((o) => o.done).reduce((s, o) => s + o.weight, 0);
-  const missing     = optionals.filter((o) => !o.done);
-
-  return { percent: base + earnedBonus, missing };
-}
 
 /** Days remaining until a date */
 function daysUntil(iso: string): number {
@@ -134,6 +151,7 @@ function daysUntil(iso: string): number {
 
 /** Progress through a period: 0-100 */
 function periodProgress(startsAt: string, endsAt: string): number {
+  if (startsAt >= endsAt) return 100; // a renewal that is not paid yet has no period of its own
   const total   = new Date(endsAt).getTime() - new Date(startsAt).getTime();
   const elapsed = Date.now()               - new Date(startsAt).getTime();
   return Math.min(100, Math.max(0, (elapsed / total) * 100));
@@ -156,9 +174,8 @@ function Card({
   return (
     <div
       style={{
-        backgroundColor: "#fff",
-        border:          "1.5px solid var(--color-border)",
-        borderRadius:    "14px",
+        backgroundColor: "var(--color-bg-elevated)",
+        borderRadius:    "var(--corner)",
         padding:         "1.5rem",
         ...style,
       }}
@@ -200,16 +217,15 @@ function StatCard({
   return (
     <div
       style={{
-        backgroundColor: "#fff",
-        border:          "1.5px solid var(--color-border)",
-        borderRadius:    "12px",
+        backgroundColor: "var(--color-bg-elevated)",
+        borderRadius:    "var(--corner)",
         padding:         "1.25rem",
         display:         "flex",
         flexDirection:   "column",
         gap:             "0.5rem",
       }}
     >
-      <Icon size={20} style={{ color: "var(--color-primary)" }} />
+      <Icon size={20} style={{ color: "var(--color-primary-text)" }} />
       <p style={{ fontSize: "1.75rem", fontWeight: 800, color: "var(--color-text)", margin: 0, lineHeight: 1 }}>
         {value}
       </p>
@@ -217,7 +233,7 @@ function StatCard({
         {label}
       </p>
       {sub && (
-        <p style={{ fontSize: "0.75rem", color: "var(--color-text-muted)", margin: 0, opacity: 0.7 }}>
+        <p style={{ fontSize: "0.75rem", color: "var(--color-text-muted)", margin: 0 }}>
           {sub}
         </p>
       )}
@@ -228,7 +244,7 @@ function StatCard({
 // ── Progress bar ──────────────────────────────────────────────
 function ProgressBar({
   value,
-  color = "var(--color-primary)",
+  color = "var(--color-primary-text)",
   height = 8,
 }: {
   value:   number;
@@ -266,13 +282,18 @@ function OverviewTab({
   pro,
   sub,
   showWelcome,
+  bookingsCount,
 }: {
-  pro:         DbProfessional;
-  sub:         DbSubscription | null;
-  showWelcome: boolean;
+  pro:           DbProfessional;
+  sub:           DbSubscription | null;
+  showWelcome:   boolean;
+  bookingsCount: number;
 }) {
-  const cat        = CATEGORIES.find((c) => c.id === pro.category_id);
-  const completion = calcCompletion(pro);
+  const t          = useTranslations("dashboard");
+  const say        = useSay();
+  const fmt        = useFormat();
+  const en         = useLocale() === "en";
+  const cat        = findCategory(use(getCategories()), pro.category_id);
   const daysLeft   = sub ? daysUntil(sub.ends_at) : null;
 
   return (
@@ -282,28 +303,43 @@ function OverviewTab({
       {showWelcome && (
         <div
           style={{
-            background:   "linear-gradient(135deg, var(--color-primary) 0%, #1a6f6f 100%)",
+            background:   "linear-gradient(135deg, var(--color-primary-fill) 0%, var(--color-primary-dark) 100%)",
             borderRadius: "14px",
             padding:      "1.5rem",
             color:        "#fff",
           }}
         >
           <p style={{ fontSize: "1.25rem", fontWeight: 800, margin: "0 0 0.375rem" }}>
-            🎉 Καλώς ήρθες στο Trustia!
+            {t("overview.welcomeTitle")}
           </p>
           <p style={{ fontSize: "0.9375rem", margin: 0, opacity: 0.9, lineHeight: 1.5 }}>
-            Η δοκιμαστική περίοδος 3 μηνών ξεκίνησε.
-            Συμπλήρωσε το προφίλ σου για να εμφανιστείς στις αναζητήσεις.
+            {t("overview.welcomeDesc")}
           </p>
         </div>
       )}
 
-      {/* ── Trial expiry reminder (if < 14 days) ── */}
-      {sub && sub.payment_status === "pending" && daysLeft !== null && daysLeft <= 14 && daysLeft > 0 && (
+      {/* ── The profile is not public yet. Stopped or waiting for a look: see ProfileStanding ── */}
+      {pro.status === "pending" && (
         <div
           style={{
-            backgroundColor: "rgba(217,119,6,0.08)",
-            border:          "1.5px solid rgba(217,119,6,0.3)",
+            backgroundColor: "color-mix(in srgb, var(--color-accent) 10%, transparent)",
+            border:          "1.5px solid color-mix(in srgb, var(--color-accent) 40%, transparent)",
+            borderRadius:    "12px",
+            padding:         "1rem 1.25rem",
+          }}
+        >
+          <p style={{ fontWeight: 700, color: "var(--color-text)", margin: 0, fontSize: "0.9rem" }}>
+            {say("Το προφίλ σου περιμένει έγκριση. Θα εμφανιστεί στις αναζητήσεις μόλις εγκριθεί.", "Your profile is waiting for approval. It will appear in searches once it is approved.")}
+          </p>
+        </div>
+      )}
+
+      {/* ── Expiry reminder: 14 days before the end, and after it ── */}
+      {sub && daysLeft !== null && daysLeft <= 14 && (
+        <div
+          style={{
+            backgroundColor: "var(--color-warning-bg)",
+            border:          "1.5px solid var(--color-warning-border)",
             borderRadius:    "12px",
             padding:         "1rem 1.25rem",
             display:         "flex",
@@ -311,17 +347,21 @@ function OverviewTab({
             gap:             "0.75rem",
           }}
         >
-          <AlertCircle size={20} style={{ color: "#D97706", flexShrink: 0, marginTop: "2px" }} />
+          <AlertCircle size={20} style={{ color: "var(--color-warning-text)", flexShrink: 0, marginTop: "2px" }} />
           <div>
-            <p style={{ fontWeight: 700, color: "#92400E", margin: "0 0 0.25rem", fontSize: "0.9rem" }}>
-              {daysLeft === 1
-                ? "Η δοκιμαστική περίοδος λήγει αύριο!"
-                : `${daysLeft} ημέρες απομένουν στη δοκιμαστική περίοδο`}
+            <p style={{ fontWeight: 700, color: "var(--color-warning-text)", margin: "0 0 0.25rem", fontSize: "0.9rem" }}>
+              {daysLeft === 0
+                ? say("Η περίοδός σου έληξε.", "Your period has ended.")
+                : sub.payment_status === "verified"
+                  ? say("Η συνδρομή σου λήγει σε ", "Your subscription ends in ") + fmt.count(daysLeft, ["ημέρα", "ημέρες"], ["day", "days"]) + "."
+                  : daysLeft === 1
+                    ? t("overview.trialExpiryTomorrow")
+                    : t("overview.trialExpiryDays", { days: daysLeft })}
             </p>
-            <p style={{ color: "#92400E", margin: 0, fontSize: "0.8125rem", opacity: 0.85 }}>
-              Προχώρησε στην πληρωμή για να διατηρήσεις το προφίλ σου ενεργό.{" "}
-              <Link href="/dashboard?tab=subscription" style={{ fontWeight: 700, color: "#92400E" }}>
-                Πληρωμή →
+            <p style={{ color: "var(--color-warning-text)", margin: 0, fontSize: "0.8125rem", opacity: 0.85 }}>
+              {t("overview.trialPaymentCta")}{" "}
+              <Link href="/dashboard?tab=subscription" style={{ fontWeight: 700, color: "var(--color-warning-text)" }}>
+                {t("overview.trialPaymentLink")}
               </Link>
             </p>
           </div>
@@ -330,21 +370,16 @@ function OverviewTab({
 
       {/* ── Greeting ── */}
       <div>
-        <h1
-          style={{
-            fontSize:   "clamp(1.25rem, 3vw, 1.625rem)",
-            fontWeight: 800,
-            color:      "var(--color-text)",
-            margin:     0,
-          }}
-        >
-          Καλημέρα, {pro.first_name}!
+        <h1 className="title-page">
+          {t("overview.greeting", { name: callName(pro.first_name, en ? "en" : "el") })}
         </h1>
         <p style={{ color: "var(--color-text-muted)", margin: "0.25rem 0 0", fontSize: "0.875rem" }}>
-          {cat?.emoji} {cat?.nameEl}
-          {pro.city ? ` · ${pro.city}` : ""}
+          <CategoryLabel id={cat?.id}>{en ? cat?.nameEn : cat?.nameEl}{pro.city ? ` · ${placeName(pro.city, en ? "en" : "el")}` : ""}</CategoryLabel>
         </p>
       </div>
+
+      {/* ── Who waits for an answer: before any number ── */}
+      <WaitingRequests professionalId={pro.id} en={en} />
 
       {/* ── Stats grid ── */}
       <div
@@ -354,104 +389,27 @@ function OverviewTab({
           gap:                 "0.875rem",
         }}
       >
-        <StatCard icon={Eye}      label="Προβολές προφίλ" value={0}               sub="τελευταίες 30 μέρες" />
-        <StatCard icon={Phone}    label="Κλήσεις"          value={0}               sub="τελευταίες 30 μέρες" />
-        <StatCard icon={Calendar} label="Κρατήσεις"        value={0}               sub="συνολικά" />
-        <StatCard icon={Star}     label="Κριτικές"         value={pro.review_count} sub={pro.rating > 0 ? `★ ${pro.rating.toFixed(1)}` : "—"} />
+        <StatCard icon={Eye}      label={t("overview.stats.views")}    value={pro.profile_views}  sub={t("overview.stats.total")} />
+        <StatCard icon={Phone}    label={t("overview.stats.calls")}    value={pro.phone_reveals}  sub={t("overview.stats.total")} />
+        <StatCard icon={Calendar} label={t("overview.stats.bookings")} value={bookingsCount}      sub={t("overview.stats.total")} />
+        <StatCard icon={Star}     label={t("overview.stats.rating")}   value={pro.review_count}   sub={pro.rating > 0 ? `★ ${fmt.rating(pro.rating)}` : "—"} />
       </div>
 
-      {/* ── Profile completion ── */}
-      <Card>
-        <CardTitle>Συμπλήρωση Προφίλ</CardTitle>
+      {/* Nobody can ask for a stopped profile, and its code would open an empty page */}
+      {pro.status !== "banned" && pro.status !== "inactive" && <PushInvite reason="requests" />}
 
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.625rem" }}>
-          <span style={{ fontWeight: 700, fontSize: "1.5rem", color: "var(--color-text)" }}>
-            {completion.percent}%
-          </span>
-          {completion.percent === 100 ? (
-            <span
-              style={{
-                display:         "flex",
-                alignItems:      "center",
-                gap:             "0.25rem",
-                backgroundColor: "rgba(39,174,96,0.1)",
-                color:           "#27AE60",
-                borderRadius:    "6px",
-                padding:         "0.2rem 0.6rem",
-                fontSize:        "0.8rem",
-                fontWeight:      600,
-              }}
-            >
-              <CheckCircle2 size={14} />
-              Πλήρες
-            </span>
-          ) : (
-            <span
-              style={{
-                backgroundColor: pro.profile_complete ? "rgba(39,174,96,0.1)" : "rgba(217,119,6,0.1)",
-                color:           pro.profile_complete ? "#27AE60" : "#D97706",
-                borderRadius:    "6px",
-                padding:         "0.2rem 0.6rem",
-                fontSize:        "0.8rem",
-                fontWeight:      600,
-              }}
-            >
-              {pro.profile_complete ? "Ορατό στις αναζητήσεις" : "Δεν εμφανίζεται ακόμα"}
-            </span>
-          )}
-        </div>
+      {/* ── The code for cards and for sending: only once the profile can be seen ── */}
+      {pro.profile_complete && pro.slug && pro.status === "active" && <ProfileQr slug={pro.slug} />}
 
-        <ProgressBar
-          value={completion.percent}
-          color={completion.percent === 100 ? "#27AE60" : "var(--color-primary)"}
-          height={10}
-        />
+      {/* ── What the profile still needs, then the first reviews ── */}
+      <ProfileSteps pro={pro} en={en} />
 
-        {/* Missing fields */}
-        {completion.missing.length > 0 && (
-          <div style={{ marginTop: "1rem" }}>
-            <p style={{ fontSize: "0.8125rem", color: "var(--color-text-muted)", marginBottom: "0.625rem" }}>
-              Συμπλήρωσε τα παρακάτω για να φτάσεις στο 100%:
-            </p>
-            <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "flex", flexDirection: "column", gap: "0.375rem" }}>
-              {completion.missing.map((m) => (
-                <li
-                  key={m.field}
-                  style={{
-                    display:    "flex",
-                    alignItems: "center",
-                    gap:        "0.5rem",
-                    fontSize:   "0.875rem",
-                    color:      "var(--color-text)",
-                  }}
-                >
-                  <span
-                    style={{
-                      width:           "20px",
-                      height:          "20px",
-                      borderRadius:    "50%",
-                      border:          "2px dashed var(--color-border)",
-                      display:         "inline-flex",
-                      alignItems:      "center",
-                      justifyContent:  "center",
-                      flexShrink:      0,
-                      fontSize:        "0.6rem",
-                      color:           "var(--color-text-muted)",
-                    }}
-                  >
-                    +{m.weight}%
-                  </span>
-                  {m.label}
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-      </Card>
+      {/* ── What moves them up the lists ── */}
+      {pro.profile_complete && <ListPlace en={en} />}
 
       {/* ── Quick actions ── */}
       <Card>
-        <CardTitle>Γρήγορες Ενέργειες</CardTitle>
+        <CardTitle>{t("overview.quickActions")}</CardTitle>
         <div style={{ display: "flex", flexWrap: "wrap", gap: "0.75rem" }}>
           <Link
             href="/dashboard?tab=profile"
@@ -460,7 +418,7 @@ function OverviewTab({
               alignItems:      "center",
               gap:             "0.5rem",
               padding:         "0.625rem 1.25rem",
-              backgroundColor: "var(--color-primary)",
+              backgroundColor: "var(--color-primary-fill)",
               color:           "#fff",
               borderRadius:    "10px",
               fontWeight:      600,
@@ -468,7 +426,7 @@ function OverviewTab({
               textDecoration:  "none",
             }}
           >
-            Επεξεργασία Προφίλ
+            {t("overview.editProfile")}
           </Link>
 
           {pro.slug && (
@@ -490,7 +448,7 @@ function OverviewTab({
               }}
             >
               <ExternalLink size={14} />
-              Προεπισκόπηση Προφίλ →
+              {t("overview.previewProfile")}
             </Link>
           )}
         </div>
@@ -506,16 +464,53 @@ function OverviewTab({
 function SubscriptionTab({
   pro,
   sub,
+  plans,
+  membership,
+  payment,
 }: {
   pro: DbProfessional;
   sub: DbSubscription | null;
+  /** With the prices this professional pays */
+  plans: PlanOption[];
+  /** Null when it could not be read */
+  membership: Membership | null;
+  /** ?payment= after coming back from Stripe: "success", "cancelled" or "" */
+  payment: string;
 }) {
+  const say = useSay();
+  const fmt = useFormat();
+  const t = useTranslations("dashboard");
+
+  // Build label maps from translations (inside component to access t)
+  const TIER_LABEL: Record<string, string> = {
+    light:       t("tiers.light"),
+    trades:      t("tiers.trades"),
+    specialists: t("tiers.specialists"),
+  };
+  // Every price group of their trades: each is paid once (migration 163)
+  const groups = groupsOf(use(getCategories()), pro.category_ids);
+  const groupLabel = (tier: string) => [tier, ...groups.filter((g) => g !== tier)].map((g) => TIER_LABEL[g] ?? g).join(" + ");
+  const PLAN_LABEL: Record<string, string> = {
+    monthly: t("plans.monthly"),
+    semi:    t("plans.semi"),
+    annual:  t("plans.annual"),
+  };
+  const PAYMENT_STATUS_LABEL: Record<string, { label: string; color: string }> = {
+    pending:  { label: t("subscription.paymentPending"),  color: "var(--color-warning-text)" },
+    verified: { label: t("subscription.paymentVerified"), color: "var(--color-success-text)" },
+    failed:   { label: t("subscription.paymentFailed"),   color: "var(--color-danger-text)" },
+    refunded: { label: t("subscription.paymentRefunded"), color: "var(--color-neutral-text)" },
+  };
+
   if (!sub) {
     return (
       <Card>
-        <p style={{ color: "var(--color-text-muted)", textAlign: "center", padding: "2rem 0" }}>
-          Δεν βρέθηκε συνδρομή. Παρακαλώ επικοινωνήστε με υποστήριξη.
+        {/* Accounts older than the subscriptions: they start their free period here */}
+        <CardTitle>{say("Διάλεξε πλάνο", "Choose a plan")}</CardTitle>
+        <p style={{ color: "var(--color-text-muted)", margin: "0 0 1rem", fontSize: "0.875rem" }}>
+          {say("Οι πρώτοι 6 μήνες είναι δωρεάν (12 για τους πρώτους 150). Δεν χρεώνεσαι τώρα.", "The first 6 months are free (12 for the first 150). Nothing is charged now.")}
         </p>
+        <PlanChooser plans={plans} tier={pro.tier} current={null} />
       </Card>
     );
   }
@@ -526,17 +521,46 @@ function SubscriptionTab({
   const isExpired       = daysLeft === 0;
   const isPaid          = sub.payment_status === "verified";
 
-  // Find the matching PLAN_OPTION for upgrade CTA
-  const currentPlan     = PLAN_OPTIONS.find((p) => p.id === sub.billing_plan);
-  const annualPlan      = PLAN_OPTIONS.find((p) => p.id === "annual");
-  const tierKey         = sub.tier as "light" | "trades" | "specialists";
+  const canRenew        = isPaid && daysLeft <= RENEWAL_WINDOW_DAYS;
+  const isRenewal       = sub.is_renewal;
+  const isFree          = membership?.nothingToPay ?? false; // a free place with more than 30 days left
+  const endDate         = fmt.long(sub.ends_at);
+
+  // Payment demo: when the subscription would end if it were paid now. As in
+  // migration 023, the months go after the current end, or start today if over.
+  const demoEnd = new Date(isExpired ? new Date() : sub.ends_at);
+  demoEnd.setMonth(demoEnd.getMonth() + STORED_PLANS[sub.billing_plan]);
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "1.25rem" }}>
 
-      {/* ── Plan overview card ── */}
-      <Card>
-        <CardTitle>Τρέχον Πλάνο</CardTitle>
+      {/* ── Message after coming back from the payment page ── */}
+      {(payment === "success" || payment === "cancelled") && (
+        <div
+          role="status"
+          style={{
+            backgroundColor: "var(--color-primary-bg)",
+            border:          "1.5px solid var(--color-primary)",
+            borderRadius:    "12px",
+            padding:         "1rem 1.25rem",
+            fontWeight:      600,
+            fontSize:        "0.9rem",
+            color:           "var(--color-text)",
+          }}
+        >
+          {payment === "cancelled"
+            ? say("Η πληρωμή δεν ολοκληρώθηκε και δεν χρεώθηκες.", "The payment was not completed and you were not charged.")
+            : isPaid
+              ? say(`Η πληρωμή έγινε. Η συνδρομή σου ισχύει έως ${endDate}.`, `Payment received. Your subscription runs until ${endDate}.`)
+              : say("Η πληρωμή στάλθηκε και επιβεβαιώνεται. Ανανέωσε τη σελίδα σε ένα λεπτό. Μην πληρώσεις ξανά.", "Your payment was sent and is being confirmed. Reload the page in a minute. Do not pay again.")}
+        </div>
+      )}
+
+      {membership && <MembershipCard membership={membership} />}
+
+      {/* ── Plan overview card: with a free place there is no plan ── */}
+      {!isFree && <Card>
+        <CardTitle>{t("subscription.currentPlan")}</CardTitle>
 
         <div
           style={{
@@ -548,18 +572,18 @@ function SubscriptionTab({
         >
           {/* Tier */}
           <div>
-            <p style={{ fontSize: "0.75rem", color: "var(--color-text-muted)", margin: "0 0 0.25rem", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.05em" }}>
-              Κατηγορία
+            <p style={{ fontSize: "0.75rem", color: "var(--color-text-muted)", margin: "0 0 0.25rem", fontWeight: 600 }}>
+              {t("subscription.tier")}
             </p>
             <p style={{ fontWeight: 700, color: "var(--color-text)", margin: 0, fontSize: "0.9375rem" }}>
-              {TIER_LABEL[sub.tier] ?? sub.tier}
+              {groupLabel(sub.tier)}
             </p>
           </div>
 
           {/* Plan duration */}
           <div>
-            <p style={{ fontSize: "0.75rem", color: "var(--color-text-muted)", margin: "0 0 0.25rem", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.05em" }}>
-              Διάρκεια
+            <p style={{ fontSize: "0.75rem", color: "var(--color-text-muted)", margin: "0 0 0.25rem", fontWeight: 600 }}>
+              {t("subscription.planDuration")}
             </p>
             <p style={{ fontWeight: 700, color: "var(--color-text)", margin: 0, fontSize: "0.9375rem" }}>
               {PLAN_LABEL[sub.billing_plan] ?? sub.billing_plan}
@@ -568,37 +592,21 @@ function SubscriptionTab({
 
           {/* Monthly price */}
           <div>
-            <p style={{ fontSize: "0.75rem", color: "var(--color-text-muted)", margin: "0 0 0.25rem", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.05em" }}>
-              Τιμή / μήνα
+            <p style={{ fontSize: "0.75rem", color: "var(--color-text-muted)", margin: "0 0 0.25rem", fontWeight: 600 }}>
+              {t("subscription.pricePerMonth")}
             </p>
-            <p style={{ fontWeight: 800, color: "var(--color-primary)", margin: 0, fontSize: "1.25rem" }}>
-              €{sub.monthly_price.toFixed(2)}
-              {sub.is_founding && (
-                <span
-                  style={{
-                    marginLeft:      "0.5rem",
-                    backgroundColor: "var(--color-accent)",
-                    color:           "#fff",
-                    borderRadius:    "6px",
-                    padding:         "0.1rem 0.45rem",
-                    fontSize:        "0.65rem",
-                    fontWeight:      700,
-                    verticalAlign:   "middle",
-                  }}
-                >
-                  🏆 Ιδρυτική
-                </span>
-              )}
+            <p style={{ fontWeight: 800, color: "var(--color-primary-text)", margin: 0, fontSize: "1.25rem" }}>
+              {fmt.price(sub.monthly_price)}
             </p>
           </div>
 
           {/* Total */}
           <div>
-            <p style={{ fontSize: "0.75rem", color: "var(--color-text-muted)", margin: "0 0 0.25rem", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.05em" }}>
-              Σύνολο
+            <p style={{ fontSize: "0.75rem", color: "var(--color-text-muted)", margin: "0 0 0.25rem", fontWeight: 600 }}>
+              {t("subscription.totalAmount")}
             </p>
             <p style={{ fontWeight: 700, color: "var(--color-text)", margin: 0, fontSize: "0.9375rem" }}>
-              €{sub.total_amount.toFixed(2)}
+              {fmt.price(sub.total_amount)} {say("με ΦΠΑ", "VAT included")}
             </p>
           </div>
         </div>
@@ -610,9 +618,9 @@ function SubscriptionTab({
               display:         "inline-flex",
               alignItems:      "center",
               gap:             "0.3rem",
-              backgroundColor: `${statusMeta.color}18`,
+              backgroundColor: `color-mix(in srgb, ${statusMeta.color} 10%, transparent)`,
               color:           statusMeta.color,
-              border:          `1px solid ${statusMeta.color}44`,
+              border:          `1px solid color-mix(in srgb, ${statusMeta.color} 30%, transparent)`,
               borderRadius:    "6px",
               padding:         "0.25rem 0.75rem",
               fontSize:        "0.8125rem",
@@ -630,72 +638,67 @@ function SubscriptionTab({
             />
             {statusMeta.label}
           </span>
-
-          {/* Founding member badge */}
-          {sub.is_founding && (
-            <span
-              style={{
-                display:         "inline-flex",
-                alignItems:      "center",
-                gap:             "0.3rem",
-                backgroundColor: "rgba(212,160,57,0.1)",
-                color:           "var(--color-accent)",
-                border:          "1px solid rgba(212,160,57,0.3)",
-                borderRadius:    "6px",
-                padding:         "0.25rem 0.75rem",
-                fontSize:        "0.8125rem",
-                fontWeight:      600,
-              }}
-            >
-              🏆 Ιδρυτικό Μέλος — Τιμή κλειδωμένη για πάντα
-            </span>
-          )}
         </div>
-      </Card>
+      </Card>}
 
-      {/* ── Trial / subscription period ── */}
-      <Card>
+      {/* ── Trial / subscription period: not for a place without an end ── */}
+      {!membership?.noEnd && <Card>
         <CardTitle>
-          {isPaid ? "Περίοδος Συνδρομής" : "Δοκιμαστική Περίοδος"}
+          {isPaid || isRenewal ? t("subscription.subscriptionPeriod") : t("subscription.trialPeriod")}
         </CardTitle>
 
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: "0.625rem", flexWrap: "wrap", gap: "0.5rem" }}>
           <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-            <Clock size={16} style={{ color: isExpired ? "#E74C3C" : "var(--color-primary)" }} />
+            <Clock size={16} style={{ color: isExpired ? "var(--color-danger-text)" : "var(--color-primary-text)" }} />
             <span
               style={{
                 fontWeight: 700,
                 fontSize:   "1.25rem",
-                color:      isExpired ? "#E74C3C" : "var(--color-text)",
+                color:      isExpired ? "var(--color-danger-text)" : "var(--color-text)",
               }}
             >
               {isExpired
-                ? "Έληξε"
-                : `${daysLeft} ${daysLeft === 1 ? "ημέρα" : "ημέρες"} απομένουν`}
+                ? t("subscription.expired")
+                : daysLeft === 1
+                  ? t("subscription.daysRemainingOne")
+                  : t("subscription.daysRemainingPlural", { days: daysLeft })}
             </span>
           </div>
           <span style={{ fontSize: "0.8125rem", color: "var(--color-text-muted)" }}>
-            Λήξη: {new Date(sub.ends_at).toLocaleDateString("el-GR", { day: "numeric", month: "long", year: "numeric" })}
+            {t("subscription.endDate")} {fmt.long(sub.ends_at)}
           </span>
         </div>
 
         <ProgressBar
           value={progress}
-          color={isExpired ? "#E74C3C" : daysLeft <= 14 ? "#D97706" : "var(--color-primary)"}
+          color={isExpired ? "var(--color-danger-text)" : daysLeft <= 14 ? "var(--color-warning-text)" : "var(--color-primary-text)"}
           height={12}
         />
 
         <p style={{ fontSize: "0.775rem", color: "var(--color-text-muted)", marginTop: "0.5rem" }}>
-          Έναρξη: {new Date(sub.starts_at).toLocaleDateString("el-GR", { day: "numeric", month: "long", year: "numeric" })}
+          {t("subscription.startDate")} {fmt.long(sub.starts_at)}
         </p>
-      </Card>
+      </Card>}
 
-      {/* ── Payment reference ── */}
-      <Card>
-        <CardTitle>Κωδικός Πληρωμής</CardTitle>
+      {/* ── Change the plan before paying, or renew ── */}
+      {!isFree && (!isPaid || canRenew) && (
+        <Card>
+          <CardTitle>{isPaid ? say("Ανανέωση συνδρομής", "Renew your subscription") : say("Το πλάνο που θα πληρώσεις", "The plan you will pay for")}</CardTitle>
+          <p style={{ color: "var(--color-text-muted)", margin: "0 0 1rem", fontSize: "0.875rem" }}>
+            {isExpired
+              ? say("Οι μήνες που πληρώνεις ξεκινούν σήμερα.", "The months you pay for start today.")
+              : say(`Οι μήνες που πληρώνεις προστίθενται μετά τις ${endDate}. Δεν χάνεις καμία ημέρα.`, `The months you pay for are added after ${endDate}. You lose no days.`)}
+          </p>
+          <PlanChooser key={sub.id + sub.billing_plan} plans={plans} tier={sub.tier} current={isPaid ? null : sub.billing_plan} />
+        </Card>
+      )}
+
+      {/* ── Payment reference: only useful for a bank transfer or PayPal ── */}
+      {MANUAL_PAYMENTS_READY && <Card>
+        <CardTitle>{t("subscription.paymentCodeTitle")}</CardTitle>
 
         <p style={{ fontSize: "0.875rem", color: "var(--color-text-muted)", margin: "0 0 0.875rem" }}>
-          Χρησιμοποίησε τον παρακάτω κωδικό ως αιτιολογία στην τραπεζική μεταφορά ή στην παραγγελία PayPal.
+          {t("subscription.paymentCodeDesc")}
         </p>
 
         {/* Reference display */}
@@ -713,14 +716,14 @@ function SubscriptionTab({
           }}
         >
           <div>
-            <p style={{ fontSize: "0.7rem", color: "var(--color-primary)", margin: "0 0 0.25rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em" }}>
-              Κωδικός Αναφοράς
+            <p style={{ fontSize: "0.8125rem", color: "var(--color-primary-text)", margin: "0 0 0.25rem", fontWeight: 700 }}>
+              {t("subscription.referenceCode")}
             </p>
             <p
               style={{
                 fontWeight:    800,
                 fontSize:      "clamp(1.1rem, 4vw, 1.5rem)",
-                color:         "var(--color-primary-dark, #1a6f6f)",
+                color:         "var(--color-primary-text)",
                 letterSpacing: "0.06em",
                 margin:        0,
                 fontVariantNumeric: "tabular-nums",
@@ -729,17 +732,76 @@ function SubscriptionTab({
               {sub.payment_reference || "TRS-" + new Date().getFullYear() + "-XXXX"}
             </p>
           </div>
-          <span style={{ fontSize: "2rem" }}>🧾</span>
+          <ObjectPicture name="receipt" size={72} />
         </div>
-      </Card>
+      </Card>}
 
-      {/* ── Payment methods ── */}
-      {!isPaid && (
+      {/* ── Payment methods: a demo that charges nothing (lib/payments.ts) ── */}
+      {!isFree && !isPaid && PAYMENTS_DEMO && (
         <Card>
-          <CardTitle>Τρόποι Πληρωμής</CardTitle>
+          <CardTitle>{t("subscription.paymentMethodsTitle")}</CardTitle>
+          <PaymentDemo
+            key={sub.id + sub.billing_plan}
+            amount={sub.total_amount}
+            planLabel={`${PLAN_LABEL[sub.billing_plan]}, ${groupLabel(sub.tier)}`}
+            until={fmt.long(demoEnd)}
+          />
+        </Card>
+      )}
+
+      {/* ── Payment methods, real ── */}
+      {!isFree && !isPaid && !PAYMENTS_DEMO && (
+        <Card>
+          <CardTitle>{t("subscription.paymentMethodsTitle")}</CardTitle>
 
           <div style={{ display: "flex", flexDirection: "column", gap: "1.25rem" }}>
 
+            {/* ── Stripe card payment (primary, fastest) ── */}
+            <div
+              style={{
+                border:       "2px solid #635BFF",
+                borderRadius: "12px",
+                padding:      "1.25rem",
+                background:   "rgba(99,91,255,0.03)",
+              }}
+            >
+              <div style={{ display: "flex", alignItems: "center", gap: "0.625rem", marginBottom: "0.75rem" }}>
+                <div
+                  style={{
+                    width:           "36px",
+                    height:          "36px",
+                    borderRadius:    "8px",
+                    background:      "#635BFF",
+                    display:         "flex",
+                    alignItems:      "center",
+                    justifyContent:  "center",
+                    color:           "#fff",
+                    fontSize:        "0.75rem",
+                    fontWeight:      800,
+                    flexShrink:      0,
+                  }}
+                >
+                  <CreditCard size={20} aria-hidden="true" />
+                </div>
+                <div>
+                  <p style={{ fontWeight: 700, fontSize: "0.9rem", color: "var(--color-text)", margin: 0 }}>
+                    {say("Κάρτα (Visa / Mastercard / Maestro)", "Card (Visa / Mastercard / Maestro)")}
+                  </p>
+                  <p style={{ fontSize: "0.775rem", color: "var(--color-text-muted)", margin: 0 }}>
+                    {say("Άμεση ενεργοποίηση · Ασφαλής πληρωμή μέσω Stripe", "Activated at once · Secure payment through Stripe")}
+                  </p>
+                </div>
+              </div>
+              <PayNowButton
+                subscriptionId={sub.id}
+                professionalId={sub.professional_id}
+                amountEuros={sub.total_amount}
+                planLabel={`${PLAN_LABEL[sub.billing_plan]} — ${groupLabel(sub.tier)}`}
+              />
+            </div>
+
+            {/* IRIS, bank transfer and PayPal: hidden until the details are real */}
+            {MANUAL_PAYMENTS_READY && <>
             {/* IRIS */}
             <div
               style={{
@@ -770,10 +832,10 @@ function SubscriptionTab({
                 </div>
                 <div>
                   <p style={{ fontWeight: 700, color: "var(--color-text)", margin: 0, fontSize: "0.9375rem" }}>
-                    IRIS Pay — Άμεση Πληρωμή
+                    {t("subscription.irisTitle")}
                   </p>
                   <p style={{ color: "var(--color-text-muted)", margin: 0, fontSize: "0.8rem" }}>
-                    Σκάναρε το QR με την τραπεζική εφαρμογή σου
+                    {t("subscription.irisDesc")}
                   </p>
                 </div>
               </div>
@@ -793,9 +855,7 @@ function SubscriptionTab({
                   backgroundColor: "var(--color-bg-light)",
                 }}
               >
-                QR Code
-                <br />
-                (Σύντομα)
+                {t("subscription.qrComingSoon")}
               </div>
             </div>
 
@@ -808,17 +868,17 @@ function SubscriptionTab({
               }}
             >
               <div style={{ display: "flex", alignItems: "center", gap: "0.625rem", marginBottom: "0.875rem" }}>
-                <Building2 size={20} style={{ color: "var(--color-primary)" }} />
+                <Building2 size={20} style={{ color: "var(--color-primary-text)" }} />
                 <p style={{ fontWeight: 700, color: "var(--color-text)", margin: 0, fontSize: "0.9375rem" }}>
-                  Τραπεζική Μεταφορά
+                  {t("subscription.bankTransferTitle")}
                 </p>
               </div>
               <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
                 {[
-                  { label: "Τράπεζα",    value: "Εθνική Τράπεζα" },
-                  { label: "IBAN",       value: "GR00 0000 0000 0000 0000 0000 000" },
-                  { label: "Δικαιούχος",value: "Trustia.gr ΙΚΕ" },
-                  { label: "Αιτιολογία",value: sub.payment_reference || "—", highlight: true },
+                  { label: t("subscription.bankName"),        value: say("Εθνική Τράπεζα", "National Bank of Greece") },
+                  { label: "IBAN",                            value: "GR00 0000 0000 0000 0000 0000 000" },
+                  { label: t("subscription.bankBeneficiary"), value: "Trustia.gr ΙΚΕ" },
+                  { label: t("subscription.bankReference"),   value: sub.payment_reference || "—", highlight: true },
                 ].map(({ label, value, highlight }) => (
                   <div
                     key={label}
@@ -839,7 +899,7 @@ function SubscriptionTab({
                       style={{
                         fontSize:   "0.875rem",
                         fontWeight: highlight ? 700 : 500,
-                        color:      highlight ? "var(--color-primary)" : "var(--color-text)",
+                        color:      highlight ? "var(--color-primary-text)" : "var(--color-text)",
                         textAlign:  "right",
                         fontFamily: highlight ? "monospace" : "inherit",
                       }}
@@ -888,7 +948,7 @@ function SubscriptionTab({
                     PayPal
                   </p>
                   <p style={{ color: "var(--color-text-muted)", margin: 0, fontSize: "0.8rem" }}>
-                    Ασφαλής πληρωμή με PayPal
+                    {t("subscription.paypalDesc")}
                   </p>
                 </div>
               </div>
@@ -910,57 +970,13 @@ function SubscriptionTab({
                 }}
               >
                 <ExternalLink size={14} />
-                Πλήρωσε με PayPal
+                {t("subscription.paypalBtn")}
               </a>
             </div>
+            </>}
 
           </div>
         </Card>
-      )}
-
-      {/* ── Upgrade CTA (if not on annual) ── */}
-      {sub.billing_plan !== "annual" && annualPlan && (
-        <div
-          style={{
-            background:   "linear-gradient(135deg, var(--color-primary) 0%, #1a6f6f 100%)",
-            borderRadius: "14px",
-            padding:      "1.5rem",
-            color:        "#fff",
-            display:      "flex",
-            alignItems:   "center",
-            justifyContent: "space-between",
-            gap:          "1rem",
-            flexWrap:     "wrap",
-          }}
-        >
-          <div>
-            <p style={{ fontWeight: 800, fontSize: "1rem", margin: "0 0 0.25rem" }}>
-              🔒 Αναβάθμιση σε Ετήσιο Πλάνο
-            </p>
-            <p style={{ opacity: 0.9, fontSize: "0.875rem", margin: 0, lineHeight: 1.5 }}>
-              Κλείδωσε την Τιμή Γνωριμίας.
-              Μόνο €{annualPlan.perMonth[tierKey].toFixed(2)}/μήνα — εξοικονομείς έως 31%.
-            </p>
-          </div>
-          <Link
-            href="/dashboard?tab=subscription"
-            style={{
-              display:         "inline-flex",
-              alignItems:      "center",
-              padding:         "0.625rem 1.25rem",
-              backgroundColor: "rgba(255,255,255,0.2)",
-              border:          "1.5px solid rgba(255,255,255,0.5)",
-              borderRadius:    "10px",
-              color:           "#fff",
-              fontWeight:      700,
-              fontSize:        "0.875rem",
-              textDecoration:  "none",
-              whiteSpace:      "nowrap",
-            }}
-          >
-            Αναβάθμιση →
-          </Link>
-        </div>
       )}
 
     </div>
@@ -971,15 +987,16 @@ function SubscriptionTab({
 // PLACEHOLDER TAB
 // =============================================================
 function PlaceholderTab({ label }: { label: string }) {
+  const say = useSay();
   return (
     <Card>
       <div style={{ textAlign: "center", padding: "3rem 1rem" }}>
-        <p style={{ fontSize: "2.5rem", marginBottom: "1rem" }}>🚧</p>
+        <div style={{ display: "flex", justifyContent: "center", marginBottom: "1rem" }}><ObjectPicture name="cone" size={96} /></div>
         <h2 style={{ fontSize: "1.125rem", fontWeight: 700, color: "var(--color-text)", marginBottom: "0.5rem" }}>
           {label}
         </h2>
         <p style={{ fontSize: "0.875rem", color: "var(--color-text-muted)" }}>
-          Αυτή η λειτουργία έρχεται σύντομα.
+          {say("Αυτή η λειτουργία έρχεται σύντομα.", "This feature is coming soon.")}
         </p>
       </div>
     </Card>
@@ -997,6 +1014,7 @@ export default async function DashboardPage({
   searchParams: PageSearchParams;
 }) {
   const { locale } = await params;
+  const say = (greek: string, english: string) => (locale === "en" ? english : greek);
   setRequestLocale(locale);
 
   const p           = await searchParams;
@@ -1008,37 +1026,82 @@ export default async function DashboardPage({
   const supabase = await createClient();
 
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user) redirect("/login?next=/dashboard");
+  // Back to the tab they asked for, e.g. from the link of an email
+  if (!user) redirect(`/${locale}/login?next=${encodeURIComponent(`${locale === "en" ? "/en" : ""}/dashboard${tab === "overview" ? "" : `?tab=${encodeURIComponent(tab)}`}`)}`);
 
   // ── Professional check ────────────────────────────────────
-  const { data: proRaw } = await supabase
+  const { data: proRaw, error: proError } = await supabase
     .from("professionals")
     .select(
-      "id, slug, first_name, last_name, phone, email, avatar_url, " +
-      "category_id, tier, city, lat, lng, bio, price_text, booking_mode, " +
-      "rating, review_count, profile_complete, status, created_at",
+      "id, slug, first_name, last_name, avatar_url, " +
+      "category_id, category_ids, tier, city, lat, lng, bio, price_text, booking_mode, " +
+      "rating, review_count, profile_views, phone_reveals, profile_complete, status, created_at, " +
+      "vacation_start, vacation_end",
     )
     .eq("user_id", user.id)
     .maybeSingle();
 
-  // If the user has no professional profile, redirect to home
-  if (!proRaw) redirect("/");
+  mustRead("own professional profile", proError);
 
-  const pro = proRaw as unknown as DbProfessional;
+  // If the user has no professional profile, redirect to home
+  if (!proRaw) redirect(locale === "en" ? "/en" : "/");
+
+  // Phone and email are closed to direct reading (migration 033)
+  const { data: contact, error: contactError } = await supabase
+    .rpc("professional_contacts")
+    .eq("id", (proRaw as unknown as DbProfessional).id)
+    .maybeSingle<{ phone: string | null; email: string | null }>();
+  // Without them the profile form would open empty and save over the real ones
+  if (contactError || !contact) throw new Error(`Contact details not read: ${contactError?.message ?? "no row"}`);
+
+  const pro = {
+    ...(proRaw as unknown as DbProfessional),
+    phone: contact.phone ?? "",
+    email: contact.email ?? "",
+  };
+
+  // ── Bookings count (queried directly — always accurate) ───
+  const { count: bookingsCount } = await supabase
+    .from("bookings")
+    .select("id", { count: "exact", head: true })
+    .eq("professional_id", pro.id);
 
   // ── Fetch latest subscription ─────────────────────────────
   const { data: subRaw } = await supabase
     .from("subscriptions")
     .select(
-      "id, tier, billing_plan, monthly_price, total_amount, " +
-      "payment_reference, payment_status, is_founding, starts_at, ends_at",
+      "id, professional_id, tier, billing_plan, monthly_price, total_amount, " +
+      "payment_reference, payment_status, starts_at, ends_at",
     )
     .eq("professional_id", pro.id)
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle();
 
-  const sub = subRaw as unknown as DbSubscription | null;
+  const row = subRaw as unknown as Omit<DbSubscription, "is_renewal"> | null;
+
+  // ── A free place, a discount or a kept price (migration 125) ──
+  const { data: ownTerms, error: termsError } = await supabase.rpc("my_membership");
+  if (termsError) console.error("[dashboard] membership not read:", termsError.message);
+  const membership = ownTerms as Membership | null;
+
+  const sub: DbSubscription | null = row && {
+    ...row,
+    // An unpaid renewal starts and ends at the end of the previous period
+    is_renewal: row.payment_status !== "verified" && row.starts_at === row.ends_at,
+    // "No end" is a far day here, so that nothing counts down to it
+    ends_at:    membership?.noEnd ? "9999-12-31T00:00:00Z" : membership?.coveredUntil ?? row.ends_at,
+  };
+
+  // ── What this professional pays: their own price ──
+  const { data: ownPrices, error: priceError } = await supabase.rpc("my_subscription_prices");
+  if (priceError) console.error("[dashboard] own prices not read:", priceError.message);
+  const plans = priceError ? await getPlans() : toPlans(ownPrices);
+
+  // ── How many people found them as what (only with several trades) ──
+  const { data: tradeFinds, error: findsError } = tab === "profile" && pro.category_ids.length > 1
+    ? await supabase.rpc("my_trade_finds") : { data: null, error: null };
+  if (findsError) console.error("[dashboard] trade finds:", findsError.message);
 
   // ── Derived values ────────────────────────────────────────
   const proInitials = initials(pro.first_name, pro.last_name);
@@ -1048,13 +1111,20 @@ export default async function DashboardPage({
   const provider      = (user.app_metadata?.provider as string | undefined) ?? "";
   const isOAuthAccount = provider === "google" || provider === "facebook";
 
-  // ── Tab titles for <title> tag ────────────────────────────
+  // ── Translations ──────────────────────────────────────────
+  const t = await getTranslations("dashboard");
+
+  // ── Tab titles for section heading ────────────────────────
   const TAB_TITLES: Record<string, string> = {
-    overview:     "Επισκόπηση",
-    profile:      "Προφίλ",
-    bookings:     "Κρατήσεις",
-    reviews:      "Κριτικές",
-    subscription: "Συνδρομή",
+    overview:     t("tabs.overview"),
+    profile:      t("tabs.profile"),
+    bookings:     t("tabs.bookings"),
+    reviews:      t("tabs.reviews"),
+    availability: say("Διαθεσιμότητα", "Availability"),
+    areas:        say("Περιοχές", "Areas"),
+    business:     say("Σελίδα Επιχείρησης", "Business page"),
+    referrals:    say("Παραπομπές", "Referrals"),
+    subscription: t("tabs.subscription"),
   };
 
   // ── Render ─────────────────────────────────────────────────
@@ -1063,7 +1133,7 @@ export default async function DashboardPage({
       style={{
         display:         "flex",
         minHeight:       "calc(100vh - 64px)",  // 64px = Navbar height
-        backgroundColor: "var(--color-bg-light)",
+        backgroundColor: "var(--wall)",
       }}
     >
       {/* ── Left sidebar / mobile bottom tabs ── */}
@@ -1073,10 +1143,11 @@ export default async function DashboardPage({
         proSlug={pro.slug}
         avatarUrl={pro.avatar_url}
         initials={proInitials}
+        bookingMode={pro.booking_mode}
       />
 
       {/* ── Main content area ── */}
-      <main
+      <div
         style={{
           flex:          1,
           minWidth:      0,
@@ -1087,6 +1158,8 @@ export default async function DashboardPage({
         }}
       >
         {/* Section heading */}
+        {/* The overview has a greeting as main heading; the other tabs get one for screen readers */}
+        {tab !== "overview" && <h1 className="sr-only">{locale === "en" ? "Dashboard" : "Πίνακας ελέγχου"}</h1>}
         <h2
           style={{
             fontSize:     "1.125rem",
@@ -1095,42 +1168,71 @@ export default async function DashboardPage({
             margin:       "0 0 1.5rem",
           }}
         >
-          {TAB_TITLES[tab] ?? "Επισκόπηση"}
+          {TAB_TITLES[tab] ?? t("tabs.overview")}
         </h2>
+
+        <ProfileStanding />
+        <EmailTrouble userId={user.id} email={user.email ?? ""} />
 
         {/* Tab content */}
         {tab === "subscription" ? (
-          <SubscriptionTab pro={pro} sub={sub} />
+          <SubscriptionTab pro={pro} sub={sub} plans={plans} membership={membership} payment={str("payment")} />
         ) : tab === "profile" ? (
-          <ProfileEditor
-            professionalId={pro.id}
-            userId={user.id}
-            initialData={{
-              first_name:      pro.first_name,
-              last_name:       pro.last_name,
-              phone:           pro.phone,
-              email:           pro.email,
-              avatar_url:      pro.avatar_url,
-              category_id:     pro.category_id,
-              tier:            pro.tier,
-              city:            pro.city,
-              lat:             pro.lat,
-              lng:             pro.lng,
-              bio:             pro.bio,
-              price_text:      pro.price_text,
-              booking_mode:    pro.booking_mode,
-              profile_complete: pro.profile_complete,
-            }}
-            isOAuthAccount={isOAuthAccount}
-          />
+          <>
+            <ProfileEditor
+              professionalId={pro.id}
+              userId={user.id}
+              initialData={{
+                first_name:      pro.first_name,
+                last_name:       pro.last_name,
+                phone:           pro.phone,
+                email:           pro.email,
+                avatar_url:      pro.avatar_url,
+                category_id:     pro.category_id,
+                tier:            pro.tier,
+                city:            pro.city,
+                lat:             pro.lat,
+                lng:             pro.lng,
+                bio:             pro.bio,
+                price_text:      pro.price_text,
+                booking_mode:     pro.booking_mode,
+                profile_complete: pro.profile_complete,
+                vacation_start:   pro.vacation_start,
+                vacation_end:     pro.vacation_end,
+              }}
+              isOAuthAccount={isOAuthAccount}
+            />
+            {/* ── The other trades; it starts again when the main one changes ── */}
+            <TradesEditor key={pro.category_id} trades={pro.category_ids} finds={(tradeFinds ?? []) as TradeFind[]} />
+            {/* ── Licence — one for each trade that needs one ── */}
+            {pro.category_ids.map((id) => (
+              <LicenceEditor key={id} professionalId={pro.id} categoryId={id} main={id === pro.category_id} name={`${pro.first_name} ${pro.last_name}`} />
+            ))}
+            {/* ── Services catalog editor — shown below profile fields ── */}
+            <ServicesEditor professionalId={pro.id} />
+            {/* ── Portfolio photo upload — shown below services ── */}
+            <PortfolioEditor professionalId={pro.id} userId={user.id} />
+            {/* ── Which emails this person gets ── */}
+            <EmailSettings userId={user.id} forProfessional />
+          </>
         ) : tab === "bookings" ? (
-          <PlaceholderTab label="Κρατήσεις" />
+          <BookingsTab professionalId={pro.id} severalTrades={pro.category_ids.length > 1} />
         ) : tab === "reviews" ? (
-          <PlaceholderTab label="Κριτικές" />
+          <ReviewsTab professionalId={pro.id} />
+        ) : tab === "availability" ? (
+          <AvailabilityEditor professionalId={pro.id} />
+        ) : tab === "areas" ? (
+          <AreasEditor professionalId={pro.id} base={{ city: pro.city, lat: pro.lat, lng: pro.lng }} />
+        ) : tab === "business" ? (
+          <BusinessPageEditor professionalId={pro.id} userId={user.id} />
+        ) : tab === "referrals" ? (
+          <ReferralsTab proId={pro.id} proSlug={pro.slug} />
         ) : (
-          <OverviewTab pro={pro} sub={sub} showWelcome={showWelcome} />
+          <OverviewTab pro={pro} sub={sub} showWelcome={showWelcome} bookingsCount={bookingsCount ?? 0} />
         )}
-      </main>
+        {/* The very end of the profile tab */}
+        {tab === "profile" && <DeleteAccount forProfessional />}
+      </div>
     </div>
   );
 }

@@ -7,21 +7,25 @@
 
 "use client";
 
-import { useRouter, usePathname, useSearchParams } from "next/navigation";
+import { useRouter, usePathname } from "@/i18n/navigation";
+import { useSearchParams }        from "next/navigation";
+import { useTranslations } from "next-intl";
 
-const SORT_OPTIONS = [
-  { value: "reviews", label: "Κριτικές (προεπιλογή)" },
-  { value: "rating",  label: "Υψηλότερη βαθμολογία" },
-  { value: "price",   label: "Χαμηλότερη τιμή" },
-  { value: "nearest", label: "Κοντινότεροι" },
-] as const;
-
-export default function SortSelect({ hasLocation }: { hasLocation: boolean }) {
+export default function SortSelect({ hasLocation, byDefault = "reviews" }: { hasLocation: boolean; byDefault?: "reviews" | "nearest" }) {
+  const t           = useTranslations("services");
   const router      = useRouter();
   const pathname    = usePathname();
   const searchParams = useSearchParams();
 
-  const current = searchParams.get("sort") ?? "reviews";
+  // Translated sort options — built after t() is available
+  const SORT_OPTIONS = [
+    { value: "reviews", label: t("sortReviews") },
+    { value: "rating",  label: t("sortRating") },
+    { value: "price",   label: t("sortPrice") },
+    { value: "nearest", label: t("sortNearest") },
+  ] as const;
+
+  const current = searchParams.get("sort") ?? byDefault;
 
   function handleChange(e: React.ChangeEvent<HTMLSelectElement>) {
     const params = new URLSearchParams(searchParams.toString());
@@ -34,7 +38,7 @@ export default function SortSelect({ hasLocation }: { hasLocation: boolean }) {
   const CHEVRON = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%236B7280' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E")`;
 
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+    <div style={{ maxWidth: "100%", display: "flex", alignItems: "center", gap: "0.5rem" }}>
       <label
         htmlFor="sort-select"
         style={{
@@ -44,7 +48,7 @@ export default function SortSelect({ hasLocation }: { hasLocation: boolean }) {
           whiteSpace: "nowrap",
         }}
       >
-        Ταξινόμηση:
+        {t("sortLabel")}:
       </label>
 
       <select
@@ -52,12 +56,15 @@ export default function SortSelect({ hasLocation }: { hasLocation: boolean }) {
         value={current}
         onChange={handleChange}
         style={{
+          height:              "44px",
+          minWidth:            0,          // may shrink on phones, instead of sticking out
+          textOverflow:        "ellipsis",
           padding:             "0.375rem 2rem 0.375rem 0.75rem",
           border:              "1.5px solid var(--color-border)",
           borderRadius:        "8px",
           fontSize:            "0.875rem",
           color:               "var(--color-text)",
-          backgroundColor:     "#fff",
+          backgroundColor:     "var(--color-bg-elevated)",
           cursor:              "pointer",
           outline:             "none",
           appearance:          "none",
@@ -75,7 +82,7 @@ export default function SortSelect({ hasLocation }: { hasLocation: boolean }) {
             disabled={opt.value === "nearest" && !hasLocation}
           >
             {opt.label}
-            {opt.value === "nearest" && !hasLocation ? " (χρειάζεται τοποθεσία)" : ""}
+            {opt.value === "nearest" && !hasLocation ? ` ${t("sortNeedsLocation")}` : ""}
           </option>
         ))}
       </select>

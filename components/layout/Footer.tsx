@@ -6,9 +6,12 @@
 // after setRequestLocale() is called in the locale layout.
 // =============================================================
 
+import Logo from "@/components/ui/Logo";
 import React from "react";
-import Link from "next/link";
+import { Link } from "@/i18n/navigation";
 import { Music2 } from "lucide-react";
+import { use } from "react";
+import { getCategories } from "@/lib/categories-server";
 import { useTranslations, useLocale } from "next-intl";
 
 // ── Social brand icons (inline SVGs — lucide-react has no brand logos) ──
@@ -46,15 +49,10 @@ export default function Footer() {
   const t      = useTranslations("footer");
   const locale = useLocale();
 
-  // Popular service links — shown in Greek or English based on locale
-  const POPULAR_SERVICES = [
-    { id: "plumber",        el: "Υδραυλικός",        en: "Plumber" },
-    { id: "electrician",    el: "Ηλεκτρολόγος",      en: "Electrician" },
-    { id: "house-cleaning", el: "Καθαρισμός Σπιτιού", en: "House Cleaning" },
-    { id: "painter",        el: "Ελαιοχρωματιστής",   en: "Painter" },
-    { id: "handyman",       el: "Handyman",            en: "Handyman" },
-    { id: "moving",         el: "Μετακόμιση",          en: "Moving" },
-  ];
+  // Popular service links; one that is switched off in the admin panel is left out
+  const categories = use(getCategories());
+  const POPULAR_SERVICES = ["plumber", "electrician", "house-cleaning", "painter", "handyman", "moving"]
+    .flatMap((id) => categories.find((c) => c.id === id) ?? []);
 
   const LINK_COLUMNS = [
     {
@@ -63,6 +61,7 @@ export default function Footer() {
       links: [
         { label: t("howItWorks"), href: "/how-it-works" },
         { label: t("services"),   href: "/services" },
+        { label: locale === "en" ? "Help" : "Βοήθεια", href: "/help" },
         { label: t("contact"),    href: "/contact" },
       ],
     },
@@ -71,7 +70,7 @@ export default function Footer() {
       heading: t("professionalsHeading"),
       links: [
         { label: t("registerPro"), href: "/register/professional" },
-        { label: t("pricing"),     href: "/professionals#pricing" },
+        { label: t("pricing"),     href: "/professionals/pricing" },
         { label: t("loginPro"),    href: "/login" },
       ],
     },
@@ -79,6 +78,7 @@ export default function Footer() {
       id: "legal",
       heading: t("legalHeading"),
       links: [
+        { label: locale === "en" ? "How reviews work" : "Πώς λειτουργούν οι κριτικές", href: "/reviews-policy" },
         { label: t("terms"),   href: "/terms" },
         { label: t("privacy"), href: "/privacy" },
         { label: t("cookies"), href: "/cookies" },
@@ -88,7 +88,7 @@ export default function Footer() {
       id: "popular",
       heading: locale === "en" ? "Popular Services" : "Δημοφιλείς Υπηρεσίες",
       links: POPULAR_SERVICES.map((s) => ({
-        label: locale === "en" ? s.en : s.el,
+        label: locale === "en" ? s.nameEn : s.nameEl,
         href:  `/services?category=${s.id}`,
       })),
     },
@@ -121,15 +121,9 @@ export default function Footer() {
       >
         {/* ── Column 1: Brand + tagline + social ── */}
         <div>
-          <Link
-            href="/"
-            aria-label="Trustia.gr — Αρχική"
-            style={{ display: "inline-block", marginBottom: "0.875rem", textDecoration: "none" }}
-          >
-            <span style={{ fontSize: "1.2rem", fontWeight: 800, letterSpacing: "-0.03em", color: "var(--color-primary-light)" }}>
-              TRUSTIA<span style={{ color: "var(--color-accent)" }}>.GR</span>
-            </span>
-          </Link>
+          <div style={{ marginBottom: "0.875rem" }}>
+            <Logo size="md" onDark />
+          </div>
 
           <p style={{ fontSize: "0.875rem", color: "#9ca3af", lineHeight: 1.65, maxWidth: "210px", margin: "0 0 1.25rem" }}>
             {t("tagline")}
@@ -168,10 +162,13 @@ export default function Footer() {
 
       {/* ── Bottom bar ── */}
       <div style={{ borderTop: "1px solid rgba(255,255,255,0.08)", padding: "1.125rem 1.5rem" }}>
-        <div style={{ maxWidth: "1200px", margin: "0 auto", display: "flex", alignItems: "center", justifyContent: "center", flexWrap: "wrap", gap: "0.375rem", fontSize: "0.8125rem", color: "#6b7280", textAlign: "center" }}>
+        <div style={{ maxWidth: "1200px", margin: "0 auto", display: "flex", alignItems: "center", justifyContent: "center", flexWrap: "wrap", gap: "0.375rem", fontSize: "0.8125rem", color: "#9ca3af", textAlign: "center" }}>
           <span>&copy; {new Date().getFullYear()} Trustia.gr</span>
           <span aria-hidden="true" style={{ margin: "0 0.25rem" }}>·</span>
           <span>{t("madeWith")}</span>
+          {/* The licence of the list of villages (lib/settlements) asks for its name */}
+          <span aria-hidden="true" style={{ margin: "0 0.25rem" }}>·</span>
+          <span>{t("placesFrom")} <a href="https://www.geonames.org" target="_blank" rel="noopener noreferrer" style={{ color: "inherit" }}>GeoNames</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer" style={{ color: "inherit" }}>CC BY 4.0</a>)</span>
         </div>
       </div>
     </footer>

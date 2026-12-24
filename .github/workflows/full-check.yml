@@ -1,0 +1,48 @@
+# =============================================================
+# .github/workflows/full-check.yml: the whole site, with one button
+# =============================================================
+# Runs `npm run check:all`: a throwaway copy of the database and the
+# site, made-up people, and the stories of tests/copy/. It never
+# touches the live site and needs no secrets.
+#
+# By hand:   Actions → "Full check" → Run workflow
+# By itself: on every pull request to master
+# =============================================================
+name: Full check
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: full-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Full check on a copy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50 # about 510 stories take 13 minutes; fetching the browser alone once took 13 more
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install chromium --with-deps
+      - run: npm run check:schema # the database can be rebuilt, and is the same as live was
+      - run: npm run check:all
+      - name: Keep the pictures of what failed
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: full-check-${{ github.run_number }}
+          path: |
+            check-report/
+            check-results/
+          retention-days: 14

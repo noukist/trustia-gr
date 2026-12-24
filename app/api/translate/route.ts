@@ -33,18 +33,20 @@
  * {
  *   "text":          string,   // Greek text to translate (max 5000 chars)
  *   "target":        string,   // ISO language code: "en"
- *   "professionalId"?: string, // If provided, caches result to bio_en
+ *   "professionalId": string,  // Whose profile text it is; the result is kept in bio_en
  * }
  *
  * RESPONSE FORMAT
  * ---------------
  * 200: { "translatedText": string }
  * 400: { "error": string }
+ * 401: { "error": string } without a sign-in
  * 500: { "error": string }
  */
 
 import { NextRequest, NextResponse } from "next/server";
 import { createClient }              from "@/lib/supabase/server";
+import { createServiceClient }       from "@/lib/supabase/service";
 
 const GOOGLE_TRANSLATE_API_KEY = process.env.GOOGLE_TRANSLATE_API_KEY;
 
@@ -70,19 +72,30 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: `text must be ≤${MAX_CHARS} characters.` }, { status: 400 });
   }
 
+  // Each new text costs money at Google, so a program without an account may not send any
+  const { data: { user } } = await (await createClient()).auth.getUser();
+  if (!user) return NextResponse.json({ error: "Sign in first." }, { status: 401 });
+
   // ── 1. Check cache (bio_en column) ────────────────────────────
+  let isOwnBio = false;
   if (professionalId && target === "en") {
     const supabase = await createClient();
     const { data } = await supabase
       .from("professionals")
-      .select("bio_en")
+      .select("bio, bio_en")
       .eq("id", professionalId)
       .maybeSingle();
 
     if (data?.bio_en) {
       return NextResponse.json({ translatedText: data.bio_en, cached: true });
     }
+    // Only the professional's own text may end up in their profile
+    isOwnBio = !!data?.bio && data.bio.trim() === text;
   }
+
+  // The site translates only the texts of profiles. Without this rule any
+  // account could use our Google account for its own texts.
+  if (!isOwnBio) return NextResponse.json({ error: "Only the text of a profile can be translated." }, { status: 400 });
 
   // ── 2. API key guard ──────────────────────────────────────────
   if (!GOOGLE_TRANSLATE_API_KEY) {
@@ -131,13 +144,16 @@ export async function POST(request: NextRequest) {
   }
 
   // ── 4. Cache result in `professionals.bio_en` ─────────────────
-  if (professionalId && target === "en") {
-    const supabase = await createClient();
-    await supabase
+  // Visitors cannot change a professional's row, so the server does it. A
+  // failure only means that the next visitor asks for the translation again.
+  try {
+    const { error } = await createServiceClient()
       .from("professionals")
       .update({ bio_en: translatedText })
       .eq("id", professionalId);
-    // Fire-and-forget — don't block the response on the DB write
+    if (error) console.error("[translate] cache error:", error.message);
+  } catch (err) {
+    console.error("[translate] cache error:", err);
   }
 
   return NextResponse.json({ translatedText, cached: false });

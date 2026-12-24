@@ -1,0 +1,80 @@
+// =============================================================
+// components/home/CityMap.tsx
+// =============================================================
+// "Where will you find us": counts the professionals around each big
+// city and hands them to the 3D map.
+//
+// Server Component. A city counts everyone the search would list for
+// it: same areas and radius, same rules (active, complete, not on
+// vacation, no expired subscription). With no professionals at all the
+// section is left out.
+// =============================================================
+
+import { createPublicClient } from "@/lib/supabase/public";
+import { fetchAll } from "@/lib/supabase/fetch-all";
+import { DEFAULT_RADIUS_KM, kmBetween } from "@/lib/location";
+import { isSamePlace } from "@/lib/places";
+import { isOnVacation, nowInGreece } from "@/lib/open-today";
+import { areasOfPlace, servesPlace } from "@/lib/areas";
+import { CITIES } from "@/lib/known-places";
+import { findCategory } from "@/lib/categories";
+import { getCategories } from "@/lib/categories-server";
+import GreeceMap, { type MapCity } from "./GreeceMap";
+
+
+/** Names shown for the chosen city; the rest are one click away in the search */
+const SHOWN = 3;
+
+export default async function CityMap({ locale }: { locale: string }) {
+  const supabase = createPublicClient();
+  const today = nowInGreece().date;
+  const [{ data, error }, { data: expired }] = await Promise.all([
+    fetchAll((from, to) => supabase
+      .from("professionals")
+      .select("id, slug, first_name, last_name, category_id, city, lat, lng, vacation_start, vacation_end, professional_areas(area_id)")
+      .eq("status",           "active")
+      .eq("profile_complete", true)
+      .is("deleted_at",       null)
+      .order("list_score",    { ascending: false })
+      .order("review_count",  { ascending: false })
+      .order("id")
+      .range(from, to)),
+    supabase.rpc("expired_professional_ids", undefined, { get: true }), // ids only; GET so that the answer can be kept
+  ]);
+  if (error) console.error("[CityMap] Supabase error:", error.message);
+
+  const gone = new Set((expired ?? []) as string[]);
+  const people = (data ?? []).filter((p) =>
+    !gone.has(p.id) && !isOnVacation(p, today));
+
+  const isEl = locale === "el";
+  const categories = await getCategories();
+  const cities: MapCity[] = CITIES.map((c) => {
+    const placeAreas = areasOfPlace({ name: c.el, lat: c.lat, lng: c.lng });
+    const here = people.filter((p) => {
+      const serves = servesPlace(p.professional_areas.map((a) => a.area_id), placeAreas);
+      if (serves !== null) return serves;
+      if (p.lat === null || p.lng === null) return isSamePlace(p.city, c.el);
+      return kmBetween(c.lat, c.lng, p.lat, p.lng) <= DEFAULT_RADIUS_KM;
+    });
+    return {
+      name:   isEl ? c.el : c.en,
+      lat:    c.lat,
+      lng:    c.lng,
+      count:  here.length,
+      // The search compares Greek city names, so the link always carries the Greek one
+      href:   `/services?location=${encodeURIComponent(c.el)}&lat=${c.lat}&lng=${c.lng}`,
+      people: here.slice(0, SHOWN).map((p) => {
+        const cat = findCategory(categories, p.category_id);
+        return {
+          id:   p.id as string,
+          slug: p.slug as string,
+          name: `${p.first_name} ${p.last_name}`,
+          work: cat ? (isEl ? cat.nameEl : cat.nameEn) : "",
+        };
+      }),
+    };
+  });
+
+  return cities.some((c) => c.count > 0) ? <GreeceMap cities={cities} /> : null;
+}

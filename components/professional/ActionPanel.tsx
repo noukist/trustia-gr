@@ -12,7 +12,7 @@
 // BUTTON LAYOUT PER BOOKING MODE
 //   contact → phone button only   (no booking button)
 //   date    → phone button  +  "Επιλογή Ημερομηνίας" button
-//   full    → phone button  +  "Κράτηση Online" button
+//   full    → phone button  +  "Ραντεβού online" button
 //
 //   The phone button is ALWAYS shown regardless of booking mode.
 //   The booking button is an ADDITIONAL option for date/full modes.
@@ -22,137 +22,75 @@
 //   Book button  → same check → placeholder form if logged in
 //
 // SECURITY NOTE
-//   The phone number is passed as a prop from the server (it lives in
-//   the professionals row). For a fully server-authorised approach,
-//   move the phone reveal to a signed server action in Phase 2.
+//   The phone number is not in the page. It comes from the server action
+//   revealPhone(), which checks the login first.
 // =============================================================
 
 "use client";
 
-import { useState }         from "react";
-import { Phone, Calendar, Copy, Check, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Phone, Calendar, Copy, Check } from "lucide-react";
+import { useTranslations }   from "next-intl";
 import { createClient }      from "@/lib/supabase/client";
-import LoginPromptModal      from "@/components/ui/LoginPromptModal";
+import { useSay }            from "@/lib/say";
+import { usePhone }          from "@/hooks/usePhone";
+import LoginPromptModal           from "@/components/ui/LoginPromptModal";
+import DateBookingForm            from "@/components/professional/DateBookingForm";
+import type { AgainBooking }       from "@/components/professional/BookingExtras";
+import FullCalendarBookingForm, {
+  type ServiceItem,
+}                                 from "@/components/professional/FullCalendarBookingForm";
 
 // ── Props ──────────────────────────────────────────────────────
 interface ActionPanelProps {
-  phone:          string;
+  professionalId: string;          // needed for phone-reveal tracking
   bookingMode:    "contact" | "date" | "full";
   bookingEnabled: boolean;
   proName:        string;
-}
-
-// ── Booking placeholder ──────────────────────────────────────
-function BookingPlaceholder({
-  mode,
-  onClose,
-}: {
-  mode:    "date" | "full";
-  onClose: () => void;
-}) {
-  return (
-    <div
-      onClick={onClose}
-      style={{
-        position:        "fixed",
-        inset:           0,
-        backgroundColor: "rgba(0,0,0,0.5)",
-        zIndex:          500,
-        display:         "flex",
-        alignItems:      "center",
-        justifyContent:  "center",
-        padding:         "1rem",
-      }}
-    >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        style={{
-          backgroundColor: "#fff",
-          borderRadius:    "16px",
-          padding:         "2rem",
-          maxWidth:        "420px",
-          width:           "100%",
-          position:        "relative",
-          boxShadow:       "0 20px 60px rgba(0,0,0,0.25)",
-          textAlign:       "center",
-        }}
-      >
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Κλείσιμο"
-          style={{
-            position:  "absolute",
-            top:       "1rem",
-            right:     "1rem",
-            background:"none",
-            border:    "none",
-            cursor:    "pointer",
-            color:     "var(--color-text-muted)",
-            display:   "flex",
-          }}
-        >
-          <X size={20} />
-        </button>
-
-        <span style={{ fontSize: "2.5rem" }}>
-          {mode === "full" ? "🗓️" : "📅"}
-        </span>
-
-        <h2
-          style={{
-            fontSize:     "1.125rem",
-            fontWeight:   700,
-            color:        "var(--color-text)",
-            margin:       "0.75rem 0 0.5rem",
-          }}
-        >
-          Κράτηση{" "}
-          {mode === "full" ? "— Πλήρες Ημερολόγιο" : "Ημερομηνίας"}
-        </h2>
-        <p
-          style={{
-            fontSize:  "0.875rem",
-            color:     "var(--color-text-muted)",
-            lineHeight: 1.6,
-          }}
-        >
-          Το σύστημα κράτησης ανοίγει σύντομα.
-          <br />
-          Επικοινωνήστε απευθείας μέσω τηλεφώνου.
-        </p>
-      </div>
-    </div>
-  );
+  /** Service catalog — passed through to FullCalendarBookingForm */
+  services?:      ServiceItem[];
+  /** see arrival_minutes() in migration 132 */
+  arrival?:       number | null;
+  /** "Book again" from an older booking: the form opens by itself, filled in */
+  again?:         AgainBooking | null;
+  /** The trade they were searching for (lib/trades.ts), or null */
+  trade?:         string | null;
+  /** The profile renders this twice and hides one; only the visible one may open */
+  wide?:          boolean;
 }
 
 // ── Main component ────────────────────────────────────────────
 export default function ActionPanel({
-  phone,
+  professionalId,
   bookingMode,
   bookingEnabled,
   proName,
+  services = [],
+  arrival = null,
+  again = null,
+  trade = null,
+  wide = false,
 }: ActionPanelProps) {
-  // "idle" | "revealed" = phone state
-  const [phoneState,    setPhoneState]   = useState<"idle" | "revealed">("idle");
+  const t = useTranslations("profile");
+  const say = useSay();
+
   const [copied,        setCopied]       = useState(false);
   const [modal,         setModal]        = useState<"login-phone" | "login-booking" | "booking" | null>(null);
+  const { phone, state: phoneState, ask: handlePhoneClick } = usePhone(professionalId, trade, () => setModal("login-phone"));
+
+  useEffect(() => {
+    // md: in Tailwind, the width at which the profile swaps the two panels
+    if (again && bookingEnabled && bookingMode !== "contact" && window.matchMedia("(min-width: 48rem)").matches === wide) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- the width is known only in the browser
+      setModal("booking");
+    }
+  }, [again, bookingEnabled, bookingMode, wide]);
 
   // ── Auth helpers ──────────────────────────────────────────
   async function getSession() {
     const supabase = createClient();
     const { data }  = await supabase.auth.getSession();
     return data.session;
-  }
-
-  async function handlePhoneClick() {
-    if (phoneState === "revealed") return;
-    const session = await getSession();
-    if (!session) {
-      setModal("login-phone");
-      return;
-    }
-    setPhoneState("revealed");
   }
 
   async function handleBookClick() {
@@ -182,12 +120,13 @@ export default function ActionPanel({
     gap:             "0.5rem",
     width:           "100%",
     padding:         "0.875rem",
-    backgroundColor: "var(--color-primary)",
+    backgroundColor: "var(--color-primary-fill)",
     color:           "#fff",
     border:          "none",
-    borderRadius:    "10px",
+    minHeight:       "56px",
+    borderRadius:    "999px",
     fontWeight:      700,
-    fontSize:        "1rem",
+    fontSize:        "var(--type-2)",
     cursor:          "pointer",
     fontFamily:      "inherit",
     transition:      "opacity 0.15s",
@@ -195,8 +134,8 @@ export default function ActionPanel({
 
   const outlineBtn: React.CSSProperties = {
     ...primaryBtn,
-    backgroundColor: "#fff",
-    color:           "var(--color-primary)",
+    backgroundColor: "var(--color-bg-elevated)",
+    color:           "var(--color-primary-text)",
     border:          "2px solid var(--color-primary)",
   };
 
@@ -213,6 +152,14 @@ export default function ActionPanel({
     padding:         "0.25rem 0.5rem",
     borderRadius:    "6px",
   };
+
+  // After a call the site knows nothing, so the customer says where they
+  // come from, and the professional knows to send them a link for a review
+  const sentMe = (
+    <p style={{ margin: 0, fontSize: "0.875rem", lineHeight: 1.45, textAlign: "center", color: "var(--color-text)" }}>
+      {say("Ξεκίνα με ένα ", "Start with: ")}<strong>{say("«Με στέλνει το Trustia!»", "“Trustia sent me!”")}</strong>
+    </p>
+  );
 
   // ── Phone reveal content ──────────────────────────────────
   const phoneContent =
@@ -234,7 +181,7 @@ export default function ActionPanel({
             style={{
               fontWeight:  700,
               fontSize:    "1.125rem",
-              color:       "var(--color-primary-dark)",
+              color:       "var(--color-primary-text)",
               letterSpacing: "0.03em",
             }}
           >
@@ -244,30 +191,33 @@ export default function ActionPanel({
             type="button"
             onClick={copyPhone}
             style={ghostBtn}
-            title="Αντιγραφή αριθμού"
+            title={t("copyNumber")}
           >
-            {copied ? <Check size={15} style={{ color: "#27AE60" }} /> : <Copy size={15} />}
-            {copied ? "Αντιγράφηκε" : "Αντιγραφή"}
+            {copied ? <Check size={15} style={{ color: "var(--color-success-text)" }} /> : <Copy size={15} />}
+            {copied ? t("copied") : t("copyAction")}
           </button>
         </div>
 
+        <div style={{ margin: "0.75rem 0" }}>{sentMe}</div>
+
         {/* Mobile call button */}
-        <a
-          href={`tel:${phone}`}
-          style={{
-            ...primaryBtn,
-            textDecoration: "none",
-          }}
-        >
+        <a href={`tel:${phone}`} className="bell" style={{ width: "100%" }}>
           <Phone size={17} />
-          Κλήση
+          {t("callAction")}
         </a>
       </div>
     ) : (
-      <button type="button" onClick={handlePhoneClick} style={primaryBtn}>
-        <Phone size={17} />
-        Εμφάνιση τηλεφώνου
-      </button>
+      <>
+        <button type="button" onClick={handlePhoneClick} aria-busy={phoneState === "loading"} className="bell" style={{ width: "100%" }}>
+          <Phone size={20} aria-hidden="true" />
+          {t("actionCall")}
+        </button>
+        {(phoneState === "error" || phoneState === "limit") && (
+          <p role="alert" style={{ margin: "0.5rem 0 0", fontSize: "0.8125rem", color: "var(--color-danger-text)" }}>
+            {t(phoneState === "limit" ? "phoneLimit" : "phoneError")}
+          </p>
+        )}
+      </>
     );
 
   // ── Booking button — ADDITIONAL option for date/full modes ──
@@ -285,7 +235,7 @@ export default function ActionPanel({
       }}
     >
       <Calendar size={17} />
-      {bookingMode === "full" ? "Κράτηση Online" : "Επιλογή Ημερομηνίας"}
+      {bookingMode === "full" ? t("bookOnline") : t("actionBookDate")}
     </button>
   ) : null;
 
@@ -293,9 +243,8 @@ export default function ActionPanel({
   const fullCard = (
     <div
       style={{
-        backgroundColor: "#fff",
-        border:          "1.5px solid var(--color-border)",
-        borderRadius:    "16px",
+        backgroundColor: "var(--color-bg-elevated)",
+        borderRadius:    "var(--corner)",
         padding:         "1.5rem",
         display:         "flex",
         flexDirection:   "column",
@@ -304,15 +253,13 @@ export default function ActionPanel({
     >
       <p
         style={{
-          fontSize:     "0.75rem",
-          fontWeight:   700,
-          textTransform:"uppercase",
-          letterSpacing:"0.06em",
-          color:        "var(--color-text-muted)",
+          fontSize:     "var(--type-3)",
+          fontWeight:   800,
+          color:        "var(--color-text)",
           margin:       0,
         }}
       >
-        Επικοινωνία με τον {proName.split(" ")[0]}
+        {t("contactWith", { firstName: proName.split(" ")[0] })}
       </p>
 
       {phoneContent}
@@ -326,7 +273,7 @@ export default function ActionPanel({
           margin:    0,
         }}
       >
-        Χωρίς προμήθεια — 100% πηγαίνει στον επαγγελματία
+        {t("zeroCommission")}
       </p>
     </div>
   );
@@ -335,34 +282,21 @@ export default function ActionPanel({
   const mobileBar = (
     <div
       style={{
-        backgroundColor: "#fff",
-        borderTop:       "1.5px solid var(--color-border)",
-        padding:         "0.75rem 1rem",
+        backgroundColor: "var(--color-bg-elevated)",
+        borderRadius:    "var(--corner) var(--corner) 0 0",
+        boxShadow:       "0 -6px 24px rgba(0,0,0,0.12)",
+        padding:         "0.75rem 1rem calc(0.75rem + env(safe-area-inset-bottom))",
         display:         "flex",
+        flexWrap:        "wrap", // the line about Trustia sits above the buttons
         gap:             "0.625rem",
         alignItems:      "center",
       }}
     >
       {phoneState === "revealed" ? (
         <>
-          <a
-            href={`tel:${phone}`}
-            style={{
-              flex:            1,
-              display:         "flex",
-              alignItems:      "center",
-              justifyContent:  "center",
-              gap:             "0.375rem",
-              padding:         "0.75rem",
-              backgroundColor: "var(--color-primary)",
-              color:           "#fff",
-              borderRadius:    "10px",
-              fontWeight:      700,
-              fontSize:        "0.9375rem",
-              textDecoration:  "none",
-            }}
-          >
-            <Phone size={16} />
+          <div style={{ flex: "1 0 100%" }}>{sentMe}</div>
+          <a href={`tel:${phone}`} className="bell" style={{ flex: 1 }}>
+            <Phone size={20} aria-hidden="true" />
             {phone}
           </a>
           {bookingContent && (
@@ -374,12 +308,13 @@ export default function ActionPanel({
                 style={{
                   ...outlineBtn,
                   width:   "auto",
-                  padding: "0.75rem 1rem",
+                  padding: "0.75rem 1.25rem",
                   opacity: bookingEnabled ? 1 : 0.5,
                   cursor:  bookingEnabled ? "pointer" : "not-allowed",
                 }}
               >
-                <Calendar size={16} />
+                <Calendar size={16} aria-hidden="true" />
+                {say("Ραντεβού", "Book")}
               </button>
             </div>
           )}
@@ -389,10 +324,12 @@ export default function ActionPanel({
           <button
             type="button"
             onClick={handlePhoneClick}
-            style={{ ...primaryBtn, flex: 1, padding: "0.75rem" }}
+            aria-busy={phoneState === "loading"}
+            className="bell"
+            style={{ flex: 1 }}
           >
-            <Phone size={16} />
-            Τηλέφωνο
+            <Phone size={20} aria-hidden="true" />
+            {phoneState === "limit" ? t("phoneLimit") : phoneState === "error" ? t("phoneError") : t("phoneBtn")}
           </button>
           {bookingContent && (
             <button
@@ -403,12 +340,13 @@ export default function ActionPanel({
                 ...outlineBtn,
                 flex:    "0 0 auto",
                 width:   "auto",
-                padding: "0.75rem 1rem",
+                padding: "0.75rem 1.25rem",
                 opacity: bookingEnabled ? 1 : 0.5,
                 cursor:  bookingEnabled ? "pointer" : "not-allowed",
               }}
             >
-              <Calendar size={16} />
+              <Calendar size={16} aria-hidden="true" />
+              {say("Ραντεβού", "Book")}
             </button>
           )}
         </>
@@ -440,19 +378,35 @@ export default function ActionPanel({
       {/* ── Modals ── */}
       {modal === "login-phone" && (
         <LoginPromptModal
-          message="Συνδεθείτε για να δείτε τα στοιχεία επικοινωνίας του επαγγελματία."
+          message={t("loginToSeePhone")}
           onClose={() => setModal(null)}
         />
       )}
       {modal === "login-booking" && (
         <LoginPromptModal
-          message="Συνδεθείτε για να κάνετε κράτηση."
+          message={t("loginToBook")}
           onClose={() => setModal(null)}
         />
       )}
-      {modal === "booking" && bookingMode !== "contact" && (
-        <BookingPlaceholder
-          mode={bookingMode as "date" | "full"}
+      {/* Date mode — real booking form */}
+      {modal === "booking" && bookingMode === "date" && (
+        <DateBookingForm
+          professionalId={professionalId}
+          proName={proName}
+          again={again}
+          trade={trade}
+          onClose={() => setModal(null)}
+        />
+      )}
+      {/* Full calendar booking form */}
+      {modal === "booking" && bookingMode === "full" && (
+        <FullCalendarBookingForm
+          professionalId={professionalId}
+          proName={proName}
+          services={services}
+          arrival={arrival}
+          again={again}
+          trade={trade}
           onClose={() => setModal(null)}
         />
       )}

@@ -18,7 +18,7 @@
 "use client";
 
 import React from "react";
-import Link from "next/link";
+import { Link } from "@/i18n/navigation";
 import { Loader2 } from "lucide-react";
 import type { LucideProps } from "lucide-react";
 
@@ -127,10 +127,10 @@ export default function Button({
   return (
     <button
       type="button"
+      {...rest}
       disabled={isDisabled}
       className={classes}
       style={style}
-      {...rest}
     >
       {content}
     </button>

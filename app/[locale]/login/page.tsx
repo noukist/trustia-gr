@@ -5,7 +5,7 @@
 // and useRouter for post-auth redirection.
 //
 // Sections:
-//   1. Logo + title
+//   1. Title (the logo is in the header)
 //   2. Google OAuth button
 //   3. Facebook OAuth button
 //   4. "ή με email" divider
@@ -21,9 +21,17 @@
 
 "use client";
 
+import { FACEBOOK_SIGN_IN } from "@/lib/auth/providers";
 import { useState } from "react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { Link, useRouter } from "@/i18n/navigation";
+import { safeNextPath } from "@/lib/auth/next-path";
+import KeepEarlyTyping from "@/components/ui/KeepEarlyTyping";
+import { useCameBackEmpty, useNextQuery } from "@/lib/auth/use-next-query";
+import { useSay } from "@/lib/say";
+import ObjectPicture from "@/components/three/ObjectPicture";
+import { useTranslations } from "next-intl";
+import { whyFailed } from "@/lib/auth/why-failed";
+import OAuthTermsNote from "@/components/auth/OAuthTermsNote";
 import { Mail, Lock, Eye, EyeOff, Loader2, AlertCircle } from "lucide-react";
 import {
   signInWithGoogle,
@@ -62,6 +70,7 @@ function FacebookIcon() {
 // Component
 // ---------------------------------------------------------------
 export default function LoginPage() {
+  const t      = useTranslations("auth");
   const router = useRouter();
 
   // Form state
@@ -70,12 +79,18 @@ export default function LoginPage() {
   const [showPassword,  setShowPassword]  = useState(false);
 
   // Loading flags — separate per button to show the right spinner
+  const nextQuery = useNextQuery();
+  const say       = useSay();
+  // Sent here at the end of the registration of a professional: most of them are new
+  const forPro    = nextQuery === `?next=${encodeURIComponent("/register/professional")}`;
   const [loadingGoogle,   setLoadingGoogle]   = useState(false);
   const [loadingFacebook, setLoadingFacebook] = useState(false);
   const [loadingEmail,    setLoadingEmail]    = useState(false);
 
   // Error / feedback
-  const [error, setError] = useState<string | null>(null);
+  const [ownError, setError] = useState<string | null>(null);
+  const cameBackEmpty = useCameBackEmpty();
+  const error = ownError ?? (cameBackEmpty ? t("errors.googleFailed") : null);
 
   // Forgot-password inline panel
   const [resetMode,    setResetMode]    = useState(false);
@@ -87,6 +102,13 @@ export default function LoginPage() {
 
   /** After successful sign-in, route the user to the right page */
   async function redirectAfterLogin() {
+    // The page that asked for the sign-in comes first. Such paths may already carry
+    // the language ("/el/admin"), so they skip the router that would add it again.
+    const next = safeNextPath(new URLSearchParams(window.location.search).get("next"));
+    if (next) {
+      window.location.assign(next);
+      return;
+    }
     const role = await getUserRole();
     router.push(role === "professional" ? "/dashboard" : "/");
     router.refresh(); // force server component re-render with new session
@@ -99,7 +121,7 @@ export default function LoginPage() {
     setLoadingGoogle(true);
     const { error: err } = await signInWithGoogle();
     if (err) {
-      setError("Η σύνδεση με Google απέτυχε. Δοκίμασε ξανά.");
+      setError(t("errors.googleFailed"));
       setLoadingGoogle(false);
     }
     // On success the browser navigates away — no need to set loading=false
@@ -110,7 +132,7 @@ export default function LoginPage() {
     setLoadingFacebook(true);
     const { error: err } = await signInWithFacebook();
     if (err) {
-      setError("Η σύνδεση με Facebook απέτυχε. Δοκίμασε ξανά.");
+      setError(t("errors.facebookFailed"));
       setLoadingFacebook(false);
     }
   }
@@ -127,11 +149,11 @@ export default function LoginPage() {
     if (err) {
       // Map Supabase error messages to Greek user-facing text
       if (err.message.toLowerCase().includes("invalid login credentials")) {
-        setError("Λανθασμένο email ή κωδικός. Δοκίμασε ξανά.");
+        setError(t("errors.invalidCredentials"));
       } else if (err.message.toLowerCase().includes("email not confirmed")) {
-        setError("Επιβεβαίωσε πρώτα το email σου (έλεγξε τα εισερχόμενα).");
+        setError(t("errors.emailNotConfirmed"));
       } else {
-        setError(err.message);
+        setError(t(`errors.${whyFailed(err)}`));
       }
       setLoadingEmail(false);
       return;
@@ -149,7 +171,7 @@ export default function LoginPage() {
     setResetLoading(false);
 
     if (err) {
-      setError("Αποτυχία αποστολής email. Έλεγξε τη διεύθυνση και δοκίμασε ξανά.");
+      setError(t("errors.resetFailed"));
     } else {
       setResetSent(true);
     }
@@ -164,7 +186,7 @@ export default function LoginPage() {
     fontSize: "0.9375rem",
     color: "var(--color-text)",
     outline: "none",
-    backgroundColor: "#fff",
+    backgroundColor: "var(--color-bg-elevated)",
     boxSizing: "border-box",
     transition: "border-color 0.15s",
   };
@@ -174,64 +196,26 @@ export default function LoginPage() {
     <>
       <style>{`
         .auth-input:focus { border-color: var(--color-primary) !important; }
-        .auth-social-btn:hover { background-color: #f5f5f5; }
+        .auth-social-btn:hover { background-color: var(--color-neutral-bg); }
         .auth-link:hover { text-decoration: underline; }
         @keyframes spin { to { transform: rotate(360deg); } }
         .spin { animation: spin 0.9s linear infinite; }
       `}</style>
 
-      {/* Full-height centred wrapper */}
-      <div
-        style={{
-          minHeight: "calc(100vh - 64px)",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          padding: "2rem 1rem",
-          backgroundColor: "var(--color-bg-light)",
-        }}
-      >
-        {/* Card */}
-        <div
-          style={{
-            width: "100%",
-            maxWidth: "420px",
-            backgroundColor: "#ffffff",
-            borderRadius: "20px",
-            boxShadow: "0 4px 32px rgba(0,0,0,0.09)",
-            padding: "2.5rem 2rem",
-            border: "1px solid var(--color-border)",
-          }}
-        >
-          {/* ── Logo ── */}
-          <div style={{ textAlign: "center", marginBottom: "1.75rem" }}>
-            <Link href="/" style={{ textDecoration: "none" }}>
-              <span
-                style={{
-                  fontSize: "1.5rem",
-                  fontWeight: 800,
-                  letterSpacing: "-0.03em",
-                  color: "var(--color-primary)",
-                }}
-              >
-                TRUSTIA
-                <span style={{ color: "var(--color-accent)" }}>.GR</span>
-              </span>
-            </Link>
-            <h1
-              style={{
-                fontSize: "1.25rem",
-                fontWeight: 700,
-                color: "var(--color-text)",
-                margin: "0.5rem 0 0.25rem",
-                letterSpacing: "-0.02em",
-              }}
-            >
-              Σύνδεση
-            </h1>
-            <p style={{ fontSize: "0.875rem", color: "var(--color-text-muted)", margin: 0 }}>
-              Καλώς ήρθες πίσω
-            </p>
+      {/* One white sheet on the wall: .entry in globals.css */}
+      <div className="wall entry">
+        <div className="sheet">
+          <div className="entry-head">
+            <div>
+              <h1 className="title-section">{t("loginTitle")}</h1>
+              <p>{forPro ? say("Οι απαντήσεις σου είναι κρατημένες σε αυτή τη συσκευή.", "Your answers are kept on this device.") : t("loginSub")}</p>
+              {forPro && (
+                <Link href={`/register${nextQuery}`} style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: "48px", marginTop: "1rem", padding: "0.625rem 1rem", borderRadius: "var(--corner)", backgroundColor: "var(--color-primary-fill)", color: "#fff", fontSize: "0.9375rem", fontWeight: 700, textDecoration: "none" }}>
+                  {say("Πρώτη φορά εδώ; Φτιάξε λογαριασμό", "First time here? Create an account")}
+                </Link>
+              )}
+            </div>
+            <div style={{ flexShrink: 0 }}><ObjectPicture name="key" size={88} /></div>
           </div>
 
           {/* ── Error banner ── */}
@@ -242,13 +226,13 @@ export default function LoginPage() {
                 display: "flex",
                 alignItems: "flex-start",
                 gap: "0.5rem",
-                backgroundColor: "#FEF2F2",
-                border: "1px solid #FECACA",
+                backgroundColor: "var(--color-danger-bg)",
+                border: "1px solid var(--color-danger-border)",
                 borderRadius: "10px",
                 padding: "0.75rem 1rem",
                 marginBottom: "1.25rem",
                 fontSize: "0.875rem",
-                color: "#B91C1C",
+                color: "var(--color-danger-text)",
               }}
             >
               <AlertCircle size={16} style={{ flexShrink: 0, marginTop: "1px" }} />
@@ -268,7 +252,7 @@ export default function LoginPage() {
               justifyContent: "center",
               gap: "0.625rem",
               padding: "0.75rem",
-              backgroundColor: "#ffffff",
+              backgroundColor: "var(--color-bg-elevated)",
               border: "1.5px solid var(--color-border)",
               borderRadius: "10px",
               fontSize: "0.9375rem",
@@ -276,7 +260,7 @@ export default function LoginPage() {
               color: "var(--color-text)",
               cursor: "pointer",
               transition: "background-color 0.15s",
-              marginBottom: "0.625rem",
+              marginBottom: FACEBOOK_SIGN_IN ? "0.625rem" : "1.5rem",
             }}
           >
             {loadingGoogle ? (
@@ -284,10 +268,11 @@ export default function LoginPage() {
             ) : (
               <GoogleIcon />
             )}
-            Συνέχεια με Google
+            {t("continueGoogle")}
           </button>
 
           {/* ── OAuth: Facebook ── */}
+          {FACEBOOK_SIGN_IN && (
           <button
             onClick={handleFacebook}
             disabled={loadingGoogle || loadingFacebook || loadingEmail}
@@ -299,7 +284,7 @@ export default function LoginPage() {
               justifyContent: "center",
               gap: "0.625rem",
               padding: "0.75rem",
-              backgroundColor: "#ffffff",
+              backgroundColor: "var(--color-bg-elevated)",
               border: "1.5px solid var(--color-border)",
               borderRadius: "10px",
               fontSize: "0.9375rem",
@@ -315,8 +300,10 @@ export default function LoginPage() {
             ) : (
               <FacebookIcon />
             )}
-            Συνέχεια με Facebook
+            {t("continueFacebook")}
           </button>
+          )}
+          <OAuthTermsNote />
 
           {/* ── Divider ── */}
           <div
@@ -329,7 +316,7 @@ export default function LoginPage() {
           >
             <div style={{ flex: 1, height: "1px", backgroundColor: "var(--color-border)" }} />
             <span style={{ fontSize: "0.8125rem", color: "var(--color-text-muted)", fontWeight: 500 }}>
-              ή με email
+              {t("orEmail")}
             </span>
             <div style={{ flex: 1, height: "1px", backgroundColor: "var(--color-border)" }} />
           </div>
@@ -342,15 +329,15 @@ export default function LoginPage() {
                   style={{
                     textAlign: "center",
                     padding: "1.5rem 0",
-                    color: "var(--color-success)",
+                    color: "var(--color-success-text)",
                     fontSize: "0.9rem",
                     fontWeight: 500,
                   }}
                 >
-                  ✓ Στάλθηκε email επαναφοράς στο{" "}
+                  {t("resetSentPrefix")}{" "}
                   <strong>{resetEmail}</strong>.
                   <br />
-                  Έλεγξε τα εισερχόμενά σου.
+                  {t("checkInbox")}
                 </div>
               ) : (
                 <form onSubmit={handleResetPassword}>
@@ -358,7 +345,7 @@ export default function LoginPage() {
                     htmlFor="reset-email"
                     style={{ display: "block", fontSize: "0.875rem", fontWeight: 600, color: "var(--color-text)", marginBottom: "0.375rem" }}
                   >
-                    Email επαναφοράς
+                    {t("resetEmail")}
                   </label>
                   <div style={{ position: "relative", marginBottom: "1rem" }}>
                     <Mail
@@ -383,7 +370,7 @@ export default function LoginPage() {
                     style={{
                       width: "100%",
                       padding: "0.75rem",
-                      backgroundColor: "var(--color-primary)",
+                      backgroundColor: "var(--color-primary-fill)",
                       color: "#fff",
                       border: "none",
                       borderRadius: "10px",
@@ -398,7 +385,7 @@ export default function LoginPage() {
                     }}
                   >
                     {resetLoading && <Loader2 size={17} className="spin" />}
-                    Αποστολή email επαναφοράς
+                    {t("resetBtn")}
                   </button>
                 </form>
               )}
@@ -406,19 +393,20 @@ export default function LoginPage() {
                 onClick={() => { setResetMode(false); setResetSent(false); setResetEmail(""); }}
                 style={{ display: "block", margin: "1rem auto 0", background: "none", border: "none", cursor: "pointer", fontSize: "0.875rem", color: "var(--color-text-muted)" }}
               >
-                ← Πίσω στη σύνδεση
+                {t("backToLogin")}
               </button>
             </div>
           ) : (
             /* ── Email / password form ── */
             <form onSubmit={handleEmailLogin}>
+              <KeepEarlyTyping />
               {/* Email */}
               <div style={{ marginBottom: "1rem" }}>
                 <label
                   htmlFor="email"
                   style={{ display: "block", fontSize: "0.875rem", fontWeight: 600, color: "var(--color-text)", marginBottom: "0.375rem" }}
                 >
-                  Email
+                  {t("emailLabel")}
                 </label>
                 <div style={{ position: "relative" }}>
                   <Mail
@@ -445,7 +433,7 @@ export default function LoginPage() {
                   htmlFor="password"
                   style={{ display: "block", fontSize: "0.875rem", fontWeight: 600, color: "var(--color-text)", marginBottom: "0.375rem" }}
                 >
-                  Κωδικός
+                  {t("passwordLabel")}
                 </label>
                 <div style={{ position: "relative" }}>
                   <Lock
@@ -466,9 +454,9 @@ export default function LoginPage() {
                   {/* Show/hide toggle */}
                   <button
                     type="button"
-                    aria-label={showPassword ? "Απόκρυψη κωδικού" : "Εμφάνιση κωδικού"}
+                    aria-label={showPassword ? t("hidePassword") : t("showPassword")}
                     onClick={() => setShowPassword((v) => !v)}
-                    style={{ position: "absolute", right: "0.75rem", top: "50%", transform: "translateY(-50%)", background: "none", border: "none", cursor: "pointer", color: "var(--color-text-muted)", padding: "0.125rem" }}
+                    style={{ position: "absolute", right: "0.25rem", top: "50%", transform: "translateY(-50%)", display: "flex", background: "none", border: "none", cursor: "pointer", color: "var(--color-text-muted)", padding: "0.625rem" }}
                   >
                     {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                   </button>
@@ -481,9 +469,9 @@ export default function LoginPage() {
                   type="button"
                   onClick={() => { setResetMode(true); setResetEmail(email); setError(null); }}
                   className="auth-link"
-                  style={{ background: "none", border: "none", cursor: "pointer", fontSize: "0.8375rem", color: "var(--color-primary)", fontWeight: 500, padding: 0 }}
+                  style={{ background: "none", border: "none", cursor: "pointer", fontSize: "0.8375rem", color: "var(--color-primary-text)", fontWeight: 500, padding: 0 }}
                 >
-                  Ξέχασες τον κωδικό;
+                  {t("forgotPassword")}
                 </button>
               </div>
 
@@ -494,7 +482,7 @@ export default function LoginPage() {
                 style={{
                   width: "100%",
                   padding: "0.8125rem",
-                  backgroundColor: "var(--color-primary)",
+                  backgroundColor: "var(--color-primary-fill)",
                   color: "#ffffff",
                   border: "none",
                   borderRadius: "10px",
@@ -510,7 +498,7 @@ export default function LoginPage() {
                 }}
               >
                 {loadingEmail && <Loader2 size={18} className="spin" />}
-                Σύνδεση
+                {t("loginBtn")}
               </button>
             </form>
           )}
@@ -524,12 +512,12 @@ export default function LoginPage() {
               color: "var(--color-text-muted)",
             }}
           >
-            Δεν έχεις λογαριασμό;{" "}
+            {t("noAccount")}{" "}
             <Link
-              href="/register"
-              style={{ color: "var(--color-primary)", fontWeight: 600, textDecoration: "none" }}
+              href={`/register${nextQuery}`}
+              style={{ color: "var(--color-primary-text)", fontWeight: 600, textDecoration: "none" }}
             >
-              Εγγραφή
+              {t("registerLink")}
             </Link>
           </p>
         </div>

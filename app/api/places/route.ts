@@ -43,6 +43,11 @@ const DETAIL_FIELDS = "geometry,formatted_address,address_components,name";
 // but short-lived caching reduces redundant API calls for the same query.
 const CACHE_HEADER = "public, max-age=60, stale-while-revalidate=120";
 
+/** A place name is shorter than this */
+const MAX_INPUT = 120;
+/** Kinds of places our forms ask for */
+const TYPES = ["geocode", "(cities)", "(regions)", "address"];
+
 // ── Helper: get the API key ───────────────────────────────────
 function getApiKey(): string {
   // Prefer the server-only key (never exposed to the browser).
@@ -65,8 +70,13 @@ export async function GET(req: NextRequest) {
   const { searchParams } = req.nextUrl;
   const input   = searchParams.get("input");
   const placeId = searchParams.get("placeId");
-  const types   = searchParams.get("types")   ?? "geocode";
-  const language = searchParams.get("language") ?? "el"; // Greek by default
+  const types   = TYPES.includes(searchParams.get("types") ?? "") ? searchParams.get("types")! : "geocode";
+  const language = searchParams.get("language") === "en" ? "en" : "el"; // Greek by default
+
+  // Every new text is a paid question to Google, so only what the search box can send
+  if ((input?.length ?? 0) > MAX_INPUT || (placeId !== null && !/^[\w-]{1,300}$/.test(placeId))) {
+    return NextResponse.json({ error: "Invalid request" }, { status: 400 });
+  }
 
   // ── Route: Place Details ──────────────────────────────────
   // Called once the user selects a suggestion — returns lat/lng +
@@ -76,10 +86,9 @@ export async function GET(req: NextRequest) {
     try {
       apiKey = getApiKey();
     } catch (err) {
-      return NextResponse.json(
-        { error: (err as Error).message },
-        { status: 500 },
-      );
+      // What is missing on the server is for our log, not for the visitor
+      console.error("[places]", (err as Error).message);
+      return NextResponse.json({ error: "Not configured" }, { status: 503 });
     }
 
     const url = new URL(GOOGLE_DETAILS_URL);
@@ -125,11 +134,10 @@ export async function GET(req: NextRequest) {
   let apiKey: string;
   try {
     apiKey = getApiKey();
-  } catch (err) {
-    return NextResponse.json(
-      { error: (err as Error).message },
-      { status: 500 },
-    );
+  } catch {
+    // No key, no suggestions: the same empty list as when Google refuses.
+    // The forms go on with what the person typed.
+    return NextResponse.json({ predictions: [], status: "NOT_CONFIGURED" });
   }
 
   const url = new URL(GOOGLE_AUTOCOMPLETE_URL);

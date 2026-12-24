@@ -17,13 +17,15 @@
 //     - municipality → Δήμος, extracted from address_components
 //
 // Architecture overview:
-//   1. User types → debounce 300 ms → fetch /api/places?input=…
-//      (server proxy keeps the API key off the browser bundle)
+//   1. User types → debounce 150 ms → fetch /api/villages?q=…: our own
+//      areas and every village of Greece. Their placeId is "own-…" for an
+//      area and "gn-…" for a village.
 //
-//   2. Dropdown shows Google's "description" string which already
-//      contains the disambiguated path — no extra formatting needed.
+//   2. Only when that finds nothing, fetch /api/places?input=… (Google,
+//      through our server, which keeps the key off the browser). Without
+//      billing at Google the answer is empty and the typed text counts.
 //
-//   3. User clicks / keyboards a suggestion → fetch
+//   3. User clicks / keyboards a suggestion. For one of Google's → fetch
 //      /api/places?placeId=… to get geometry + address components.
 //
 //   4. onSelect() is called with the resolved LocationResult.
@@ -36,12 +38,17 @@
 // ARIA pattern: combobox (role="combobox") + listbox (role="listbox")
 //   per WAI-ARIA 1.2 combobox pattern.
 //
+// "Near me" (nearMe): the browser asks for permission when it is pressed,
+//   never before. The position is rounded to about 1 km, turned into the name
+//   of the closest place, and forgotten.
+//
 // Styling: matches Input.tsx / globals.css ".ui-field-*" classes so
 //   this component drops in wherever a regular <Input> would go.
 // =============================================================
 
 "use client";
 
+import { useSay } from "@/lib/say";
 import React, {
   useState,
   useEffect,
@@ -49,7 +56,13 @@ import React, {
   useCallback,
   useId,
 } from "react";
-import { MapPin, Loader2, X } from "lucide-react";
+import { useLocale } from "next-intl";
+import { LocateFixed, MapPin, Loader2, X } from "lucide-react";
+import { placeName } from "@/lib/places";
+import { sureOf, type FoundPlace } from "@/lib/area-choice";
+
+/** The open list at its longest, in pixels: about four and a half places */
+const LIST_HEIGHT = 280;
 
 // ── Types ──────────────────────────────────────────────────────
 
@@ -78,16 +91,26 @@ interface Prediction {
     main_text:      string; // the local place name
     secondary_text: string; // parent context (municipality, region)
   };
+  /** From our own list (lib/regions.ts), when Google has nothing to say */
+  own?: FoundPlace;
 }
 
 export interface LocationAutocompleteProps {
   /** Called when the user selects a location from the list */
   onSelect:      (location: LocationResult) => void;
+  /** Called with the raw text on every keystroke and on clear. Lets a form use
+      what was typed when no suggestion was picked, and drop an outdated pick. */
+  onTextChange?: (text: string) => void;
   placeholder?:  string;
   /** Pre-fill the text field (display string only, not a full LocationResult) */
   defaultValue?: string;
   /** Red border + error message below the field */
   error?:        string;
+  /** Offers "Near me" under the field, with the position of the device.
+   *  "keeps-place": gone from sight while something is typed, but the button below it does not move under the finger */
+  nearMe?:       boolean | "keeps-place";
+  /** Only places we have an id for: our areas and the villages, never Google's */
+  ownOnly?:      boolean;
   /** Extra CSS class on the root element */
   className?:    string;
 }
@@ -183,14 +206,30 @@ function extractMunicipality(
   return "";
 }
 
+/** "Λακκιά, Δήμος Θέρμης". A city stands alone: "Λάρισα", not "Λάρισα, Ελλάδα" */
+export const wholeName = (own: FoundPlace) => (own.where && own.where !== "Ελλάδα" ? `${own.name}, ${own.where}` : own.name);
+
+/** A place of our own list as a row of suggestions */
+function asPrediction(own: FoundPlace, locale: string): Prediction {
+  return {
+    place_id: own.id, description: placeName(wholeName(own), locale), own,
+    structured_formatting: { main_text: placeName(own.name, locale), secondary_text: placeName(own.where, locale) },
+  };
+}
+
 // ── Component ──────────────────────────────────────────────────
 export default function LocationAutocomplete({
   onSelect,
-  placeholder  = "π.χ. Θεσσαλονίκη",
+  onTextChange,
+  placeholder,
   defaultValue = "",
   error,
+  nearMe = false,
+  ownOnly = false,
   className,
 }: LocationAutocompleteProps) {
+  const say = useSay();
+  const locale = useLocale();
   // ── State ───────────────────────────────────────────────────
   const [query,       setQuery]       = useState(defaultValue);
   const [suggestions, setSuggestions] = useState<Prediction[]>([]);
@@ -199,12 +238,17 @@ export default function LocationAutocomplete({
   const [highlighted, setHighlighted] = useState(-1);
   /** True once the user has committed to a selection */
   const [hasSelection, setHasSelection] = useState(!!defaultValue);
+  const [locating,    setLocating]    = useState(false);
+  /** Why "near me" did not work, and what to do instead */
+  const [notFound,    setNotFound]    = useState("");
 
   // ── Refs ────────────────────────────────────────────────────
   const inputRef      = useRef<HTMLInputElement>(null);
   const listRef       = useRef<HTMLUListElement>(null);
   const debounceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const abortRef      = useRef<AbortController | null>(null);
+  /** selectPrediction as it is now, for an answer that arrives late */
+  const pick          = useRef<(prediction: Prediction) => Promise<void>>(async () => {});
 
   // ── Stable IDs for ARIA ─────────────────────────────────────
   const uid        = useId();
@@ -232,40 +276,47 @@ export default function LocationAutocomplete({
     abortRef.current = new AbortController();
 
     setIsLoading(true);
-    try {
-      const res = await fetch(
-        `/api/places?input=${encodeURIComponent(input)}&language=el`,
-        { signal: abortRef.current.signal },
-      );
-
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-
-      const data = await res.json();
-      const preds: Prediction[] = data.predictions ?? [];
-
-      setSuggestions(preds);
-      setIsOpen(preds.length > 0);
-      setHighlighted(-1);
-    } catch (err) {
-      if ((err as Error).name !== "AbortError") {
-        // Log for debugging; don't surface API errors to the user
-        // since the input is still usable as a plain text field
-        console.warn("[LocationAutocomplete] fetch error:", err);
-        setSuggestions([]);
+    const { signal } = abortRef.current;
+    /** The answer of one of our addresses; nothing when it fails, so that the other can still answer */
+    const ask = async <T,>(url: string): Promise<T | null> => {
+      try {
+        const res = await fetch(url, { signal });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return await res.json();
+      } catch (err) {
+        if (!signal.aborted) console.warn("[LocationAutocomplete] fetch error:", err);
+        return null;
       }
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
+    };
+    // Our own list knows every town and village and answers at once. Google is
+    // asked only for what it does not know, such as a street, so that no letter
+    // waits for Google
+    const text = encodeURIComponent(input);
+    const places = (await ask<{ places: FoundPlace[] }>(`/api/villages?q=${text}`))?.places ?? [];
+    const google = places.length > 0 || ownOnly || signal.aborted ? null : await ask<{ predictions?: Prediction[] }>(`/api/places?input=${text}&language=el`);
+    if (signal.aborted) return; // a newer request is on its way
+
+    setIsLoading(false);
+    // The answer can come after the person has left the field: then no list
+    // opens over what they do now, and a name typed in full is still chosen
+    const here = document.activeElement === inputRef.current, sure = here ? null : sureOf(places, input);
+    if (sure) return void pick.current(asPrediction(sure, locale));
+    const preds: Prediction[] = places.length > 0 ? places.map((own) => asPrediction(own, locale)) : google?.predictions ?? [];
+    setSuggestions(preds);
+    setIsOpen(here && preds.length > 0);
+    setHighlighted(-1);
+  }, [locale, ownOnly]);
 
   // ── Debounce input changes ──────────────────────────────────
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const val = e.target.value;
     setQuery(val);
+    setNotFound("");
     setHasSelection(false); // user is typing again — clear the previous selection
+    onTextChange?.(val);
 
     if (debounceTimer.current) clearTimeout(debounceTimer.current);
-    debounceTimer.current = setTimeout(() => fetchSuggestions(val), 300);
+    debounceTimer.current = setTimeout(() => fetchSuggestions(val), 150);
   };
 
   // ── Select a suggestion ─────────────────────────────────────
@@ -287,6 +338,13 @@ export default function LocationAutocomplete({
       setSuggestions([]);
       setIsOpen(false);
       setHasSelection(true);
+
+      if (prediction.own) {
+        // The Greek name goes on, because profiles are saved and compared in Greek
+        const { id, where, lat, lng } = prediction.own;
+        onSelect({ placeId: id, displayName: wholeName(prediction.own), lat, lng, municipality: where.startsWith("Δήμος ") ? where.slice(6) : "" });
+        return;
+      }
       setIsLoading(true);
 
       try {
@@ -336,6 +394,31 @@ export default function LocationAutocomplete({
     [onSelect],
   );
 
+  useEffect(() => { pick.current = selectPrediction; }, [selectPrediction]);
+
+  // ── Near me ─────────────────────────────────────────────────
+  function findMe() {
+    setNotFound("");
+    const failed = (refused: boolean) => {
+      setLocating(false);
+      setNotFound(refused
+        ? say("Δεν δόθηκε άδεια για την τοποθεσία. Γράψε το χωριό ή την περιοχή σου.", "Location was not allowed. Type your village or area.")
+        : say("Δεν βρήκαμε πού είσαι. Γράψε το χωριό ή την περιοχή σου.", "We could not find where you are. Type your village or area."));
+      inputRef.current?.focus();
+    };
+    if (!navigator.geolocation) return failed(false);
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(async ({ coords }) => {
+      // Two decimals are about 1 km: enough to name the village
+      const [lat, lng] = [coords.latitude, coords.longitude].map((n) => Math.round(n * 100) / 100);
+      const answer = await fetch(`/api/villages?lat=${lat}&lng=${lng}`).then((r) => r.json()).catch(() => null) as { places: FoundPlace[] } | null;
+      const own = answer?.places[0];
+      if (!own) return failed(false);
+      setLocating(false);
+      await selectPrediction(asPrediction(own, locale));
+    }, (err) => failed(err.code === err.PERMISSION_DENIED), { timeout: 10_000, maximumAge: 600_000 });
+  }
+
   // ── Keyboard navigation ─────────────────────────────────────
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (!isOpen || suggestions.length === 0) return;
@@ -352,10 +435,11 @@ export default function LocationAutocomplete({
         break;
 
       case "Enter":
+        // With nothing highlighted Enter belongs to the form: search for what was typed
+        if (highlighted < 0 && e.currentTarget.form) { setIsOpen(false); break; }
         e.preventDefault();
-        if (highlighted >= 0) {
-          selectPrediction(suggestions[highlighted]);
-        }
+        // Without a form (the filters) Enter can only mean the first one
+        selectPrediction(suggestions[Math.max(highlighted, 0)]);
         break;
 
       case "Escape":
@@ -372,6 +456,51 @@ export default function LocationAutocomplete({
     const items = listRef.current.querySelectorAll<HTMLLIElement>("[role='option']");
     items[highlighted]?.scrollIntoView({ block: "nearest" });
   }, [highlighted]);
+
+  // ── Keep the open list in sight ─────────────────────────────
+  // On a phone the field often stands low, with the keyboard or a bar of
+  // buttons under it: the list was open and nobody could see it. When it does
+  // not fit, the field goes to the top of the screen, right under the header.
+  useEffect(() => {
+    if (!isOpen) return;
+    const screen = window.visualViewport; // without the keyboard, unlike innerHeight
+    // What scrolls: a window over the page, such as the booking form, or the page
+    let box = inputRef.current?.parentElement ?? null;
+    while (box && !/auto|scroll/.test(getComputedStyle(box).overflowY)) box = box.parentElement;
+    if (box === document.body || box === document.documentElement) box = null;
+    // The page can still be gliding to the field that was just pressed. The browser adds
+    // the rest of that glide to our move, and the field ended up under the header. So for
+    // the next few frames, and no longer, the field is put back where it belongs
+    let frame = 0;
+    const settle = (goal: number, frames: number) => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const off = (inputRef.current?.getBoundingClientRect().top ?? goal) - goal;
+        if (off < -1) (box ?? window).scrollBy({ top: off, behavior: "instant" });
+        if (frames > 1) settle(goal, frames - 1);
+      });
+    };
+    const show = () => {
+      const input = inputRef.current?.getBoundingClientRect(), list = listRef.current;
+      if (!input || !list) return;
+      list.style.maxHeight = `${LIST_HEIGHT}px`;
+      const edge = box?.getBoundingClientRect(), top = Math.max(screen?.offsetTop ?? 0, edge?.top ?? 0);
+      const bottom = Math.min((screen?.offsetTop ?? 0) + (screen?.height ?? innerHeight), edge?.bottom ?? Infinity);
+      const header = (box ?? document).querySelector(box ? "[data-stays-on-top]" : "header")?.getBoundingClientRect().bottom ?? 0;
+      const goal = Math.max(header, top) + 8, isUnder = input.top < goal - 8;
+      if (!isUnder && list.getBoundingClientRect().bottom <= bottom) return;
+      if (isUnder || input.top > goal) {
+        (box ?? window).scrollBy({ top: input.top - goal, behavior: "instant" });
+        settle(goal, 10);
+      }
+      // Still too long, with the keyboard open: shorter, and it scrolls inside
+      const room = bottom - list.getBoundingClientRect().top - 8;
+      list.style.maxHeight = `${Math.min(LIST_HEIGHT, Math.max(room, 120))}px`;
+    };
+    show();
+    screen?.addEventListener("resize", show); // the keyboard opens after the field is pressed
+    return () => { cancelAnimationFrame(frame); screen?.removeEventListener("resize", show); };
+  }, [isOpen, suggestions]);
 
   // ── Close on outside click ──────────────────────────────────
   useEffect(() => {
@@ -396,6 +525,7 @@ export default function LocationAutocomplete({
   // ── Clear button ────────────────────────────────────────────
   const handleClear = () => {
     setQuery("");
+    onTextChange?.("");
     setHasSelection(false);
     setSuggestions([]);
     setIsOpen(false);
@@ -425,19 +555,26 @@ export default function LocationAutocomplete({
           id={inputId}
           type="text"
           role="combobox"
-          aria-label="Τοποθεσία"
+          aria-label={say("Τοποθεσία", "Location")}
           aria-autocomplete="list"
           aria-expanded={isOpen}
           aria-controls={listboxId}
           aria-activedescendant={
             highlighted >= 0 ? `${listboxId}-opt-${highlighted}` : undefined
           }
-          placeholder={placeholder}
+          placeholder={placeholder ?? say("π.χ. Θεσσαλονίκη", "e.g. Thessaloniki")}
           value={query}
           onChange={handleInputChange}
           onKeyDown={handleKeyDown}
           onFocus={() => {
             if (suggestions.length > 0) setIsOpen(true);
+          }}
+          // Typed in full and left without a pick: when it can only mean one place
+          // that one is chosen, so that it is saved with its position
+          onBlur={() => {
+            if (hasSelection) return;
+            const sure = sureOf(suggestions.flatMap((p) => p.own ?? []), query);
+            if (sure) void selectPrediction(asPrediction(sure, locale));
           }}
           autoComplete="off"
           spellCheck={false}
@@ -456,25 +593,42 @@ export default function LocationAutocomplete({
         {query && (
           <button
             type="button"
-            aria-label="Καθαρισμός τοποθεσίας"
+            aria-label={say("Καθαρισμός τοποθεσίας", "Clear location")}
             onClick={handleClear}
             style={{
               position:        "absolute",
-              right:           "0.625rem",
+              right:           "0.25rem",
               background:      "none",
               border:          "none",
               cursor:          "pointer",
               color:           "var(--color-text-muted)",
               display:         "flex",
               alignItems:      "center",
-              padding:         "0.25rem",
+              padding:         "0.625rem",
               borderRadius:    "4px",
             }}
           >
-            <X size={15} />
+            <X size={16} />
           </button>
         )}
       </div>
+
+      {nearMe && (!query || nearMe === "keeps-place") && (
+        <button
+          type="button"
+          onClick={findMe}
+          disabled={locating}
+          aria-busy={locating}
+          style={{
+            display: "inline-flex", visibility: query ? "hidden" : "visible", alignItems: "center", gap: "0.375rem", minHeight: "44px", padding: 0, border: 0, background: "none",
+            font: "inherit", fontSize: "0.9375rem", fontWeight: 600, color: "var(--color-primary-text)", cursor: "pointer",
+          }}
+        >
+          {locating ? <Loader2 size={17} aria-hidden="true" style={{ animation: "ui-spin 0.75s linear infinite" }} /> : <LocateFixed size={17} aria-hidden="true" />}
+          {locating ? say("Βρίσκω πού είσαι…", "Finding where you are…") : say("Κοντά μου", "Near me")}
+        </button>
+      )}
+      {notFound && <p className="ui-field-error-msg" role="alert">{notFound}</p>}
 
       {/* Error message */}
       {error && (
@@ -489,21 +643,21 @@ export default function LocationAutocomplete({
           ref={listRef}
           id={listboxId}
           role="listbox"
-          aria-label="Προτάσεις τοποθεσιών"
+          aria-label={say("Προτάσεις τοποθεσιών", "Location suggestions")}
           style={{
             position:        "absolute",
             top:             "calc(100% + 6px)",
             left:            0,
             right:           0,
-            zIndex:          100,
-            background:      "#fff",
+            zIndex:          110, // above the tabs at the bottom of the dashboard (100)
+            background:      "var(--color-bg-elevated)",
             border:          "1.5px solid var(--color-border)",
             borderRadius:    "12px",
             boxShadow:       "0 8px 32px rgba(0,0,0,0.12)",
             listStyle:       "none",
             margin:          0,
             padding:         "0.375rem",
-            maxHeight:       "280px",
+            maxHeight:       `${LIST_HEIGHT}px`,
             overflowY:       "auto",
           }}
         >
@@ -515,7 +669,9 @@ export default function LocationAutocomplete({
                 id={`${listboxId}-opt-${idx}`}
                 role="option"
                 aria-selected={isHighlighted}
-                onMouseEnter={() => setHighlighted(idx)}
+                // Only a mouse that moves: a list that opens under a still one must
+                // not change what Enter does
+                onMouseMove={() => { if (!isHighlighted) setHighlighted(idx); }}
                 onMouseDown={(e) => {
                   // Prevent input blur before click registers
                   e.preventDefault();
@@ -538,7 +694,7 @@ export default function LocationAutocomplete({
                 <MapPin
                   size={16}
                   style={{
-                    color:      "var(--color-primary)",
+                    color:      "var(--color-primary-text)",
                     flexShrink: 0,
                     marginTop:  "2px",
                   }}
@@ -578,7 +734,8 @@ export default function LocationAutocomplete({
             );
           })}
 
-          {/* Attribution — required by Google's Terms of Service */}
+          {/* Attribution — required by Google's Terms of Service, for Google's own suggestions */}
+          {!suggestions[0]?.own && (
           <li
             aria-hidden="true"
             style={{
@@ -592,6 +749,7 @@ export default function LocationAutocomplete({
               style={{ height: "14px", opacity: 0.7 }}
             />
           </li>
+          )}
         </ul>
       )}
     </div>

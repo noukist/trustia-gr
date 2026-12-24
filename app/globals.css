@@ -18,15 +18,28 @@
      2. Available as Tailwind utility classes
         → text-primary, bg-primary, border-accent, etc.
    
-   To change the brand palette, only edit values inside this block.
+   These are the defaults. When an admin saves other colours (admin panel,
+   tab "Εμφάνιση"), app/layout.tsx overrides them. If you edit a
+   colour here, edit DEFAULT_VARS or LIGHT in lib/theme.ts too.
+
+   Light and dark: lib/theme.ts makes both sets, app/layout.tsx writes them.
+   What to use so that both stay readable:
+     text or icon in the brand colour    --color-primary-text
+     surface that carries white text     --color-primary-fill
+     card, field, menu                   --color-bg-elevated, never #fff
+     page or full-width section          --color-bg or --color-bg-light
+     state (danger, success, warning,    its -text, -bg, -border, -fill
+       info, neutral)
+   --color-primary itself is for drawings and borders: as small text, or
+   under white text, it is a little too light.
    
    Primary  → #2A8F8F  Teal  — headings, nav, trust elements
    Accent   → #D4A039  Gold  — CTA buttons, highlights, badges
    ------------------------------------------------------------- */
 @theme {
   /* ── Font ── */
-  /* --font-dm-sans is injected by Next.js next/font/google at runtime */
-  --font-sans: var(--font-dm-sans, "DM Sans", ui-sans-serif, system-ui, sans-serif);
+  /* --font-commissioner is injected by Next.js next/font/google at runtime */
+  --font-sans: var(--font-commissioner, "Commissioner", ui-sans-serif, system-ui, sans-serif);
 
   /* ── Primary (Teal) ── */
   --color-primary:        #2A8F8F;  /* main brand teal */
@@ -39,6 +52,12 @@
   --color-accent-light:   #E8B84E;  /* hover / lighter shade */
   --color-accent-dark:    #B8882A;  /* active / darker shade */
   --color-accent-bg:      #FDF6E3;  /* subtle gold background tint */
+  --color-accent-text:    #855F0F;  /* accent-coloured text on light backgrounds */
+  --color-accent-on-dark: #D4A039;  /* accent-coloured text on dark backgrounds */
+  --color-on-accent:      #1A1A1A;  /* text that sits on the accent colour */
+
+  /* ── Deep (hero background, dark sections) ── */
+  --color-deep:           #0C5252;
 
   /* ── Semantic ── */
   --color-success:        #27AE60;  /* verified badges, success states */
@@ -47,14 +66,14 @@
 
   /* ── Neutrals ── */
   --color-text:           #1F2937;  /* primary text */
-  --color-text-muted:     #6B7280;  /* secondary / helper text */
+  --color-text-muted:     #5F6673;  /* secondary / helper text */
   --color-text-inverted:  #FFFFFF;  /* text on dark backgrounds */
   --color-border:         #E5E7EB;  /* dividers, card borders */
   --color-border-strong:  #D1D5DB;  /* stronger borders, focused inputs */
   --color-bg:             #FFFFFF;  /* page background */
   --color-bg-light:       #F9FAFB;  /* alternate section backgrounds */
   --color-bg-elevated:    #FFFFFF;  /* cards that float above bg-light */
-  --color-bg-dark:        #111827;  /* footer, dark sections */
+  --color-bg-dark:        #093838;  /* footer, dark sections */
 
   /* ── Elevation / shadow tokens ── */
   --shadow-xs:   0 1px 2px rgba(0,0,0,0.05);
@@ -78,7 +97,7 @@ html {
 }
 
 body {
-  background-color: var(--color-bg);
+  background-color: var(--wall); /* every page stands on the wall, its parts on white sheets */
   color: var(--color-text);
   margin: 0;
   /* Smooth font rendering */
@@ -88,7 +107,7 @@ body {
 
 /* Text selection uses brand teal */
 ::selection {
-  background-color: var(--color-primary);
+  background-color: var(--color-primary-fill);
   color: #ffffff;
 }
 
@@ -130,16 +149,20 @@ body {
   user-select: none;
   white-space: nowrap;
 }
+/* On a phone, with large letters, a long text gets a second line instead of leaving the screen */
+@media (max-width: 480px) {
+  .ui-btn { max-width: 100%; white-space: normal; line-height: 1.2; text-align: center; }
+}
 .ui-btn:focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;
 }
 
 /* Variant base styles */
-.ui-btn-primary   { background-color: var(--color-primary); color: #fff;                 border: 1.5px solid transparent; }
-.ui-btn-secondary { background-color: var(--color-accent);  color: #1a1a1a;              border: 1.5px solid transparent; }
-.ui-btn-outline   { background-color: transparent;          color: var(--color-primary); border: 1.5px solid var(--color-primary); }
-.ui-btn-ghost     { background-color: transparent;          color: var(--color-primary); border: 1.5px solid transparent; }
+.ui-btn-primary   { background-color: var(--color-primary-fill); color: #fff;                 border: 1.5px solid transparent; }
+.ui-btn-secondary { background-color: var(--color-accent);  color: var(--color-on-accent);              border: 1.5px solid transparent; }
+.ui-btn-outline   { background-color: transparent;          color: var(--color-primary-text); border: 1.5px solid var(--color-primary); }
+.ui-btn-ghost     { background-color: transparent;          color: var(--color-primary-text); border: 1.5px solid transparent; }
 
 /* Variant hover states — suppressed when disabled */
 .ui-btn-primary:hover:not(.ui-btn-disabled)   { background-color: var(--color-primary-dark); }
@@ -190,7 +213,7 @@ body {
   font-size: 0.9375rem;
   font-family: inherit;
   color: var(--color-text);
-  background-color: #fff;
+  background-color: var(--color-bg-elevated);
   outline: none;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
   appearance: none;
@@ -207,8 +230,8 @@ body {
 
 /* Error state */
 .ui-field-input-error         { border-color: var(--color-danger) !important; }
-.ui-field-input-error:focus   { box-shadow: 0 0 0 3px rgba(231, 76, 60, 0.10); }
-.ui-field-error-msg           { font-size: 0.8125rem; color: var(--color-danger); margin-top: 0.125rem; }
+.ui-field-input-error:focus   { box-shadow: 0 0 0 3px var(--color-danger-bg); }
+.ui-field-error-msg           { font-size: 0.8125rem; color: var(--color-danger-text); margin-top: 0.125rem; }
 
 /* Select-specific: custom chevron via background-image + no system arrow */
 .ui-field-select {
@@ -220,3 +243,278 @@ body {
   padding-right: 2.25rem;
 }
 .ui-field-select.ui-field-input-icon { padding-right: 2.25rem; }
+
+/* ── Comparison table on /professionals ───────────────────────
+   On a phone the last column, ours, used to be cut off. The cells have
+   inline styles, so !important is needed to make them smaller here. */
+@media (max-width: 640px) {
+  .compare-table table { table-layout: fixed; font-size: 0.8125rem !important; }
+  .compare-table th,
+  .compare-table td { padding: 0.75rem 0.5rem !important; width: auto !important; overflow-wrap: anywhere; hyphens: auto; }
+  .compare-table td span { flex-direction: column; }
+}
+
+/* ── Card that is a link: outline on hover and keyboard focus ── */
+.hover-outline { border: 1.5px solid var(--color-border); }
+.hover-outline:hover,
+.hover-outline:focus-visible { border-color: var(--color-primary); box-shadow: 0 0 0 3px var(--color-primary-bg); }
+
+/* ── Service list in the professional's dashboard ─────────────
+   On a phone the name takes a line of its own; four columns do not fit. */
+.service-row { display: grid; grid-template-columns: minmax(0, 1fr) 100px 80px 80px; }
+@media (max-width: 640px) {
+  .service-row { grid-template-columns: 1fr auto auto; }
+  .service-row > :first-child { grid-column: 1 / -1; }
+  .service-row > :nth-child(2) { text-align: left !important; }
+  .service-head { display: none; }
+}
+
+/* Top of a public page: text on one side, 3D objects on the other; one centred column on phones */
+.hero-split { max-width: 1080px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 2.5rem; align-items: center; }
+.hero-row { display: flex; }
+@media (max-width: 860px) {
+  .hero-split { grid-template-columns: minmax(0, 1fr); text-align: center; }
+  .hero-split > :last-child { max-width: 250px !important; }
+  .hero-row { justify-content: center; }
+}
+
+/* Title of a white page with a small group of 3D objects next to it */
+.page-top { display: grid; grid-template-columns: minmax(0, 1fr) 210px; gap: 1.5rem; align-items: center; margin-bottom: 2rem; }
+@media (max-width: 560px) { .page-top { grid-template-columns: minmax(0, 1fr) 112px; gap: 0.75rem; } }
+
+/* ── Light or dark (components/ui/ThemeSwitch.tsx) ── */
+.theme-button:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+.theme-button { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border: 0; border-radius: 50%; background: none; color: var(--color-text-muted); cursor: pointer; }
+.theme-button:hover { background: var(--color-bg-light); color: var(--color-text); }
+/* With a word beside the icon: the row in the phone's menu */
+.theme-button.with-label { width: auto; min-height: 44px; gap: 0.5rem; padding: 0 0.625rem; border-radius: 999px; font: inherit; font-size: 0.875rem; font-weight: 600; }
+.theme-sun { display: none; }
+:root[data-theme="dark"] .theme-sun { display: block; }
+:root[data-theme="dark"] .theme-moon { display: none; }
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="auto"] .theme-sun { display: block; }
+  :root[data-theme="auto"] .theme-moon { display: none; }
+}
+
+/* Before/after with a line to drag (components/ui/BeforeAfterSlider.tsx) */
+.ba-frame { position: relative; border-radius: 16px; overflow: hidden; }
+.ba-frame img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.ba-tag { position: absolute; top: 0.875rem; padding: 0.3125rem 0.75rem; border-radius: 999px; background: var(--color-bg-elevated); color: var(--color-text); font-size: 0.8125rem; font-weight: 700; }
+.ba-line { position: absolute; top: 0; bottom: 0; width: 4px; margin-left: -2px; background: #fff; pointer-events: none; }
+.ba-knob { position: absolute; top: 50%; left: 50%; width: 48px; height: 48px; margin: -24px; border-radius: 50%; background: var(--color-bg-elevated); color: var(--color-primary-text); display: grid; place-items: center; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2); }
+.ba-frame input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; touch-action: pan-y; }
+.ba-frame input:focus-visible ~ .ba-line .ba-knob { outline: 3px solid var(--color-accent); outline-offset: 2px; }
+
+/* ── One-line footer under working pages (components/layout/FooterByPage.tsx) ──
+   On a phone the dashboard has fixed tabs at the bottom (66px), so there the
+   line keeps clear of them (.above-tabs). */
+.short-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 1.25rem; padding: 0.5rem 1rem; border-top: 1px solid var(--color-border); background-color: var(--color-bg); color: var(--color-text-muted); font-size: 0.8125rem; }
+/* 44px tall: small words, but a thumb must still hit them */
+.short-footer a { display: inline-flex; align-items: center; min-height: 44px; color: var(--color-text-muted); text-decoration: underline; text-underline-offset: 2px; }
+.short-footer a:hover { color: var(--color-text); }
+@media (max-width: 767px) { .short-footer.above-tabs { padding-bottom: calc(0.5rem + 66px + env(safe-area-inset-bottom)); } }
+
+/* -------------------------------------------------------------
+   PRINTED CARDS — app/[locale]/dashboard/card
+   Real sizes (mm), because it goes on paper: 2 x 5 cards of 85 x 54
+   ------------------------------------------------------------- */
+.card-sheet-frame { overflow-x: auto; border: 1px solid var(--color-border); border-radius: 12px; }
+.card-sheet { width: 170mm; margin: 0 auto; padding: 8mm 0; display: grid; grid-template-columns: 85mm 85mm; background: #fff; }
+.card-sheet-card { width: 85mm; height: 54mm; box-sizing: border-box; padding: 5mm; border: 0.2mm dashed var(--color-border-strong); display: flex; align-items: center; justify-content: space-between; gap: 4mm; overflow: hidden; color: var(--color-text); font-size: 3.2mm; line-height: 1.35; }
+.card-sheet-card > div:first-child { display: flex; flex-direction: column; gap: 1.2mm; min-width: 0; }
+.card-sheet-name { font-size: 4.6mm; line-height: 1.2; font-weight: 800; overflow-wrap: anywhere; }
+.card-sheet-call { margin-top: 1.5mm; }
+.card-sheet-site { font-weight: 800; color: var(--color-primary-text); }
+@media print {
+  @page { size: A4; margin: 8mm 0; }
+  body:has(.card-sheet) { background: #fff; }
+  /* Everything outside the sheet stays off the paper */
+  body:has(.card-sheet) :not(:has(.card-sheet)):not(.card-sheet):not(.card-sheet *) { display: none !important; }
+  .card-sheet-frame { border: 0; overflow: visible; }
+  .card-sheet { padding: 0; }
+  /* The space around the sheet would push out an empty second page */
+  body:has(.card-sheet) :has(.card-sheet) { padding: 0 !important; margin: 0 !important; min-height: 0 !important; }
+  .card-sheet-card { break-inside: avoid; }
+}
+
+/* With very large letters a long Greek word breaks, rather than push the page sideways */
+body { overflow-wrap: break-word; }
+
+/* ── Keyboard use ── */
+/* Fields switch off the browser's ring with an inline style, so the ring needs !important */
+:where(input, select, textarea, [tabindex="0"]):focus-visible { outline: 2px solid var(--color-primary) !important; outline-offset: 1px; }
+[role="dialog"]:focus { outline: none; }
+.skip-link { position: fixed; left: 1rem; top: -5rem; z-index: 1000; padding: 0.75rem 1.25rem; border-radius: 0 0 10px 10px;
+  background: var(--color-primary-fill); color: #fff; font-weight: 700; text-decoration: none; }
+.skip-link:focus { top: 0; outline: 3px solid var(--color-accent); }
+
+/* =============================================================
+   ONE LOOK — the rules every page shares
+   =============================================================
+   1. The wall: every page stands on the same pale brand colour, and
+      what can be read or pressed lies on a white sheet. No boxes inside boxes.
+   2. Gold is the doorbell. It means "call this person", nothing else.
+   3. Five sizes of letters: --type-1 to --type-5. Nothing in between.
+   4. Two corners: --corner for a sheet, --corner-in for what is pressed.
+   5. One 3D object per screen. The one that was pressed travels along to
+      the next page (components/ui/Travels.tsx).
+   6. Everything starts at the left. Nothing moves before it is touched,
+      except the lens of the home page.
+   ============================================================= */
+:root {
+  --wall:       var(--color-primary-bg);
+  --type-1:     0.875rem;                    /* small print */
+  --type-2:     1rem;                        /* reading */
+  --type-3:     1.1875rem;                   /* a name, the title of a part */
+  --type-4:     1.5rem;                      /* the title of a section */
+  --type-5:     clamp(2rem, 5vw, 3.25rem);   /* the title of the page */
+  --corner:     20px;
+  --corner-in:  12px;
+}
+@media screen { :root[data-theme="dark"] { --wall: var(--color-bg); } }
+@media screen and (prefers-color-scheme: dark) { :root[data-theme="auto"] { --wall: var(--color-bg); } }
+
+.wall { background: var(--wall); }
+/* The header belongs to the wall. Its colour is an inline style, so !important */
+header:has(nav) { background-color: var(--wall) !important; }
+.wall-in { max-width: 1240px; margin: 0 auto; padding-inline: 1.25rem; }
+.sheet { background: var(--color-bg-elevated); border-radius: var(--corner); }
+
+/* The top of an ordinary page: components/ui/PageHead.tsx */
+.page { max-width: 760px; margin: 0 auto; padding: 1rem 1.25rem 4rem; }
+.page-wide { max-width: 1240px; }
+.page-head { display: flex; overflow-wrap: anywhere; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1.25rem; }
+.page-head > div:first-child { min-width: 0; }
+.page-head p { margin: 0.625rem 0 0; max-width: 60ch; font-size: var(--type-2); line-height: 1.5; color: var(--color-text); }
+.page-head-object { flex-shrink: 0; width: clamp(88px, 24vw, 112px); }
+.stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+/* Lines of one sheet that lead somewhere */
+.rows { margin: 0; padding: 0 1.25rem; list-style: none; }
+.rows > li + li { border-top: 1px solid var(--color-border); }
+.rows a { display: flex; align-items: center; gap: 0.75rem; min-height: 56px; padding: 0.75rem 0; color: var(--color-text); text-decoration: none; }
+.rows a > svg { flex-shrink: 0; color: var(--color-primary-text); }
+.rows a:hover strong { color: var(--color-primary-text); }
+@media (min-width: 768px) { .page { padding-top: 2.5rem; } }
+
+.crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem; font-size: var(--type-1); color: var(--color-text-muted); }
+.crumbs a { display: inline-flex; align-items: center; min-height: 32px; color: var(--color-primary-text); }
+/* Links side by side that wrap, such as the nearby areas */
+.words { display: flex; flex-wrap: wrap; gap: 0 1.25rem; margin: 0; padding: 0; list-style: none; }
+/* Steps in order, and short answers under a word (how it works) */
+.steps { grid-template-columns: minmax(0, 1fr); margin: 0 0 1.5rem; padding: 0; list-style: none; counter-reset: step; display: grid; gap: 1.5rem; }
+.steps li { counter-increment: step; position: relative; padding-left: 3.25rem; }
+.steps li::before { content: counter(step); position: absolute; left: 0; top: 0; width: 2.25rem; height: 2.25rem; display: grid; place-items: center; border-radius: var(--corner-in); background: var(--wall); color: var(--color-primary-text); font-size: var(--type-3); font-weight: 800; }
+.question summary, .steps li { min-width: 0; }
+.steps h2, .answers dt { margin: 0; font-size: var(--type-3); font-weight: 800; line-height: 1.3; color: var(--color-text); }
+.steps p, .answers dd, .question p { margin: 0.25rem 0 0; font-size: var(--type-2); line-height: 1.5; color: var(--color-text); max-width: 60ch; }
+/* Three periods and what each costs (prices for professionals) */
+.prices { margin: 0 0 1rem; padding: 0; list-style: none; font-size: var(--type-2); }
+.prices li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.75rem; padding: 0.625rem 0; border-bottom: 1px solid var(--color-border); color: var(--color-text-muted); font-variant-numeric: tabular-nums; }
+.prices li > :first-child { flex: 1 1 5.5rem; color: var(--color-text); }
+.prices b { font-size: var(--type-3); font-weight: 800; color: var(--color-text); }
+.answers { margin: 0; display: grid; gap: 1.25rem; }
+.answers dt { font-size: var(--type-2); }
+.question { border-top: 1px solid var(--color-border); }
+.question summary { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 56px; cursor: pointer; list-style: none; font-size: var(--type-2); font-weight: 700; color: var(--color-text); }
+.question summary::-webkit-details-marker { display: none; }
+.question summary > svg { flex-shrink: 0; color: var(--color-primary-text); transition: transform 0.2s; }
+.question[open] summary > svg { transform: rotate(180deg); }
+.question p { margin: 0 0 1.25rem; }
+
+.title-page { margin: 0; font-size: var(--type-5); font-weight: 800; line-height: 1.06; letter-spacing: -0.03em; color: var(--color-heading); text-wrap: balance; overflow-wrap: anywhere; }
+.title-section { margin: 0; font-size: var(--type-4); font-weight: 800; line-height: 1.2; letter-spacing: -0.02em; color: var(--color-heading); text-wrap: balance; }
+.quiet-link { display: inline-flex; align-items: center; gap: 0.375rem; min-height: 44px; color: var(--color-primary-text); font-size: var(--type-2); font-weight: 600; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+
+/* The doorbell: components/professional/CallBell.tsx, and the bar of the profile */
+.bell { display: inline-flex; align-items: center; justify-content: center; gap: 0.625rem; min-height: 56px; border: 0; border-radius: 999px; background: var(--color-accent); color: var(--color-on-accent);
+  font: inherit; font-size: var(--type-3); font-weight: 800; text-decoration: none; cursor: pointer; transition: background-color var(--press, 0.15s), transform var(--press, 0.15s); }
+.bell:hover { background: var(--color-accent-light); }
+.bell:active { transform: scale(0.94); }
+.bell:focus-visible { outline: 3px solid var(--color-heading); outline-offset: 2px; }
+.bell[aria-busy="true"] { animation: ringing 0.5s ease-in-out infinite; }
+@keyframes ringing { 25% { transform: rotate(-7deg); } 75% { transform: rotate(7deg); } }
+.bell-round { width: 56px; flex-shrink: 0; }
+
+/* A name on the panel: components/services/NamePlate.tsx */
+.plates { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); column-gap: 2.5rem; padding: 0 1.25rem; overflow: hidden; }
+.plate { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0 0.875rem; align-items: center; padding: 1.125rem 0; box-shadow: 0 -1px 0 var(--color-border); }
+.plate-face { width: 52px; height: 52px; border-radius: 16px; object-fit: cover; display: grid; place-items: center; background: var(--color-primary-bg); color: var(--color-primary-text); font-size: var(--type-3); font-weight: 800; align-self: start; }
+.plate-name { margin: 0; font-size: var(--type-3); line-height: 1.25; font-weight: 800; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.plate-name a { color: var(--color-text); text-decoration: none; }
+.plate-name a::after { content: ""; position: absolute; inset: 0; } /* the whole row opens the profile */
+.plate-name a:focus-visible { outline: none; }
+.plate:has(a:focus-visible) { outline: 2px solid var(--color-primary); outline-offset: 4px; border-radius: 8px; }
+.plate:hover .plate-name a { color: var(--color-primary-text); }
+.plate p { margin: 0.1875rem 0 0; font-size: var(--type-1); line-height: 1.45; color: var(--color-text-muted); }
+.plate .plate-name { margin: 0; font-size: var(--type-3); }
+.plate-facts { display: flex; flex-wrap: wrap; gap: 0 0.75rem; }
+.plate-facts b { color: var(--color-text); font-weight: 700; }
+.plate .plate-said { grid-column: 1 / -1; margin-top: 0.625rem; font-size: var(--type-2); line-height: 1.45; color: var(--color-text); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.plate > .bell, .plate-call { position: relative; z-index: 1; }
+.plate-foot { grid-column: 2; position: relative; z-index: 1; justify-self: start; }
+.plate-foot button { padding: 0; border: 0; background: none; font: inherit; cursor: pointer; }
+.plate-number { grid-column: 1 / -1; margin-top: 0.75rem; position: relative; z-index: 1; }
+.plate-number .bell { width: 100%; }
+
+/* The profile: one white sheet, its parts divided by a line */
+.part { padding: 1.5rem 1.25rem; overflow-wrap: anywhere; }
+.part + .part { border-top: 1px solid var(--color-border); }
+.part > h2 { margin: 0 0 0.75rem; font-size: var(--type-3); font-weight: 800; line-height: 1.25; color: var(--color-text); }
+@media (min-width: 768px) { .part { padding: 2rem; } .plates { padding: 0 1.75rem; } }
+
+/* Sign-in and registration: one sheet on the wall, the title beside the object */
+.entry { display: flex; justify-content: center; align-items: flex-start; min-height: calc(100vh - 64px); padding: 1rem 1.25rem 3rem; }
+.entry > .sheet { width: 100%; max-width: 440px; padding: 1.5rem 1.25rem; }
+.entry-head > div:first-child { min-width: 0; }
+.entry-head { display: flex; overflow-wrap: anywhere; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1.25rem; }
+.entry-head p { margin: 0.375rem 0 0; font-size: var(--type-2); line-height: 1.45; color: var(--color-text-muted); }
+.entry-note { margin: 0 0 1rem; font-size: var(--type-2); line-height: 1.5; color: var(--color-text); }
+@media (min-width: 768px) { .entry { padding-top: 3rem; } .entry > .sheet { padding: 2rem; } }
+
+/* Trades of the home page: the objects stand on the wall, without boxes */
+.trades { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.25rem 0; margin: 1.25rem -0.5rem 0.75rem; }
+.trades a { display: flex; flex-direction: column; align-items: center; gap: 0.375rem; border-radius: var(--corner-in); color: var(--color-text); font-size: var(--type-1); font-weight: 700; line-height: 1.25; text-align: center; text-decoration: none; letter-spacing: -0.015em; overflow-wrap: anywhere; }
+.trades a > :first-child { transition: transform 0.25s cubic-bezier(0.3, 1.5, 0.5, 1); }
+.trades a:hover > :first-child, .trades a:active > :first-child { transform: translateY(-6px); }
+.trades a:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 4px; }
+@media (min-width: 768px) { .trades { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 2rem 1rem; margin-inline: 0; } .trades a { font-size: var(--type-2); } }
+
+/* On a phone the home page keeps what helps to find somebody; the stories are for a wide screen */
+@media (max-width: 860px) { .wide-only { display: none; } }
+
+/* What travels from page to page (components/ui/Travels.tsx) */
+::view-transition-group(.travels) { animation-duration: 0.42s; animation-timing-function: cubic-bezier(0.3, 0.9, 0.3, 1); }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.18s; }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+  .bell, .trades a > :first-child { transition: none; }
+  .bell[aria-busy="true"] { animation: none; opacity: 0.6; }
+}
+/* The outline of a profile while it opens (components/services/ProfileLink.tsx). It waits a moment, so that a quick page does not blink */
+.opening { position: fixed; inset: 0; z-index: 49; padding: 8.5rem 1.25rem 0; background: var(--wall); overflow: hidden; animation: opening 0.15s 0.12s both; }
+@keyframes opening { from { opacity: 0; visibility: hidden; } }
+.opening > div { max-width: 1100px; margin: 0 auto; }
+.opening i { display: block; height: 18px; margin-bottom: 0.75rem; border-radius: 8px; background: color-mix(in srgb, var(--color-primary) 14%, transparent); }
+.opening-top { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1.25rem; }
+.opening-top > div { flex: 1; }
+.opening .opening-face { flex-shrink: 0; width: 112px; height: 112px; margin: 0; border-radius: 32px; }
+.opening .opening-card { height: 190px; margin: 1.25rem 0 0; border-radius: var(--corner); background: var(--color-bg-elevated); }
+.profile-face { width: 112px; height: 112px; border-radius: 32px; object-fit: cover; flex-shrink: 0; }
+.profile-object { flex-shrink: 0; width: clamp(96px, 28vw, 128px); }
+.profile-facts { display: flex; flex-wrap: wrap; gap: 0.375rem 1.25rem; margin: 0 0 1.25rem; padding: 0; list-style: none; font-size: var(--type-2); font-weight: 600; color: var(--color-text); }
+.profile-facts svg { color: var(--color-primary-text); }
+/* On a computer the names must start on the first screen */
+.wall-in .category-object { max-width: 160px; }
+.results-sort { display: flex; justify-content: flex-end; margin-bottom: 0.875rem; }
+@media (max-width: 767px) {
+  .results-sort.wide-only { display: none; }
+  .results-sort label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  /* Next to the filter button, unless its panel is open or a question stands in between */
+  .results:not(:has(.filter-panel)) .results-sort:first-child { margin: -3.75rem 0 0.875rem 8.5rem; }
+  .profile-tools button > span { display: none; }
+}
+.hero-card input { min-height: 52px; border-color: var(--color-border-strong); border-radius: var(--corner-in); font-size: 1rem; }
+
+/* The loading spinner. Here once, because several components use it without
+   defining it, and an animation without keyframes stands still. */
+@keyframes spin { to { transform: rotate(360deg); } }

@@ -21,6 +21,10 @@
 //   to / or /dashboard based on their role.
 // =============================================================
 
+import { clearDraft } from "@/lib/registration-draft";
+import { rememberNextPath } from "@/lib/auth/next-path";
+import { OFFERS_TEXT } from "@/lib/consent";
+import { forgetPushDevice } from "@/lib/push";
 import { createClient } from "@/lib/supabase/client";
 
 // ---------------------------------------------------------------
@@ -28,7 +32,8 @@ import { createClient } from "@/lib/supabase/client";
 // ---------------------------------------------------------------
 
 /** Sign in (or sign up) via Google OAuth. Redirects browser away. */
-export async function signInWithGoogle() {
+export async function signInWithGoogle(back?: string) {
+  rememberNextPath(back);
   const supabase = createClient();
   return supabase.auth.signInWithOAuth({
     provider: "google",
@@ -39,7 +44,8 @@ export async function signInWithGoogle() {
 }
 
 /** Sign in (or sign up) via Facebook OAuth. Redirects browser away. */
-export async function signInWithFacebook() {
+export async function signInWithFacebook(back?: string) {
+  rememberNextPath(back);
   const supabase = createClient();
   return supabase.auth.signInWithOAuth({
     provider: "facebook",
@@ -61,24 +67,33 @@ export async function signInWithEmail(email: string, password: string) {
 
 /**
  * Create a new account with email + password.
- * Supabase sends a verification email; the confirmation link
- * redirects to /auth/callback where the session is established
- * and the customer record is created.
+ * Supabase sends a verification email. With our template its link opens
+ * /auth/confirm; Supabase's own template comes back to /auth/callback.
  */
-export async function signUpWithEmail(email: string, password: string) {
+export async function signUpWithEmail(email: string, password: string, wantsOffers: boolean, locale: string, next: string | null = null) {
   const supabase = createClient();
   return supabase.auth.signUp({
     email,
     password,
     options: {
       emailRedirectTo: `${window.location.origin}/auth/callback`,
+      // "News and offers" box: the answer, which text was shown and in which
+      // language. The database keeps it with the date (handle_new_user, 030).
+      // "english" picks the language of the sign-in emails (supabase/templates/).
+      data: {
+        marketing_consent: wantsOffers, consent_text: OFFERS_TEXT.id, locale,
+        ...(locale === "en" && { english: true }),
+        // The page that asked for the account, e.g. a painter's profile. The email may be
+        // opened on another device, so it travels with the account. ConfirmEmail.tsx uses and removes it.
+        ...(next && { came_from: next }),
+      },
     },
   });
 }
 
 /**
  * Send a password-reset email.
- * The link in the email redirects to /auth/reset-password (future page).
+ * The link in the email redirects to /auth/reset-password.
  */
 export async function resetPassword(email: string) {
   const supabase = createClient();
@@ -93,6 +108,8 @@ export async function resetPassword(email: string) {
 
 /** Sign out the current user and clear all session cookies. */
 export async function signOut() {
+  await forgetPushDevice(); // while we still know who it is
+  clearDraft();              // answers with a name and a phone, see lib/registration-draft.ts
   const supabase = createClient();
   return supabase.auth.signOut();
 }

@@ -17,17 +17,21 @@ Customers use the platform for free.
 - **Icons**: Lucide React (mapping in lib/categoryIcons.tsx)
 
 ## Key Files
-- `lib/constants.ts` — All 48 categories, tiers, pricing, regions, areas
-- `lib/supabase.ts` — Supabase client (needs server-side client too)
+- `lib/constants.ts` — All 53 categories, tiers, pricing
+- `lib/regions.ts` — Cities, their sides, municipalities and areas with coordinates. The rule for who serves what: `lib/areas.ts`. The picker: `components/areas/AreaPicker.tsx`
+- `lib/settlements/` — Every village of Greece (GeoNames), for customers who type one that professionals cannot choose. Server only, 800 KB. Who comes up there: `lib/nearby.ts`
+- `lib/supabase/client.ts` (browser), `lib/supabase/server.ts` (server) — Supabase clients
+- `lib/supabase/must-read.ts` — Call it after every read that decides what a page is; otherwise a failed read looks like "not found"
 - `app/globals.css` — Brand colors as CSS variables (--color-primary: #2A8F8F, --color-accent: #D4A039)
-- `supabase/migrations/001_complete_schema.sql` — Full database schema (30 tables, 50+ RLS policies)
-- `supabase/migrations/002_storage_buckets.sql` — Storage buckets setup
+- `docs/architecture.md` — The umbrella: the parts, four rules, where something new goes. Read it before adding a table
+- `supabase/README.md` — How the database is built, and compared with live (`npm run check:schema`). Migrations 001-017 are history: do not read the schema from them
 - `components/layout/` — Navbar, Footer, AnnouncementBar (shared across all pages)
 - `components/home/` — Homepage section components
+- `tests/copy/` — Full check on a throwaway copy (sign-in, bookings, access rules). Run `npm run check:all` (needs Docker) or the "Full check" button in GitHub Actions. New table, right or page → add its story there
 
 ## Brand
 - **Name**: TRUSTIA.GR
-- **Font**: DM Sans (loaded from Google Fonts, supports Greek)
+- **Font**: Commissioner (loaded from Google Fonts, supports Greek; DM Sans does not)
 - **Primary color**: #2A8F8F (teal)
 - **Accent color**: #D4A039 (gold)
 - **Language**: Greek primary (el), English secondary (en)

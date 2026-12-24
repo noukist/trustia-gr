@@ -4,7 +4,7 @@
 // "use client" — owns form state, loading, GDPR checkboxes.
 //
 // Sections:
-//   1. Logo + title
+//   1. Title (the logo is in the header)
 //   2. Google OAuth button
 //   3. Facebook OAuth button
 //   4. "ή με email" divider
@@ -29,9 +29,15 @@
 
 "use client";
 
-import { useState } from "react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { FACEBOOK_SIGN_IN } from "@/lib/auth/providers";
+import { useEffect, useState } from "react";
+import { Link, useRouter } from "@/i18n/navigation";
+import { safeNextPath } from "@/lib/auth/next-path";
+import KeepEarlyTyping from "@/components/ui/KeepEarlyTyping";
+import { useNextQuery } from "@/lib/auth/use-next-query";
+import ObjectPicture from "@/components/three/ObjectPicture";
+import { useLocale, useTranslations } from "next-intl";
+import { whyFailed } from "@/lib/auth/why-failed";
 import { Mail, Lock, Eye, EyeOff, Loader2, AlertCircle, Check } from "lucide-react";
 import {
   signInWithGoogle,
@@ -40,6 +46,8 @@ import {
   getUserRole,
 } from "@/lib/auth/helpers";
 import { createClient } from "@/lib/supabase/client";
+import { OFFERS_TEXT } from "@/lib/consent";
+import OAuthTermsNote from "@/components/auth/OAuthTermsNote";
 
 // ---------------------------------------------------------------
 // Brand icon helpers (inline SVG)
@@ -70,6 +78,8 @@ function FacebookIcon() {
 // Component
 // ---------------------------------------------------------------
 export default function RegisterPage() {
+  const t      = useTranslations("auth");
+  const locale = useLocale();
   const router = useRouter();
 
   // Form fields
@@ -84,6 +94,9 @@ export default function RegisterPage() {
   const [marketingAccepted, setMarketingAccepted] = useState(false);
 
   // Loading flags per button
+  const nextQuery = useNextQuery();
+  /** Came from the last step of the professional registration, and goes back there */
+  const forPro = decodeURIComponent(nextQuery).endsWith("/register/professional");
   const [loadingGoogle,   setLoadingGoogle]   = useState(false);
   const [loadingFacebook, setLoadingFacebook] = useState(false);
   const [loadingEmail,    setLoadingEmail]    = useState(false);
@@ -93,12 +106,15 @@ export default function RegisterPage() {
   // success = "verify" | "redirect" — drives the success card
   const [success,         setSuccess]         = useState<"verify" | "redirect" | null>(null);
   const [successEmail,    setSuccessEmail]     = useState("");
+  // The button is at the bottom of a long form and the answer is short:
+  // on a phone the person would be left looking at the footer
+  useEffect(() => { if (success) window.scrollTo({ top: 0 }); }, [success]);
 
   // ── Helpers ─────────────────────────────────────────────────
 
   function validatePassword(): string | null {
-    if (password.length < 8) return "Ο κωδικός πρέπει να έχει τουλάχιστον 8 χαρακτήρες.";
-    if (password !== confirmPassword)  return "Οι κωδικοί δεν ταιριάζουν.";
+    if (password.length < 8)          return t("passwordTooShort");
+    if (password !== confirmPassword)  return t("passwordMismatch");
     return null;
   }
 
@@ -109,7 +125,7 @@ export default function RegisterPage() {
     setLoadingGoogle(true);
     const { error: err } = await signInWithGoogle();
     if (err) {
-      setError("Η εγγραφή με Google απέτυχε. Δοκίμασε ξανά.");
+      setError(t("errors.googleFailed"));
       setLoadingGoogle(false);
     }
     // On success the browser navigates to /auth/callback
@@ -120,7 +136,7 @@ export default function RegisterPage() {
     setLoadingFacebook(true);
     const { error: err } = await signInWithFacebook();
     if (err) {
-      setError("Η εγγραφή με Facebook απέτυχε. Δοκίμασε ξανά.");
+      setError(t("errors.facebookFailed"));
       setLoadingFacebook(false);
     }
   }
@@ -130,7 +146,7 @@ export default function RegisterPage() {
     setError(null);
 
     if (!gdprAccepted) {
-      setError("Πρέπει να αποδεχτείς τους Όρους Χρήσης για να συνεχίσεις.");
+      setError(t("gdprRequiredError"));
       return;
     }
 
@@ -139,14 +155,32 @@ export default function RegisterPage() {
 
     setLoadingEmail(true);
 
-    const { data, error: signUpError } = await signUpWithEmail(email.trim(), password);
+    const { data, error: signUpError } = await signUpWithEmail(email.trim(), password, marketingAccepted, locale, safeNextPath(new URLSearchParams(window.location.search).get("next")));
 
     if (signUpError) {
       if (signUpError.message.toLowerCase().includes("already registered")) {
-        setError("Υπάρχει ήδη λογαριασμός με αυτό το email. Σύνδεσε ή ανάκτησε τον κωδικό σου.");
+        setError(t("errors.alreadyRegistered"));
       } else {
-        setError(signUpError.message);
+        setError(t(`errors.${whyFailed(signUpError)}`));
       }
+      setLoadingEmail(false);
+      return;
+    }
+
+    // ── Duplicate email detection (email-confirmation ON) ────────
+    // Supabase silently swallows duplicate signups to prevent
+    // user-enumeration attacks, but the response shape differs:
+    //
+    //   Confirmed duplicate:   user=null, session=null, error=null
+    //   Unconfirmed duplicate: user={ identities:[] }, session=null, error=null
+    //
+    // In both cases we show the "already registered" error instead
+    // of the misleading "check your email" success screen.
+    const isConfirmedDuplicate   = !data.user && !data.session;
+    const isUnconfirmedDuplicate = data.user != null && (data.user.identities?.length ?? 0) === 0;
+
+    if (isConfirmedDuplicate || isUnconfirmedDuplicate) {
+      setError(t("errors.alreadyRegistered"));
       setLoadingEmail(false);
       return;
     }
@@ -161,11 +195,14 @@ export default function RegisterPage() {
         await supabase.from("customers").insert({
           user_id: data.user.id,
           email:   data.user.email,
-          marketing_consent: marketingAccepted,
         });
       } catch {
         // Non-fatal — record creation will be retried by /auth/callback
       }
+
+      // The page that asked for the account comes first, as in the sign-in page
+      const next = safeNextPath(new URLSearchParams(window.location.search).get("next"));
+      if (next) { window.location.assign(next); return; }
 
       const role = await getUserRole();
       router.push(role === "professional" ? "/dashboard" : "/");
@@ -187,7 +224,7 @@ export default function RegisterPage() {
     fontSize: "0.9375rem",
     color: "var(--color-text)",
     outline: "none",
-    backgroundColor: "#fff",
+    backgroundColor: "var(--color-bg-elevated)",
     boxSizing: "border-box",
     transition: "border-color 0.15s",
   };
@@ -202,14 +239,18 @@ export default function RegisterPage() {
           alignItems: "center",
           justifyContent: "center",
           padding: "2rem 1rem",
-          backgroundColor: "var(--color-bg-light)",
+          background: [
+            "radial-gradient(ellipse 70% 50% at 70% 20%, color-mix(in srgb, var(--color-primary) 10%, transparent) 0%, transparent 70%)",
+            "radial-gradient(ellipse 60% 50% at 15% 85%, color-mix(in srgb, var(--color-accent) 8%, transparent) 0%, transparent 65%)",
+            "var(--color-bg-light)",
+          ].join(", "),
         }}
       >
         <div
           style={{
             width: "100%",
             maxWidth: "420px",
-            backgroundColor: "#ffffff",
+            backgroundColor: "var(--color-bg-elevated)",
             borderRadius: "20px",
             boxShadow: "0 4px 32px rgba(0,0,0,0.09)",
             padding: "2.5rem 2rem",
@@ -230,7 +271,7 @@ export default function RegisterPage() {
               margin: "0 auto 1.25rem",
             }}
           >
-            <Check size={28} style={{ color: "var(--color-primary)" }} strokeWidth={2.5} />
+            <Check size={28} style={{ color: "var(--color-primary-text)" }} strokeWidth={2.5} />
           </div>
 
           <h2
@@ -242,27 +283,27 @@ export default function RegisterPage() {
               letterSpacing: "-0.02em",
             }}
           >
-            Έλεγξε το email σου
+            {t("successVerifyTitle")}
           </h2>
           <p style={{ fontSize: "0.9rem", color: "var(--color-text-muted)", lineHeight: 1.65, margin: "0 0 1.5rem" }}>
-            Στείλαμε σύνδεσμο επιβεβαίωσης στο{" "}
+            {t("successVerifyPrefix")}{" "}
             <strong style={{ color: "var(--color-text)" }}>{successEmail}</strong>.
             <br />
-            Κάνε κλικ στον σύνδεσμο για να ενεργοποιήσεις τον λογαριασμό σου.
+            {t("successVerifyLine2")}
           </p>
           <p style={{ fontSize: "0.8125rem", color: "var(--color-text-muted)" }}>
-            Δεν έφτασε; Έλεγξε το φάκελο spam ή{" "}
+            {t("successNotArrived")}{" "}
             <button
               onClick={() => { setSuccess(null); setError(null); }}
-              style={{ background: "none", border: "none", cursor: "pointer", color: "var(--color-primary)", fontWeight: 600, padding: 0, fontSize: "inherit" }}
+              style={{ background: "none", border: "none", cursor: "pointer", color: "var(--color-primary-text)", fontWeight: 600, padding: 0, fontSize: "inherit" }}
             >
-              δοκίμασε ξανά
+              {t("successTryAgain")}
             </button>
             .
           </p>
 
           <Link
-            href="/login"
+            href={`/login${nextQuery}`}
             style={{
               display: "inline-flex",
               alignItems: "center",
@@ -271,13 +312,13 @@ export default function RegisterPage() {
               padding: "0.625rem 1.5rem",
               border: "1.5px solid var(--color-primary)",
               borderRadius: "8px",
-              color: "var(--color-primary)",
+              color: "var(--color-primary-text)",
               fontWeight: 600,
               fontSize: "0.9rem",
               textDecoration: "none",
             }}
           >
-            Πήγαινε στη Σύνδεση
+            {t("goToLogin")}
           </Link>
         </div>
       </div>
@@ -289,46 +330,21 @@ export default function RegisterPage() {
     <>
       <style>{`
         .auth-input:focus { border-color: var(--color-primary) !important; }
-        .auth-social-btn:hover { background-color: #f5f5f5; }
+        .auth-social-btn:hover { background-color: var(--color-neutral-bg); }
         .auth-checkbox-label:hover { color: var(--color-text); }
         @keyframes spin { to { transform: rotate(360deg); } }
         .spin { animation: spin 0.9s linear infinite; }
       `}</style>
 
-      <div
-        style={{
-          minHeight: "calc(100vh - 64px)",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          padding: "2rem 1rem",
-          backgroundColor: "var(--color-bg-light)",
-        }}
-      >
-        <div
-          style={{
-            width: "100%",
-            maxWidth: "440px",
-            backgroundColor: "#ffffff",
-            borderRadius: "20px",
-            boxShadow: "0 4px 32px rgba(0,0,0,0.09)",
-            padding: "2.5rem 2rem",
-            border: "1px solid var(--color-border)",
-          }}
-        >
-          {/* ── Logo ── */}
-          <div style={{ textAlign: "center", marginBottom: "1.75rem" }}>
-            <Link href="/" style={{ textDecoration: "none" }}>
-              <span style={{ fontSize: "1.5rem", fontWeight: 800, letterSpacing: "-0.03em", color: "var(--color-primary)" }}>
-                TRUSTIA<span style={{ color: "var(--color-accent)" }}>.GR</span>
-              </span>
-            </Link>
-            <h1 style={{ fontSize: "1.25rem", fontWeight: 700, color: "var(--color-text)", margin: "0.5rem 0 0.25rem", letterSpacing: "-0.02em" }}>
-              Δημιουργία λογαριασμού
-            </h1>
-            <p style={{ fontSize: "0.875rem", color: "var(--color-text-muted)", margin: 0 }}>
-              Εγγράψου δωρεάν ως πελάτης
-            </p>
+      {/* One white sheet on the wall: .entry in globals.css */}
+      <div className="wall entry">
+        <div className="sheet">
+          <div className="entry-head">
+            <div>
+              <h1 className="title-section">{t("registerTitle")}</h1>
+              <p>{t(forPro ? "registerSubPro" : "registerSubCustomer")}</p>
+            </div>
+            <div style={{ flexShrink: 0 }}><ObjectPicture name="home" size={88} /></div>
           </div>
 
           {/* ── Error banner ── */}
@@ -339,13 +355,13 @@ export default function RegisterPage() {
                 display: "flex",
                 alignItems: "flex-start",
                 gap: "0.5rem",
-                backgroundColor: "#FEF2F2",
-                border: "1px solid #FECACA",
+                backgroundColor: "var(--color-danger-bg)",
+                border: "1px solid var(--color-danger-border)",
                 borderRadius: "10px",
                 padding: "0.75rem 1rem",
                 marginBottom: "1.25rem",
                 fontSize: "0.875rem",
-                color: "#B91C1C",
+                color: "var(--color-danger-text)",
               }}
             >
               <AlertCircle size={16} style={{ flexShrink: 0, marginTop: "1px" }} />
@@ -365,7 +381,7 @@ export default function RegisterPage() {
               justifyContent: "center",
               gap: "0.625rem",
               padding: "0.75rem",
-              backgroundColor: "#ffffff",
+              backgroundColor: "var(--color-bg-elevated)",
               border: "1.5px solid var(--color-border)",
               borderRadius: "10px",
               fontSize: "0.9375rem",
@@ -373,14 +389,15 @@ export default function RegisterPage() {
               color: "var(--color-text)",
               cursor: "pointer",
               transition: "background-color 0.15s",
-              marginBottom: "0.625rem",
+              marginBottom: FACEBOOK_SIGN_IN ? "0.625rem" : "1.5rem",
             }}
           >
             {loadingGoogle ? <Loader2 size={20} className="spin" /> : <GoogleIcon />}
-            Συνέχεια με Google
+            {t("continueGoogle")}
           </button>
 
           {/* ── OAuth: Facebook ── */}
+          {FACEBOOK_SIGN_IN && (
           <button
             onClick={handleFacebook}
             disabled={loadingGoogle || loadingFacebook || loadingEmail}
@@ -392,7 +409,7 @@ export default function RegisterPage() {
               justifyContent: "center",
               gap: "0.625rem",
               padding: "0.75rem",
-              backgroundColor: "#ffffff",
+              backgroundColor: "var(--color-bg-elevated)",
               border: "1.5px solid var(--color-border)",
               borderRadius: "10px",
               fontSize: "0.9375rem",
@@ -404,22 +421,25 @@ export default function RegisterPage() {
             }}
           >
             {loadingFacebook ? <Loader2 size={20} className="spin" /> : <FacebookIcon />}
-            Συνέχεια με Facebook
+            {t("continueFacebook")}
           </button>
+          )}
+          <OAuthTermsNote />
 
           {/* ── Divider ── */}
           <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", marginBottom: "1.5rem" }}>
             <div style={{ flex: 1, height: "1px", backgroundColor: "var(--color-border)" }} />
-            <span style={{ fontSize: "0.8125rem", color: "var(--color-text-muted)", fontWeight: 500 }}>ή με email</span>
+            <span style={{ fontSize: "0.8125rem", color: "var(--color-text-muted)", fontWeight: 500 }}>{t("orEmail")}</span>
             <div style={{ flex: 1, height: "1px", backgroundColor: "var(--color-border)" }} />
           </div>
 
           {/* ── Registration form ── */}
           <form onSubmit={handleRegister}>
+              <KeepEarlyTyping />
             {/* Email */}
             <div style={{ marginBottom: "1rem" }}>
               <label htmlFor="email" style={{ display: "block", fontSize: "0.875rem", fontWeight: 600, color: "var(--color-text)", marginBottom: "0.375rem" }}>
-                Email
+                {t("emailLabel")}
               </label>
               <div style={{ position: "relative" }}>
                 <Mail size={16} style={{ position: "absolute", left: "0.875rem", top: "50%", transform: "translateY(-50%)", color: "var(--color-text-muted)", pointerEvents: "none" }} />
@@ -440,8 +460,8 @@ export default function RegisterPage() {
             {/* Password */}
             <div style={{ marginBottom: "1rem" }}>
               <label htmlFor="password" style={{ display: "block", fontSize: "0.875rem", fontWeight: 600, color: "var(--color-text)", marginBottom: "0.375rem" }}>
-                Κωδικός{" "}
-                <span style={{ fontSize: "0.75rem", fontWeight: 400, color: "var(--color-text-muted)" }}>(τουλάχιστον 8 χαρακτήρες)</span>
+                {t("passwordLabel")}{" "}
+                <span style={{ fontSize: "0.75rem", fontWeight: 400, color: "var(--color-text-muted)" }}>({t("passwordHint")})</span>
               </label>
               <div style={{ position: "relative" }}>
                 <Lock size={16} style={{ position: "absolute", left: "0.875rem", top: "50%", transform: "translateY(-50%)", color: "var(--color-text-muted)", pointerEvents: "none" }} />
@@ -459,9 +479,9 @@ export default function RegisterPage() {
                 />
                 <button
                   type="button"
-                  aria-label={showPassword ? "Απόκρυψη κωδικού" : "Εμφάνιση κωδικού"}
+                  aria-label={showPassword ? t("hidePassword") : t("showPassword")}
                   onClick={() => setShowPassword((v) => !v)}
-                  style={{ position: "absolute", right: "0.75rem", top: "50%", transform: "translateY(-50%)", background: "none", border: "none", cursor: "pointer", color: "var(--color-text-muted)", padding: "0.125rem" }}
+                  style={{ position: "absolute", right: "0.25rem", top: "50%", transform: "translateY(-50%)", display: "flex", background: "none", border: "none", cursor: "pointer", color: "var(--color-text-muted)", padding: "0.625rem" }}
                 >
                   {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                 </button>
@@ -471,7 +491,7 @@ export default function RegisterPage() {
             {/* Confirm password */}
             <div style={{ marginBottom: "1.5rem" }}>
               <label htmlFor="confirmPassword" style={{ display: "block", fontSize: "0.875rem", fontWeight: 600, color: "var(--color-text)", marginBottom: "0.375rem" }}>
-                Επιβεβαίωση κωδικού
+                {t("passwordConfirmLabel")}
               </label>
               <div style={{ position: "relative" }}>
                 <Lock size={16} style={{ position: "absolute", left: "0.875rem", top: "50%", transform: "translateY(-50%)", color: "var(--color-text-muted)", pointerEvents: "none" }} />
@@ -488,9 +508,9 @@ export default function RegisterPage() {
                 />
                 <button
                   type="button"
-                  aria-label={showConfirm ? "Απόκρυψη" : "Εμφάνιση"}
+                  aria-label={showConfirm ? t("hideConfirm") : t("showConfirm")}
                   onClick={() => setShowConfirm((v) => !v)}
-                  style={{ position: "absolute", right: "0.75rem", top: "50%", transform: "translateY(-50%)", background: "none", border: "none", cursor: "pointer", color: "var(--color-text-muted)", padding: "0.125rem" }}
+                  style={{ position: "absolute", right: "0.25rem", top: "50%", transform: "translateY(-50%)", display: "flex", background: "none", border: "none", cursor: "pointer", color: "var(--color-text-muted)", padding: "0.625rem" }}
                 >
                   {showConfirm ? <EyeOff size={16} /> : <Eye size={16} />}
                 </button>
@@ -507,6 +527,7 @@ export default function RegisterPage() {
                   alignItems: "flex-start",
                   gap: "0.625rem",
                   cursor: "pointer",
+                  padding: "0.25rem 0", // easier to press with a thumb
                   fontSize: "0.8375rem",
                   color: "var(--color-text-muted)",
                   lineHeight: 1.5,
@@ -520,15 +541,15 @@ export default function RegisterPage() {
                   style={{ width: "16px", height: "16px", marginTop: "1px", flexShrink: 0, accentColor: "var(--color-primary)", cursor: "pointer" }}
                 />
                 <span>
-                  Αποδέχομαι τους{" "}
-                  <Link href="/terms" style={{ color: "var(--color-primary)", fontWeight: 600 }} target="_blank">
-                    Όρους Χρήσης
+                  {t("gdprAcceptPrefix")}{" "}
+                  <Link href="/terms" style={{ color: "var(--color-primary-text)", fontWeight: 600 }} target="_blank">
+                    {t("gdprTermsLink")}
                   </Link>{" "}
-                  και την{" "}
-                  <Link href="/privacy" style={{ color: "var(--color-primary)", fontWeight: 600 }} target="_blank">
-                    Πολιτική Απορρήτου
+                  {t("gdprAcceptMiddle")}{" "}
+                  <Link href="/privacy" style={{ color: "var(--color-primary-text)", fontWeight: 600 }} target="_blank">
+                    {t("gdprPrivacyLink")}
                   </Link>
-                  . <span style={{ color: "var(--color-danger)", fontWeight: 600 }}>*</span>
+                  . <span style={{ color: "var(--color-danger-text)", fontWeight: 600 }}>*</span>
                 </span>
               </label>
 
@@ -539,6 +560,7 @@ export default function RegisterPage() {
                   alignItems: "flex-start",
                   gap: "0.625rem",
                   cursor: "pointer",
+                  padding: "0.25rem 0", // easier to press with a thumb
                   fontSize: "0.8375rem",
                   color: "var(--color-text-muted)",
                   lineHeight: 1.5,
@@ -550,9 +572,7 @@ export default function RegisterPage() {
                   onChange={(e) => setMarketingAccepted(e.target.checked)}
                   style={{ width: "16px", height: "16px", marginTop: "1px", flexShrink: 0, accentColor: "var(--color-primary)", cursor: "pointer" }}
                 />
-                <span>
-                  Θέλω να λαμβάνω ενημερώσεις, προσφορές και διαφημίσεις από το Trustia.gr και συνεργαζόμενες επιχειρήσεις.
-                </span>
+                <span>{locale === "en" ? OFFERS_TEXT.en : OFFERS_TEXT.el}</span>
               </label>
             </div>
 
@@ -563,7 +583,7 @@ export default function RegisterPage() {
               style={{
                 width: "100%",
                 padding: "0.8125rem",
-                backgroundColor: "var(--color-primary)",
+                backgroundColor: "var(--color-primary-fill)",
                 color: "#ffffff",
                 border: "none",
                 borderRadius: "10px",
@@ -579,28 +599,28 @@ export default function RegisterPage() {
               }}
             >
               {loadingEmail && <Loader2 size={18} className="spin" />}
-              Εγγραφή
+              {t("registerBtn")}
             </button>
           </form>
 
           {/* ── Footer ── */}
           <div style={{ marginTop: "1.75rem", display: "flex", flexDirection: "column", gap: "0.75rem", alignItems: "center", textAlign: "center" }}>
-            {/* Professional registration CTA */}
-            <p style={{ fontSize: "0.875rem", color: "var(--color-text-muted)", margin: 0 }}>
-              Είσαι επαγγελματίας;{" "}
+            {/* Professional registration CTA. Not to someone who comes from there */}
+            {!forPro && <p style={{ fontSize: "0.875rem", color: "var(--color-text-muted)", margin: 0 }}>
+              {t("proRegisterCta")}{" "}
               <Link
                 href="/register/professional"
-                style={{ color: "var(--color-accent)", fontWeight: 700, textDecoration: "none" }}
+                style={{ color: "var(--color-accent-text)", fontWeight: 700, textDecoration: "none" }}
               >
-                Εγγραφή Επαγγελματία&nbsp;→
+                {t("proRegisterLink")}
               </Link>
-            </p>
+            </p>}
 
             {/* Login link */}
             <p style={{ fontSize: "0.875rem", color: "var(--color-text-muted)", margin: 0 }}>
-              Έχεις ήδη λογαριασμό;{" "}
-              <Link href="/login" style={{ color: "var(--color-primary)", fontWeight: 600, textDecoration: "none" }}>
-                Σύνδεση
+              {t("hasAccount")}{" "}
+              <Link href={`/login${nextQuery}`} style={{ color: "var(--color-primary-text)", fontWeight: 600, textDecoration: "none" }}>
+                {t("loginLink")}
               </Link>
             </p>
           </div>
