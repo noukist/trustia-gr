@@ -22,6 +22,7 @@
 
 "use client";
 
+import LateHourNote from "@/components/professional/LateHourNote";
 import { ModeLabel } from "@/components/ui/ServiceIcons";
 import LandingObjects from "@/components/three/LandingObjects";
 import React, { useState, useEffect, useCallback, useRef } from "react";
@@ -34,6 +35,7 @@ import { useDialogFocus } from "@/hooks/useDialogFocus";
 import { useEscape } from "@/hooks/useEscape";
 import { useKeepFocus } from "@/hooks/useKeepFocus";
 import { createClient }                             from "@/lib/supabase/client";
+import { hourText, priceText, totalText }          from "@/lib/bookings";
 import { nowInGreece }                              from "@/lib/open-today";
 import { freeSlots, minToTime, timeToMin }          from "@/lib/slots";
 import { PhotoPicker, useNewPhotos } from "@/components/booking/PhotoPicker";
@@ -47,13 +49,16 @@ export interface ServiceItem {
   name_el:          string;
   name_en:          string | null;
   duration_minutes: number;
-  price:            number;
+  /** null: by agreement */
+  price:            number | null;
 }
 
 interface FullCalendarBookingFormProps {
   professionalId: string;
   proName:        string;
   services:       ServiceItem[];
+  /** Minutes within which the professional arrives; null: exactly at the hour */
+  arrival:        number | null;
   /** "Book again": what the last booking had */
   again?:         AgainBooking | null;
   onClose:        () => void;
@@ -73,6 +78,7 @@ export default function FullCalendarBookingForm({
   professionalId,
   proName,
   services,
+  arrival,
   again,
   onClose,
 }: FullCalendarBookingFormProps) {
@@ -100,7 +106,9 @@ export default function FullCalendarBookingForm({
   // ── Derived totals ────────────────────────────────────────
   const selectedServices = services.filter((s) => selectedIds.has(s.id));
   const totalDuration    = selectedServices.reduce((sum, s) => sum + s.duration_minutes, 0);
-  const totalPrice       = selectedServices.reduce((sum, s) => sum + Number(s.price), 0);
+  // As sum() in check_new_booking(): a service by agreement is passed over, and only those give null
+  const priced           = selectedServices.filter((s) => s.price !== null);
+  const totalPrice       = priced.length ? priced.reduce((sum, s) => sum + Number(s.price), 0) : null;
 
   // ── Close on Escape ───────────────────────────────────────
   useEscape(onClose);
@@ -230,7 +238,7 @@ export default function FullCalendarBookingForm({
         service_id: s.id,
         name:       locale === "en" && s.name_en ? s.name_en : s.name_el,
         duration:   s.duration_minutes,
-        price:      Number(s.price),
+        price:      s.price === null ? null : Number(s.price),
       }));
 
       const { data: saved, error: bookingErr } = await supabase
@@ -304,7 +312,7 @@ export default function FullCalendarBookingForm({
               {t("bookingFullSuccessDesc", { firstName })}
             </p>
             <p style={{ fontSize: "0.875rem", color: "var(--color-text-muted)", marginBottom: "1.5rem" }}>
-              <ModeLabel mode="full" size={16}>{formattedDate} · {selectedSlot}</ModeLabel>
+              <ModeLabel mode="full" size={16}>{formattedDate} · {selectedSlot && hourText({ start_time: selectedSlot, end_time: null, arrival_minutes: arrival }, say)}</ModeLabel>
             </p>
             <BookingSent booking={sent} lostPhotos={lostPhotos} />
             <Button variant="ghost" fullWidth onClick={onClose}>{t("bookingFullClose")}</Button>
@@ -406,7 +414,7 @@ export default function FullCalendarBookingForm({
                       </p>
                     </div>
                     <span style={{ fontWeight: 700, fontSize: "0.9rem", color: "var(--color-primary-text)", flexShrink: 0 }}>
-                      {s.price > 0 ? `€${Number(s.price).toFixed(2)}` : t("bookingFullFree")}
+                      {priceText(s.price, say)}
                     </span>
                   </label>
                 );
@@ -429,7 +437,7 @@ export default function FullCalendarBookingForm({
               </span>
               <span style={{ fontSize: "0.875rem", color: "var(--color-text-muted)" }}>
                 {t("bookingFullTotal")}: <strong style={{ color: "var(--color-primary-text)" }}>
-                  {totalPrice > 0 ? `€${totalPrice.toFixed(2)}` : t("bookingFullFree")}
+                  {totalText(selectedServices, say)}
                 </strong>
               </span>
             </div>
@@ -529,6 +537,13 @@ export default function FullCalendarBookingForm({
                   })}
                 </div>
               )}
+              {arrival && availableSlots.length > 0 && (
+                <p aria-live="polite" style={{ margin: "0.75rem 0 0", fontSize: "0.875rem", lineHeight: 1.5, color: "var(--color-text)" }}>
+                  {selectedSlot
+                    ? <strong>{hourText({ start_time: selectedSlot, end_time: null, arrival_minutes: arrival }, say)}</strong>
+                    : say("Η άφιξη γίνεται μέσα σε δύο ώρες από την ώρα που διαλέγεις, γιατί η προηγούμενη δουλειά μπορεί να αργήσει.", "They arrive within two hours of the time you choose, because the job before may take longer.")}
+                </p>
+              )}
             </div>
           )}
 
@@ -588,17 +603,17 @@ export default function FullCalendarBookingForm({
               <div key={s.id} style={{ display: "flex", justifyContent: "space-between", gap: "0.75rem", fontSize: "0.875rem" }}>
                 <span style={{ color: "var(--color-text)", minWidth: 0, overflowWrap: "anywhere" }}>{name}</span>
                 <span style={{ color: "var(--color-text-muted)" }}>
-                  {s.price > 0 ? `€${Number(s.price).toFixed(2)}` : t("bookingFullFree")}
+                  {priceText(s.price, say)}
                 </span>
               </div>
             );
           })}
           <div style={{ borderTop: "1px solid var(--color-border)", paddingTop: "0.5rem", display: "flex", justifyContent: "space-between", fontSize: "0.875rem" }}>
             <span style={{ color: "var(--color-text-muted)" }}>
-              <ModeLabel mode="full" size={16}>{formattedDate} · {selectedSlot}</ModeLabel>
+              <ModeLabel mode="full" size={16}>{formattedDate} · {selectedSlot && hourText({ start_time: selectedSlot, end_time: null, arrival_minutes: arrival }, say)}</ModeLabel>
             </span>
             <span style={{ fontWeight: 700, color: "var(--color-primary-text)" }}>
-              {totalPrice > 0 ? `€${totalPrice.toFixed(2)}` : t("bookingFullFree")}
+              {totalText(selectedServices, say)}
             </span>
           </div>
         </div>
@@ -626,6 +641,10 @@ export default function FullCalendarBookingForm({
 
         <div style={{ marginBottom: "1.25rem" }}>
           <PhoneField value={phone} onChange={(v) => { setPhone(v); setError(""); }} disabled={submitting} />
+        </div>
+
+        <div style={{ marginBottom: "1.25rem" }}>
+          <LateHourNote date={selectedDate} time={selectedSlot} />
         </div>
 
         {error && (

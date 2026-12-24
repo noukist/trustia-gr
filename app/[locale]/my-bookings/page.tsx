@@ -25,6 +25,7 @@ import DemoLabel from "@/components/ui/DemoLabel";
 import { IconText, ModeLabel } from "@/components/ui/ServiceIcons";
 import type { Metadata }      from "next";
 import { redirect }            from "next/navigation";
+import EmailTrouble from "@/components/profile/EmailTrouble";
 import BookingEmailsSetting from "@/components/profile/BookingEmailsSetting";
 import { PushSetting } from "@/components/push/PushSwitch";
 import { setRequestLocale, getTranslations } from "next-intl/server";
@@ -40,7 +41,7 @@ import ServiceReminder         from "@/components/booking/ServiceReminder";
 import { SEASONS }             from "@/lib/reminders";
 import SimilarProfessionals    from "@/components/booking/SimilarProfessionals";
 import { SITE_IS_DEMO, isDemoProfessional } from "@/lib/demo";
-import { STATUS_STYLE, canSayHappened, hasStarted, momentLabel, statusLabel, type Proposal } from "@/lib/bookings";
+import { badgeOf, canSayHappened, hasStarted, hourText, isForgotten, momentLabel, priceText, totalText, type Proposal } from "@/lib/bookings";
 
 // ── Next.js 16: params are a Promise ─────────────────────────
 type PageParams = Promise<{ locale: string }>;
@@ -65,7 +66,8 @@ interface DbBooking extends Proposal {
   start_time:   string | null;
   end_time:     string | null;
   total_price:  number | null;
-  services:     Array<{ name: string; duration: number; price: number }> | null;
+  arrival_minutes: number | null;
+  services:     Array<{ name: string; duration: number; price: number | null }> | null;
   created_at:   string;
   response_deadline: string | null;
   customer_happened: boolean | null;
@@ -111,7 +113,7 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
       .from("bookings")
       .select(
         "id, professional_id, booking_date, booking_mode, status, cancelled_by, description, " +
-        "start_time, end_time, total_price, services, created_at, response_deadline, customer_happened, " +
+        "start_time, end_time, arrival_minutes, total_price, services, created_at, response_deadline, customer_happened, " +
         "proposed_by, proposed_date, proposed_start, " +
         "professionals(user_id, first_name, last_name, slug, category_id, avatar_url)",
       )
@@ -137,8 +139,8 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
 
   // Sort: pending → confirmed → others (Supabase already sorts by created_at desc)
   const pending   = rows.filter((b) => b.status === "pending");
-  const confirmed = rows.filter((b) => b.status === "confirmed");
-  const others    = rows.filter((b) => !["pending","confirmed"].includes(b.status));
+  const confirmed = rows.filter((b) => b.status === "confirmed" && !isForgotten(b));
+  const others    = rows.filter((b) => isForgotten(b) || !["pending","confirmed"].includes(b.status));
   const ordered   = [...pending, ...confirmed, ...others];
 
   // ── Render ─────────────────────────────────────────────────
@@ -166,6 +168,8 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
           {t("subtitle")}
         </p>
       </div>
+
+      <EmailTrouble userId={user.id} email={user.email ?? ""} />
 
       {/* ── Phone and emails on/off, at the top so that they are not lost under a long list ── */}
       <div style={{ marginBottom: "1.25rem", display: "flex", flexDirection: "column", gap: "0.75rem" }}>
@@ -262,8 +266,8 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
           {ordered.map((booking) => {
             const pro    = booking.professionals;
             const cat    = pro ? findCategory(categories, pro.category_id) : null;
-            const style  = STATUS_STYLE[booking.status] ?? STATUS_STYLE.pending;
-            const label  = statusLabel(booking.status, say);
+            const style  = badgeOf(booking, say);
+            const label  = style.label;
             const isPending = booking.status === "pending";
             // Nobody will answer for a made-up profile, so the customer can play it
             const canTryAnswer = SITE_IS_DEMO && isPending && !!pro && (!pro.user_id || isDemoProfessional(booking.professional_id));
@@ -395,7 +399,7 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
                       fontWeight: 600,
                     }}
                   >
-                    <IconText icon={Clock}>{booking.start_time.slice(0, 5)}{booking.end_time ? ` – ${booking.end_time.slice(0, 5)}` : ""}</IconText>
+                    <IconText icon={Clock}>{hourText(booking, say)}</IconText>
                   </p>
                 )}
 
@@ -419,10 +423,10 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
                         }}
                       >
                         • {svc.name} — {svc.duration} {say("λεπτά", "minutes")}
-                        {svc.price > 0 && ` · €${Number(svc.price).toFixed(2)}`}
+                        {` · ${priceText(svc.price, say)}`}
                       </p>
                     ))}
-                    {booking.total_price != null && (
+                    {booking.services.length > 1 && (
                       <p
                         style={{
                           fontSize:   "0.85rem",
@@ -431,7 +435,7 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
                           margin:     "0.4rem 0 0",
                         }}
                       >
-                        {say("Σύνολο", "Total")}: €{Number(booking.total_price).toFixed(2)}
+                        {say("Σύνολο", "Total")}: {totalText(booking.services, say)}
                       </p>
                     )}
                   </div>
@@ -492,9 +496,11 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
                         {say("Κλείσε ξανά", "Book again")}
                       </Link>
                     )}
-                    {/* Review — only for completed bookings where we have a pro */}
-                    {booking.status === "completed" && pro && customer && (
+                    {/* Review: from the hour of the appointment on, where we have a pro */}
+                    {pro && customer && (booking.status === "completed" || (booking.status === "confirmed" && booking.customer_happened === null
+                      && canSayHappened(booking.booking_date, booking.start_time))) && (
                       <ReviewButton
+                        open={booking.status === "confirmed"}
                         bookingId={booking.id}
                         professionalId={booking.professional_id}
                         professionalName={`${pro.first_name} ${pro.last_name}`}

@@ -23,7 +23,7 @@ import { createClient }    from "@/lib/supabase/server";
 import { mustRead } from "@/lib/supabase/must-read";
 import { Link }            from "@/i18n/navigation";
 import BookingActions      from "@/components/booking/BookingActions";
-import { STATUS_STYLE, canSayHappened, hasStarted, momentLabel, statusLabel, type Proposal } from "@/lib/bookings";
+import { badgeOf, canSayHappened, hasStarted, hourText, isForgotten, momentLabel, priceText, totalText, type Proposal } from "@/lib/bookings";
 import BookingEmailsSetting from "@/components/profile/BookingEmailsSetting";
 import { PushSetting } from "@/components/push/PushSwitch";
 import { getLocale, getTranslations } from "next-intl/server";
@@ -35,7 +35,7 @@ interface BookingService {
   service_id?: string;
   name:        string;
   duration:    number;   // minutes
-  price:       number;
+  price:       number | null;  // null: by agreement
 }
 
 interface DbBooking extends Proposal {
@@ -44,6 +44,7 @@ interface DbBooking extends Proposal {
   end_time:        string | null;
   booking_date:   string;
   start_time:     string | null;
+  arrival_minutes: number | null;
   booking_mode:   string;
   status:         string;
   description:    string | null;
@@ -75,7 +76,7 @@ export default async function BookingsTab({
   const read = (open: boolean) => supabase
     .from("bookings")
     .select(
-      "id, professional_id, booking_date, start_time, end_time, booking_mode, status, " +
+      "id, professional_id, booking_date, start_time, end_time, arrival_minutes, booking_mode, status, " +
       "description, customer_name, customer_phone, customer_email, " +
       "total_price, services, created_at, response_deadline, professional_happened, " +
       "proposed_by, proposed_date, proposed_start",
@@ -98,8 +99,8 @@ export default async function BookingsTab({
 
   // Sort: pending → confirmed → all others (newest booking_date first within each group)
   const pending   = rows.filter((b) => b.status === "pending");
-  const confirmed = rows.filter((b) => b.status === "confirmed");
-  const others    = rows.filter((b) => !["pending", "confirmed"].includes(b.status));
+  const confirmed = rows.filter((b) => b.status === "confirmed" && !isForgotten(b));
+  const others    = rows.filter((b) => isForgotten(b) || !["pending", "confirmed"].includes(b.status));
   const ordered   = [...pending, ...confirmed, ...others];
 
   // Date locale for Intl.DateTimeFormat — el → el-GR, en → en-GB
@@ -186,8 +187,8 @@ export default async function BookingsTab({
 
       {/* ── Booking cards ── */}
       {ordered.map((booking) => {
-        const style       = STATUS_STYLE[booking.status] ?? STATUS_STYLE.pending;
-        const label       = statusLabel(booking.status, say);
+        const style       = badgeOf(booking, say);
+        const label       = style.label;
         const isPending   = booking.status === "pending";
 
         // Format the booking date in the user's locale
@@ -198,7 +199,7 @@ export default async function BookingsTab({
           year:    "numeric",
         });
         // Append start time if present (strip seconds from HH:MM:SS)
-        const timeLabel = booking.start_time ? ` — ${booking.start_time.slice(0, 5)}` : "";
+        const timeLabel = booking.start_time ? ` — ${booking.arrival_minutes ? hourText(booking, say) : booking.start_time.slice(0, 5)}` : "";
 
         return (
           <div
@@ -339,7 +340,7 @@ export default async function BookingsTab({
                       </span>
                     </span>
                     <span style={{ fontWeight: 600 }}>
-                      €{Number(svc.price).toFixed(2)}
+                      {priceText(svc.price, say)}
                     </span>
                   </div>
                 ))}
@@ -365,7 +366,7 @@ export default async function BookingsTab({
             )}
 
             {/* Total price (for full-calendar bookings with service catalog) */}
-            {booking.total_price !== null && booking.total_price > 0 && (
+            {booking.services && booking.services.length > 1 && (
               <p
                 style={{
                   fontSize:   "0.875rem",
@@ -374,7 +375,7 @@ export default async function BookingsTab({
                   margin:     0,
                 }}
               >
-                {t("total")}: €{booking.total_price.toFixed(2)}
+                {t("total")}: {totalText(booking.services, say)}
               </p>
             )}
 

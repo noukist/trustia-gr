@@ -49,6 +49,8 @@ interface ActionPanelProps {
   proName:        string;
   /** Service catalog — passed through to FullCalendarBookingForm */
   services?:      ServiceItem[];
+  /** see arrival_minutes() in migration 132 */
+  arrival?:       number | null;
   /** "Book again" from an older booking: the form opens by itself, filled in */
   again?:         AgainBooking | null;
   /** The profile renders this twice and hides one; only the visible one may open */
@@ -62,6 +64,7 @@ export default function ActionPanel({
   bookingEnabled,
   proName,
   services = [],
+  arrival = null,
   again = null,
   wide = false,
 }: ActionPanelProps) {
@@ -447,6 +450,7 @@ export default function ActionPanel({
           professionalId={professionalId}
           proName={proName}
           services={services}
+          arrival={arrival}
           again={again}
           onClose={() => setModal(null)}
         />

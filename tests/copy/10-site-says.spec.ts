@@ -1,7 +1,7 @@
 // The site's words match what it does (services, business page, texts)
 import { test, expect, pro, root, must } from "./lib";
 const price = async (name: string) =>
-  (await must(root.from("professional_services").select("price").eq("professional_id", (await pro("pro")).id).eq("name_el", name).is("deleted_at", null))) as { price: number }[];
+  (await must(root.from("professional_services").select("price").eq("professional_id", (await pro("pro")).id).eq("name_el", name).is("deleted_at", null))) as { price: number | null }[];
 
 test.afterAll(async () => {
   const id = (await pro("pro")).id;
@@ -9,16 +9,16 @@ test.afterAll(async () => {
   await root.from("business_pages").delete().eq("professional_id", id);
 });
 
-test("Λ1 add a service with an empty price: saved as free, and the visitor reads it", async ({ as, page }) => {
+test("Λ1 add a service with an empty price: saved as by agreement, and the visitor reads it", async ({ as, page }) => {
   const boss = await as("pro");
   await boss.goto("/dashboard?tab=profile");
   await boss.getByRole("button", { name: "Νέα Υπηρεσία" }).click();
   await boss.getByPlaceholder("π.χ. Κούρεμα ανδρικό").pressSequentially("Εκτίμηση στον χώρο");
   await boss.getByPlaceholder("π.χ. 20").locator("xpath=ancestor::div[4]").getByRole("button", { name: "Αποθήκευση", exact: true }).click();
   await boss.waitForTimeout(2500);
-  expect(await price("Εκτίμηση στον χώρο")).toEqual([{ price: 0 }]);
+  expect(await price("Εκτίμηση στον χώρο")).toEqual([{ price: null }]);
   await page.goto(`/professional/${(await pro("pro")).slug}`);
-  await expect(page.getByText("Δωρεάν", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText("Κατόπιν συνεννόησης", { exact: true }).first()).toBeVisible();
 });
 
 test("Λ2 empty the price of a service that has one", async ({ as }) => {
@@ -44,6 +44,10 @@ test("Λ2 empty the price of a service that has one", async ({ as }) => {
   await expect.poll(async () => (await price("Αλλαγή βρύσης"))[0].price).toBe(42.5);
   await boss.getByText("Αλλαγή βρύσης").locator("xpath=ancestor::div[.//button][1]").getByRole("button").first().click();
   await box.fill(""); await save.click();
+  await expect.poll(async () => (await price("Αλλαγή βρύσης"))[0].price).toBeNull();
+  // Free is a price too, but one that has to be written
+  await boss.getByText("Αλλαγή βρύσης").locator("xpath=ancestor::div[.//button][1]").getByRole("button").first().click();
+  await box.fill("0"); await save.click();
   await expect.poll(async () => (await price("Αλλαγή βρύσης"))[0].price).toBe(0);
 });
 

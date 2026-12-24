@@ -1,8 +1,8 @@
 // =============================================================
 // components/admin/ReportsTab.tsx
 // =============================================================
-// Admin tab: professionals and single reviews flagged by users, and bookings where the
-// customer and the professional disagree whether the job was done.
+// Admin tab: professionals and single reviews flagged by users, and people who
+// often disagree with the other side whether a job was done (migration 131).
 // Admin can mark each report as reviewed, resolved, or dismissed, and
 // take a reported review down (ReviewStanding).
 //
@@ -50,7 +50,7 @@ const REASON_LABELS: Record<string, string> = {
   scam:          "Απάτη / Scam",
   spam:          "Spam",
   other:         "Άλλο",
-  did_it_happen: "Διαφωνούν αν έγινε η δουλειά",
+  did_it_happen: "Συχνές διαφωνίες αν έγινε η δουλειά",
   not_customer:  "Η δουλειά δεν έγινε ποτέ",
   personal_info: "Προσωπικά στοιχεία",
 };

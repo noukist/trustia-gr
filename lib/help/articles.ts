@@ -100,15 +100,15 @@ export const ARTICLES: Article[] = [
     slug: "problem-with-the-job",
     for: "customer",
     title: ["Δεν ήρθε ή δεν έκανε καλά τη δουλειά", "They did not come, or the job went wrong"],
-    short: ["Μίλησε πρώτα με τον επαγγελματία. Μετά πες μας τι έγινε στη σελίδα του ραντεβού, γράψε κριτική ή κάνε αναφορά.", "Talk to the professional first. Then tell us what happened on the page of the appointment, write a review or report the profile."],
+    short: ["Μίλησε πρώτα με τον επαγγελματία. Μετά γράψε κριτική ή κάνε αναφορά.", "Talk to the professional first. Then write a review or report the profile."],
     body: [
       { p: ["Αν υπάρχει κίνδυνος, για παράδειγμα μυρωδιά γκαζιού, φωτιά ή κάποιος που σε απειλεί, κάλεσε πρώτα το 112. Εμείς δεν απαντάμε αμέσως.", "If there is danger, such as a smell of gas, fire or somebody threatening you, call 112 first. We do not answer at once."] },
       { h: ["Δεν ήρθε", "They did not come"] },
-      { p: ["Άνοιξε το ραντεβού στις «Οι Κρατήσεις μου» και πάτα «Όχι, δεν έγινε». Αν η άλλη πλευρά λέει κάτι διαφορετικό, το κοιτάζει άνθρωπος.", "Open the appointment in “My Bookings” and press “No, it was not”. If the other side says something else, a person looks into it."] },
+      { p: ["Άνοιξε το ραντεβού στις «Οι Κρατήσεις μου» και πάτα «Η δουλειά δεν έγινε». Ο επαγγελματίας ειδοποιείται. Αν λέει κάτι διαφορετικό, μιλήστε μεταξύ σας: το Trustia δεν κρίνει ποιος έχει δίκιο.", "Open the appointment in “My Bookings” and press “The job was not done”. The professional is told. If they say something else, please talk to each other: Trustia does not judge who is right."] },
       { h: ["Ήρθε, αλλά η δουλειά δεν είναι σωστή", "They came, but the job is not right"] },
       { steps: [
         ["Κάλεσε τον επαγγελματία και πες του τι δεν πάει καλά. Κράτα φωτογραφίες.", "Call the professional and say what is wrong. Keep photos."],
-        ["Πάτα «Ναι, έγινε» και γράψε κριτική με όσα έγιναν. Ο επαγγελματίας δεν μπορεί να τη σβήσει.", "Press “Yes, it was done” and write a review of what happened. The professional cannot remove it."],
+        ["Πάτα «Γράψε κριτική» στο ραντεβού και γράψε όσα έγιναν. Ο επαγγελματίας δεν μπορεί να τη σβήσει.", "Press “Write a review” on the appointment and write what happened. The professional cannot remove it."],
         ["Αν πιστεύεις ότι πρόκειται για απάτη ή ψεύτικα στοιχεία, πάτα «Αναφορά» στο προφίλ.", "If you think it is a scam or false information, press “Report” on the profile."],
       ] },
       { h: ["Μπορώ να πάρω τα χρήματά μου πίσω από το Trustia;", "Can Trustia give me my money back?"] },
@@ -288,7 +288,7 @@ export const ARTICLES: Article[] = [
     body: [
       { list: [
         ["Φωτογραφία, όνομα, τηλέφωνο, πόλη, περιγραφή έως 500 χαρακτήρες και τιμή: στην κορυφή της καρτέλας.", "Photo, name, phone, city, a description of up to 500 characters and price: at the top of the tab."],
-        ["Υπηρεσίες με διάρκεια και τιμή: στον «Κατάλογο Υπηρεσιών». Αν αφήσεις την τιμή άδεια, γράφει «Δωρεάν».", "Services with duration and price: in the “Services Catalog”. An empty price is shown as “Free”."],
+        ["Υπηρεσίες με διάρκεια και τιμή: στον «Κατάλογο Υπηρεσιών». Αν αφήσεις την τιμή κενή, γράφει «Κατόπιν συνεννόησης». Με 0 γράφει «Δωρεάν».", "Services with duration and price: in the “Services Catalog”. An empty price is shown as “By agreement”, and 0 as “Free”."],
         ["Έως 20 φωτογραφίες από δουλειές, και ζευγάρια πριν και μετά: πιο κάτω.", "Up to 20 photos of your work, and before and after pairs: further down."],
         ["Άδεια, στα επαγγέλματα που χρειάζεται: γράφεις τον αριθμό και ποιος την έδωσε. Τον αριθμό δεν τον βλέπουν οι πελάτες.", "Licence, in trades that need one: write the number and who issued it. Customers do not see the number."],
         ["Σελίδα με εξώφυλλο, λογότυπο και ομάδα: στην καρτέλα «Επιχείρηση».", "A page with a cover, a logo and your team: in the tab “Business”."],
@@ -314,7 +314,7 @@ export const ARTICLES: Article[] = [
         ["Με το «Δεν μπορώ» διαλέγεις έναν λόγο. Ο πελάτης ειδοποιείται αμέσως.", "With “I can't” you choose a reason. The customer is told at once."],
       ] },
       { h: ["Μετά τη δουλειά", "After the job"] },
-      { p: ["Πάτα «Ναι, έγινε». Τότε ζητάμε εμείς από τον πελάτη κριτική, που μετράει διπλά.", "Press “Yes, it was done”. We then ask the customer for a review, which counts double."] },
+      { p: ["Ο πελάτης παίρνει ένα μήνυμα ότι μπορεί να γράψει κριτική, που μετράει διπλά. Δείξε του και το QR στη σελίδα του ραντεβού.", "The customer gets one message that they can write a review, which counts double. Show them the QR code on the page of the appointment too."] },
       { h: ["Πώς δέχομαι ραντεβού και σε ποιες ώρες;", "How do I take appointments, and at which hours?"] },
       { p: ["Στο «Προφίλ», «Τρόπος Κρατήσεων», διαλέγεις μόνο τηλέφωνο, κράτηση ημερομηνίας ή πλήρες ημερολόγιο. Με το ημερολόγιο ανοίγει η καρτέλα «Διαθεσιμότητα» για ωράριο και μέρες που δεν δουλεύεις. Χρειάζεται και τουλάχιστον μία υπηρεσία.", "In “Profile”, under “Booking Mode”, you choose phone only, date booking or the full calendar. The calendar opens the tab “Availability” for your hours and days off. It also needs at least one service."] },
     ],
@@ -328,7 +328,7 @@ export const ARTICLES: Article[] = [
     short: ["Μετά τη δουλειά δείξε το QR ή στείλε τον σύνδεσμο. Σε μια κακή κριτική απαντάς δημόσια, αλλά δεν τη σβήνεις.", "After the job show the QR code or send the link. You can answer a bad review in public, but not delete it."],
     body: [
       { h: ["Ραντεβού που κλείστηκε στο Trustia", "Appointments booked on Trustia"] },
-      { p: ["Πάτα «Ναι, έγινε» και δείξε στον πελάτη το QR στη σελίδα του ραντεβού. Η κριτική του είναι επαληθευμένη και μετράει διπλά.", "Press “Yes, it was done” and show the customer the QR code on the page of the appointment. Their review is verified and counts double."] },
+      { p: ["Δείξε στον πελάτη το QR στη σελίδα του ραντεβού. Η κριτική του φαίνεται ότι είναι από κράτηση και μετράει διπλά.", "Show the customer the QR code on the page of the appointment. Their review is marked as coming from a booking and counts double."] },
       { h: ["Δουλειές που έκλεισαν με τηλέφωνο", "Jobs agreed by phone"] },
       { p: ["Στην καρτέλα «Κριτικές» πάτα «Φτιάξε QR». Κάθε πρόσκληση είναι για έναν πελάτη και ισχύει 30 μέρες. Φτιάχνεις έως 30 τον μήνα.", "In the tab “Reviews” press “Create the QR code”. Each invitation is for one customer and lasts 30 days. You can make up to 30 a month."] },
       { h: ["Πήρα κακή κριτική", "I got a bad review"] },

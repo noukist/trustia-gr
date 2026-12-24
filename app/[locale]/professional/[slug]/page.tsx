@@ -93,7 +93,8 @@ interface DbService {
   name_el:          string;
   name_en:          string | null;   // optional English name for bilingual display
   duration_minutes: number;
-  price:            number;
+  /** null: by agreement (migration 132) */
+  price:            number | null;
   sort_order:       number;
 }
 
@@ -116,6 +117,8 @@ interface DbReview {
   created_at: string;
   /** "Μαρία Π.", or null: shown as "Ανώνυμος" (migration 106) */
   author_name: string | null;
+  /** The professional says that this job never happened (migration 131) */
+  professional_disagrees: boolean;
   /** The professional's public answer (migration 036) */
   review_replies: { text: string } | null;
 }
@@ -139,7 +142,8 @@ function formatDuration(minutes: number, locale: string): string {
 }
 
 /** Format a price number — €0 → "Free" (EN) or "Δωρεάν" (EL) */
-function formatPrice(price: number, locale: string): string {
+function formatPrice(price: number | null, locale: string): string {
+  if (price === null) return locale === "en" ? "By agreement" : "Κατόπιν συνεννόησης";
   if (price === 0) return locale === "en" ? "Free" : "Δωρεάν";
   return `€${price % 1 === 0 ? price : price.toFixed(2)}`;
 }
@@ -232,8 +236,26 @@ function InitialsAvatar({
 }
 
 // ── Review type badge ─────────────────────────────────────────
-function ReviewTypeBadge({ type }: { type: DbReview["type"] }) {
+function ReviewTypeBadge({ type, disagrees }: { type: DbReview["type"]; disagrees: boolean }) {
   const t = useTranslations("profile");
+  // We know of a booking, not of a job: so no "verified" here
+  if (disagrees) {
+    return (
+      <span
+        style={{
+          backgroundColor: "var(--color-bg-light)",
+          color:           "var(--color-text-muted)",
+          border:          "1px solid var(--color-border)",
+          borderRadius:    "6px",
+          padding:         "0.15rem 0.5rem",
+          fontSize:        "0.75rem",
+          fontWeight:      600,
+        }}
+      >
+        {t("disagreesBadge")}
+      </span>
+    );
+  }
   if (type === "verified") {
     return (
       <span
@@ -430,7 +452,7 @@ export default async function ProfessionalProfilePage({
       .from("reviews")
       .select(
         "id, rating, text, type, weight, created_at, " +
-        "author_name, review_replies(text)",
+        "author_name, professional_disagrees, review_replies(text)",
       )
       .eq("professional_id", pro.id)
       .eq("status", "active")
@@ -554,6 +576,7 @@ export default async function ProfessionalProfilePage({
   const modeLabel = bookingLabels[pro.booking_mode] ?? pro.booking_mode;
 
   const worksToday = pro.booking_mode === "full" && (await openToday(supabase, pro.id)).has(pro.id);
+  const { data: arrival } = pro.booking_mode === "full" ? await supabase.rpc("arrival_minutes", { p_professional_id: pro.id }) : { data: null };
 
   // Is professional currently on vacation?
   const onVacation = isOnVacation(pro);
@@ -1012,7 +1035,7 @@ export default async function ProfessionalProfilePage({
                           fontWeight: 700,
                           color:      svc.price === 0 ? "var(--color-success-text)" : "var(--color-text)",
                           textAlign:  "right",
-                          whiteSpace: "nowrap",
+                          whiteSpace: svc.price === null ? "normal" : "nowrap",
                         }}
                       >
                         {formatPrice(svc.price, locale)}
@@ -1179,7 +1202,7 @@ export default async function ProfessionalProfilePage({
                             {relativeDate(review.created_at, locale)}
                           </p>
                         </div>
-                        <ReviewTypeBadge type={review.type} />
+                        <ReviewTypeBadge type={review.type} disagrees={review.professional_disagrees} />
                       </div>
 
                       {/* Stars */}
@@ -1247,6 +1270,7 @@ export default async function ProfessionalProfilePage({
               bookingEnabled={pro.booking_enabled}
               proName={name}
               services={services}
+              arrival={arrival}
               again={again}
               wide
             />
@@ -1261,6 +1285,7 @@ export default async function ProfessionalProfilePage({
             bookingEnabled={pro.booking_enabled}
             proName={name}
             services={services}
+            arrival={arrival}
             again={again}
           />
         </div>

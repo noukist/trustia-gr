@@ -15,7 +15,7 @@ import { useLocale } from "next-intl";
 import { CalendarClock, Check, CircleAlert, X } from "lucide-react";
 import Button from "@/components/ui/Button";
 import { useSay, type Say } from "@/lib/say";
-import { REASONS, momentLabel, myReasonLabel, timeLabel, type BookingAction, type BookingSide, type Proposal } from "@/lib/bookings";
+import { REASONS, arrivalOver, momentLabel, myReasonLabel, timeLabel, type BookingAction, type BookingSide, type Proposal } from "@/lib/bookings";
 import { answerTime, changeBooking, playAnswer, playOtherTime, proposeTime, type BookingError } from "@/app/actions/booking";
 import OtherTimeForm, { type TimedBooking } from "./OtherTimeForm";
 
@@ -110,7 +110,9 @@ export default function BookingActions(props: BookingActionsProps) {
   const isPro     = side === "professional";
   const answers   = isPro && status === "pending";
   const plays     = !!playable && !isPro && status === "pending";
-  const saysDone  = canSayDone && answered === null && status === "confirmed";
+  // The customer has ReviewButton for "it was done", so only the professional notes it here
+  const mayAnswer = canSayDone && answered === null && status === "confirmed";
+  const saysDone  = mayAnswer && isPro;
   // The customer may correct "it did not happen", or object to "it was done"
   const corrects  = !isPro && status === "no_show";
   const objects   = !isPro && status === "completed" && answered === null;
@@ -119,7 +121,7 @@ export default function BookingActions(props: BookingActionsProps) {
   const open       = status === "pending" || status === "confirmed";
   const proposed   = open && booking.proposed_by && booking.proposed_date
     ? { date: booking.proposed_date, start: booking.proposed_start, mine: booking.proposed_by === side } : null;
-  const offer      = proposed ? timeLabel(proposed.date, proposed.start, en) : "";
+  const offer      = proposed ? timeLabel(proposed.date, proposed.start, en, booking.arrival_minutes) : "";
   const moves      = open && !started;
   const reply      = (yes: boolean) => proposed && press(yes ? "time-yes" : "time-no", () => answerTime(bookingId, yes, proposed.date, proposed.start),
     yes ? say(`Κλείστηκε: ${offer}. Ειδοποιήσαμε την άλλη πλευρά.`, `Booked: ${offer}. We told the other side.`)
@@ -127,7 +129,7 @@ export default function BookingActions(props: BookingActionsProps) {
   const accept     = () => press("accept", () => answerTime(bookingId, true, booking.booking_date, booking.start_time), doneText("accept", side, say));
   const openMoving = () => { setResult(null); setAsking(null); setMoving(true); };
 
-  if (!answers && !plays && !saysDone && !corrects && !objects && !cancels && !moves && !result) return null;
+  if (!answers && !plays && !mayAnswer && !corrects && !objects && !cancels && !moves && !result) return null;
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
@@ -182,7 +184,7 @@ export default function BookingActions(props: BookingActionsProps) {
           booking={booking} side={side} booked={status === "confirmed"} working={working}
           onBack={() => { setMoving(false); setResult(null); }}
           onSend={(date, start) => press("propose", () => proposeTime(bookingId, date, start),
-            say(`Στάλθηκε: ${timeLabel(date, start, false)}. Θα σε ειδοποιήσουμε μόλις έρθει απάντηση.`, `Sent: ${timeLabel(date, start, true)}. We will let you know when an answer comes.`))}
+            say(`Στάλθηκε: ${timeLabel(date, start, false, booking.arrival_minutes)}. Θα σε ειδοποιήσουμε μόλις έρθει απάντηση.`, `Sent: ${timeLabel(date, start, true, booking.arrival_minutes)}. We will let you know when an answer comes.`))}
         />
       ) : asking ? (
         // ── The reasons ──
@@ -220,12 +222,12 @@ export default function BookingActions(props: BookingActionsProps) {
           )}
           {(saysDone || corrects) && (
             <Button icon={Check} {...button("happened")} onClick={() => change("happened")}>
-              {corrects ? say("Κι όμως, έγινε", "It did happen") : say("Ναι, έγινε", "Yes, it was done")}
+              {corrects ? say("Κι όμως, έγινε", "It did happen") : say("Η δουλειά έγινε", "The job was done")}
             </Button>
           )}
-          {(saysDone && started) || objects ? (
-            <Button variant={objects ? "ghost" : "outline"} size={objects ? "sm" : "md"} disabled={working} onClick={() => { setResult(null); setAsking("not_happened"); }}>
-              {objects ? say("Δεν έγινε ποτέ;", "It never happened?") : say("Όχι, δεν έγινε", "No, it was not")}
+          {(mayAnswer && arrivalOver(booking)) || objects ? (
+            <Button variant="ghost" size={objects ? "sm" : "md"} disabled={working} onClick={() => { setResult(null); setAsking("not_happened"); }}>
+              {objects ? say("Δεν έγινε ποτέ;", "It never happened?") : say("Η δουλειά δεν έγινε", "The job was not done")}
             </Button>
           ) : null}
           {moves && (

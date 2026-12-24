@@ -11,10 +11,10 @@
 
 import type { NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { greekTime } from "@/lib/bookings";
+import { arrivalEnd, greekTime } from "@/lib/bookings";
 
 interface Row {
-  time_changes: number; booking_date: string; start_time: string | null; end_time: string | null; address: string | null;
+  time_changes: number; booking_date: string; start_time: string | null; end_time: string | null; arrival_minutes: number | null; address: string | null;
   customer_name: string | null; customers: { user_id: string } | null;
   professionals: { user_id: string | null; first_name: string; last_name: string } | null;
 }
@@ -48,7 +48,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 
   const { data } = await supabase
     .from("bookings")
-    .select("time_changes, booking_date, start_time, end_time, address, customer_name, customers(user_id), professionals(user_id, first_name, last_name)")
+    .select("time_changes, booking_date, start_time, end_time, arrival_minutes, address, customer_name, customers(user_id), professionals(user_id, first_name, last_name)")
     .eq("id", id).eq("status", "confirmed").maybeSingle();
   const b = data as unknown as Row | null;
   // The customer's own row is readable to the customer, so it tells the side
@@ -64,7 +64,9 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   let when: string[];
   if (b.start_time) {
     const from = greekTime(b.booking_date, b.start_time);
-    const to   = b.end_time ? greekTime(b.booking_date, b.end_time) : new Date(from.getTime() + 3_600_000);
+    // With an arrival window: the two hours in which somebody has to be at home
+    const end  = b.arrival_minutes ? arrivalEnd(b.start_time, b.arrival_minutes) : b.end_time;
+    const to   = end ? greekTime(b.booking_date, end) : new Date(from.getTime() + 3_600_000);
     when = [`DTSTART:${stamp(from)}`, `DTEND:${stamp(to)}`];
   } else {
     // Whole day; the end is the day after, as the format asks
