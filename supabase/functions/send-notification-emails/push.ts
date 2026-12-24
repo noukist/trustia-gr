@@ -17,7 +17,9 @@
 import webpush from "npm:web-push@3.6.7";
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 
-const PER_RUN    = 50;
+const PER_ROUND  = 50;
+const AT_ONCE    = 10;            // one slow phone must not hold up the others
+const ENOUGH_MS  = 30_000;        // then the emails get their turn; the clock (118) comes back for the rest
 const MAX_AGE_MS = 24 * 3600_000; // an older notification is no longer news
 const KEEP_S     = 12 * 3600;     // how long the push service keeps trying a phone that is off
 const CONTACT    = "https://www.trustia.gr/contact"; // where the push services can reach us
@@ -52,33 +54,41 @@ async function ourKeys(supabase: SupabaseClient): Promise<Keys> {
 export async function sendWaitingPushes(supabase: SupabaseClient): Promise<void> {
   const keys = await ourKeys(supabase);
 
-  const { data: waiting, error } = await supabase
-    .from("notifications")
-    .select("id")
-    .eq("push_status", "pending")
-    .gte("created_at", new Date(Date.now() - MAX_AGE_MS).toISOString())
-    .order("created_at")
-    .limit(PER_RUN);
-  if (error) throw new Error(error.message);
-
-  for (const { id } of waiting ?? []) {
-    // Take it first: if two calls run at once, only one gets the row back
-    const { data: row, error: takeError } = await supabase
+  // Until nobody waits: a long queue once left the newest one behind
+  const started = Date.now();
+  while (Date.now() - started < ENOUGH_MS) {
+    const { data: waiting, error } = await supabase
       .from("notifications")
-      .update({ push_status: "sending" })
-      .eq("id", id)
+      .select("id")
       .eq("push_status", "pending")
-      .select("id, user_id, title, body, link, kind, booking_id")
-      .maybeSingle<Row>();
-    if (takeError) throw new Error(takeError.message);
-    if (!row) continue;
+      .gte("created_at", new Date(Date.now() - MAX_AGE_MS).toISOString())
+      .order("created_at")
+      .limit(PER_ROUND);
+    if (error) throw new Error(error.message);
+    if (!waiting?.length) return;
 
-    const status = await sendToDevices(supabase, row, keys).catch((err) => {
-      console.error("[push] not sent:", err instanceof Error ? err.message : err);
-      return "failed" as const;
-    });
-    await supabase.from("notifications").update({ push_status: status }).eq("id", id);
+    for (let i = 0; i < waiting.length; i += AT_ONCE)
+      await Promise.all(waiting.slice(i, i + AT_ONCE).map(({ id }) => sendOne(supabase, id, keys)));
   }
+}
+
+async function sendOne(supabase: SupabaseClient, id: string, keys: Keys): Promise<void> {
+  // Take it first: if two calls run at once, only one gets the row back
+  const { data: row, error: takeError } = await supabase
+    .from("notifications")
+    .update({ push_status: "sending" })
+    .eq("id", id)
+    .eq("push_status", "pending")
+    .select("id, user_id, title, body, link, kind, booking_id")
+    .maybeSingle<Row>();
+  if (takeError) throw new Error(takeError.message);
+  if (!row) return;
+
+  const status = await sendToDevices(supabase, row, keys).catch((err) => {
+    console.error("[push] not sent:", err instanceof Error ? err.message : err);
+    return "failed" as const;
+  });
+  await supabase.from("notifications").update({ push_status: status }).eq("id", id);
 }
 
 /** To all devices of the person. "sent" if at least one push service took it */
