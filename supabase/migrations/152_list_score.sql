@@ -133,7 +133,11 @@ ON CONFLICT (key) DO NOTHING;
 
 ALTER TABLE public.professionals ADD COLUMN IF NOT EXISTS list_score numeric(5,3) NOT NULL DEFAULT 0;
 GRANT SELECT (list_score) ON public.professionals TO anon, authenticated;
-CREATE INDEX IF NOT EXISTS idx_professionals_list_score ON public.professionals (category_id, list_score DESC);
+-- The rule itself, for lists of everybody (map, search without a trade): with 5,000
+-- people 0.5 ms instead of 5. Starting with the trade would not help: a search by
+-- trade reads category_ids, which has its own index (160)
+CREATE INDEX IF NOT EXISTS idx_professionals_list_score ON public.professionals (list_score DESC, review_count DESC, id)
+  WHERE status = 'active' AND profile_complete AND deleted_at IS NULL;
 
 CREATE OR REPLACE FUNCTION private.refresh_list_scores(p_id uuid DEFAULT NULL)
 RETURNS integer LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
