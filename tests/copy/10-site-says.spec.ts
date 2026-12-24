@@ -73,7 +73,7 @@ test("Λ4 the overview says what the numbers mean, on a phone too", async ({ as 
   const boss = await as("pro");
   await boss.goto("/dashboard?tab=profile");
   await expect(boss.locator('main a[href="mailto:support@trustia.gr"]')).toHaveCount(0);
-  await expect(boss.getByText("Χρειάζεται τουλάχιστον 1 υπηρεσία και τις ώρες σας")).toBeVisible();
+  await expect(boss.getByText("Χρειάζεται τουλάχιστον 1 υπηρεσία και τις ώρες σου")).toBeVisible();
   await boss.goto("/dashboard");
   await expect(boss.getByText("Άνοιξαν το τηλέφωνο")).toBeVisible();
   await boss.setViewportSize({ width: 375, height: 800 });
