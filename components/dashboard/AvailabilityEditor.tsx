@@ -621,8 +621,6 @@ export default function AvailabilityEditor({
               aria-label={say("Ημέρα που δεν δουλεύεις", "Day you are not working")}
               value={newDate}
               min={nowInGreece().date}
-              aria-label={say("Μέρα που δεν δουλεύεις", "Day you don't work")}
-              min={todayISO()}
               onChange={e => setNewDate(e.target.value)}
               style={timeInputStyle}
             />
