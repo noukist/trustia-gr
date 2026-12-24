@@ -247,6 +247,10 @@ test("Ψ10 a second trade counts wherever people are matched: others for the sam
   const place = await must(root.from("professionals").select("city, lat, lng").eq("id", eleni.id).single());
   const there = await must(root.from("professionals").select("city, lat, lng").eq("id", nikos.id).single());
   await must(root.from("professionals").update(there).eq("id", eleni.id).select("id"));
+  const admin = await dbAs("admin");
+  const plumbers = async () => (await must(admin.rpc("staff_category_counts")) as { category_id: string; professionals: number }[])
+    .find((x) => x.category_id === "plumber")!.professionals;
+  const before = await plumbers(); // other tests register plumbers too
   try {
     const c = await dbAs("customer"), b = await makeBooking("customer", "pro", { status: "declined" });
     const others = async () => (await must(c.rpc("similar_professionals", { p_booking_id: b.id })) as { id: string }[]).map((o) => o.id);
@@ -257,9 +261,7 @@ test("Ψ10 a second trade counts wherever people are matched: others for the sam
     const sent = await must(c.rpc("send_to_another", { p_booking_id: b.id, p_professional_id: eleni.id })) as unknown as string;
     expect((await must(root.from("bookings").select("category_id").eq("id", sent).single())).category_id).toBe("plumber");
 
-    const admin = await dbAs("admin");
-    const counts = await must(admin.rpc("staff_category_counts")) as { category_id: string; professionals: number }[];
-    expect(counts.find((x) => x.category_id === "plumber")!.professionals).toBe(2);
+    expect(await plumbers()).toBe(before + 1);
     expect((await admin.rpc("coverage_gaps")).error).toBeNull();
   } finally {
     await must(root.from("professionals").update(place).eq("id", eleni.id).select("id"));
