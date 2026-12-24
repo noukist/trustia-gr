@@ -663,15 +663,13 @@ function UserMenu({ user, isPro, isAdmin, t }: { user: User; isPro: boolean; isA
               label={t("myBookings")}
               onClick={() => setOpen(false)}
             />
-            {/* Favorites — only relevant for customers (pros have no favorites) */}
-            {!isPro && (
-              <DropdownItem
-                href="/favorites"
-                icon={<Heart size={15} />}
-                label={t("favorites")}
-                onClick={() => setOpen(false)}
-              />
-            )}
+            {/* Favorites — everybody signed in: a professional looks for others too */}
+            <DropdownItem
+              href="/favorites"
+              icon={<Heart size={15} />}
+              label={t("favorites")}
+              onClick={() => setOpen(false)}
+            />
             <div style={{ height: "1px", backgroundColor: "var(--color-border)", margin: "0.375rem 0" }} />
             <button
               type="button"
@@ -854,29 +852,27 @@ function DrawerUserFooter({
         {t("myBookings")}
       </Link>
 
-      {/* Favorites — only relevant for customers */}
-      {!isPro && (
-        <Link
-          href="/favorites"
-          onClick={onClose}
-          style={{
-            display:         "flex",
-            alignItems:      "center",
-            gap:             "0.5rem",
-            padding:         "0.625rem 0.75rem",
-            backgroundColor: "var(--color-bg-light)",
-            color:           "var(--color-text)",
-            borderRadius:    "10px",
-            fontWeight:      600,
-            fontSize:        "0.875rem",
-            textDecoration:  "none",
-            border:          "1.5px solid var(--color-border)",
-          }}
-        >
-          <Heart size={15} style={{ color: "var(--color-danger-text)" }} />
-          {t("favorites")}
-        </Link>
-      )}
+      {/* Favorites — everybody signed in */}
+      <Link
+        href="/favorites"
+        onClick={onClose}
+        style={{
+          display:         "flex",
+          alignItems:      "center",
+          gap:             "0.5rem",
+          padding:         "0.625rem 0.75rem",
+          backgroundColor: "var(--color-bg-light)",
+          color:           "var(--color-text)",
+          borderRadius:    "10px",
+          fontWeight:      600,
+          fontSize:        "0.875rem",
+          textDecoration:  "none",
+          border:          "1.5px solid var(--color-border)",
+        }}
+      >
+        <Heart size={15} style={{ color: "var(--color-danger-text)" }} />
+        {t("favorites")}
+      </Link>
 
       <button
         type="button"

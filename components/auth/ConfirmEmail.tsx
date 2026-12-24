@@ -18,6 +18,21 @@ import { createClient } from "@/lib/supabase/client";
 
 type State = "checking" | "ok" | "invalid" | "error";
 
+// The link of the email is often opened twice: a double click, a reload. The
+// token works once, so the second time was called "not valid" to someone whose
+// account was just confirmed. This browser remembers the token it used, which
+// opens nothing any more, and where that person was going.
+const USED = "trustia_confirmed";
+function remember(token: string, from: string | null) {
+  try { localStorage.setItem(USED, JSON.stringify({ token, from })); } catch { /* storage is closed: only the kind answer is lost */ }
+}
+function usedHere(token: string): { from: string | null } | null {
+  try {
+    const used = JSON.parse(localStorage.getItem(USED) ?? "null");
+    return used?.token === token ? { from: safeNextPath(used.from) } : null;
+  } catch { return null; }
+}
+
 const button: React.CSSProperties = {
   display: "inline-flex", justifyContent: "center", padding: "0.75rem 1.5rem", borderRadius: "10px",
   border: "1.5px solid var(--color-primary)", backgroundColor: "var(--color-primary-fill)", color: "#fff",
@@ -41,10 +56,15 @@ export default function ConfirmEmail() {
       if (!error) {
         // Back to what they were doing before we asked for an account. Used once, then forgotten
         const from = safeNextPath(data.user?.user_metadata?.came_from);
+        remember(token, from);
         if (from) { setCameFrom(from); void auth.updateUser({ data: { came_from: null } }); }
         return "ok";
       }
-      return error.code === "otp_expired" ? "invalid" : "error";
+      if (error.code !== "otp_expired") return "error";
+      const before = usedHere(token);
+      if (!before || !(await auth.getSession()).data.session) return "invalid"; // "you are signed in" must be true
+      setCameFrom(before.from);
+      return "ok";
     } catch {
       return "error";
     }

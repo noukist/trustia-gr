@@ -380,7 +380,7 @@ export default function DateBookingForm({
                 />
               </div>
 
-              <JobPlaceField value={jobPlace} start={searchedPlace} onChange={setJobPlace} />
+              <JobPlaceField professionalId={professionalId} value={jobPlace} start={searchedPlace} onChange={setJobPlace} />
 
               <PhotoPicker value={newPhotos} disabled={submitting} />
 

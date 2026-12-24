@@ -9,6 +9,7 @@
     "check:schema": "node tests/schema/check.mjs",
     "lint": "eslint",
     "check:all": "node tests/local/check-all.mjs",
+    "check:units": "playwright test -c playwright.unit.config.ts",
     "check:ai": "playwright test -c playwright.ai.config.ts",
     "check:backup": "node ops/backup/prove.mjs",
     "test:e2e": "playwright test",

@@ -705,7 +705,8 @@ export default async function AdminPage({
                     {t("noResults")}
                   </div>
                 ) : (
-                  <div style={{ overflowX: "auto" }}>
+                  <div style={{ overflowX: "auto", position: "relative" }}>
+                    {/* "relative" keeps the hidden heading of the last column inside: without it the whole page scrolls sideways */}
                     <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.875rem" }}>
                       <thead>
                         <tr style={{ backgroundColor: "var(--color-bg-light)", borderBottom: "1.5px solid var(--color-border)" }}>

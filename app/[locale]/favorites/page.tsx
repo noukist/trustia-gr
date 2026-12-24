@@ -5,7 +5,7 @@
 //
 // AUTH FLOW
 //   No session  → redirect to /login?next=/favorites
-//   Professional → redirect to /dashboard (pros don't have favorites)
+//   Anybody signed in sees their own, professionals too: the heart works for them
 //
 // DATA
 //   Fetches favorites joined to professionals for the current customer.
@@ -75,14 +75,6 @@ export default async function FavoritesPage({
   // ── Auth check ────────────────────────────────────────────
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect(`/${locale}/login?next=/${locale}/favorites`);
-
-  // ── Redirect professionals to their dashboard ─────────────
-  const { data: proRow } = await supabase
-    .from("professionals")
-    .select("id")
-    .eq("user_id", user.id)
-    .maybeSingle();
-  if (proRow) redirect(`/${locale}/dashboard`);
 
   // ── Fetch customer row ────────────────────────────────────
   const { data: customer } = await supabase

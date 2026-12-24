@@ -9,7 +9,7 @@
 // =============================================================
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { nowInGreece } from "@/lib/open-today";
+import { isOnVacation, nowInGreece } from "@/lib/open-today";
 
 /** Parse "HH:MM:SS" or "HH:MM" into total minutes since midnight */
 export function timeToMin(t: string): number {
@@ -90,4 +90,42 @@ export async function freeSlots(
   // and leave out the hours of today that have already passed
   const now = nowInGreece();
   return [...new Set(slots)].sort().filter((slot) => date !== now.date || slot > now.time);
+}
+
+/** How far ahead, and how many working days, nextFreeDays() looks before it gives up */
+const LOOK_DAYS = 60, LOOK_WORKING_DAYS = 12;
+
+/**
+ * The first days that still have room, so that nobody has to guess which days
+ * somebody works. `works` is false when no hours have been set at all.
+ * Throws when they cannot be read.
+ */
+export async function nextFreeDays(
+  supabase: SupabaseClient, professionalId: string, durationMin: number, count = 4,
+): Promise<{ works: boolean; days: string[] }> {
+  const [rows, person] = await Promise.all([
+    supabase.from("availability_slots").select("day_of_week, blocked_date, is_blocked").eq("professional_id", professionalId),
+    supabase.from("professionals").select("vacation_start, vacation_end").eq("id", professionalId).maybeSingle(),
+  ]);
+  const error = rows.error ?? person.error;
+  if (error) throw error;
+
+  const all      = (rows.data ?? []) as Array<{ day_of_week: number | null; blocked_date: string | null; is_blocked: boolean }>;
+  const weekdays = new Set(all.filter((r) => !r.is_blocked).map((r) => r.day_of_week));
+  const off      = new Set(all.filter((r) => r.is_blocked).map((r) => r.blocked_date));
+  const away     = person.data as { vacation_start: string | null; vacation_end: string | null } | null;
+
+  const today = Date.parse(`${nowInGreece().date}T12:00:00Z`);
+  const working = Array.from({ length: LOOK_DAYS }, (_, i) => new Date(today + i * 86_400_000).toISOString().slice(0, 10))
+    .filter((day) => weekdays.has(new Date(`${day}T12:00:00Z`).getUTCDay()) && !off.has(day) && !(away && isOnVacation(away, day)))
+    .slice(0, LOOK_WORKING_DAYS);
+
+  // A few at a time: usually the first ones are free and the rest are never asked
+  const days: string[] = [];
+  for (let i = 0; i < working.length && days.length < count; i += count) {
+    const some  = working.slice(i, i + count);
+    const hours = await Promise.all(some.map((day) => freeSlots(supabase, professionalId, day, durationMin)));
+    days.push(...some.filter((_, n) => hours[n].length > 0));
+  }
+  return { works: weekdays.size > 0, days: days.slice(0, count) };
 }

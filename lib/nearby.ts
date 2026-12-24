@@ -24,7 +24,7 @@
 
 import "server-only";
 import { areaById, areasOfPlace, areasOfVillage, pointOfPlace } from "@/lib/areas";
-import { kmBetween } from "@/lib/location";
+import { DEFAULT_RADIUS_KM, kmBetween } from "@/lib/location";
 import { fullName, settlementById, settlementsNamed, suggestPlaces, type Settlement } from "@/lib/settlements";
 
 export interface SearchedPlace {
@@ -86,4 +86,23 @@ export function outsideBy(jobPlaceId: string | null, chosen: string[]): { place:
   const same = area ? [area.id] : [village!.id, ...areasOfVillage(village!)];
   if (chosen.length === 0 || chosen.some((id) => same.includes(id))) return { place: name, km: null };
   return { place: name, km: closestChosen(chosen, place)?.km ?? null };
+}
+
+/** Above this many km from the nearest chosen area, the customer is told. As near_areas_km when the admin has not changed it */
+const TELL_KM = 10;
+
+/** For the customer, before the request is sent: a job farther than the professional goes. null: near enough, or nobody can tell */
+export function isTooFar(
+  jobPlaceId: string, base: { city: string | null; lat: number | null; lng: number | null }, chosen: string[],
+): { km: number; from: string } | null {
+  if (chosen.length > 0) {
+    const outside = outsideBy(jobPlaceId, chosen);
+    if (!outside || outside.km === null || outside.km <= TELL_KM) return null;
+    const point = (areaById(jobPlaceId) ?? settlementById(jobPlaceId))!;
+    return { km: Math.round(outside.km), from: closestChosen(chosen, point)!.name };
+  }
+  const place = areaById(jobPlaceId) ?? settlementById(jobPlaceId);
+  if (!place || !base.city || base.lat === null || base.lng === null) return null;
+  const km = kmBetween(place.lat, place.lng, Number(base.lat), Number(base.lng));
+  return km <= DEFAULT_RADIUS_KM ? null : { km: Math.round(km), from: base.city };
 }

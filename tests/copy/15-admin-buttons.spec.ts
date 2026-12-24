@@ -1,6 +1,7 @@
 // tests/copy/15-admin-buttons.spec.ts
 // The buttons of the admin, tab by tab: what they change, and what visitors
 // then see. Stories Α5 to Α13. Reports, suspending, prices and rights: 04, 05, 09.
+import { readFileSync } from "node:fs";
 import { cleanSlate, dbAs, expect, must, pro, root, test } from "./lib";
 
 test.beforeEach(cleanSlate);
@@ -183,4 +184,23 @@ test("Α13 the history shows what was done, filtered and page by page", async ({
     await expect(admin).toHaveURL(/area=/);
     await expect(admin.getByRole("heading", { name: "Ιστορικό" }).first()).toBeVisible();
   }
+});
+
+test("Α14 no page of the staff scrolls sideways, on a computer or on a phone", async ({ as }) => {
+  const page = await as("admin");
+  // The list of the menu itself, so that a new page is measured too
+  const tabs = [...readFileSync("components/admin/AdminNav.tsx", "utf8").matchAll(/\{ id: "(\w+)"/g)].map((m) => m[1]);
+  expect(tabs.length).toBeGreaterThan(8);
+  const wide: string[] = [];
+  for (const [width, height] of [[1280, 900], [390, 844]]) {
+    await page.setViewportSize({ width, height });
+    for (const tab of tabs) {
+      await page.goto(`/admin?tab=${tab}`);
+      await expect(page.getByRole("heading", { level: 1 }).first()).toBeAttached();
+      await page.waitForTimeout(400);
+      const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      if (over > 0) wide.push(`${tab} at ${width}: ${over}`);
+    }
+  }
+  expect(wide).toEqual([]);
 });

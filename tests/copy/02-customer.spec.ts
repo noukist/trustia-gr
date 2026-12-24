@@ -114,3 +114,19 @@ test("Π9 keep a professional in favourites", async ({ as }) => {
   await page.goto("/favorites");
   await expect(page.getByText("Ελένη").first()).toBeVisible();
 });
+
+for (const width of [390, 1280])
+  test(`Π49 a professional keeps another one, and finds them again from the menu, at ${width}`, async ({ as }) => {
+    const { id, slug } = await pro("pro2");
+    const page = await as("pro");
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto(`/professional/${slug}`);
+    await page.getByRole("button", { name: "Αποθήκευση" }).first().click();
+    await expect.poll(async () => (await must(root.from("favorites").select("professional_id"))).map((f) => f.professional_id)).toEqual([id]);
+    await page.getByRole("button", { name: width < 768 ? /Άνοιγμα μενού/i : /^[Α-ΩA-Z]{1,2}$/ }).first().click();
+    await page.getByRole(width < 768 ? "link" : "menuitem", { name: /^(Αγαπημένα|Αποθηκευμένοι)$/ }).click();
+    await expect(page).toHaveURL(/\/favorites$/);
+    await expect(page.locator("main").getByText("Ελένη").first()).toBeVisible();
+    await page.getByRole("button", { name: /^Αφαίρεση.*Ελένη/ }).click();
+    await expect(page.locator("main").getByText("Ελένη")).toHaveCount(0);
+  });

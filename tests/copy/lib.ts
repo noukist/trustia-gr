@@ -81,6 +81,8 @@ export async function cleanSlate() {
   const all = "00000000-0000-0000-0000-000000000000";
   for (const table of ["review_photos", "reviews", "bookings", "notifications", "favorites", "reports"])
     await must(root.from(table).delete().neq("id", all).select("id"));
+  // A story in English leaves the customer's messages in English
+  await must(root.from("customers").update({ language: "el" }).eq("language", "en").select("user_id"));
 }
 
 /** The database remembers a deleted review for a while (migration 050), also from an earlier run on this copy.

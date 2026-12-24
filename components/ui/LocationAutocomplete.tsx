@@ -106,8 +106,9 @@ export interface LocationAutocompleteProps {
   defaultValue?: string;
   /** Red border + error message below the field */
   error?:        string;
-  /** Offers "Near me" under the field, with the position of the device */
-  nearMe?:       boolean;
+  /** Offers "Near me" under the field, with the position of the device.
+   *  "keeps-place": gone from sight while something is typed, but the button below it does not move under the finger */
+  nearMe?:       boolean | "keeps-place";
   /** Only places we have an id for: our areas and the villages, never Google's */
   ownOnly?:      boolean;
   /** Extra CSS class on the root element */
@@ -467,6 +468,18 @@ export default function LocationAutocomplete({
     let box = inputRef.current?.parentElement ?? null;
     while (box && !/auto|scroll/.test(getComputedStyle(box).overflowY)) box = box.parentElement;
     if (box === document.body || box === document.documentElement) box = null;
+    // The page can still be gliding to the field that was just pressed. The browser adds
+    // the rest of that glide to our move, and the field ended up under the header. So for
+    // the next few frames, and no longer, the field is put back where it belongs
+    let frame = 0;
+    const settle = (goal: number, frames: number) => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const off = (inputRef.current?.getBoundingClientRect().top ?? goal) - goal;
+        if (off < -1) (box ?? window).scrollBy({ top: off, behavior: "instant" });
+        if (frames > 1) settle(goal, frames - 1);
+      });
+    };
     const show = () => {
       const input = inputRef.current?.getBoundingClientRect(), list = listRef.current;
       if (!input || !list) return;
@@ -476,14 +489,17 @@ export default function LocationAutocomplete({
       const header = (box ?? document).querySelector(box ? "[data-stays-on-top]" : "header")?.getBoundingClientRect().bottom ?? 0;
       const goal = Math.max(header, top) + 8, isUnder = input.top < goal - 8;
       if (!isUnder && list.getBoundingClientRect().bottom <= bottom) return;
-      if (isUnder || input.top > goal) (box ?? window).scrollBy({ top: input.top - goal, behavior: "instant" });
+      if (isUnder || input.top > goal) {
+        (box ?? window).scrollBy({ top: input.top - goal, behavior: "instant" });
+        settle(goal, 10);
+      }
       // Still too long, with the keyboard open: shorter, and it scrolls inside
       const room = bottom - list.getBoundingClientRect().top - 8;
       list.style.maxHeight = `${Math.min(LIST_HEIGHT, Math.max(room, 120))}px`;
     };
     show();
     screen?.addEventListener("resize", show); // the keyboard opens after the field is pressed
-    return () => screen?.removeEventListener("resize", show);
+    return () => { cancelAnimationFrame(frame); screen?.removeEventListener("resize", show); };
   }, [isOpen, suggestions]);
 
   // ── Close on outside click ──────────────────────────────────
@@ -597,14 +613,14 @@ export default function LocationAutocomplete({
         )}
       </div>
 
-      {nearMe && !query && (
+      {nearMe && (!query || nearMe === "keeps-place") && (
         <button
           type="button"
           onClick={findMe}
           disabled={locating}
           aria-busy={locating}
           style={{
-            display: "inline-flex", alignItems: "center", gap: "0.375rem", minHeight: "44px", padding: 0, border: 0, background: "none",
+            display: "inline-flex", visibility: query ? "hidden" : "visible", alignItems: "center", gap: "0.375rem", minHeight: "44px", padding: 0, border: 0, background: "none",
             font: "inherit", fontSize: "0.9375rem", fontWeight: 600, color: "var(--color-primary-text)", cursor: "pointer",
           }}
         >
