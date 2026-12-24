@@ -32,7 +32,7 @@ import { ModeLabel } from "@/components/ui/ServiceIcons";
 import React, { use } from "react";
 import { Link }  from "@/i18n/navigation";     // locale-aware Link (auto-prepends /en/ etc.)
 import type { Metadata } from "next";
-import { UserCircle2, Star, MapPin, Phone, Calendar, CalendarDays } from "lucide-react";
+import { UserCircle2, MapPin, Phone, Calendar, CalendarDays } from "lucide-react";
 import { setRequestLocale, getTranslations } from "next-intl/server";
 import { useTranslations, useLocale } from "next-intl"; // useLocale for cat name locale-switch
 
@@ -53,6 +53,7 @@ import ObjectPicture     from "@/components/three/ObjectPicture";
 import { getGraphics }   from "@/lib/graphics-server";
 import EmailCaptureForm  from "@/components/services/EmailCaptureForm";
 import { useFormat } from "@/lib/format";
+import Rating from "@/components/ui/Rating";
 
 // ── Types ──────────────────────────────────────────────────────
 
@@ -70,6 +71,7 @@ interface DbProfessional {
   lng:          number | null;
   rating:       number;
   review_count: number;
+  created_at:   string;
   price_text:   string | null;
   booking_mode: "contact" | "date" | "full";
   booking_enabled: boolean;
@@ -144,24 +146,6 @@ function parsePrice(text: string | null): number | null {
   if (!text) return null;
   const match = text.match(/\d+(\.\d+)?/);
   return match ? parseFloat(match[0]) : null;
-}
-
-// ── Star display ──────────────────────────────────────────────
-/** Renders a rating as filled / empty Unicode stars */
-function Stars({ rating }: { rating: number }) {
-  const full  = Math.floor(rating);
-  const half  = rating - full >= 0.4 ? 1 : 0;
-  const empty = 5 - full - half;
-  return (
-    <span
-      style={{ color: "var(--color-accent-text)", fontSize: "0.875rem", letterSpacing: "-1px" }}
-      aria-label={`Βαθμολογία ${rating} από 5`}
-    >
-      {"★".repeat(full)}
-      {half ? "½" : ""}
-      {"☆".repeat(empty)}
-    </span>
-  );
 }
 
 // ── Booking mode badge ────────────────────────────────────────
@@ -334,19 +318,7 @@ function ProfessionalCard({ pro }: { pro: ProfessionalWithDistance }) {
             marginBottom:   "0.875rem",
           }}
         >
-          <Stars rating={pro.rating} />
-          <span
-            style={{
-              fontSize:   "0.8125rem",
-              fontWeight: 600,
-              color:      "var(--color-text)",
-            }}
-          >
-            {fmt.rating(pro.rating)}
-          </span>
-          <span style={{ fontSize: "0.775rem", color: "var(--color-text-muted)" }}>
-            ({pro.review_count} {t("reviews")})
-          </span>
+          <Rating rating={pro.rating} count={pro.review_count} joined={pro.created_at} />
         </div>
 
         {/* ── Badges row ── */}
@@ -747,7 +719,7 @@ export default async function ServicesPage({
       .from("professionals")
       .select(
         "id, slug, first_name, last_name, avatar_url, category_id, tier, city, lat, lng, " +
-        "rating, review_count, price_text, booking_mode, booking_enabled, " +
+        "rating, review_count, created_at, price_text, booking_mode, booking_enabled, " +
         "vacation_start, vacation_end, professional_areas(area_id)",
       )
       .eq("status",           "active")
@@ -905,7 +877,7 @@ export default async function ServicesPage({
       .from("professionals")
       .select(
         "id, slug, first_name, last_name, avatar_url, category_id, tier, city, lat, lng, " +
-        "rating, review_count, price_text, booking_mode, booking_enabled, " +
+        "rating, review_count, created_at, price_text, booking_mode, booking_enabled, " +
         "vacation_start, vacation_end",
       )
       .eq("status",           "active")

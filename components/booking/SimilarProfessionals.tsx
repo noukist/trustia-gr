@@ -9,12 +9,12 @@
 // Data: similar_professionals() in migration 031.
 // =============================================================
 
-import { Star } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 import { createClient } from "@/lib/supabase/server";
 import Button from "@/components/ui/Button";
 import DemoLabel from "@/components/ui/DemoLabel";
 import { formatter } from "@/lib/format";
+import Rating from "@/components/ui/Rating";
 import SendToAnotherButton from "./SendToAnotherButton";
 
 interface Similar {
@@ -61,12 +61,7 @@ export default async function SimilarProfessionals({ bookingId, categoryId, time
                 <span>
                   <strong style={{ display: "block", fontSize: "0.9rem", color: "var(--color-primary-text)" }}>{pro.first_name} {pro.last_name} <DemoLabel id={pro.id} /></strong>
                   <span style={{ display: "inline-flex", alignItems: "center", gap: "0.25rem", fontSize: "0.8rem", color: "var(--color-text-muted)" }}>
-                    {!!pro.review_count && (
-                      <>
-                        <Star size={13} aria-hidden="true" fill="currentColor" style={{ color: "var(--color-accent-text)" }} />
-                        {fmt.rating(pro.rating ?? 0)} ·{" "}
-                      </>
-                    )}
+                    <Rating rating={pro.rating} count={pro.review_count} look="line" /> ·{" "}
                     {pro.city}
                     {pro.distance_km ? ` · ${fmt.distance(pro.distance_km)}` : ""}
                   </span>

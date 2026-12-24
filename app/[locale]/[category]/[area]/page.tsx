@@ -32,7 +32,7 @@ import { ModeLabel } from "@/components/ui/ServiceIcons";
 import React, { use }                            from "react";
 import { notFound }                     from "next/navigation";
 import type { Metadata }                from "next";
-import { MapPin, Star, UserCircle2, ArrowRight } from "lucide-react";
+import { MapPin, UserCircle2, ArrowRight } from "lucide-react";
 import { setRequestLocale, getTranslations } from "next-intl/server";
 import { useTranslations, useLocale }   from "next-intl";
 import { Link }                         from "@/i18n/navigation";
@@ -46,7 +46,8 @@ import Button                           from "@/components/ui/Button";
 import { isDemoProfessional, NOT_DEMO_FILTER } from "@/lib/demo";
 import CategoryObject                   from "@/components/three/CategoryObject";
 import { getGraphics }                  from "@/lib/graphics-server";
-import { formatter, useFormat } from "@/lib/format";
+import { formatter } from "@/lib/format";
+import Rating from "@/components/ui/Rating";
 
 // ── Next.js 16: params are a Promise ─────────────────────────
 type PageParams = Promise<{ locale: string; category: string; area: string }>;
@@ -62,6 +63,7 @@ interface DbProfessional {
   city:            string | null;
   rating:          number;
   review_count:    number;
+  created_at:      string;
   price_text:      string | null;
   booking_mode:    "contact" | "date" | "full";
   booking_enabled: boolean;
@@ -90,28 +92,10 @@ async function countRealPros(categoryId: string, place: Place): Promise<number> 
   return (chosen.count ?? 0) + (inRegion.count ?? 0);
 }
 
-// ── Star display ──────────────────────────────────────────────
-function Stars({ rating }: { rating: number }) {
-  const full  = Math.floor(rating);
-  const half  = rating - full >= 0.4 ? 1 : 0;
-  const empty = 5 - full - half;
-  return (
-    <span
-      style={{ color: "var(--color-accent-text)", fontSize: "0.875rem", letterSpacing: "-1px" }}
-      aria-label={`Βαθμολογία ${rating} από 5`}
-    >
-      {"★".repeat(full)}
-      {half ? "½" : ""}
-      {"☆".repeat(empty)}
-    </span>
-  );
-}
-
 // ── Professional card (same style as /services) ───────────────
 function ProfessionalCard({ pro }: { pro: DbProfessional }) {
   const locale  = useLocale();
   const en      = locale === "en";
-  const fmt     = useFormat();
   const cat     = findCategory(use(getCategories()), pro.category_id);
   const catName = locale === "en" && cat?.nameEn ? cat.nameEn : cat?.nameEl;
   const href    = pro.slug ? `/professional/${pro.slug}` : "#";
@@ -185,13 +169,7 @@ function ProfessionalCard({ pro }: { pro: DbProfessional }) {
 
         {/* Rating row */}
         <div style={{ display: "flex", alignItems: "center", gap: "0.4rem", marginBottom: "0.875rem" }}>
-          <Stars rating={pro.rating} />
-          <span style={{ fontSize: "0.8125rem", fontWeight: 600, color: "var(--color-text)" }}>
-            {fmt.rating(pro.rating)}
-          </span>
-          <span style={{ fontSize: "0.775rem", color: "var(--color-text-muted)" }}>
-            ({fmt.count(pro.review_count, ["κριτική", "κριτικές"], ["review", "reviews"])})
-          </span>
+          <Rating rating={pro.rating} count={pro.review_count} joined={pro.created_at} />
         </div>
 
         {/* Badges */}
@@ -302,7 +280,7 @@ export default async function SeoLandingPage({ params }: { params: PageParams })
   let professionals: DbProfessional[] = [];
 
   {
-    const columns = "id, slug, first_name, last_name, avatar_url, category_id, city, rating, review_count, price_text, booking_mode, booking_enabled";
+    const columns = "id, slug, first_name, last_name, avatar_url, category_id, city, rating, review_count, created_at, price_text, booking_mode, booking_enabled";
     const [chosen, inRegion] = await Promise.all([
       supabase
         .from("professionals")

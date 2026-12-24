@@ -53,6 +53,7 @@ import FavoriteButton                         from "@/components/professional/Fa
 import ReportButton                            from "@/components/professional/ReportButton";
 import { AVATAR_COLORS } from "@/lib/theme";
 import { formatter } from "@/lib/format";
+import Rating, { Stars } from "@/components/ui/Rating";
 
 // ── Next.js 16: params and searchParams are Promises ─────────
 type PageParams       = Promise<{ locale: string; slug: string }>;
@@ -114,24 +115,6 @@ interface DbReview {
   } | null;
   /** The professional's public answer (migration 036) */
   review_replies: { text: string } | null;
-}
-
-// ── Rating stars ──────────────────────────────────────────────
-function Stars({ rating, size = "md" }: { rating: number; size?: "sm" | "md" | "lg" }) {
-  const full  = Math.floor(rating);
-  const half  = rating - full >= 0.4 ? 1 : 0;
-  const empty = 5 - full - half;
-  const fontSize = size === "lg" ? "1.25rem" : size === "sm" ? "0.8rem" : "1rem";
-  return (
-    <span
-      style={{ color: "var(--color-accent-text)", fontSize, letterSpacing: "-1px" }}
-      aria-label={`${rating} από 5 αστέρια`}
-    >
-      {"★".repeat(full)}
-      {half ? "½" : ""}
-      {"☆".repeat(empty)}
-    </span>
-  );
 }
 
 // ── Initials avatar ───────────────────────────────────────────
@@ -292,7 +275,8 @@ export async function generateMetadata({
 
   return {
     title:       `${name} — ${catName}`,   // layout adds "| Trustia.gr"
-    description: t("metaDesc", {
+    // Without reviews there is no rating to announce
+    description: t(data.review_count > 0 ? "metaDesc" : "metaDescNew", {
       name,
       catName,
       city:        data.city ?? "",
@@ -711,13 +695,7 @@ export default async function ProfessionalProfilePage({
                 marginBottom: "0.875rem",
               }}
             >
-              <Stars rating={pro.rating} size="lg" />
-              <span style={{ fontWeight: 700, fontSize: "1.125rem", color: "var(--color-text)" }}>
-                {fmt.rating(pro.rating)}
-              </span>
-              <span style={{ fontSize: "0.875rem", color: "var(--color-text-muted)" }}>
-                {t("ratingCount", { count: pro.review_count })}
-              </span>
+              <Rating rating={pro.rating} count={pro.review_count} joined={pro.created_at} look="large" />
             </div>
 
             {/* Badges */}
@@ -956,7 +934,7 @@ export default async function ProfessionalProfilePage({
                     color:          "var(--color-text-muted)",
                   }}
                 >
-                  <ObjectPicture name="camera" size={88} />
+                  <ObjectPicture name="photo" size={88} />
                   <p style={{ margin: 0, fontSize: "0.875rem" }}>
                     {t("noPortfolio")}
                   </p>
@@ -1102,7 +1080,7 @@ export default async function ProfessionalProfilePage({
 
                       {/* Stars */}
                       <div style={{ marginBottom: review.text ? "0.5rem" : 0 }}>
-                        <Stars rating={review.rating} size="sm" />
+                        <Stars rating={review.rating} size="0.8rem" />
                       </div>
 
                       {/* Review text */}

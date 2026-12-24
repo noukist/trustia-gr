@@ -19,8 +19,8 @@ import { setRequestLocale, getTranslations }    from "next-intl/server";
 import { createClient }                         from "@/lib/supabase/server";
 import { findCategory } from "@/lib/categories";
 import { getCategories } from "@/lib/categories-server";
-import { formatter } from "@/lib/format";
-import { MapPin, Star, ArrowLeft, Users }       from "lucide-react";
+import Rating from "@/components/ui/Rating";
+import { MapPin, ArrowLeft, Users }       from "lucide-react";
 
 type PageParams = Promise<{ locale: string; slug: string }>;
 
@@ -62,6 +62,7 @@ interface DbBusinessPage {
     city:         string | null;
     rating:       number;
     review_count: number;
+    created_at:   string;
   };
 }
 
@@ -97,7 +98,7 @@ export default async function BusinessPage({ params }: { params: PageParams }) {
       "id, business_name, slug, about, cover_url, logo_url, " +
       "professional:professional_id(" +
         "id, slug, first_name, last_name, avatar_url, " +
-        "category_id, city, rating, review_count" +
+        "category_id, city, rating, review_count, created_at" +
       ")",
     )
     .eq("slug", slug)
@@ -129,7 +130,6 @@ export default async function BusinessPage({ params }: { params: PageParams }) {
   const portfolio = (portfolioRes.data ?? []) as DbPortfolioPhoto[];
 
   const cat      = findCategory(await getCategories(), pro.category_id);
-  const fmt = formatter(locale === "en");
   const catName  = locale === "en" && cat?.nameEn ? cat.nameEn : cat?.nameEl ?? "";
   const proName  = `${pro.first_name} ${pro.last_name}`;
   const proSlug  = pro.slug ?? pro.id;
@@ -238,15 +238,8 @@ export default async function BusinessPage({ params }: { params: PageParams }) {
                   </span>
                 </>
               )}
-              {pro.rating > 0 && (
-                <>
-                  <span style={{ color: "var(--color-border)" }}>·</span>
-                  <span style={{ display: "flex", alignItems: "center", gap: "0.25rem", fontSize: "0.875rem", color: "var(--color-text-muted)" }}>
-                    <Star size={13} fill="#F59E0B" style={{ color: "#F59E0B" }} />
-                    {fmt.rating(pro.rating)} ({pro.review_count})
-                  </span>
-                </>
-              )}
+              <span style={{ color: "var(--color-border)" }}>·</span>
+              <Rating rating={pro.rating} count={pro.review_count} joined={pro.created_at} look="line" />
             </div>
           </div>
 
