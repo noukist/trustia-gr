@@ -35,7 +35,7 @@ const ACTIONS: Record<string, string> = {
   "group.insert": "Νέα ομάδα", "group.update": "Αλλαγή ομάδας", "group.delete": "Διαγραφή ομάδας",
   "member.insert": "Μπήκε σε ομάδα", "member.accept": "Δέχτηκε την πρόσκληση", "member.delete": "Βγήκε από ομάδα",
   "invitation.insert": "Πρόσκληση", "invitation.delete": "Ακύρωση πρόσκλησης",
-  "professional.update": "Κατάσταση επαγγελματία", "licence.update": "Άδεια", "payment.update": "Πληρωμή", "report.update": "Αναφορά για",
+  "professional.update": "Κατάσταση επαγγελματία", "professional.trades": "Επαγγέλματα", "professional.category": "Κύριο επάγγελμα", "licence.update": "Άδεια", "payment.update": "Πληρωμή", "report.update": "Αναφορά για",
   "review.take_down": "Κατέβηκε κριτική για", "review.restore": "Ξαναμπήκε κριτική για",
   "category.insert": "Νέα κατηγορία", "category.update": "Αλλαγή κατηγορίας", "category.delete": "Διαγραφή κατηγορίας",
   "announcement.insert": "Νέα ανακοίνωση", "announcement.update": "Αλλαγή ανακοίνωσης", "announcement.delete": "Διαγραφή ανακοίνωσης",
@@ -43,7 +43,7 @@ const ACTIONS: Record<string, string> = {
   "price.insert": "Νέα τιμή", "price.update": "Αλλαγή τιμής", "price.delete": "Διαγραφή τιμής",
 };
 const FIELDS: Record<string, string> = {
-  name: "Όνομα", group: "Ομάδα", grants: "Δικαιώματα", status: "Κατάσταση", payment_status: "Πληρωμή", licence: "Κατάσταση", note: "Γιατί", review_reason: "Λόγος", rating: "Αστέρια",
+  trades: "Επαγγέλματα", category_id: "Επάγγελμα", name: "Όνομα", group: "Ομάδα", grants: "Δικαιώματα", status: "Κατάσταση", payment_status: "Πληρωμή", licence: "Κατάσταση", note: "Γιατί", review_reason: "Λόγος", rating: "Αστέρια",
   name_el: "Ελληνικό όνομα", name_en: "Αγγλικό όνομα", tier: "Ομάδα τιμής", icon: "Εικονίδιο", active: "Φαίνεται στο site",
   text_el: "Ελληνικό κείμενο", text_en: "Αγγλικό κείμενο", link_url: "Σύνδεσμος", value: "Τιμή", total: "Ποσό", months: "Μήνες",
 };
@@ -62,8 +62,9 @@ function grantText(grant: string, categoryNames: Record<string, string>): string
 
 function show(field: string, value: unknown, categoryNames: Record<string, string>): string {
   if (value === undefined || value === null || value === "") return "τίποτα";
-  if (Array.isArray(value)) return value.length ? value.map((v) => (field === "grants" ? grantText(String(v), categoryNames) : String(v))).join(", ") : "κανένα";
+  if (Array.isArray(value)) return value.length ? value.map((v) => (field === "grants" ? grantText(String(v), categoryNames) : field === "trades" ? categoryNames[String(v)] ?? String(v) : String(v))).join(", ") : "κανένα";
   if (typeof value === "object") return Object.entries(value).map(([k, v]) => `${k}: ${v}`).join(", ");
+  if (field === "category_id") return categoryNames[String(value)] ?? String(value);
   if (field === "group" || field === "name") return groupLabel(String(value));
   if (field === "review_reason") return REVIEW_REASONS[value as ReviewReason]?.staff ?? String(value);
   if (field === "licence") return LICENCE_WORDS[String(value)] ?? String(value);

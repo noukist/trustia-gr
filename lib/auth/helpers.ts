@@ -32,8 +32,8 @@ import { createClient } from "@/lib/supabase/client";
 // ---------------------------------------------------------------
 
 /** Sign in (or sign up) via Google OAuth. Redirects browser away. */
-export async function signInWithGoogle() {
-  rememberNextPath();
+export async function signInWithGoogle(back?: string) {
+  rememberNextPath(back);
   const supabase = createClient();
   return supabase.auth.signInWithOAuth({
     provider: "google",
@@ -44,8 +44,8 @@ export async function signInWithGoogle() {
 }
 
 /** Sign in (or sign up) via Facebook OAuth. Redirects browser away. */
-export async function signInWithFacebook() {
-  rememberNextPath();
+export async function signInWithFacebook(back?: string) {
+  rememberNextPath(back);
   const supabase = createClient();
   return supabase.auth.signInWithOAuth({
     provider: "facebook",

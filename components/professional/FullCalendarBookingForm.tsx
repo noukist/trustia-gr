@@ -57,6 +57,8 @@ interface FullCalendarBookingFormProps {
   services:       ServiceItem[];
   /** "Book again": what the last booking had */
   again?:         AgainBooking | null;
+  /** The trade they were searching for; the database keeps it only if it is one of the professional's */
+  trade?:         string | null;
   onClose:        () => void;
 }
 
@@ -75,6 +77,7 @@ export default function FullCalendarBookingForm({
   proName,
   services,
   again,
+  trade = null,
   onClose,
 }: FullCalendarBookingFormProps) {
   const t      = useTranslations("profile");
@@ -237,6 +240,7 @@ export default function FullCalendarBookingForm({
         .insert({
           professional_id: professionalId,
           customer_id:     customerId,
+          category_id:     trade,
           // Stamp customer contact so the professional can see who booked
           // without needing a JOIN to the customers table.
           customer_name:   customerName,

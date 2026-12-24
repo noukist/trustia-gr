@@ -99,6 +99,7 @@ interface DbProfessionalRow {
   first_name:    string;
   last_name:     string;
   category_id:   string;
+  category_ids:  string[];
   status:        "pending" | "active" | "inactive" | "banned";
   profile_views: number;
   review_count:  number;
@@ -216,7 +217,7 @@ export default async function AdminPage({
       .from("professionals")
       .select(`
         id, user_id, slug, first_name, last_name,
-        category_id, status, profile_views, review_count, rating,
+        category_id, category_ids, status, profile_views, review_count, rating,
         created_at,
         subscriptions (
           id, tier, billing_plan, monthly_price,
@@ -737,6 +738,7 @@ export default async function AdminPage({
                               {/* Category — hidden on mobile */}
                               <td className="hidden sm:table-cell" style={{ padding: "0.875rem", color: "var(--color-text-muted)", whiteSpace: "nowrap", fontSize: "0.8rem" }}>
                                 <CategoryLabel id={cat?.id}>{cat?.nameEl ?? pro.category_id}</CategoryLabel>
+                                {pro.category_ids.slice(1).map((id) => <span key={id} style={{ display: "block" }}>+ {findCategory(categories, id)?.nameEl ?? id}</span>)}
                               </td>
 
                               {/* Status badge — always visible */}

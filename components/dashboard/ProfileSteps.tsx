@@ -24,7 +24,7 @@ const FIRST_REVIEWS = 3;
 
 interface Props {
   pro: {
-    id: string; avatar_url: string | null; bio: string | null; price_text: string | null; category_id: string;
+    id: string; avatar_url: string | null; bio: string | null; price_text: string | null; category_ids: string[];
     booking_mode: "contact" | "date" | "full"; profile_complete: boolean; status: string; review_count: number;
   };
   en: boolean;
@@ -36,14 +36,14 @@ export default async function ProfileSteps({ pro, en }: Props) {
   const say: Say = (greek, english) => (en ? english : greek);
   const supabase = await createClient();
   const count = (table: string) => supabase.from(table).select("id", { count: "exact", head: true }).eq("professional_id", pro.id);
-  const needsLicence = licenceRule(pro.category_id) !== undefined && licenceRule(pro.category_id) !== null;
+  const needLicence = pro.category_ids.filter((id) => licenceRule(id));
 
   const [work, services, priced, hours, licence] = await Promise.all([
     count("portfolio_photos").is("deleted_at", null),
     count("professional_services").eq("active", true),
     count("professional_services").eq("active", true).gt("price", 0), // 0 = no price written
     count("availability_slots").eq("is_blocked", false),
-    needsLicence ? supabase.from("professional_licences").select("professional_id", { count: "exact", head: true }).eq("professional_id", pro.id) : null,
+    needLicence.length > 0 ? supabase.from("professional_licences").select("professional_id", { count: "exact", head: true }).eq("professional_id", pro.id).in("category_id", needLicence) : null,
   ]);
   // A step we could not check is left out: better silent than asking for something that is there
   const has = (result: { count: number | null; error: unknown }) => (result.error ? null : (result.count ?? 0) > 0);
@@ -69,7 +69,7 @@ export default async function ProfileSteps({ pro, en }: Props) {
     has(work) !== null && { id: "work", done: has(work)!, href: profile,
       title: say("Δείξε μια δουλειά σου", "Show one of your jobs"), short: say("δουλειά σου", "a job of yours"),
       why: say("Μία φωτογραφία από δουλειά που τελείωσες. Το πριν και μετά είναι ακόμα καλύτερο.", "One photo of a finished job. Before and after is even better."), go: say("Ανέβασε φωτογραφία", "Upload a photo") },
-    licence && has(licence) !== null && { id: "licence", done: has(licence)!, href: profile,
+    licence && has(licence) !== null && { id: "licence", done: (licence.count ?? 0) >= needLicence.length, href: profile,
       title: say("Δήλωσε την άδειά σου", "Declare your licence"), short: say("άδεια", "licence"),
       why: say("Το επάγγελμά σου θέλει άδεια. Στο προφίλ φαίνεται ότι τη δήλωσες, όχι ο αριθμός της.", "Your trade needs a licence. The profile shows that you declared it, not its number."), go: say("Δήλωσε άδεια", "Declare it") },
     { id: "reviews", done: pro.review_count >= FIRST_REVIEWS, href: "/dashboard?tab=reviews",

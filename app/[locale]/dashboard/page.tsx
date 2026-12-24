@@ -56,6 +56,7 @@ import { PushInvite } from "@/components/push/PushSwitch";
 import ReviewsTab           from "@/components/dashboard/ReviewsTab";
 import AvailabilityEditor   from "@/components/dashboard/AvailabilityEditor";
 import BusinessPageEditor  from "@/components/dashboard/BusinessPageEditor";
+import TradesEditor, { type TradeFind } from "@/components/dashboard/TradesEditor";
 import LicenceEditor        from "@/components/dashboard/LicenceEditor";
 import ReferralsTab         from "@/components/dashboard/ReferralsTab";
 import PayNowButton         from "@/components/dashboard/PayNowButton";
@@ -89,6 +90,8 @@ interface DbProfessional {
   email:           string;
   avatar_url:      string | null;
   category_id:     string;
+  /** Every trade, the main one first (migration 160) */
+  category_ids:    string[];
   tier:            "light" | "trades" | "specialists";
   city:            string | null;
   lat:             number | null;
@@ -1055,7 +1058,7 @@ export default async function DashboardPage({
     .from("professionals")
     .select(
       "id, slug, first_name, last_name, avatar_url, " +
-      "category_id, tier, city, lat, lng, bio, price_text, booking_mode, " +
+      "category_id, category_ids, tier, city, lat, lng, bio, price_text, booking_mode, " +
       "rating, review_count, profile_views, phone_reveals, profile_complete, status, created_at, " +
       "vacation_start, vacation_end",
     )
@@ -1105,6 +1108,11 @@ export default async function DashboardPage({
   const { data: ownPrices, error: priceError } = await supabase.rpc("my_subscription_prices");
   if (priceError) console.error("[dashboard] own prices not read:", priceError.message);
   const plans = priceError ? await getPlans() : toPlans(ownPrices);
+
+  // ── How many people found them as what (only with several trades) ──
+  const { data: tradeFinds, error: findsError } = tab === "profile" && pro.category_ids.length > 1
+    ? await supabase.rpc("my_trade_finds") : { data: null, error: null };
+  if (findsError) console.error("[dashboard] trade finds:", findsError.message);
 
   // ── Derived values ────────────────────────────────────────
   const proInitials = initials(pro.first_name, pro.last_name);
@@ -1204,8 +1212,12 @@ export default async function DashboardPage({
               }}
               isOAuthAccount={isOAuthAccount}
             />
-            {/* ── Licence — only in the trades that need one ── */}
-            <LicenceEditor professionalId={pro.id} categoryId={pro.category_id} name={`${pro.first_name} ${pro.last_name}`} />
+            {/* ── The other trades; it starts again when the main one changes ── */}
+            <TradesEditor key={pro.category_id} trades={pro.category_ids} finds={(tradeFinds ?? []) as TradeFind[]} />
+            {/* ── Licence — one for each trade that needs one ── */}
+            {pro.category_ids.map((id) => (
+              <LicenceEditor key={id} professionalId={pro.id} categoryId={id} main={id === pro.category_id} name={`${pro.first_name} ${pro.last_name}`} />
+            ))}
             {/* ── Services catalog editor — shown below profile fields ── */}
             <ServicesEditor professionalId={pro.id} />
             {/* ── Portfolio photo upload — shown below services ── */}
@@ -1214,7 +1226,7 @@ export default async function DashboardPage({
             <EmailSettings userId={user.id} forProfessional />
           </>
         ) : tab === "bookings" ? (
-          <BookingsTab professionalId={pro.id} />
+          <BookingsTab professionalId={pro.id} severalTrades={pro.category_ids.length > 1} />
         ) : tab === "reviews" ? (
           <ReviewsTab professionalId={pro.id} />
         ) : tab === "availability" ? (

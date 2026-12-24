@@ -19,6 +19,9 @@
 import { User, Phone, Mail } from "lucide-react";
 import ObjectPicture from "@/components/three/ObjectPicture";
 import { IconText } from "@/components/ui/ServiceIcons";
+import CategoryLabel from "@/components/ui/CategoryLabel";
+import { findCategory } from "@/lib/categories";
+import { getCategories } from "@/lib/categories-server";
 import { createClient }    from "@/lib/supabase/server";
 import { mustRead } from "@/lib/supabase/must-read";
 import { Link }            from "@/i18n/navigation";
@@ -40,6 +43,7 @@ interface BookingService {
 
 interface DbBooking extends Proposal {
   id:              string;
+  category_id:     string | null;
   professional_id: string;
   end_time:        string | null;
   booking_date:   string;
@@ -61,14 +65,21 @@ interface DbBooking extends Proposal {
 
 export default async function BookingsTab({
   professionalId,
+  severalTrades = false,
 }: {
   professionalId: string;
+  severalTrades?: boolean;
 }) {
   // Get locale for date formatting + load translations
   const locale   = await getLocale();
   const t        = await getTranslations({ locale, namespace: "dashboard.bookings" });
   const supabase = await createClient();
   const say = (greek: string, english: string) => (locale === "en" ? english : greek);
+  const categories = await getCategories();
+  const tradeName  = (id: string) => {
+    const category = findCategory(categories, id);
+    return category && <CategoryLabel id={id}>{say(category.nameEl, category.nameEn)}</CategoryLabel>;
+  };
 
   // Open ones are read on their own. In one list of 50 by date, a busy
   // professional's request for tomorrow was pushed out by 50 later bookings.
@@ -76,7 +87,7 @@ export default async function BookingsTab({
     .from("bookings")
     .select(
       "id, professional_id, booking_date, start_time, end_time, booking_mode, status, " +
-      "description, customer_name, customer_phone, customer_email, " +
+      "category_id, description, customer_name, customer_phone, customer_email, " +
       "total_price, services, created_at, response_deadline, professional_happened, " +
       "proposed_by, proposed_date, proposed_start",
     )
@@ -259,6 +270,9 @@ export default async function BookingsTab({
                 {label}
               </span>
             </div>
+
+            {/* Which of their trades it is about, when they have several */}
+            {severalTrades && booking.category_id && tradeName(booking.category_id)}
 
             {/* Customer contact (if provided in the booking) */}
             {(booking.customer_name || booking.customer_phone || booking.customer_email) && (

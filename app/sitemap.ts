@@ -66,12 +66,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // ── Dynamic professional profile pages ─────────────────────
   let proEntries: MetadataRoute.Sitemap = [];
   // Real professionals only; the city pages below are counted from them
-  let pros: { slug: string | null; updated_at: string | null; category_id: string; city: string | null; profile_complete: boolean; professional_areas: { area_id: string }[] }[] = [];
+  let pros: { slug: string | null; updated_at: string | null; category_ids: string[]; city: string | null; profile_complete: boolean; professional_areas: { area_id: string }[] }[] = [];
   try {
     const supabase = await createClient();
     const { data: professionals } = await fetchAll((from, to) => supabase
       .from("professionals")
-      .select("slug, updated_at, category_id, city, profile_complete, professional_areas(area_id)")
+      .select("slug, updated_at, category_ids, city, profile_complete, professional_areas(area_id)")
       .eq("status", "active")
       .is("deleted_at", null)
       .or(NOT_DEMO_FILTER)
@@ -91,7 +91,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // /services?category=X, only with enough real professionals: the same
   // rule as the page itself (generateMetadata in services/page.tsx).
   const categoryEntries = categories
-    .filter((cat) => isCategoryListed(pros.filter((p) => p.category_id === cat.id && p.profile_complete).length))
+    .filter((cat) => isCategoryListed(pros.filter((p) => p.category_ids.includes(cat.id) && p.profile_complete).length))
     .flatMap((cat) => both(`/services?category=${encodeURIComponent(cat.id)}`, 0.8, "weekly"));
 
   // ── City pages (/plumber/kavala) ──────────────────────────
@@ -99,7 +99,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const cityEntries: MetadataRoute.Sitemap = categories.flatMap((cat) =>
     CITY_PLACES
       .filter((place) => isListed(place, pros.filter((p) =>
-        p.category_id === cat.id && p.profile_complete
+        p.category_ids.includes(cat.id) && p.profile_complete
         && servesAreaPage({ city: p.city, areas: p.professional_areas.map((a) => a.area_id) }, place)).length))
       .flatMap((place) => both(`/${cat.id}/${place.id}`, 0.85, "weekly")));
 

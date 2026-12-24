@@ -58,7 +58,7 @@ export default async function SimilarProfessionals({ bookingId, categoryId, time
                 padding: "0.75rem 0.875rem", borderRadius: "10px", backgroundColor: "var(--color-bg)", border: "1px solid var(--color-border)",
               }}
             >
-              <Link href={`/professional/${pro.slug}`} style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: "0.25rem", textDecoration: "none", color: "var(--color-text)" }}>
+              <Link href={`/professional/${pro.slug}?trade=${categoryId}`} style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: "0.25rem", textDecoration: "none", color: "var(--color-text)" }}>
                 <span>
                   <strong style={{ display: "block", fontSize: "0.9rem", color: "var(--color-primary-text)" }}>{pro.first_name} {pro.last_name} <DemoLabel id={pro.id} /></strong>
                   <span style={{ display: "inline-flex", alignItems: "center", gap: "0.25rem", fontSize: "0.8rem", color: "var(--color-text-muted)" }}>
@@ -80,7 +80,7 @@ export default async function SimilarProfessionals({ bookingId, categoryId, time
               </Link>
               {pro.can_send && !dayPassed
                 ? <SendToAnotherButton bookingId={bookingId} professionalId={pro.id} name={`${pro.first_name} ${pro.last_name}`} />
-                : <Button size="sm" variant="outline" href={`/professional/${pro.slug}`}>{say("Δες το προφίλ", "See the profile")}</Button>}
+                : <Button size="sm" variant="outline" href={`/professional/${pro.slug}?trade=${categoryId}`}>{say("Δες το προφίλ", "See the profile")}</Button>}
             </li>
           ))}
         </ul>

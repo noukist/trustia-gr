@@ -56,6 +56,8 @@ export async function generateMetadata({ params }: { params: PageParams }): Prom
 
 interface DbBooking extends Proposal {
   id:              string;
+  /** Empty when we do not know which of several trades it was */
+  category_id:     string | null;
   professional_id: string;
   booking_date:    string;
   booking_mode:    string;
@@ -113,7 +115,7 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
       .from("bookings")
       .select(
         "id, professional_id, booking_date, booking_mode, status, cancelled_by, cancel_reason, description, " +
-        "start_time, end_time, total_price, services, created_at, response_deadline, customer_happened, " +
+        "category_id, start_time, end_time, total_price, services, created_at, response_deadline, customer_happened, " +
         "proposed_by, proposed_date, proposed_start, " +
         "professionals(user_id, first_name, last_name, slug, category_id, avatar_url)",
       )
@@ -265,7 +267,7 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
 
           {ordered.map((booking) => {
             const pro    = booking.professionals;
-            const cat    = pro ? findCategory(categories, pro.category_id) : null;
+            const cat    = findCategory(categories, booking.category_id);
             const style  = badgeOf(booking, say);
             const label  = style.label;
             const isPending = booking.status === "pending";
@@ -463,7 +465,7 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
                 {needsAnother && (
                   <SimilarProfessionals
                     bookingId={booking.id}
-                    categoryId={pro.category_id}
+                    categoryId={booking.category_id ?? pro.category_id}
                     time={booking.start_time?.slice(0, 5) ?? null}
                     locale={locale}
                     dayPassed={neverCame}

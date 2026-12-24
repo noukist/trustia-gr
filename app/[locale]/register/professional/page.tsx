@@ -36,6 +36,7 @@ import { sendWaitingEmails } from "@/app/actions/send-notification-emails";
 import { sendContactMessage } from "@/app/actions/send-contact-message";
 import { CATEGORY_REQUEST_SUBJECT } from "@/lib/categories";
 import { useCategories } from "@/components/CategoriesProvider";
+import MoreTrades from "@/components/professional/MoreTrades";
 import ToolboxProgress from "@/components/professional/ToolboxProgress";
 import TradePicker, { TIER_LABEL } from "@/components/professional/TradePicker";
 import { isPhoneOk } from "@/components/professional/BookingExtras";
@@ -68,6 +69,8 @@ type PlanId      = "monthly" | "semi" | "annual";
 interface WizardData {
   // Step 1
   categoryId:    string;   // "" | id of a category | "other"
+  /** What else they do, besides categoryId */
+  extraIds:      string[];
   categoryOther: string;   // description when categoryId === "other"
   // Step 2
   bookingMode:   BookingMode;
@@ -92,6 +95,7 @@ interface WizardData {
 
 const INITIAL_DATA: WizardData = {
   categoryId:       "",
+  extraIds:         [],
   categoryOther:    "",
   bookingMode:      "contact",   // default per spec
   billingPlan:      "annual",    // default: 12-month, pre-selected per spec
@@ -190,11 +194,17 @@ function Step1({
   return (
     <div>
       <h2 style={styles.stepTitle}>{say("Τι δουλειά κάνεις;", "What do you do?")}</h2>
+      {/* Above the long list, or nobody on a phone would see it */}
+      {data.categoryId && data.categoryId !== "other" && (
+        <div style={{ marginBottom: "1.5rem", padding: "1rem", borderRadius: "12px", border: "1.5px solid var(--color-border)", backgroundColor: "var(--color-bg-elevated)" }}>
+          <MoreTrades main={data.categoryId} extra={data.extraIds} onChange={(extraIds) => onChange({ extraIds })} />
+        </div>
+      )}
       <TradePicker
         chosen={data.categoryId}
         other={data.categoryOther}
         error={error}
-        onChoose={(id) => onChange({ categoryId: id, categoryOther: id === "other" ? data.categoryOther : "" })}
+        onChoose={(id) => onChange({ categoryId: id, categoryOther: id === "other" ? data.categoryOther : "", extraIds: data.extraIds.filter((x) => x !== id) })}
         onOther={(words) => onChange({ categoryId: "other", categoryOther: words })}
       />
     </div>
@@ -702,7 +712,9 @@ function Step4({
 }) {
   const say = useSay();
   // Find the selected category and plan for the summary
-  const category = useCategories().find((c) => c.id === data.categoryId);
+  const categories = useCategories();
+  const category = categories.find((c) => c.id === data.categoryId);
+  const extra    = categories.filter((c) => category && data.extraIds.includes(c.id));
   const plan     = usePlans().find((p) => p.id === data.billingPlan);
   const [showPlans, setShowPlans] = useState(false);
   const change   = (step: number) => ({ onEdit: () => onEdit(step), editLabel: say("Αλλαγή", "Change") });
@@ -725,6 +737,7 @@ function Step4({
         <SummaryRow label={say("Δουλειά", "Trade")} {...change(1)}>
           {category ? <WithPicture name={category.picture}>{say(category.nameEl, category.nameEn)}</WithPicture> : data.categoryOther}
         </SummaryRow>
+        {extra.length > 0 && <SummaryRow label={say("Κάνεις και", "You also do")} {...change(1)}>{extra.map((c) => say(c.nameEl, c.nameEn)).join(", ")}</SummaryRow>}
         <SummaryRow label={say("Κράτηση", "Bookings")} {...change(2)}>
           {modeMeta && <WithPicture name={modeMeta.picture}>{say(...modeMeta.title)}</WithPicture>}
         </SummaryRow>
@@ -1119,6 +1132,14 @@ export default function ProfessionalRegistrationPage() {
       }
 
       forgetAnswers(); // the profile exists now
+
+      // What else they do. A service may have closed since the answers were kept.
+      // The account exists already: if this fails, the dashboard has the same list
+      const extra = data.extraIds.filter((id) => categories.some((c) => c.id === id));
+      if (extra.length > 0) {
+        const { error: tradesError } = await supabase.rpc("set_my_trades", { p_extra: extra });
+        if (tradesError) console.error("[register] other trades not saved:", tradesError.message);
+      }
 
       // 4. News and offers. An empty box counts as a no only for someone who
       // has never answered, so an earlier yes is not undone here. The account

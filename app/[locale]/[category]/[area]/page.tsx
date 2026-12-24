@@ -42,6 +42,8 @@ import { Link }                         from "@/i18n/navigation";
 import { createClient }                 from "@/lib/supabase/server";
 import { mustRead } from "@/lib/supabase/must-read";
 import { findCategory } from "@/lib/categories";
+import { profileHref } from "@/lib/trades";
+import AlsoDoes from "@/components/ui/AlsoDoes";
 import { getCategories } from "@/lib/categories-server";
 import type { Category }                from "@/lib/constants";
 import { CITY_PLACES, findPlace, isListed, nearbyPlaces, placeAreaIds, regionFilter, type Place } from "@/lib/areaPages";
@@ -61,6 +63,8 @@ interface DbProfessional {
   last_name:       string;
   avatar_url:      string | null;
   category_id:     string;
+  /** Every trade, the main one first */
+  category_ids:    string[];
   city:            string | null;
   rating:          number;
   review_count:    number;
@@ -80,7 +84,7 @@ async function countRealPros(categoryId: string, place: Place): Promise<number> 
   const real = (columns: string) => supabase
     .from("professionals")
     .select(columns, { count: "exact", head: true })
-    .eq("category_id", categoryId)
+    .contains("category_ids", [categoryId])
     .eq("status", "active")
     .eq("profile_complete", true)
     .is("deleted_at", null)
@@ -113,12 +117,12 @@ function Stars({ locale, rating }: { locale: string; rating: number }) {
 }
 
 // ── Professional card (same style as /services) ───────────────
-function ProfessionalCard({ pro }: { pro: DbProfessional }) {
+function ProfessionalCard({ pro, trade }: { pro: DbProfessional; /** The one this page is about */ trade: string }) {
   const locale  = useLocale();
   const en      = locale === "en";
-  const cat     = findCategory(use(getCategories()), pro.category_id);
+  const cat     = findCategory(use(getCategories()), trade);
   const catName = locale === "en" && cat?.nameEn ? cat.nameEn : cat?.nameEl;
-  const href    = pro.slug ? `/professional/${pro.slug}` : "#";
+  const href    = profileHref(pro, trade);
 
   const MODE_META: Record<string, { color: string; label: string }> = {
     contact: { color: "var(--color-neutral-text)",              label: en ? "Phone"          : "Τηλέφωνο" },
@@ -179,6 +183,7 @@ function ProfessionalCard({ pro }: { pro: DbProfessional }) {
                 <CategoryLabel id={cat?.id}>{catName}</CategoryLabel>
               </p>
             )}
+            <AlsoDoes trades={pro.category_ids} except={trade} />
             {pro.city && (
               <p style={{ display: "flex", alignItems: "center", gap: "0.2rem", margin: "0.2rem 0 0", fontSize: "0.775rem", color: "var(--color-text-muted)" }}>
                 <MapPin size={11} />
@@ -289,13 +294,13 @@ export default async function SeoLandingPage({ params }: { params: PageParams })
   let professionals: DbProfessional[] = [];
 
   {
-    const columns = "id, slug, first_name, last_name, avatar_url, category_id, city, rating, review_count, price_text, booking_mode, booking_enabled";
+    const columns = "id, slug, first_name, last_name, avatar_url, category_id, category_ids, city, rating, review_count, price_text, booking_mode, booking_enabled";
     const [chosen, inRegion] = await Promise.all([
       supabase
         .from("professionals")
         .select(`${columns}, professional_areas!inner(area_id)`)
         .in("professional_areas.area_id", placeAreaIds(place))
-        .eq("category_id", categoryId)
+        .contains("category_ids", [categoryId])
         .eq("status", "active")
         .eq("profile_complete", true)
         .is("deleted_at", null)
@@ -305,7 +310,7 @@ export default async function SeoLandingPage({ params }: { params: PageParams })
       supabase
         .from("professionals")
         .select(`${columns}, professional_areas(area_id)`)
-        .eq("category_id", categoryId)
+        .contains("category_ids", [categoryId])
         .eq("status", "active")
         .eq("profile_complete", true)
         .is("deleted_at", null)
@@ -518,7 +523,7 @@ export default async function SeoLandingPage({ params }: { params: PageParams })
             }}
           >
             {professionals.map((pro) => (
-              <ProfessionalCard key={pro.id} pro={pro} />
+              <ProfessionalCard key={pro.id} pro={pro} trade={categoryId} />
             ))}
           </div>
         ) : (

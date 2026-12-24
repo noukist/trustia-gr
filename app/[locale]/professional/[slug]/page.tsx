@@ -44,6 +44,7 @@ import { createClient }                        from "@/lib/supabase/server";
 import { mustRead } from "@/lib/supabase/must-read";
 import { setRequestLocale, getTranslations }   from "next-intl/server";
 import { findCategory } from "@/lib/categories";
+import { tradeOf } from "@/lib/trades";
 import { getCategories } from "@/lib/categories-server";
 import { isDemoProfessional }                  from "@/lib/demo";
 import WhatWeChecked from "@/components/profile/WhatWeChecked";
@@ -74,6 +75,8 @@ interface DbProfessional {
   last_name:       string;
   avatar_url:      string | null;
   category_id:     string;
+  /** Every trade, the main one first */
+  category_ids:    string[];
   tier:            string;
   city:            string | null;
   bio:             string | null;
@@ -115,6 +118,8 @@ interface DbReview {
   type:       ReviewKind;
   weight:     number;
   created_at: string;
+  /** Which trade it is about, when we know (migration 162) */
+  category_id: string | null;
   /** "Μαρία Π.", or null: shown as "Ανώνυμος" (migration 106) */
   author_name: string | null;
   /** The professional says that this job never happened (migration 131) */
@@ -283,7 +288,7 @@ export async function generateMetadata({
 
   const { data, error } = await supabase
     .from("professionals")
-    .select("id, first_name, last_name, category_id, city, rating, review_count")
+    .select("id, first_name, last_name, category_ids, city, rating, review_count")
     .eq("slug", slug)
     .eq("status", "active")
     .maybeSingle();
@@ -294,8 +299,10 @@ export async function generateMetadata({
     return { title: t("metaNotFound"), robots: { index: false } };
   }
 
-  const cat     = findCategory(await getCategories(), data.category_id);
-  const catName = locale === "en" && cat?.nameEn ? cat.nameEn : cat?.nameEl ?? "";
+  // The first three trades: a longer title is cut by the search engines
+  const list    = await getCategories();
+  const catName = (data.category_ids as string[]).slice(0, 3).flatMap((id) => findCategory(list, id) ?? [])
+    .map((c) => (locale === "en" ? c.nameEn : c.nameEl)).join(", ");
   const name    = `${data.first_name} ${data.last_name}`;
 
   return pageMetadata({
@@ -336,6 +343,8 @@ export default async function ProfessionalProfilePage({
 
   // ── From "If they came, you can leave a review" (?review=1) ──
   const reviewNow = sp["review"] === "1";
+  /** What they were searching for when they found this person: lib/trades.ts */
+  const searched = String(sp["trade"] ?? "");
 
   setRequestLocale(locale);
   const supabase  = await createClient();
@@ -347,7 +356,7 @@ export default async function ProfessionalProfilePage({
     .from("professionals")
     .select(
       "id, slug, first_name, last_name, avatar_url, " +
-      "category_id, tier, city, bio, price_text, " +
+      "category_id, category_ids, tier, city, bio, price_text, " +
       `${FACTS_EMBED}, ` + "rating, review_count, rank, booking_mode, booking_enabled, " +
       "vacation_start, vacation_end, created_at",
     )
@@ -389,7 +398,7 @@ export default async function ProfessionalProfilePage({
     supabase
       .from("reviews")
       .select(
-        "id, rating, text, type, weight, created_at, " +
+        "id, rating, text, type, weight, created_at, category_id, " +
         "author_name, professional_disagrees, review_replies(text)",
       )
       .eq("professional_id", pro.id)
@@ -399,8 +408,8 @@ export default async function ProfessionalProfilePage({
       .limit(50),
 
     // Licence: only its status and date, and only in trades that need one
-    licenceRule(pro.category_id)
-      ? supabase.rpc("public_licence", { p_professional_id: pro.id }).maybeSingle<PublicLicence>()
+    pro.category_ids.some((id) => licenceRule(id))
+      ? supabase.rpc("public_licences", { p_professional_id: pro.id })
       : null,
 
     // The page of their business, if they made one
@@ -435,6 +444,7 @@ export default async function ProfessionalProfilePage({
   let reviewExisting: { id: string; rating: number; text: string | null; type: string } | null = null;
   let isFavorited = false;
   let again: AgainBooking | null = null;
+  let againTrade: string | null = null;
 
   // From a reminder, perhaps weeks after the last visit: sign in and come back
   if (againId && !user) {
@@ -494,7 +504,7 @@ export default async function ProfessionalProfilePage({
         againId
           ? supabase
               .from("bookings")
-              .select("description, services")
+              .select("description, services, category_id")
               .eq("id", againId)
               .eq("professional_id", pro.id)
               .eq("customer_id", custRow.id)
@@ -507,6 +517,7 @@ export default async function ProfessionalProfilePage({
       if (againRes.data) {
         const had = (againRes.data.services ?? []) as { service_id?: string }[];
         again = { description: againRes.data.description ?? "", serviceIds: had.flatMap((s) => s.service_id ?? []) };
+        againTrade = againRes.data.category_id;
       }
 
       reviewCompletedBookingId = bookingRes.data?.id ?? null;
@@ -517,7 +528,11 @@ export default async function ProfessionalProfilePage({
 
   // ── 4. Derived values ────────────────────────────────────
   const t   = await getTranslations("profile");
-  const cat = findCategory(await getCategories(), pro.category_id);
+  const categories = await getCategories();
+  const cat = findCategory(categories, pro.category_id);
+  const tradeName = (id: string) => { const c = findCategory(categories, id); return c ? say(c.nameEl, c.nameEn) : id; };
+  // Goes along to the phone number and the booking
+  const trade = tradeOf(pro.category_ids, searched) ?? tradeOf(pro.category_ids, againTrade);
   // Locale-aware category name
   const catDispName = locale === "en" && cat?.nameEn ? cat.nameEn : cat?.nameEl ?? "";
   const name        = `${pro.first_name} ${pro.last_name}`;
@@ -730,9 +745,12 @@ export default async function ProfessionalProfilePage({
                 fontSize:     "1rem",
                 color:        "var(--color-text-muted)",
                 margin:       "0 0 0.25rem",
+                display:      "flex",
+                flexWrap:     "wrap",
+                gap:          "0.125rem 0.875rem",
               }}
             >
-              <CategoryLabel id={cat?.id} size={18}>{catDispName || pro.category_id}</CategoryLabel>
+              {pro.category_ids.map((id) => <CategoryLabel key={id} id={id} size={18}>{tradeName(id)}</CategoryLabel>)}
             </p>
 
             {pro.city && (
@@ -927,7 +945,7 @@ export default async function ProfessionalProfilePage({
             {/* What we checked and what we did not. Left out when it could not be read. */}
             {!licenceResult?.error && (
               <Section title={say("Τι έχουμε ελέγξει", "What we have checked")}>
-                <WhatWeChecked categoryId={pro.category_id} licence={licenceResult?.data ?? null} />
+                <WhatWeChecked trades={pro.category_ids.map((id) => ({ id, name: tradeName(id), licence: ((licenceResult?.data ?? []) as PublicLicence[]).find((l) => l.category_id === id) ?? null }))} />
               </Section>
             )}
 
@@ -1158,6 +1176,8 @@ export default async function ProfessionalProfilePage({
                             }}
                           >
                             {relativeDate(review.created_at, locale)}
+                            {/* With one trade it says nothing new */}
+                            {pro.category_ids.length > 1 && review.category_id && ` · ${say("για", "for")}: ${tradeName(review.category_id)}`}
                           </p>
                         </div>
                         <ReviewBadge disagrees={review.professional_disagrees} type={review.type} counts={review.type !== "founding" || firstOnesCount} />
@@ -1231,6 +1251,7 @@ export default async function ProfessionalProfilePage({
               proName={name}
               services={services}
               again={again}
+              trade={trade}
               wide
             />
           </div>
@@ -1245,6 +1266,7 @@ export default async function ProfessionalProfilePage({
             proName={name}
             services={services}
             again={again}
+            trade={trade}
           />
         </div>
 
