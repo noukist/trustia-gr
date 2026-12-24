@@ -78,26 +78,33 @@ test("Σ3 a proposed hour is held until the answer, and free again after a no", 
   expect(await busy()).toEqual(["13:00", "15:00"]);
 });
 
-test("Σ4 they disagree: the other side hears it, and both hear when staff has looked", async () => {
-  const [customer, boss, admin] = [await dbAs("customer"), await dbAs("pro2"), await dbAs("admin")];
+test("Σ4 they disagree: the other side hears it, nobody judges, and only a habit reaches staff", async ({ as }) => {
+  const [customer, boss] = [await dbAs("customer"), await dbAs("pro2")];
   const say = (db: typeof customer, id: string, what: string) => db.rpc("booking_action", { p_booking_id: id, p_action: what });
+  const cases = async () => (await must(root.from("reports").select("details").eq("reason", "did_it_happen"))) as { details: string }[];
   // The professional says no, the customer says yes
   const a = await makeBooking("customer", "pro2", { status: "confirmed", booking_date: day(-1) });
   expect((await say(boss, a.id, "not_happened")).error).toBeNull();
   expect((await kinds(a.id)).filter((n) => n.kind === "disagreement")).toHaveLength(0);
   expect((await say(customer, a.id, "happened")).error).toBeNull();
   expect((await kinds(a.id)).filter((n) => n.kind === "disagreement")).toEqual([{ kind: "disagreement", user_id: boss.uid, title: "Ο πελάτης λέει ότι η δουλειά έγινε" }]);
-
-  const { id: report } = await must(root.from("reports").select("id").eq("target_id", a.id).single());
-  for (const status of ["reviewed", "resolved", "pending", "dismissed"])
-    expect((await admin.rpc("staff_set_report_status", { p_report_id: report, p_status: status })).error).toBeNull();
-  expect((await kinds(a.id)).filter((n) => n.kind === "disagreement_closed").map((n) => n.user_id).sort()).toEqual([customer.uid, boss.uid].sort());
-
   // The customer says no, the professional says yes
   const b = await makeBooking("customer", "pro2", { status: "confirmed", booking_date: day(-2) });
   expect((await say(customer, b.id, "not_happened")).error).toBeNull();
   expect((await say(boss, b.id, "happened")).error).toBeNull();
   expect((await kinds(b.id)).filter((n) => n.kind === "disagreement").map((n) => n.user_id)).toEqual([customer.uid]);
+  const page = await as("customer");
+  await page.goto(`/bookings/${b.id}`);
+  await expect(page.getByText("το Trustia δεν κρίνει ποιος έχει δίκιο")).toBeVisible();
+  expect(await cases(), "the same two people, twice: no case").toHaveLength(0);
+
+  // The customer disagrees with three different professionals: one case, not one each
+  for (const who of ["pro", "pro3"] as const) {
+    const c = await makeBooking("customer", who, { status: "confirmed", booking_date: day(-3) });
+    expect((await say(customer, c.id, "not_happened")).error).toBeNull();
+    expect((await say(await dbAs(who), c.id, "happened")).error).toBeNull();
+  }
+  expect(await cases()).toEqual([{ details: "Ο πελάτης διαφώνησε με 3 επαγγελματίες σε 90 μέρες" }]);
 });
 
 test("Σ5 a holiday over booked days lists them, each with its link", async ({ as }) => {

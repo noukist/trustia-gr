@@ -9,8 +9,12 @@
 --      A subscription that ends cancels nothing: the jobs stand.
 --   2. An hour that was proposed is held until the answer. Until now
 --      somebody else could take it, and the "yes" was refused.
---   3. The two disagree whether the job was done: the other side is told,
---      and both are told when staff has looked at it.
+--   3. After the day of the job we invite the review instead of asking what
+--      happened. Trustia is not the middleman (Stathi, 24 December 2026).
+--      If the two say different things, the other side reads it, and reads
+--      that we take no side. One such case is no work for staff. Only
+--      somebody who disagrees with three different people within 90 days
+--      appears in the reports.
 --
 -- Needs 031, 041, 105 and 130. Run it BEFORE the new site: the live code
 -- keeps working, because the new argument has a default. Safe to run again.
@@ -192,7 +196,228 @@ BEGIN
 END;
 $$;
 
--- ── 3. The two disagree ───────────────────────────────────────
+-- ── 3. The review, and no middleman ───────────────────────────
+-- The kind stays "did_it_happen", as the emails and the steps know it
+CREATE OR REPLACE FUNCTION public.invite_review(b bookings, p_to text)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  pro   professionals%ROWTYPE;
+  named text;
+  day_  text := to_char(b.booking_date, 'DD/MM/YYYY');
+BEGIN
+  SELECT * INTO pro FROM professionals WHERE id = b.professional_id;
+  IF p_to = 'customer' THEN
+    named := trim(concat_ws(' ', pro.first_name, pro.last_name));
+    PERFORM tell((SELECT user_id FROM customers WHERE id = b.customer_id), 'did_it_happen', '/bookings/' || b.id, b.id,
+      'Πώς πήγε; ' || named, day_ || '. Αν έγινε η δουλειά, μπορείς να γράψεις κριτική.',
+      'How did it go? ' || named, day_ || '. If the job was done, you can write a review.');
+  ELSE
+    named := coalesce(': ' || nullif(trim(b.customer_name), ''), '');
+    PERFORM tell(pro.user_id, 'did_it_happen', '/bookings/' || b.id, b.id,
+      'Ζήτα την κριτική σου' || named, day_ || '. Αν έγινε η δουλειά, δείξε στον πελάτη το QR ή στείλε τον σύνδεσμο.',
+      'Ask for your review' || named, day_ || '. If the job was done, show the customer the QR or send the link.');
+  END IF;
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.invite_review(bookings, text) FROM PUBLIC, anon, authenticated;
+
+-- As in 041, except that invite_review() writes the messages after the day
+CREATE OR REPLACE FUNCTION public.run_booking_clock()
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  b         bookings%ROWTYPE;
+  here      timestamp := now() AT TIME ZONE 'Europe/Athens';
+  awake     boolean   := extract(hour FROM here) BETWEEN 8 AND 21;  -- reminders never at night
+  time_left interval;
+  asked_    timestamptz;  -- since when the open question waits
+BEGIN
+  FOR b IN
+    SELECT o.* FROM bookings o JOIN customers c ON c.id = o.customer_id
+    WHERE o.deleted_at IS NULL AND c.user_id::text NOT LIKE 'd0000000-%'
+      AND (o.status IN ('pending', 'confirmed') OR (o.status = 'completed' AND o.completed_at > now() - interval '14 days'))
+    ORDER BY o.created_at
+    FOR UPDATE OF o SKIP LOCKED
+  LOOP
+    -- One bad row must not stop the rest. What it had done is undone too.
+    BEGIN
+      asked_    := coalesce(b.asked_at, b.created_at);
+      time_left := b.response_deadline - asked_;
+
+      -- Another time was proposed and waits for a yes or a no. A booked
+      -- appointment stands meanwhile, so its own reminders go on below
+      IF b.proposed_by IS NOT NULL AND b.response_deadline > now() THEN
+        IF awake AND now() >= asked_ + time_left / 2 AND booking_step(b.id, 'time_' || extract(epoch FROM asked_)::bigint) THEN
+          PERFORM notify_booking(b, CASE b.proposed_by WHEN 'customer' THEN 'professional' ELSE 'customer' END, 'time_reminder');
+        END IF;
+      ELSIF b.proposed_by IS NOT NULL AND b.status = 'confirmed' THEN
+        UPDATE bookings SET proposed_by = NULL, proposed_date = NULL, proposed_start = NULL WHERE id = b.id;
+        PERFORM notify_booking(b, 'customer', 'time_unanswered');
+        PERFORM notify_booking(b, 'professional', 'time_unanswered');
+      END IF;
+
+      IF b.status = 'pending' THEN
+        IF coalesce(b.response_deadline, b.created_at + interval '24 hours') <= now() THEN
+          UPDATE bookings SET status = 'expired' WHERE id = b.id;
+        ELSIF b.proposed_by IS NOT NULL THEN
+          NULL;  -- the customer's turn, see above
+        ELSIF awake AND now() >= asked_ + time_left / 2 THEN
+          -- With 24 hours to answer: after 12
+          IF booking_step(b.id, 'half_time') THEN
+            PERFORM notify_booking(b, 'professional', 'answer_reminder');
+            PERFORM notify_booking(b, 'customer', 'no_answer_yet');
+          END IF;
+        ELSIF awake AND time_left >= interval '6 hours' AND now() >= asked_ + time_left / 8 THEN
+          -- With 24 hours to answer: after 3
+          IF booking_step(b.id, 'first_reminder') THEN
+            PERFORM notify_booking(b, 'professional', 'answer_reminder');
+          END IF;
+        END IF;
+
+      ELSIF b.status = 'confirmed' AND awake THEN
+        IF b.booking_date = here::date + 1 THEN
+          -- Not right after the confirmation itself
+          IF extract(hour FROM here) >= 10 AND coalesce(b.confirmed_at, b.created_at) < now() - interval '3 hours'
+             AND booking_step(b.id, 'day_before') THEN
+            PERFORM notify_booking(b, 'customer', 'day_before');
+            PERFORM notify_booking(b, 'professional', 'day_before');
+          END IF;
+        ELSIF now() BETWEEN booking_ask_at(b.booking_date, b.start_time, b.end_time)
+                        AND booking_ask_at(b.booking_date, b.start_time, b.end_time) + interval '7 days' THEN
+          IF booking_step(b.id, 'did_it_happen') THEN
+            PERFORM invite_review(b, 'customer');
+            PERFORM invite_review(b, 'professional');
+          ELSIF now() >= booking_ask_at(b.booking_date, b.start_time, b.end_time) + interval '3 days'
+             AND EXISTS (SELECT 1 FROM booking_steps WHERE booking_id = b.id AND step = 'did_it_happen' AND done_at < now() - interval '2 days')
+             AND booking_step(b.id, 'did_it_happen_again') THEN
+            PERFORM invite_review(b, 'customer');
+          END IF;
+        END IF;
+
+      ELSIF b.status = 'completed' AND awake AND b.customer_happened IS NOT FALSE
+         AND b.completed_at < now() - interval '3 days'
+         AND NOT EXISTS (SELECT 1 FROM reviews r WHERE r.customer_id = b.customer_id
+                         AND r.professional_id = b.professional_id AND r.deleted_at IS NULL) THEN
+        IF booking_step(b.id, 'review_reminder') THEN
+          PERFORM notify_booking(b, 'customer', 'review_reminder');
+        END IF;
+      END IF;
+    EXCEPTION WHEN OTHERS THEN
+      RAISE WARNING 'booking clock: % left as it was: %', b.id, SQLERRM;
+    END;
+  END LOOP;
+
+  -- A mistake in the reminders must not stop the bookings
+  BEGIN
+    PERFORM run_service_reminders();
+  EXCEPTION WHEN OTHERS THEN
+    RAISE WARNING 'service reminders: %', SQLERRM;
+  END;
+
+  -- The emails are sent by the site, which holds the key of the mail
+  -- service. Nobody may be on it at this hour, so we knock on its door.
+  -- The address only sends what is already waiting here.
+  IF EXISTS (SELECT 1 FROM notifications WHERE email_status = 'pending' AND created_at > now() - interval '24 hours')
+     AND EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_net') THEN
+    EXECUTE $net$SELECT net.http_post(url := 'https://www.trustia.gr/api/notifications/send', body := '{}'::jsonb)$net$;
+  END IF;
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.run_booking_clock() FROM PUBLIC, anon, authenticated;
+
+-- As in 031, without the report for every disagreement
+CREATE OR REPLACE FUNCTION public.booking_action(p_booking_id uuid, p_action text, p_reason text DEFAULT NULL)
+RETURNS text
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  b       bookings%ROWTYPE;
+  is_cust boolean;
+  is_pro  boolean;
+  started boolean;
+  yes     boolean;
+BEGIN
+  -- FOR UPDATE: a second press waits here and then sees the new status
+  SELECT * INTO b FROM bookings WHERE id = p_booking_id AND deleted_at IS NULL FOR UPDATE;
+  is_cust := EXISTS (SELECT 1 FROM customers     WHERE id = b.customer_id     AND user_id = auth.uid());
+  is_pro  := EXISTS (SELECT 1 FROM professionals WHERE id = b.professional_id AND user_id = auth.uid());
+  IF NOT is_cust AND NOT is_pro THEN
+    RAISE EXCEPTION 'not_yours' USING ERRCODE = '42501';
+  END IF;
+  -- Only reasons the site offers: this is no place for free text
+  IF p_reason IS NOT NULL AND p_reason NOT IN
+     ('busy', 'far', 'other_work', 'urgent', 'found_other', 'changed_mind', 'customer_absent', 'professional_absent', 'postponed') THEN
+    RAISE EXCEPTION 'unknown_reason';
+  END IF;
+  started := now() >= booking_starts(b.booking_date, b.start_time);
+
+  IF p_action IN ('accept', 'decline') THEN
+    IF NOT is_pro THEN RAISE EXCEPTION 'not_yours' USING ERRCODE = '42501'; END IF;
+    IF b.status <> 'pending' THEN RAISE EXCEPTION 'changed_meanwhile'; END IF;
+    IF p_action = 'accept' THEN
+      UPDATE bookings SET status = 'confirmed', confirmed_at = now() WHERE id = b.id;
+    ELSE
+      UPDATE bookings SET status = 'declined', decline_reason = p_reason WHERE id = b.id;
+    END IF;
+
+  ELSIF p_action = 'cancel' THEN
+    -- Unanswered requests are the customer's to take back; the professional declines them
+    IF NOT (b.status = 'confirmed' OR (b.status = 'pending' AND is_cust)) THEN
+      RAISE EXCEPTION 'changed_meanwhile';
+    END IF;
+    IF b.status = 'confirmed' AND started THEN RAISE EXCEPTION 'too_late'; END IF;
+    UPDATE bookings SET status = 'cancelled', cancelled_at = now(), cancel_reason = p_reason,
+      cancelled_by = CASE WHEN is_cust THEN 'customer' ELSE 'professional' END
+    WHERE id = b.id;
+
+  ELSIF p_action IN ('happened', 'not_happened') THEN
+    yes := p_action = 'happened';
+    IF b.status NOT IN ('confirmed', 'completed', 'no_show') THEN RAISE EXCEPTION 'changed_meanwhile'; END IF;
+    -- Without an hour, "it happened" is fine from the morning of the day
+    IF NOT started AND NOT (b.start_time IS NULL AND yes
+         AND b.booking_date <= (now() AT TIME ZONE 'Europe/Athens')::date) THEN
+      RAISE EXCEPTION 'too_early';
+    END IF;
+
+    IF is_cust THEN
+      -- Can turn a no into a yes, not the other way round
+      IF b.customer_happened AND NOT yes THEN RAISE EXCEPTION 'changed_meanwhile'; END IF;
+      UPDATE bookings SET customer_happened = yes, customer_happened_at = now(),
+        cancel_reason = CASE WHEN yes THEN NULL ELSE coalesce(p_reason, cancel_reason) END,
+        completed_at  = CASE WHEN yes THEN coalesce(completed_at, now()) ELSE completed_at END,
+        -- The customer's yes is enough: a professional cannot stop a
+        -- review by saying nothing, or by saying that it never happened
+        status = CASE WHEN yes THEN 'completed' WHEN status = 'confirmed' THEN 'no_show' ELSE status END
+      WHERE id = b.id;
+    ELSE
+      IF b.professional_happened IS NOT NULL THEN RAISE EXCEPTION 'changed_meanwhile'; END IF;
+      UPDATE bookings SET professional_happened = yes, professional_happened_at = now(),
+        cancel_reason = CASE WHEN yes OR status <> 'confirmed' THEN cancel_reason ELSE p_reason END,
+        completed_at  = CASE WHEN yes AND status = 'confirmed' THEN now() ELSE completed_at END,
+        status = CASE WHEN status <> 'confirmed' THEN status WHEN yes THEN 'completed' ELSE 'no_show' END
+      WHERE id = b.id;
+    END IF;
+
+    -- If the two disagree, trg_tell_disagreement below tells them
+  ELSE
+    RAISE EXCEPTION 'unknown_action';
+  END IF;
+
+  RETURN (SELECT status FROM bookings WHERE id = b.id);
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.booking_action(uuid, text, text) FROM PUBLIC, anon;
+GRANT  EXECUTE ON FUNCTION public.booking_action(uuid, text, text) TO authenticated;
+
 -- Tells the one who did NOT just press
 CREATE OR REPLACE FUNCTION public.tell_disagreement()
 RETURNS trigger
@@ -211,9 +436,27 @@ BEGIN
   other := CASE WHEN by_customer THEN pro.user_id ELSE (SELECT user_id FROM customers WHERE id = NEW.customer_id) END;
   PERFORM tell(other, 'disagreement', '/bookings/' || NEW.id, NEW.id,
     CASE WHEN by_customer THEN 'Ο πελάτης λέει ότι η δουλειά ' ELSE 'Ο επαγγελματίας λέει ότι η δουλειά ' END || CASE WHEN yes THEN 'έγινε' ELSE 'δεν έγινε' END,
-    'Εσύ είπες το αντίθετο. Θα το κοιτάξουμε εμείς και θα σου πούμε. Ραντεβού: ' || to_char(NEW.booking_date, 'DD/MM/YYYY') || '.',
+    'Εσύ είπες το αντίθετο. Μιλήστε μεταξύ σας: το Trustia δεν κρίνει ποιος έχει δίκιο. Ραντεβού: ' || to_char(NEW.booking_date, 'DD/MM/YYYY') || '.',
     CASE WHEN by_customer THEN 'The customer says the job ' ELSE 'The professional says the job ' END || CASE WHEN yes THEN 'was done' ELSE 'was not done' END,
-    'You said the opposite. We will look into it and let you know. Appointment: ' || to_char(NEW.booking_date, 'DD/MM/YYYY') || '.');
+    'You said the opposite. Please talk to each other: Trustia does not judge who is right. Appointment: ' || to_char(NEW.booking_date, 'DD/MM/YYYY') || '.');
+
+  -- A habit is another matter than one misunderstanding
+  INSERT INTO reports (reporter_id, target_type, target_id, reason, details)
+  SELECT auth.uid(), 'booking', NEW.id, 'did_it_happen',
+         CASE WHEN h.pros >= 3 AND h.customers < 3 THEN 'Ο πελάτης διαφώνησε με ' || h.pros || ' επαγγελματίες σε 90 μέρες'
+              ELSE 'Ο επαγγελματίας διαφώνησε με ' || h.customers || ' πελάτες σε 90 μέρες' END
+  FROM (SELECT count(DISTINCT o.customer_id)     FILTER (WHERE o.professional_id = NEW.professional_id) AS customers,
+               count(DISTINCT o.professional_id) FILTER (WHERE o.customer_id = NEW.customer_id)         AS pros
+        FROM bookings o
+        WHERE (o.professional_id = NEW.professional_id OR o.customer_id = NEW.customer_id)
+          AND o.customer_happened <> o.professional_happened
+          AND greatest(o.customer_happened_at, o.professional_happened_at) > now() - interval '90 days') h
+  WHERE (h.customers >= 3 OR h.pros >= 3)
+    -- One open case at a time, not one for each booking
+    AND NOT EXISTS (SELECT 1 FROM reports r JOIN bookings o ON o.id = r.target_id
+                    WHERE r.target_type = 'booking' AND r.reason = 'did_it_happen' AND r.status = 'pending'
+                      AND ((h.customers >= 3 AND o.professional_id = NEW.professional_id)
+                        OR (h.pros >= 3 AND o.customer_id = NEW.customer_id)));
   RETURN NULL;
 END;
 $$;
@@ -223,36 +466,3 @@ CREATE TRIGGER trg_tell_disagreement AFTER UPDATE ON public.bookings
   FOR EACH ROW WHEN (NEW.customer_happened <> NEW.professional_happened
                      AND (OLD.customer_happened <> OLD.professional_happened) IS NOT TRUE)
   EXECUTE FUNCTION public.tell_disagreement();
-
--- Staff closes the report: both hear how the booking stands
-CREATE OR REPLACE FUNCTION public.tell_report_closed()
-RETURNS trigger
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = public
-AS $$
-DECLARE
-  b    bookings%ROWTYPE;
-  who  uuid;
-  done boolean;
-BEGIN
-  SELECT * INTO b FROM bookings WHERE id = NEW.target_id;
-  -- Once per booking, however often staff changes the report
-  IF b.id IS NULL OR NOT booking_step(b.id, 'disagreement_closed') THEN RETURN NULL; END IF;
-  done := b.status = 'completed';
-  FOR who IN SELECT user_id FROM customers WHERE id = b.customer_id UNION SELECT user_id FROM professionals WHERE id = b.professional_id LOOP
-    PERFORM tell(who, 'disagreement_closed', '/bookings/' || b.id, b.id,
-      'Κοιτάξαμε το ραντεβού της ' || to_char(b.booking_date, 'DD/MM/YYYY'),
-      CASE WHEN done THEN 'Μένει ως δουλειά που έγινε.' ELSE 'Μένει ως δουλειά που δεν έγινε.' END || ' Αν έχεις κάτι να προσθέσεις, γράψε μας.',
-      'We looked at the appointment of ' || to_char(b.booking_date, 'DD/MM/YYYY'),
-      CASE WHEN done THEN 'It stays as a job that was done.' ELSE 'It stays as a job that was not done.' END || ' If you want to add something, write to us.');
-  END LOOP;
-  RETURN NULL;
-END;
-$$;
-REVOKE EXECUTE ON FUNCTION public.tell_report_closed() FROM PUBLIC, anon, authenticated;
-DROP TRIGGER IF EXISTS trg_tell_report_closed ON public.reports;
-CREATE TRIGGER trg_tell_report_closed AFTER UPDATE OF status ON public.reports
-  FOR EACH ROW WHEN (NEW.target_type = 'booking' AND NEW.reason = 'did_it_happen'
-                     AND NEW.status IN ('resolved', 'dismissed') AND OLD.status NOT IN ('resolved', 'dismissed'))
-  EXECUTE FUNCTION public.tell_report_closed();

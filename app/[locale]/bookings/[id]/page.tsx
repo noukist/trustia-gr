@@ -101,7 +101,7 @@ function story(b: Booking, side: BookingSide, other: string, ask: boolean, revie
       : [say("Το αίτημα έκλεισε", "The request closed"), say("Δεν απαντήθηκε εγκαίρως. Η ώρα είναι πάλι ελεύθερη.", "It was not answered in time. The time slot is free again.")];
     case "no_show": return [say("Δεν έγινε", "It did not happen"),
       customer ? say("Αν έγινε τελικά, πες το εδώ και θα μπορείς να γράψεις κριτική.", "If it did happen, say so here and you can write a review.")
-               : say("Αν ο πελάτης πει ότι έγινε, θα το κοιτάξουμε.", "If the customer says it did, we will look into it.")];
+               : say("Ο πελάτης μπορεί να το διορθώσει, αν έγινε τελικά.", "The customer can correct this, if it did happen.")];
     default: if (b.cancelled_by === "admin" && !customer) return [say("Το ραντεβού ακυρώθηκε", "The appointment was cancelled"),
         say("Το ακύρωσε το Trustia και ο πελάτης ειδοποιήθηκε. Μην πας στο ραντεβού.", "Trustia cancelled it and told the customer. Please do not go.")];
       return b.cancelled_by === side
@@ -237,6 +237,11 @@ export default async function BookingPage({ params }: { params: PageParams }) {
           )}
           <h1 style={{ fontSize: "clamp(1.375rem, 5vw, 1.75rem)", fontWeight: 800, letterSpacing: "-0.02em", lineHeight: 1.25, color: "var(--color-text)", margin: "0 0 0.5rem" }}>{title}</h1>
           <p style={{ fontSize: "1rem", lineHeight: 1.6, color: "var(--color-text-muted)", margin: 0 }}>{text}</p>
+          {b.customer_happened !== null && b.professional_happened !== null && b.customer_happened !== b.professional_happened && (
+            <p style={{ fontSize: "0.9375rem", lineHeight: 1.6, color: "var(--color-text)", margin: "0.5rem 0 0" }}>
+              {say("Λέτε διαφορετικά πράγματα για το αν έγινε. Μιλήστε μεταξύ σας: το Trustia δεν κρίνει ποιος έχει δίκιο.", "You say different things about whether it was done. Please talk to each other: Trustia does not judge who is right.")}
+            </p>
+          )}
           {reason && closed && (
             <p style={{ fontSize: "0.9375rem", color: "var(--color-text)", margin: "0.5rem 0 0" }}><strong>{say("Λόγος:", "Reason:")}</strong> {reason}</p>
           )}
