@@ -81,11 +81,11 @@ test("Ξ4 the Greek legal text applies", async ({ page }) => {
 
 /** What people wrote themselves stays as they wrote it */
 async function ownWords(): Promise<string[]> {
-  const [pros, services, customers] = await Promise.all([
-    must(root.from("professionals").select("bio, price_text")), must(root.from("professional_services").select("name_el, name_en")), must(root.from("customers").select("display_name"))]);
+  const [pros, services, customers, photos] = await Promise.all([
+    must(root.from("professionals").select("bio, price_text")), must(root.from("professional_services").select("name_el, name_en")), must(root.from("customers").select("display_name")), must(root.from("portfolio_photos").select("caption"))]);
   const initials = [...(await must(root.from("professionals").select("first_name, last_name"))).map((p) => `${p.first_name} ${p.last_name}`), ...customers.map((c) => c.display_name ?? "")]
     .map((name) => name.split(" ").map((part: string) => part[0] ?? "").join("").toUpperCase().normalize("NFD").replace(/\p{M}/gu, ""));
-  return [...initials, ...pros.flatMap((p) => [p.bio, p.price_text]), ...services.flatMap((x) => [x.name_en, x.name_el]), ...customers.map((c) => c.display_name), ...(await peopleNames())]
+  return [...initials, ...pros.flatMap((p) => [p.bio, p.price_text]), ...services.flatMap((x) => [x.name_en, x.name_el]), ...customers.map((c) => c.display_name), ...photos.map((x) => x.caption), ...(await peopleNames())]
     .filter((w): w is string => !!w).sort((a, b) => b.length - a.length);
 }
 
