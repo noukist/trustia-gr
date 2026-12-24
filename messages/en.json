@@ -12,7 +12,8 @@
     "logout": "Log Out",
     "home": "Home",
     "comingSoon": "Coming Soon",
-    "close": "Close"
+    "close": "Close",
+    "whoIsResponsible": "We provide the technology. You are the ones responsible for the work and for what you write."
   },
 
   "nav": {
@@ -553,7 +554,6 @@
       "countVerifiedLabel": "Verified",
       "countInvitationLabel": "Invitation",
       "countUserLabel": "Standard",
-      "weightedScore": "Weighted score",
       "starsAriaLabel": "{rating} / 5 stars",
       "noText": "Rating only, no comment."
     },
@@ -759,7 +759,7 @@
     "faq4Q": "Can I cancel a booking?",
     "faq4A": "Yes. Cancellation is free and can be done anytime from the booking page. Cancelled bookings stay in the history, so that everything is in the open.",
     "faq5Q": "How do reviews work?",
-    "faq5A": "There are three review types with different weights: ✓ Verified (from a completed booking, weight 2×), Invited (via professional's invite link, weight 1×) and User (any registered user, weight 0.5×). The rating is a weighted average.",
+    "faq5A": "You can write a review after opening the professional's phone number on Trustia, or once an appointment that they accepted has passed. A review from an appointment has the badge “Verified” and counts double.",
     "faq6Q": "Is it safe?",
     "faq6A": "All professionals have a public profile, and every review says where it comes from. While the site is a demo, most of them are examples. We don't pre-verify identity, but the review system and profile transparency (city, category) help you make an informed decision.",
 
@@ -851,7 +851,7 @@
     "feat1Title": "Phone or Online Booking",
     "feat1Desc": "Choose how you receive customers: phone only, date booking or full calendar.",
     "feat2Title": "Weighted Review System",
-    "feat2Desc": "Verified reviews from bookings carry 4× weight. Your reputation grows fast.",
+    "feat2Desc": "Verified reviews from bookings count double. Your reputation grows fast.",
     "feat3Title": "Calendar & Schedule",
     "feat3Desc": "Set your availability. Auto-reject outside hours. Holidays with one click.",
     "feat4Title": "QR Code and Printed Cards",

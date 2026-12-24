@@ -42,6 +42,7 @@ import Button                   from "@/components/ui/Button";
 import LocationAutocomplete     from "@/components/ui/LocationAutocomplete";
 import { useCategories } from "@/components/CategoriesProvider";
 import { findCategory } from "@/lib/categories";
+import HolidayJobs from "@/components/dashboard/HolidayJobs";
 import ChangeCategory from "@/components/dashboard/ChangeCategory";
 import type { LocationResult }  from "@/components/ui/LocationAutocomplete";
 import { AVATAR_COLORS } from "@/lib/theme";
@@ -986,6 +987,7 @@ export default function ProfileEditor({
                 {t("vacationSaveHint")}
               </p>
             )}
+            <HolidayJobs professionalId={professionalId} from={form.vacation_start} to={form.vacation_end} />
           </div>
 
           {/* ── Category (read-only + change request) ── */}

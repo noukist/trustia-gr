@@ -33,7 +33,7 @@ test("Ε20 one step at a time: each leads to its place, and is done by itself", 
     await expect(page).toHaveURL(/tab=reviews/);
 
     for (const [i, who] of (["customer", "customer2", "newcomer"] as Person[]).entries()) {
-      await must(root.from("reviews").insert({ professional_id: p.id, customer_id: await customerId(who), rating: 4, type: "user", weight: 0.5, status: "active" }).select("id"));
+      await must(root.from("reviews").insert({ professional_id: p.id, customer_id: await customerId(who), rating: 4, type: "invitation", weight: 1, status: "active" }).select("id"));
       await page.goto("/dashboard");
       await expect(card.getByText(i < 2 ? `Έχεις ${i + 1} από τις 3 πρώτες κριτικές` : "Όλα έτοιμα.")).toBeVisible();
     }

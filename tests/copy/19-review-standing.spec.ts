@@ -1,12 +1,12 @@
 // Staff take a review down and put it back (migration 105), and every new
 // review carries a first name and an initial (migration 106).
-import { test, expect, root, must, cleanSlate, dbAs, visitor, customerId, pro, type Person } from "./lib";
+import { test, expect, root, must, cleanSlate, dbAs, visitor, customerId, pro, sawPhone, type Person } from "./lib";
 
 test.beforeEach(cleanSlate);
 
 async function reviewBy(who: Person, whom: Person, text: string, extra: Record<string, unknown> = {}) {
   return (await must(root.from("reviews").insert({
-    professional_id: (await pro(whom)).id, customer_id: await customerId(who), rating: 1, type: "user", weight: 0.5, status: "active", text, ...extra,
+    professional_id: (await pro(whom)).id, customer_id: await customerId(who), rating: 1, type: "invitation", weight: 1, status: "active", text, ...extra,
   }).select("id").single()) as { id: string }).id;
 }
 const standing = async (id: string) =>
@@ -133,6 +133,7 @@ test("Χ61 a review that is down cannot be changed, deleted or replaced by its a
 
 test("Π48 the review window says which name will show, and that name shows", async ({ as }) => {
   const page = await as("customer");
+  await sawPhone("customer", "pro2");
   await page.goto(`/professional/${(await pro("pro2")).slug}`);
   await page.getByRole("button", { name: "Γράψε κριτική" }).first().click();
   const box = page.getByRole("dialog");
@@ -150,6 +151,7 @@ test("Π48 the review window says which name will show, and that name shows", as
 
 test("Χ62 nobody chooses the name, contact details never become one, and it goes with the account", async () => {
   const me = await dbAs("customer"), id = await customerId("customer"), p = (await pro("pro2")).id;
+  await sawPhone("customer", "pro2");
   await must(me.from("reviews").insert({ professional_id: p, customer_id: id, rating: 5, type: "user", weight: 0.5, author_name: "Ο Πρωθυπουργός" }).select("id"));
   const name = async () => (await must(root.from("reviews").select("author_name").eq("customer_id", id).single()) as { author_name: string | null }).author_name;
   expect(await name()).toBe("Μαρία Π.");

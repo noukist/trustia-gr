@@ -27,6 +27,8 @@ export function useKeepFocus(box: RefObject<HTMLElement | null>, state: unknown,
   useEffect(() => {
     const note = (e: FocusEvent) => { wasInside.current = !!box.current?.contains(e.target as Node); };
     document.addEventListener("focusin", note);
+    // On a slow device somebody can be here before the page listens
+    if (box.current?.contains(document.activeElement)) wasInside.current = true;
     return () => document.removeEventListener("focusin", note);
   }, [box]);
 

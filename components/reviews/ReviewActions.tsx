@@ -20,8 +20,11 @@
 import { useState }           from "react";
 import { Link, useRouter }    from "@/i18n/navigation";
 import { useSay }             from "@/lib/say";
-import { useTranslations }    from "next-intl";
+import { contactFirst, longDay, waitAfterDelete } from "@/lib/review-kinds";
+import { createClient }       from "@/lib/supabase/client";
+import { useLocale, useTranslations } from "next-intl";
 import { PenLine, LogIn }     from "lucide-react";
+import DeleteReview           from "@/components/reviews/DeleteReview";
 import WriteReviewModal, {
   type ExistingReview,
 }                             from "@/components/reviews/WriteReviewModal";
@@ -37,10 +40,16 @@ interface ReviewActionsProps {
   customerId:         string | null;
   existingReview:     ExistingReview | null;
   completedBookingId: string | null;
-  /** Invite code from ?invite= URL param — pre-sets modal to invitation type */
+  /** The code of a first review, from ?invite=: the one link that is enough by itself (migration 140) */
   inviteCode?:        string | null;
+  /** They opened the phone number here */
+  sawPhone?:          boolean;
+  /** Came to write one: from our message, a QR code or a link */
+  openNow?:           boolean;
   /** Why staff took this customer's review down, in words; null = they did not */
   takenDown?:         string | null;
+  /** Until when they may correct their review, or wait after deleting it; null = neither (migration 140) */
+  until?:             string | null;
 }
 
 // ── Component ─────────────────────────────────────────────────
@@ -53,16 +62,40 @@ export default function ReviewActions({
   existingReview,
   completedBookingId,
   inviteCode = null,
+  sawPhone = false,
+  openNow = false,
   takenDown = null,
+  until = null,
 }: ReviewActionsProps) {
   const t      = useTranslations("profile");
   const router = useRouter();
   const say    = useSay();
+  const locale = useLocale();
+  const day    = until ? longDay(until, locale) : undefined;
 
-  // Auto-open when arriving via an invite link (and no review written yet)
+  // One of the three things that let somebody write, or the link for a first review
+  const ready = !!completedBookingId || !!inviteCode || sawPhone;
+  const came  = (!!inviteCode || openNow) && !existingReview && !until && !!customerId;
+
+  // Whoever came to write finds the window open, or what to do first
   const [modalOpen, setModalOpen] = useState(
-    !!inviteCode && !existingReview && !!customerId,
+    came && ready,
   );
+
+  // A review needs something behind it. The database decides; this asks it before
+  // anybody writes for nothing. Asked at the press: the number may have been opened a moment ago
+  const [first, setFirst] = useState(came && !ready);
+  const [asking, setAsking] = useState(false);
+  async function start() {
+    if (!existingReview && !ready) {
+      setAsking(true);
+      const { data } = await createClient().rpc("i_saw_phone", { p_professional_id: professionalId });
+      setAsking(false);
+      if (data === false) return setFirst(true);
+    }
+    setFirst(false);
+    setModalOpen(true);
+  }
 
   // After a successful review write / edit — refresh server data
   function handleSuccess() {
@@ -110,6 +143,21 @@ export default function ReviewActions({
     );
   }
 
+  // ── Deleted a while ago → from when a new one ─────────────
+  if (!existingReview && day) {
+    return <p role="status" style={{ margin: 0, fontSize: "0.875rem", lineHeight: 1.6, color: "var(--color-text-muted)" }}>{waitAfterDelete(say, day)}</p>;
+  }
+
+  // ── The days for corrections have passed → it stays, or goes ──
+  if (existingReview && !day) {
+    return (
+      <div>
+        <p style={{ margin: 0, fontSize: "0.875rem", lineHeight: 1.6, color: "var(--color-text-muted)" }}>{say("Πέρασε ο χρόνος για διορθώσεις. Η κριτική σου μένει όπως είναι.", "The time for corrections has passed. Your review stays as it is.")}</p>
+        <DeleteReview reviewId={existingReview.id} until={null} />
+      </div>
+    );
+  }
+
   // ── Logged in → open review modal ─────────────────────────
   const label = existingReview ? t("editReview") : t("writeReview");
 
@@ -117,8 +165,9 @@ export default function ReviewActions({
     <>
       <button
         type="button"
-        onClick={() => setModalOpen(true)}
-
+        onClick={start}
+        disabled={asking}
+        aria-busy={asking}
         style={{
           display:         "inline-flex",
           alignItems:      "center",
@@ -144,6 +193,15 @@ export default function ReviewActions({
         <PenLine size={14} />
         {label}
       </button>
+
+      <p role="status" style={{ margin: first ? "0.75rem 0 0" : 0, fontSize: "0.875rem", lineHeight: 1.6, color: "var(--color-text)" }}>{first && contactFirst(say)}</p>
+
+      {existingReview && day && (
+        <>
+          <p style={{ margin: "0.5rem 0 0", fontSize: "0.8125rem", color: "var(--color-text-muted)" }}>{say(`Τη διορθώνεις μέχρι ${day}.`, `You can correct it until ${day}.`)}</p>
+          <DeleteReview reviewId={existingReview.id} until={day} />
+        </>
+      )}
 
       {modalOpen && (
         <WriteReviewModal

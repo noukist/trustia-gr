@@ -47,8 +47,17 @@ async function call(name: string, args: Record<string, unknown>): Promise<{ data
 }
 
 // ── Professionals, payments, reports ──────────────────────────
-export async function setProfessionalStatus(id: string, status: "active" | "banned"): Promise<StaffResult> {
-  return (await call("staff_set_professional_status", { p_professional_id: id, p_status: status })).failed ?? { ok: true };
+/** cancelJobs, only for a ban: the booked appointments too, and their customers are told (migration 131) */
+export async function setProfessionalStatus(id: string, status: "active" | "banned", cancelJobs = false): Promise<StaffResult> {
+  return (await call("staff_set_professional_status", { p_professional_id: id, p_status: status, p_cancel_jobs: cancelJobs })).failed ?? { ok: true };
+}
+
+/** How many customers a ban would touch: booked appointments still to come, and open requests */
+export async function comingJobs(id: string): Promise<{ ok: true; jobs: number; requests: number } | { ok: false; message: string }> {
+  const { data, failed } = await call("staff_coming_jobs", { p_professional_id: id });
+  if (failed && !failed.ok) return failed;
+  const [row] = data as { jobs: number; requests: number }[];
+  return { ok: true, jobs: row.jobs, requests: row.requests };
 }
 
 export async function verifyPayment(subscriptionId: string): Promise<StaffResult> {
