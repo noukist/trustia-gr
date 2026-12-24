@@ -214,7 +214,7 @@ export default async function BookingsTab({
         const dateLabel = fmt.weekday(booking.booking_date);
         // Append start time if present (strip seconds from HH:MM:SS)
         const job = jobPlaceLine(booking.area_id, chosen, locale);
-        const timeLabel = booking.start_time ? ` — ${booking.arrival_minutes ? hourText(booking, say) : booking.start_time.slice(0, 5)}` : "";
+        const timeLabel = booking.start_time ? `, ${booking.arrival_minutes ? hourText(booking, say) : booking.start_time.slice(0, 5)}` : "";
 
         return (
           <div
@@ -223,9 +223,8 @@ export default async function BookingsTab({
             aria-label={[booking.customer_name, dateLabel + timeLabel].filter(Boolean).join(", ")}
             style={{
               backgroundColor: "var(--color-bg-elevated)",
-              border:          isPending
-                ? "1.5px solid var(--color-warning-border)"   // amber highlight for pending
-                : "1.5px solid var(--color-border)",
+              // teal edge while it waits for an answer; gold means only "call"
+              border:          isPending ? "2px solid var(--color-primary)" : "none",
               borderRadius:    "var(--corner)",
               padding:         "1.25rem",
               display:         "flex",
@@ -342,8 +341,6 @@ export default async function BookingsTab({
                     fontWeight: 600,
                     color:      "var(--color-text-muted)",
                     margin:     0,
-                    textTransform: "uppercase",
-                    letterSpacing: "0.04em",
                   }}
                 >
                   {t("servicesLabel")}

@@ -66,22 +66,22 @@ export default function TradePicker({ chosen, other, error, onChoose, onOther }:
   return (
     <div>
       <style>{`
-        /* On a phone a trade is a low row, two in a line, so that more of them show at once */
-        .trade-grid { display: grid; gap: 0.5rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, max(45%, 8rem)), 1fr)); }
+        /* On a phone two in a line, the name under the picture: long names keep whole words */
+        .trade-grid { display: grid; gap: 0.5rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, max(45%, 8.25rem)), 1fr)); }
         .trade-card {
-          display: flex; align-items: center; gap: 0.5rem; width: 100%; min-height: 56px; padding: 0.375rem 0.5rem;
+          display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.25rem; width: 100%; min-height: 56px; padding: 0.5rem 0.375rem;
           border: 1.5px solid var(--color-border); border-radius: 10px; background-color: var(--color-bg-elevated);
-          color: var(--color-text); font: inherit; font-size: 0.8125rem; font-weight: 500; line-height: 1.25; text-align: left;
+          color: var(--color-text); font: inherit; font-size: 0.8125rem; font-weight: 500; line-height: 1.25; text-align: center;
           cursor: pointer; transition: border-color 0.15s, background-color 0.15s;
         }
-        .trade-card span { min-width: 0; overflow-wrap: anywhere; }
-        .trade-card i { display: block; width: 36px; flex-shrink: 0; }
+        .trade-card span { min-width: 0; overflow-wrap: break-word; hyphens: manual; }
+        .trade-card i { display: block; width: 40px; flex-shrink: 0; }
         /* a light tint, so that the teal pictures stay visible */
         .trade-card[aria-pressed="true"] { border-color: var(--color-primary); background-color: var(--color-primary-bg); color: var(--color-primary-text); font-weight: 700; }
-        .trade-other { justify-content: center; font-size: 0.9rem; }
+        .trade-other { flex-direction: row; gap: 0.5rem; font-size: 0.9rem; }
         @media (min-width: 640px) {
           .trade-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-          .trade-grid .trade-card { flex-direction: column; text-align: center; padding: 0.75rem 0.5rem; }
+          .trade-grid .trade-card { padding: 0.75rem 0.5rem; }
           .trade-grid .trade-card i { width: 64px; }
         }
       `}</style>
@@ -111,7 +111,7 @@ export default function TradePicker({ chosen, other, error, onChoose, onOther }:
         </div>
       ) : TIER_ORDER.map((tier) => (
         <div key={tier} style={{ margin: "1.125rem 0" }}>
-          <p style={{ margin: "0 0 0.5rem", fontSize: "0.8rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.06em", color: "var(--color-text-muted)" }}>
+          <p style={{ margin: "0 0 0.5rem", fontSize: "1rem", fontWeight: 700, color: "var(--color-text)" }}>
             {say(...TIER_LABEL[tier])}
           </p>
           <div className="trade-grid">{categories.filter((c) => c.tier === tier).map(card)}</div>

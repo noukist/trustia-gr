@@ -608,14 +608,17 @@ export default function ProfileEditor({
               label={`${t("cityLabel")} *`}
               hint={t("cityHint")}
             >
-              <LocationAutocomplete
-                placeholder={t("cityPlaceholder")}
-                defaultValue={form.city}
-                onSelect={handleLocationSelect}
-                // Without a pick from the list the typed place counts, as in the registration
-                onTextChange={(text) => setForm((prev) => ({ ...prev, city: text, lat: null, lng: null }))}
-                error={errors.city}
-              />
+              {/* In a box of its own: the field asks for 180px of its row, which in this column was height */}
+              <div>
+                <LocationAutocomplete
+                  placeholder={t("cityPlaceholder")}
+                  defaultValue={form.city}
+                  onSelect={handleLocationSelect}
+                  // Without a pick from the list the typed place counts, as in the registration
+                  onTextChange={(text) => setForm((prev) => ({ ...prev, city: text, lat: null, lng: null }))}
+                  error={errors.city}
+                />
+              </div>
             </FieldGroup>
 
           </div>

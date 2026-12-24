@@ -133,8 +133,7 @@ export default function AreasEditor({
       <div
         style={{
           backgroundColor: "var(--color-primary-bg)",
-          border:          "1.5px solid var(--color-primary)",
-          borderRadius:    "12px",
+          borderRadius:    "var(--corner-in)",
           padding:         "0.875rem 1rem",
           display:         "flex",
           gap:             "0.625rem",
@@ -143,7 +142,7 @@ export default function AreasEditor({
       >
         <MapPin size={16} style={{ color: "var(--color-primary-text)", flexShrink: 0, marginTop: "2px" }} />
         <p style={{ fontSize: "0.8375rem", color: "var(--color-primary-text)", margin: 0, lineHeight: 1.5 }}>
-          {say("Επίλεξε τις περιοχές που εξυπηρετείς. Εμφανίζεσαι εκεί, ακόμα κι αν η έδρα σου είναι μακριά. Λίγο πιο έξω σε δείχνουμε μόνο όταν δεν υπάρχουν αρκετοί άλλοι, και γράφουμε στον πελάτη πόσο μακριά είναι. Αν δεν επιλέξεις καμία, εμφανίζεσαι έως 60 χλμ. από την έδρα σου.", "Choose the areas you serve. You appear there even if you are based far away. A little further out we show you only when there are not enough others, and we tell the customer how far it is. If you choose none, you appear up to 60 km from your base.")}
+          {say("Διάλεξε πού πηγαίνεις, και θα σε βρίσκουν εκεί. Λίγο πιο έξω σε δείχνουμε μόνο αν δεν υπάρχουν αρκετοί άλλοι, και λέμε στον πελάτη πόσο μακριά είσαι. Αν δεν διαλέξεις τίποτα, σε βρίσκουν έως 60 χλμ. γύρω από την έδρα σου.", "Choose where you go, and people there will find you. A little further out we show you only if there are not enough others, and we tell the customer how far away you are. If you choose nothing, people find you up to 60 km around your base.")}
         </p>
       </div>
 

@@ -4,6 +4,7 @@
 // Refuses anything but the copy: the addresses come from .env.copy
 // (made by tests/local/copy.mjs) and must be on this computer.
 // =============================================================
+import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test as base, expect, type Browser, type Page } from "@playwright/test";
@@ -80,6 +81,13 @@ export async function cleanSlate() {
   const all = "00000000-0000-0000-0000-000000000000";
   for (const table of ["review_photos", "reviews", "bookings", "notifications", "favorites", "reports"])
     await must(root.from(table).delete().neq("id", all).select("id"));
+}
+
+/** The database remembers a deleted review for a while (migration 050), also from an earlier run on this copy.
+ *  The table is in a schema that the API does not publish. */
+export function forgetDeletedReviews() {
+  execFileSync("docker", ["exec", "-i", "supabase_db_trustia-copy", "psql", "-U", "postgres", "-d", "postgres", "-v", "ON_ERROR_STOP=1", "-q"],
+    { input: "DELETE FROM private.deleted_reviews;", stdio: ["pipe", "ignore", "inherit"] });
 }
 
 /** The person opened the phone number here: a review needs that, a booking or a link (migration 140) */

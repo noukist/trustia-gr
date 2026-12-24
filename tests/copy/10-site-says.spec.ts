@@ -12,7 +12,7 @@ test.afterAll(async () => {
 test("Λ1 add a service with an empty price: saved as by agreement, and the visitor reads it", async ({ as, page }) => {
   const boss = await as("pro");
   await boss.goto("/dashboard?tab=profile");
-  await boss.getByRole("button", { name: "Νέα Υπηρεσία" }).click();
+  await boss.getByRole("button", { name: "Νέα υπηρεσία" }).click();
   await boss.getByPlaceholder("π.χ. Κούρεμα ανδρικό").pressSequentially("Εκτίμηση στον χώρο");
   await boss.getByPlaceholder("π.χ. 20").locator("xpath=ancestor::div[4]").getByRole("button", { name: "Αποθήκευση", exact: true }).click();
   await boss.waitForTimeout(2500);
@@ -107,7 +107,7 @@ test("Λ5 texts for visitors, both languages", async ({ page }) => {
 test("Λ6 type both names of a service letter by letter", async ({ as }) => {
   const boss = await as("pro");
   await boss.goto("/dashboard?tab=profile");
-  await boss.getByRole("button", { name: "Νέα Υπηρεσία" }).click();
+  await boss.getByRole("button", { name: "Νέα υπηρεσία" }).click();
   await boss.getByPlaceholder("π.χ. Men's Haircut").click();
   await boss.keyboard.type("Tap repair", { delay: 40 });
   await expect(boss.getByPlaceholder("π.χ. Men's Haircut")).toHaveValue("Tap repair");

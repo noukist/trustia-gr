@@ -59,7 +59,7 @@ test("Ξ5 a service takes the same time and costs the same in the profile and in
 
   const page = await as("customer");
   await page.goto(`/professional/${(await pro("pro")).slug}`); // full calendar
-  await page.getByRole("button", { name: /Ραντεβού|Κράτηση Online/ }).first().click();
+  await page.getByRole("button", { name: /Ραντεβού|Ραντεβού online/ }).first().click();
   const form = page.getByRole("dialog");
   await expect(form.getByText(/\d+ λεπτά|\d+ ώρ/).first()).toBeVisible();
   await expect(form.getByText(/€\d+\.00/)).toHaveCount(0);

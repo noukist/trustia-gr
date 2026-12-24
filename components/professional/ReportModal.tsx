@@ -383,7 +383,7 @@ export default function ReportModal({
                   </label>
                   <input
                     id="report-email" type="email" autoComplete="email" maxLength={254}
-                    value={email} onChange={(e) => setEmail(e.target.value)} disabled={status === "saving"}
+                    value={email} onChange={(e) => { setEmail(e.target.value); if (status === "error") setStatus("idle"); }} disabled={status === "saving"}
                     aria-describedby="report-email-hint"
                     style={{
                       width: "100%", padding: "0.75rem", border: "1.5px solid var(--color-border)", borderRadius: "10px", fontSize: "1rem",
@@ -397,7 +397,7 @@ export default function ReportModal({
               )}
 
               {/* Submit */}
-              <div style={{ display: "flex", alignItems: "center", gap: "1rem" }}>
+              <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "0.625rem 1rem" }}>
                 <button
                   type="button"
                   onClick={handleSubmit}

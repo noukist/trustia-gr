@@ -143,7 +143,7 @@ export default function BookingActions(props: BookingActionsProps) {
     <div ref={box} style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
       {/* ── The open proposal ── */}
       {proposed && !asking && !moving && (
-        <div style={{ padding: "0.875rem 1rem", borderRadius: "10px", border: "1.5px solid var(--color-accent)", backgroundColor: "var(--color-accent-bg)", fontSize: "0.9375rem", lineHeight: 1.5, color: "var(--color-text)" }}>
+        <div style={{ padding: "0.875rem 1rem", borderRadius: "var(--corner-in)", backgroundColor: "var(--color-primary-bg)", fontSize: "0.9375rem", lineHeight: 1.5, color: "var(--color-text)" }}>
           <p style={{ margin: 0 }}>
             {proposed.mine ? say("Πρότεινες:", "You proposed:") : say("Νέα πρόταση:", "New proposal:")} <strong>{offer}</strong>
           </p>

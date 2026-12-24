@@ -140,8 +140,8 @@ interface DbReview {
 }
 
 // ── One part of the white sheet ───────────────────────────────
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return <section className="part"><h2>{title}</h2>{children}</section>;
+function Section({ title, id, children }: { title: string; id?: string; children: React.ReactNode }) {
+  return <section className="part" id={id}><h2>{title}</h2>{children}</section>;
 }
 
 // ── generateMetadata ──────────────────────────────────────────
@@ -641,8 +641,6 @@ export default async function ProfessionalProfilePage({
                       borderBottom:  "2px solid var(--color-border)",
                       fontSize:      "0.75rem",
                       fontWeight:    700,
-                      textTransform: "uppercase",
-                      letterSpacing: "0.05em",
                       color:         "var(--color-text-muted)",
                     }}
                   >
@@ -775,8 +773,7 @@ export default async function ProfessionalProfilePage({
             )}
 
             {/* Reviews section (PRD §38) */}
-            <div id="reviews" />
-            <Section title={pro.review_count > 0 ? t("reviewsSection", { count: pro.review_count }) : say("Κριτικές", "Reviews")}>
+            <Section id="reviews" title={pro.review_count > 0 ? t("reviewsSection", { count: pro.review_count }) : say("Κριτικές", "Reviews")}>
               <p style={{ margin: "0 0 0.5rem" }}>
                 <Link href="/reviews-policy" className="quiet-link">{say("Πώς λειτουργούν οι κριτικές;", "How do reviews work?")}</Link>
               </p>

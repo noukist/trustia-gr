@@ -569,7 +569,7 @@ function SubscriptionTab({
         >
           {/* Tier */}
           <div>
-            <p style={{ fontSize: "0.75rem", color: "var(--color-text-muted)", margin: "0 0 0.25rem", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.05em" }}>
+            <p style={{ fontSize: "0.75rem", color: "var(--color-text-muted)", margin: "0 0 0.25rem", fontWeight: 600 }}>
               {t("subscription.tier")}
             </p>
             <p style={{ fontWeight: 700, color: "var(--color-text)", margin: 0, fontSize: "0.9375rem" }}>
@@ -579,7 +579,7 @@ function SubscriptionTab({
 
           {/* Plan duration */}
           <div>
-            <p style={{ fontSize: "0.75rem", color: "var(--color-text-muted)", margin: "0 0 0.25rem", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.05em" }}>
+            <p style={{ fontSize: "0.75rem", color: "var(--color-text-muted)", margin: "0 0 0.25rem", fontWeight: 600 }}>
               {t("subscription.planDuration")}
             </p>
             <p style={{ fontWeight: 700, color: "var(--color-text)", margin: 0, fontSize: "0.9375rem" }}>
@@ -589,7 +589,7 @@ function SubscriptionTab({
 
           {/* Monthly price */}
           <div>
-            <p style={{ fontSize: "0.75rem", color: "var(--color-text-muted)", margin: "0 0 0.25rem", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.05em" }}>
+            <p style={{ fontSize: "0.75rem", color: "var(--color-text-muted)", margin: "0 0 0.25rem", fontWeight: 600 }}>
               {t("subscription.pricePerMonth")}
             </p>
             <p style={{ fontWeight: 800, color: "var(--color-primary-text)", margin: 0, fontSize: "1.25rem" }}>
@@ -599,7 +599,7 @@ function SubscriptionTab({
 
           {/* Total */}
           <div>
-            <p style={{ fontSize: "0.75rem", color: "var(--color-text-muted)", margin: "0 0 0.25rem", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.05em" }}>
+            <p style={{ fontSize: "0.75rem", color: "var(--color-text-muted)", margin: "0 0 0.25rem", fontWeight: 600 }}>
               {t("subscription.totalAmount")}
             </p>
             <p style={{ fontWeight: 700, color: "var(--color-text)", margin: 0, fontSize: "0.9375rem" }}>
@@ -713,7 +713,7 @@ function SubscriptionTab({
           }}
         >
           <div>
-            <p style={{ fontSize: "0.7rem", color: "var(--color-primary-text)", margin: "0 0 0.25rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em" }}>
+            <p style={{ fontSize: "0.8125rem", color: "var(--color-primary-text)", margin: "0 0 0.25rem", fontWeight: 700 }}>
               {t("subscription.referenceCode")}
             </p>
             <p

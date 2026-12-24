@@ -410,8 +410,6 @@ function BrowseMode({ pictures }: {
             style={{
               fontSize:      "0.8rem",
               fontWeight:    700,
-              textTransform: "uppercase",
-              letterSpacing: "0.07em",
               color:         "var(--color-text-muted)",
               marginBottom:  "1rem",
             }}

@@ -432,7 +432,7 @@ export default function DashboardNav({
           >
             {/* Handle + close */}
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "0.75rem", padding: "0 0.25rem" }}>
-              <p style={{ margin: 0, fontSize: "0.75rem", fontWeight: 700, color: "var(--color-text-muted)", textTransform: "uppercase", letterSpacing: "0.07em" }}>
+              <p style={{ margin: 0, fontSize: "0.75rem", fontWeight: 700, color: "var(--color-text-muted)" }}>
                 {say("Περισσότερα", "More")}
               </p>
               <button

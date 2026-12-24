@@ -134,20 +134,20 @@ const BOOKING_MODES: {
   {
     id:    "contact",
     picture: "phone",
-    title: ["Μόνο Τηλέφωνο", "Phone only"],
+    title: ["Μόνο με τηλέφωνο", "By phone only"],
     desc:  ["Οι πελάτες βλέπουν τα στοιχεία σου και σε καλούν.", "Customers see your details and call you."],
   },
   {
     id:    "date",
     picture: "calendar",
-    title: ["Κράτηση Ημερομηνίας", "Date booking"],
-    desc:  ["Οι πελάτες επιλέγουν ημερομηνία, εσύ επιβεβαιώνεις.", "Customers pick a date and you confirm it."],
+    title: ["Ραντεβού με ημέρα", "Bookings by day"],
+    desc:  ["Ο πελάτης ζητάει μια μέρα και εσύ απαντάς.", "Customers ask for a day and you answer."],
   },
   {
     id:    "full",
     picture: "clock",
-    title: ["Πλήρες Ημερολόγιο", "Full calendar"],
-    desc:  ["Κατάλογος υπηρεσιών, τιμές, ωράριο.", "Your services, prices and hours."],
+    title: ["Ραντεβού με ώρα", "Bookings by hour"],
+    desc:  ["Ο πελάτης διαλέγει υπηρεσία και ώρα από το ωράριό σου.", "Customers pick a service and a time from your hours."],
     note:  ["Χρειάζεται τουλάχιστον 1 υπηρεσία και τις ώρες σου", "Needs at least 1 service and your hours"],
   },
 ];
@@ -197,13 +197,21 @@ function Step1({
   const say = useSay();
   const categories = useCategories();
   const plan = usePlans().find((p) => p.id === data.billingPlan);
+  const main = categories.find((c) => c.id === data.categoryId);
   const priceOf = (ids: string[]) => plan ? sumOf(plan, groupsOf(categories, ids)).total : 0;
   return (
     <div>
       <h2 style={styles.stepTitle}>{say("Τι δουλειά κάνεις;", "What do you do?")}</h2>
-      {/* Above the long list, or nobody on a phone would see it */}
+      {/* Above the long list, or nobody on a phone would see it. The chosen trade stands first,
+          or "anything else?" would ask before anything was said */}
       {data.categoryId && data.categoryId !== "other" && (
-        <div style={{ marginBottom: "1.5rem", padding: "1rem", borderRadius: "12px", border: "1.5px solid var(--color-border)", backgroundColor: "var(--color-bg-elevated)" }}>
+        <div style={{ marginBottom: "1.5rem", padding: "1rem", borderRadius: "var(--corner-in)", backgroundColor: "var(--wall)" }}>
+          {main && (
+            <p style={{ display: "flex", alignItems: "center", gap: "0.625rem", margin: "0 0 0.875rem", fontSize: "1.0625rem", fontWeight: 700, color: "var(--color-text)" }}>
+              <ObjectPicture name={main.picture} size={44} />
+              <span>{say(`Διάλεξες: ${main.nameEl}`, `Your trade: ${main.nameEn}`)}</span>
+            </p>
+          )}
           <MoreTrades main={data.categoryId} extra={data.extraIds} onChange={(extraIds) => onChange({ extraIds })} />
           {plan && <TradesPrice before={priceOf([data.categoryId])} after={priceOf([data.categoryId, ...data.extraIds])} months={plan.months} />}
         </div>
@@ -304,11 +312,7 @@ function Step2({
                     style={{
                       margin:          "0.375rem 0 0",
                       fontSize:        "0.775rem",
-                      color:           "var(--color-accent-text)",
-                      backgroundColor: "var(--color-accent-bg)",
-                      display:         "inline-block",
-                      padding:         "0.15rem 0.5rem",
-                      borderRadius:    "6px",
+                      color:           "var(--color-primary-text)",
                       fontWeight:      500,
                     }}
                   >
@@ -353,15 +357,11 @@ function PlanStep({
         {" · "}
         <span
           style={{
-            backgroundColor: "var(--color-accent-bg)",
-            color:           "var(--color-accent-text)",
-            padding:         "0.1rem 0.5rem",
-            borderRadius:    "6px",
-            fontSize:        "0.8rem",
+            color:           "var(--color-text)",
             fontWeight:      600,
           }}
         >
-          {say("Τιμή Γνωριμίας ★", "Introductory price ★")}
+          {say("Τιμή γνωριμίας", "Introductory price")}
         </span>
       </p>
 
@@ -423,7 +423,7 @@ function PlanStep({
                 boxShadow:       isSelected ? "0 0 0 3px var(--color-primary-bg)" : "none",
               }}
             >
-              {/* "Δημοφιλέστερο" ribbon for annual */}
+              {/* Ribbon for annual: the lowest price per month, which is true; nobody has chosen yet, so not "most popular" */}
               {isAnnual && (
                 <span
                   style={{
@@ -431,8 +431,8 @@ function PlanStep({
                     top:             "-1px",
                     left:            "50%",
                     transform:       "translateX(-50%)",
-                    backgroundColor: "var(--color-accent)",
-                    color:           "var(--color-on-accent)",
+                    backgroundColor: "var(--color-primary-fill)",
+                    color:           "#fff",
                     fontSize:        "0.7rem",
                     fontWeight:      700,
                     padding:         "0.2rem 0.7rem",
@@ -440,7 +440,7 @@ function PlanStep({
                     whiteSpace:      "nowrap",
                   }}
                 >
-                  {say("Δημοφιλέστερο", "Most popular")}
+                  {say("Καλύτερη τιμή", "Best price")}
                 </span>
               )}
 
@@ -1216,20 +1216,23 @@ export default function ProfessionalRegistrationPage() {
       className="pro-page"
     >
       <style>{`
-        .pro-page { padding: 2rem 1rem 4rem; }
+        .pro-page { padding: 2.5rem 1.25rem 4rem; }
+        .pro-head { display: flex; flex-direction: row-reverse; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1.25rem; }
+        .pro-title { min-width: 0; }
+        .pro-title p { margin: 0.5rem 0 0; font-size: var(--type-2); color: var(--color-text); }
+        .pro-box { width: 115px; height: 92px; flex-shrink: 0; }
+        .pro-box .toolbox { margin: 0; transform: scale(0.5); transform-origin: 0 0; }
         .pro-card { padding: 2rem; }
-        .pro-bar { margin: 1.5rem -2rem -2rem; padding: 0.875rem 2rem; border-radius: 0 0 16px 16px; }
-        /* On a phone the question comes first: a small toolbox beside the title, and no
-           row of steps, because the line under the title says the same */
+        .pro-bar { margin: 1.5rem -2rem -2rem; padding: 0.875rem 2rem; border-radius: 0 0 var(--corner) var(--corner); }
+        /* On a phone the question comes first: a smaller toolbox beside the title */
         @media (max-width: 639px) {
-          .pro-page { padding: 0.75rem 0.75rem 2rem; }
-          .pro-head { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.625rem; }
-          .pro-box { width: 74px; height: 59px; flex-shrink: 0; }
-          .pro-box .toolbox { margin: 0; transform: scale(0.32); transform-origin: 0 0; }
-          .pro-title { text-align: left !important; margin: 0 !important; }
+          .pro-page { padding: 1rem 1.25rem 2rem; }
+          .pro-head { margin-bottom: 0.75rem; }
+          .pro-box { width: 74px; height: 59px; }
+          .pro-box .toolbox { transform: scale(0.32); }
           .pro-line { margin-bottom: 0.875rem !important; }
-          .pro-dots { display: none !important; }
           .pro-card { padding: 1.125rem 1rem; }
+          .pro-bar button { padding-inline: 0.75rem; } /* "Back" and the long last button in one line */
           .pro-bar { margin: 1.25rem -1rem -1.125rem; padding: 0.625rem 1rem calc(0.625rem + env(safe-area-inset-bottom)); }
           /* An iPhone zooms the whole page into any field with smaller letters */
           .pro-card input, .pro-card textarea { font-size: 16px !important; }
@@ -1241,23 +1244,10 @@ export default function ProfessionalRegistrationPage() {
         <div className="pro-head">
         <div className="pro-box"><ToolboxProgress done={step === TOTAL_STEPS ? TOTAL_STEPS + 1 : step - 1} /></div>
 
-        {/* ── Header ── */}
-        <div className="pro-title" style={{ textAlign: "center", marginBottom: "1.5rem" }}>
-          <h1
-            style={{
-              fontSize:        "0.8rem",
-              fontWeight:      700,
-              letterSpacing:   "0.08em",
-              textTransform:   "uppercase",
-              color:           "var(--color-primary-text)",
-              margin:          "0 0 0.375rem",
-            }}
-          >
-            {say("Εγγραφή Επαγγελματία", "Professional registration")}
-          </h1>
-          <p style={{ fontSize: "0.8125rem", color: "var(--color-text-muted)", margin: 0 }}>
-            {say("Βήμα", "Step")} {step} {say("από", "of")} {TOTAL_STEPS} — {say(...STEP_LABELS[step - 1])}
-          </p>
+        {/* ── Header: as on every other page, title on the left and one object on the right ── */}
+        <div className="pro-title">
+          <h1 className="title-page">{say("Γράψου ως επαγγελματίας", "Join as a professional")}</h1>
+          <p>{say("Βήμα", "Step")} {step} {say("από", "of")} {TOTAL_STEPS}: {say(...STEP_LABELS[step - 1])}</p>
         </div>
         </div>
 
@@ -1281,69 +1271,6 @@ export default function ProfessionalRegistrationPage() {
               transition:      "width 0.35s cubic-bezier(0.4, 0, 0.2, 1)",
             }}
           />
-        </div>
-
-        {/* ── Step dots ── */}
-        <div
-          className="pro-dots"
-          style={{
-            display:        "flex",
-            justifyContent: "space-between",
-            flexWrap:       "wrap", // very large letters: the steps take two lines
-            gap:            "0.5rem 0.25rem",
-            marginBottom:   "1.75rem",
-            padding:        "0 0.25rem",
-          }}
-        >
-          {STEP_LABELS.map((names, i) => {
-            const label    = say(...names);
-            const n         = i + 1;
-            const isDone    = n < step;
-            const isCurrent = n === step;
-            return (
-              <div
-                key={n}
-                style={{
-                  display:       "flex",
-                  flexDirection: "column",
-                  alignItems:    "center",
-                  gap:           "0.375rem",
-                }}
-              >
-                <span
-                  style={{
-                    width:           "28px",
-                    height:          "28px",
-                    borderRadius:    "50%",
-                    backgroundColor: isDone
-                      ? "var(--color-primary-fill)"
-                      : isCurrent
-                        ? "var(--color-primary-fill)"
-                        : "var(--color-border)",
-                    color:           isDone || isCurrent ? "#fff" : "var(--color-text-muted)",
-                    display:         "flex",
-                    alignItems:      "center",
-                    justifyContent:  "center",
-                    fontSize:        "0.75rem",
-                    fontWeight:      700,
-                    transition:      "background-color 0.25s",
-                  }}
-                >
-                  {isDone ? <Check size={13} strokeWidth={3} /> : n}
-                </span>
-                <span
-                  style={{
-                    fontSize:  "0.65rem",
-                    fontWeight: isCurrent ? 600 : 400,
-                    color:     isCurrent ? "var(--color-primary-text)" : "var(--color-text-muted)",
-                    whiteSpace: "nowrap",
-                  }}
-                >
-                  {label}
-                </span>
-              </div>
-            );
-          })}
         </div>
 
         {/* ── Say early that an account is needed, and that nothing gets lost ── */}
@@ -1457,7 +1384,7 @@ export default function ProfessionalRegistrationPage() {
           }}
         >
           {say("Εγγραφή ως πελάτης;", "Signing up as a customer?")}{" "}
-          <Link href="/register" style={styles.link}>{say("Εδώ →", "Here →")}</Link>
+          <Link href="/register" style={styles.link}>{say("Εδώ", "Here")}</Link>
         </p>
       </div>
     </div>
@@ -1470,13 +1397,11 @@ export default function ProfessionalRegistrationPage() {
 const styles = {
   card: {
     backgroundColor: "var(--color-bg-elevated)",
-    borderRadius:    "16px",
-    boxShadow:       "0 2px 24px rgba(0,0,0,0.07)",
+    borderRadius:    "var(--corner)",
   } satisfies React.CSSProperties,
 
   notice: {
-    display: "flex", flexDirection: "column" as const, gap: "0.375rem", marginBottom: "1rem", padding: "0.75rem 1rem",
-    borderRadius: "10px", backgroundColor: "var(--color-primary-bg)", color: "var(--color-text)", fontSize: "0.875rem", lineHeight: 1.5,
+    display: "flex", flexDirection: "column" as const, gap: "0.375rem", marginBottom: "1rem", color: "var(--color-text)", fontSize: "0.875rem", lineHeight: 1.5,
   } satisfies React.CSSProperties,
 
   noticeButton: {

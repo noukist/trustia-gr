@@ -208,8 +208,8 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
                 style={{
                   backgroundColor: "var(--color-bg-elevated)",
                   border:          isPending
-                    ? "1.5px solid var(--color-warning-border)"
-                    : "1.5px solid var(--color-border)",
+                    ? "2px solid var(--color-primary)"
+                    : "none",
                   borderRadius:    "var(--corner)",
                   padding:         "1.25rem",
                   display:         "flex",

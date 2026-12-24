@@ -3,7 +3,7 @@
 // SHOTS=folder it also leaves pictures of the main steps there.
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
-import { test, expect, root, must, cleanSlate, dbAs, visitor, customerId, pro, makeBooking, day, signIn, PASSWORD, PEOPLE, type Person } from "./lib";
+import { test, expect, root, must, cleanSlate, forgetDeletedReviews, dbAs, visitor, customerId, pro, makeBooking, day, signIn, PASSWORD, PEOPLE, type Person } from "./lib";
 import { FIRST_REVIEW_WORDS } from "../../lib/first-reviews";
 import { notificationEmail, stillTrue } from "../../supabase/functions/send-notification-emails/template";
 
@@ -33,6 +33,7 @@ const ask = async (who: Person, email: string, yes: string = FIRST_REVIEW_WORDS.
 
 test.beforeEach(async () => {
   await cleanSlate();
+  forgetDeletedReviews();
   await must(root.from("review_invitations").delete().not("id", "is", null).select("id"));
   await must(root.from("person_events").delete().in("type", ["phone_revealed", "review_asked"]).select("id"));
   await setting("first_review_links", 5); await setting("first_reviews_until", 10); await setting("phone_review_days", 3); await setting("many_reviews_day", 6);

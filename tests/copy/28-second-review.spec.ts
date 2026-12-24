@@ -8,7 +8,7 @@
 
 import { mkdirSync } from "node:fs";
 import type { Page } from "@playwright/test";
-import { cleanSlate, customerId, day, dbAs, expect, makeBooking, must, pro, root, sawPhone, test } from "./lib";
+import { cleanSlate, forgetDeletedReviews, customerId, day, dbAs, expect, makeBooking, must, pro, root, sawPhone, test } from "./lib";
 import type { Person } from "./lib";
 
 const PHONE = { width: 375, height: 740 };
@@ -35,6 +35,7 @@ const write = async (who: Person, whom: Person, rating: number, extra: Record<st
 
 test.beforeEach(async () => {
   await cleanSlate();
+  forgetDeletedReviews();
   for (const who of ["customer", "customer2"] as const)
     await must(root.from("person_events").delete().eq("user_id", (await dbAs(who)).uid).in("type", ["phone_revealed", "review_asked"]).select("id"));
 });

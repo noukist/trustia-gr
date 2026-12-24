@@ -113,7 +113,7 @@ test("Κ5 photos: one, a caption that fails first, a before and after; the profi
   const nikos = await as("pro");
   await nikos.goto("/dashboard?tab=profile");
   const picker = nikos.waitForEvent("filechooser");
-  await nikos.getByRole("button", { name: "Ανέβασε Φωτογραφία" }).click();
+  await nikos.getByRole("button", { name: "Ανέβασε φωτογραφία" }).click();
   await (await picker).setFiles(PHOTO);
   await expect(nikos.getByText("1 / 20 φωτογραφίες")).toBeVisible();
 

@@ -39,7 +39,7 @@ export default async function WaitingRequests({ professionalId, en }: { professi
   const someone = say("Πελάτης", "A customer");
 
   return (
-    <section aria-labelledby="waiting-title" style={{ padding: "1.125rem 1.25rem 0.5rem", borderRadius: "14px", border: "2px solid var(--color-accent)", backgroundColor: "var(--color-accent-bg)", color: "var(--color-text)" }}>
+    <section aria-labelledby="waiting-title" style={{ padding: "1.125rem 1.25rem 0.5rem", borderRadius: "var(--corner)", border: "2px solid var(--color-primary)", backgroundColor: "var(--color-bg-elevated)", color: "var(--color-text)" }}>
       <h2 id="waiting-title" style={{ display: "flex", alignItems: "center", gap: "0.5rem", margin: "0 0 0.25rem", fontSize: "1.0625rem", fontWeight: 800 }}>
         <Hourglass size={20} aria-hidden="true" style={{ flexShrink: 0 }} />
         {waiting.length === 1 ? say("Σε περιμένει ένας πελάτης", "A customer is waiting for you") : say(`Σε περιμένουν ${waiting.length} πελάτες`, `${waiting.length} customers are waiting for you`)}

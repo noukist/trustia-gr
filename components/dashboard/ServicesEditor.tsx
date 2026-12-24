@@ -401,10 +401,8 @@ export default function ServicesEditor({ professionalId }: ServicesEditorProps) 
               style={{
                 gap:                 "0.5rem",
                 padding:             "0.375rem 0.5rem 0.5rem",
-                fontSize:            "0.72rem",
+                fontSize:            "0.8125rem",
                 fontWeight:          700,
-                textTransform:       "uppercase",
-                letterSpacing:       "0.06em",
                 color:               "var(--color-text-muted)",
                 borderBottom:        "2px solid var(--color-border)",
                 marginBottom:        "0.25rem",
@@ -561,7 +559,7 @@ export default function ServicesEditor({ professionalId }: ServicesEditorProps) 
                   <span
                     style={{
                       display:      "block",
-                      fontSize:     "0.72rem",
+                      fontSize:     "0.8125rem",
                       color:        svc.name_en ? "var(--color-text-muted)" : "var(--color-warning-text)",
                       overflow:     "hidden",
                       textOverflow: "ellipsis",
@@ -710,9 +708,7 @@ export default function ServicesEditor({ professionalId }: ServicesEditorProps) 
 
 // ── Shared label style (used in nameFields + inline forms) ────
 const labelStyle: React.CSSProperties = {
-  fontSize:      "0.72rem",
+  fontSize:      "0.8125rem",
   fontWeight:    700,
   color:         "var(--color-text-muted)",
-  textTransform: "uppercase",
-  letterSpacing: "0.05em",
 };

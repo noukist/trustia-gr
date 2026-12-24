@@ -92,7 +92,7 @@ test("Κ22 the calendar: Escape for the photo, then for the booking", async ({ a
   const page = await as("customer");
   await page.goto(`/professional/${(await pro("pro")).slug}`);
   const box = windowOver(page);
-  await enter(page, page.getByRole("button", { name: "Κράτηση Online" }).first(), box);
+  await enter(page, page.getByRole("button", { name: "Ραντεβού online" }).first(), box);
   await box.getByRole("checkbox").first().check();
   await box.getByRole("button", { name: /Επόμενο|Συνέχεια/ }).click();
   await expect.poll(() => holdsFocus(box)).toBe(true); // the pressed button is gone

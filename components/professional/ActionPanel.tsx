@@ -12,7 +12,7 @@
 // BUTTON LAYOUT PER BOOKING MODE
 //   contact → phone button only   (no booking button)
 //   date    → phone button  +  "Επιλογή Ημερομηνίας" button
-//   full    → phone button  +  "Κράτηση Online" button
+//   full    → phone button  +  "Ραντεβού online" button
 //
 //   The phone button is ALWAYS shown regardless of booking mode.
 //   The booking button is an ADDITIONAL option for date/full modes.
