@@ -35,7 +35,9 @@ import type { Metadata }      from "next";
 import { openToday } from "@/lib/open-today";
 import ObjectPicture from "@/components/three/ObjectPicture";
 import BeforeAfterSlider from "@/components/ui/BeforeAfterSlider";
-import { ArrowLeft, Building2, MapPin, Link2, TreePalm, Euro } from "lucide-react";
+import { ArrowLeft, Building2, MapPin, TreePalm, Euro } from "lucide-react";
+import ReviewBadge from "@/components/reviews/ReviewBadge";
+import type { ReviewKind } from "@/lib/review-kinds";
 
 import { pageMetadata, pageUrl }                from "@/lib/seo";
 import { createClient }                        from "@/lib/supabase/server";
@@ -111,7 +113,7 @@ interface DbReview {
   id:         string;
   rating:     number;
   text:       string | null;
-  type:       "verified" | "invitation" | "user";
+  type:       ReviewKind;
   weight:     number;
   created_at: string;
   /** "Μαρία Π.", or null: shown as "Ανώνυμος" (migration 106) */
@@ -231,52 +233,6 @@ function InitialsAvatar({
   );
 }
 
-// ── Review type badge ─────────────────────────────────────────
-function ReviewTypeBadge({ type }: { type: DbReview["type"] }) {
-  const t = useTranslations("profile");
-  if (type === "verified") {
-    return (
-      <span
-        style={{
-          display:         "inline-flex",
-          alignItems:      "center",
-          gap:             "0.25rem",
-          backgroundColor: "var(--color-success-bg)",
-          color:           "var(--color-success-text)",
-          border:          "1px solid var(--color-success-border)",
-          borderRadius:    "6px",
-          padding:         "0.15rem 0.5rem",
-          fontSize:        "0.7rem",
-          fontWeight:      600,
-        }}
-      >
-        {t("verifiedBadge")}
-      </span>
-    );
-  }
-  if (type === "invitation") {
-    return (
-      <span
-        style={{
-          display:         "inline-flex",
-          alignItems:      "center",
-          gap:             "0.25rem",
-          backgroundColor: "color-mix(in srgb, var(--color-accent) 10%, transparent)",
-          color:           "var(--color-accent-text)",
-          border:          "1px solid color-mix(in srgb, var(--color-accent) 30%, transparent)",
-          borderRadius:    "6px",
-          padding:         "0.15rem 0.5rem",
-          fontSize:        "0.7rem",
-          fontWeight:      600,
-        }}
-      >
-        <IconText icon={Link2} size={12}>{t("invitedBadge")}</IconText>
-      </span>
-    );
-  }
-  return null; // "user" type has no badge (PRD §38)
-}
-
 // ── Section wrapper ───────────────────────────────────────────
 function Section({
   title,
@@ -377,6 +333,9 @@ export default async function ProfessionalProfilePage({
   // ── "Book again": the id of an older booking (?again=) ────
   const againId = /^[0-9a-f-]{36}$/i.test(String(sp["again"])) ? String(sp["again"]) : null;
 
+  // ── From "If they came, you can leave a review" (?review=1) ──
+  const reviewNow = sp["review"] === "1";
+
   setRequestLocale(locale);
   const supabase  = await createClient();
 
@@ -460,6 +419,9 @@ export default async function ProfessionalProfilePage({
   const portfolio = ((portfolioResult.data ?? []) as unknown as DbPortfolioPhoto[])
     .sort((a, b) => Number(b.is_before_after) - Number(a.is_before_after) || a.sort_order - b.sort_order);
   const reviews   = (reviewsResult.data   ?? []) as unknown as DbReview[];
+  // Enough reviews from bookings: the first ones stay, but no longer count (migration 140)
+  const firstOnesCount = !reviews.some((r) => r.type === "founding")
+    || (await supabase.rpc("first_reviews_count", { p_professional_id: pro.id })).data !== false;
 
   // ── 3. Auth context for review CTA ──────────────────────
   // Non-blocking — anonymous users can still view the page.
@@ -477,6 +439,19 @@ export default async function ProfessionalProfilePage({
   if (againId && !user) {
     const prefix = locale === "en" ? "/en" : "";
     redirect(`/${locale}/login?next=${encodeURIComponent(`${prefix}/professional/${pro.slug ?? slug}?again=${againId}`)}`);
+  }
+
+  // The same for the message after a phone number
+  if (reviewNow && !user) {
+    const prefix = locale === "en" ? "/en" : "";
+    redirect(`/${locale}/login?next=${encodeURIComponent(`${prefix}/professional/${pro.slug ?? slug}?review=1`)}`);
+  }
+
+  // A link for a first review opens only for the email it was made for (migration 140)
+  let inviteState: string | null = null;
+  if (inviteCode) {
+    const { data: invitation } = await supabase.rpc("open_invitation", { p_code: inviteCode }).maybeSingle<{ id: string }>();
+    if (invitation) inviteState = (await supabase.rpc("invitation_state", { p_invitation_id: invitation.id })).data as string | null;
   }
 
   if (user) {
@@ -682,10 +657,21 @@ export default async function ProfessionalProfilePage({
             <h2 style={{ margin: "0 0 0.375rem", fontSize: "1.125rem", fontWeight: 700, color: "var(--color-text)" }}>{say("Η γνώμη σου μετράει", "Your opinion counts")}</h2>
             <p style={{ margin: "0 0 1rem", fontSize: "0.9375rem", lineHeight: 1.6, color: "var(--color-text)" }}>
               {say(`Σου ζητήθηκε μια κριτική για: ${name}. Χρειάζεται λογαριασμός, για να ξέρουν όλοι ότι τη γράφει αληθινός άνθρωπος.`, `You were asked for a review of ${name}. It needs an account, so that everybody knows a real person wrote it.`)}
+              {inviteState === "other_email" && <>{" "}{say("Μπες με το email που έχει για σένα ο επαγγελματίας, γιατί ο σύνδεσμος ανοίγει μόνο με αυτό.", "Use the email that the professional has for you, because the link opens only with that one.")}</>}
             </p>
             <a className="ui-btn ui-btn-primary ui-btn-md" href={`${locale === "en" ? "/en" : ""}/login?next=${encodeURIComponent(`${locale === "en" ? "/en" : ""}/professional/${pro.slug ?? slug}?invite=${inviteCode}`)}`}>
               {say("Σύνδεση και κριτική", "Sign in and review")}
             </a>
+          </section>
+        )}
+
+        {/* ── A first-review link, opened with another account ── */}
+        {user && inviteState === "other_email" && (
+          <section role="status" style={{ backgroundColor: "var(--color-warning-bg)", border: "1.5px solid var(--color-border)", borderRadius: "16px", padding: "1.25rem", marginBottom: "1.25rem", color: "var(--color-text)" }}>
+            <h2 style={{ margin: "0 0 0.375rem", fontSize: "1.0625rem", fontWeight: 700 }}>{say("Ο σύνδεσμος είναι για άλλο email", "This link is for another email")}</h2>
+            <p style={{ margin: 0, fontSize: "0.9375rem", lineHeight: 1.6 }}>
+              {say(`Μπήκες ως ${user.email}. Σύνδεσου με το email που έχει για σένα ο επαγγελματίας, ή ζήτα του νέο σύνδεσμο για αυτό εδώ.`, `You are signed in as ${user.email}. Sign in with the email the professional has for you, or ask them for a new link for this one.`)}
+            </p>
           </section>
         )}
 
@@ -1120,6 +1106,9 @@ export default async function ProfessionalProfilePage({
               <p style={{ margin: "0 0 1rem", fontSize: "0.8125rem" }}>
                 <Link href="/reviews-policy" style={{ color: "var(--color-primary-text)", fontWeight: 600 }}>{say("Πώς λειτουργούν οι κριτικές;", "How do reviews work?")}</Link>
               </p>
+              <p style={{ margin: "-0.5rem 0 1rem", fontSize: "0.8125rem", lineHeight: 1.55, color: "var(--color-text-muted)" }}>
+                {say("Τις γράφουν οι χρήστες, και ο καθένας ευθύνεται για τη δική του. Το σήμα λέει από πού ήρθε κάθε κριτική, όχι αν όσα γράφει είναι αλήθεια.", "Users write them, and each is responsible for their own. The badge says where a review came from, not whether what it says is true.")}
+              </p>
               <ReviewFacts facts={pro.review_facts} say={say} />
               {reviews.length === 0 ? (
                 <div style={{ textAlign: "center", padding: "1.5rem 0" }}>
@@ -1133,7 +1122,9 @@ export default async function ProfessionalProfilePage({
                     customerId={reviewCustomerId}
                     existingReview={reviewExisting}
                     completedBookingId={reviewCompletedBookingId}
-                    inviteCode={inviteCode}
+                    inviteCode={inviteState === "other_email" ? null : inviteCode}
+                    firstReview={inviteState === "first"}
+                    openNow={reviewNow}
                     takenDown={takenDown}
                   />
                 </div>
@@ -1183,7 +1174,7 @@ export default async function ProfessionalProfilePage({
                             {relativeDate(review.created_at, locale)}
                           </p>
                         </div>
-                        <ReviewTypeBadge type={review.type} />
+                        <ReviewBadge type={review.type} counts={review.type !== "founding" || firstOnesCount} />
                       </div>
 
                       {/* Stars */}
@@ -1230,7 +1221,9 @@ export default async function ProfessionalProfilePage({
                       customerId={reviewCustomerId}
                       existingReview={reviewExisting}
                       completedBookingId={reviewCompletedBookingId}
-                      inviteCode={inviteCode}
+                      inviteCode={inviteState === "other_email" ? null : inviteCode}
+                      firstReview={inviteState === "first"}
+                      openNow={reviewNow}
                       takenDown={takenDown}
                     />
                   </div>

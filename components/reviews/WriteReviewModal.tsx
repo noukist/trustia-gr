@@ -30,6 +30,7 @@ import { useTranslations }    from "next-intl";
 import { sendWaitingEmails } from "@/app/actions/send-notification-emails";
 import { createClient }       from "@/lib/supabase/client";
 import OneTapQuestions        from "@/components/reviews/OneTapQuestions";
+import { FIRST_REVIEW_TICKS } from "@/lib/first-reviews";
 import { NO_ANSWERS, type Answers } from "@/lib/review-facts";
 
 // ── Types ─────────────────────────────────────────────────────
@@ -51,6 +52,8 @@ interface WriteReviewModalProps {
   completedBookingId: string | null;
   /** Invite code from ?invite= URL param — makes the review type='invitation' */
   inviteCode?: string | null;
+  /** The invitation is for an old customer: a tick instead of the four questions (migration 140) */
+  firstReview?: boolean;
   onClose:   () => void;
   onSuccess: () => void;
 }
@@ -115,6 +118,7 @@ export default function WriteReviewModal({
   existingReview,
   completedBookingId,
   inviteCode = null,
+  firstReview = false,
   onClose,
   onSuccess,
 }: WriteReviewModalProps) {
@@ -127,7 +131,10 @@ export default function WriteReviewModal({
     "idle" | "saving" | "success" | "error"
   >("idle");
   const [validationMsg, setValidationMsg] = useState("");
-  const knownJob = existingReview ? ["verified", "invitation"].includes(existingReview.type) : !!completedBookingId || !!inviteCode;
+  const knownJob = existingReview ? ["verified", "invitation"].includes(existingReview.type) : !!completedBookingId || (!!inviteCode && !firstReview);
+  // A booking says more than an invitation, so then no tick is needed
+  const needsTick = firstReview && !completedBookingId && !existingReview;
+  const [ticked, setTicked] = useState(false);
   // null = the earlier answers are not here (yet): then they are not sent, so nothing is lost
   const [answers, setAnswers] = useState<Answers | null>(existingReview ? null : NO_ANSWERS);
   const existingId = existingReview?.id;
@@ -223,6 +230,7 @@ export default function WriteReviewModal({
           text:            text.trim() || null,
           type,
           weight,
+          ...(needsTick && ticked && { declared_text: FIRST_REVIEW_TICKS.customer.id }),
           status:          "active",
         }));
 
@@ -246,7 +254,7 @@ export default function WriteReviewModal({
         onClose();
       }, 1900);
     }
-  }, [rating, text, answers, knownJob, existingReview, completedBookingId, inviteCode, professionalId, customerId, t, say, onSuccess, onClose]);
+  }, [rating, text, answers, knownJob, existingReview, completedBookingId, inviteCode, professionalId, customerId, needsTick, ticked, t, say, onSuccess, onClose]);
 
   // ── Derived UI strings ─────────────────────────────────────
   const title     = existingReview ? t("editReview") : t("writeReview");
@@ -255,6 +263,7 @@ export default function WriteReviewModal({
     : existingReview ? t("updateReview") : t("publishReview");
 
   const isVerified = !!completedBookingId;
+  const blocked = status === "saving" || status === "success" || rating === 0 || (needsTick && !ticked);
 
   // ── Render ────────────────────────────────────────────────
   return (
@@ -355,7 +364,7 @@ export default function WriteReviewModal({
               color:           isVerified ? "var(--color-success-text)" : "var(--color-primary-text)",
             }}
           >
-            {isVerified ? t("verifiedBadge") : inviteCode && !existingReview ? t("invitedBadge") : t("userReviewNote")}
+            {isVerified ? t("verifiedBadge") : needsTick ? say("Από παλιό πελάτη, όπως δηλώνουν", "From an earlier customer, as both say") : inviteCode && !existingReview ? t("invitedBadge") : t("userReviewNote")}
           </div>
 
           {/* Star picker */}
@@ -444,16 +453,23 @@ export default function WriteReviewModal({
             </p>
           )}
 
+          {needsTick && (
+            <label style={{ display: "flex", alignItems: "flex-start", gap: "0.625rem", margin: "0 0 1.25rem", fontSize: "0.875rem", lineHeight: 1.55, color: "var(--color-text)", cursor: "pointer" }}>
+              <input type="checkbox" checked={ticked} onChange={(e) => setTicked(e.target.checked)} disabled={status === "saving" || status === "success"} style={{ width: "20px", height: "20px", flexShrink: 0, marginTop: "1px" }} />
+              <span>{say(FIRST_REVIEW_TICKS.customer.el, FIRST_REVIEW_TICKS.customer.en)}</span>
+            </label>
+          )}
+
           {/* Submit row */}
           <div style={{ display: "flex", alignItems: "center", gap: "1rem" }}>
             <button
               type="button"
               onClick={handleSubmit}
-              disabled={status === "saving" || status === "success" || rating === 0}
+              disabled={blocked}
               style={{
                 padding:         "0.7rem 1.75rem",
                 backgroundColor:
-                  status === "saving" || status === "success" || rating === 0
+                  blocked
                     ? "var(--color-border)"
                     : "var(--color-primary-fill)",
                 color:           "#fff",
@@ -463,7 +479,7 @@ export default function WriteReviewModal({
                 fontSize:        "0.9375rem",
                 fontFamily:      "inherit",
                 cursor:
-                  status === "saving" || status === "success" || rating === 0
+                  blocked
                     ? "default"
                     : "pointer",
                 transition:      "background-color 0.15s",

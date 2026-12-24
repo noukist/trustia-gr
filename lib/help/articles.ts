@@ -157,7 +157,8 @@ export const ARTICLES: Article[] = [
       { list: [
         ["Επαληθευμένη: το ραντεβού κλείστηκε στο Trustia και έγινε. Μετράει διπλά.", "Verified: the appointment was booked on Trustia and took place. It counts double."],
         ["Με πρόσκληση: τη ζήτησε ο επαγγελματίας από πελάτη του. Μετράει μία φορά.", "By invitation: the professional asked a customer for it. It counts once."],
-        ["Χωρίς σήμα: δεν ξέρουμε αν έγινε δουλειά. Μετράει μισή.", "No badge: we do not know whether there was a job. It counts half."],
+        ["Από παλιό πελάτη: ένας καινούριος επαγγελματίας ζήτησε τη γνώμη πελάτη που είχε πριν το Trustia. Μετράει μία φορά, μέχρι να μαζευτούν αρκετές επαληθευμένες.", "From an earlier customer: a new professional asked a customer they had before Trustia. It counts once, until there are enough verified ones."],
+        ["Είδε το τηλέφωνο στο Trustia, ή χωρίς σήμα: δεν ξέρουμε αν έγινε δουλειά. Μετράει μισή.", "Saw the phone number on Trustia, or no badge: we do not know whether there was a job. It counts half."],
       ] },
       { p: ["Κανένας επαγγελματίας δεν μπορεί να σβήσει κριτική ή να πληρώσει για καλύτερη βαθμολογία. Για να αφαιρεθεί εντελώς μια δική σου, γράψε μας.", "No professional can delete a review or pay for a better rating. To have your own removed completely, write to us."] },
       { p: ["Αν μια κριτική είναι ψεύτικη, προσβλητική ή δείχνει προσωπικά στοιχεία, πάτα «Αναφορά» από κάτω της. Τη βλέπει άνθρωπος. Αν κατεβεί, ο συγγραφέας της μαθαίνει τον λόγο.", "If a review is fake, insulting or shows personal details, press “Report” under it. A person looks at it. If it is taken down, its author is told why."] },
@@ -331,9 +332,11 @@ export const ARTICLES: Article[] = [
       { p: ["Πάτα «Ναι, έγινε» και δείξε στον πελάτη το QR στη σελίδα του ραντεβού. Η κριτική του είναι επαληθευμένη και μετράει διπλά.", "Press “Yes, it was done” and show the customer the QR code on the page of the appointment. Their review is verified and counts double."] },
       { h: ["Δουλειές που έκλεισαν με τηλέφωνο", "Jobs agreed by phone"] },
       { p: ["Στην καρτέλα «Κριτικές» πάτα «Φτιάξε QR». Κάθε πρόσκληση είναι για έναν πελάτη και ισχύει 30 μέρες. Φτιάχνεις έως 30 τον μήνα.", "In the tab “Reviews” press “Create the QR code”. Each invitation is for one customer and lasts 30 days. You can make up to 30 a month."] },
+      { h: ["Οι πρώτες σου κριτικές", "Your first reviews"] },
+      { p: ["Μόλις ξεκινάς; Στην καρτέλα «Κριτικές» γράψε το email ενός πελάτη που είχες πριν το Trustia και στείλε του τον σύνδεσμο. Εκεί βλέπεις πόσοι σου μένουν. Η κριτική γράφει ότι είναι από παλιό πελάτη.", "Just starting? In the tab “Reviews” write the email of a customer you had before Trustia and send them the link. There you see how many you have left. The review says that it is from an earlier customer."] },
       { h: ["Πήρα κακή κριτική", "I got a bad review"] },
       { p: ["Πάτα «Απάντησε δημόσια» και γράψε ήρεμα τη δική σου πλευρά. Οι επόμενοι πελάτες κοιτάνε και πώς απαντάς.", "Press “Answer in public” and calmly write your side. The next customers also look at how you answer."] },
-      { p: ["Δεν σβήνουμε κριτικές επειδή είναι κακές. Αν μια κριτική είναι ψεύτικη ή προσβλητική, άνοιξε το προφίλ σου όπως το βλέπουν οι πελάτες, πάτα «Αναφορά» κάτω από την κριτική και γράψε γιατί. Θα τη δει άνθρωπος.", "We do not remove reviews for being bad. If a review is fake or offensive, open your profile as customers see it, press “Report” under the review and write why. A person will look at it."] },
+      { p: ["Το Trustia δεν κρίνει ποιος έχει δίκιο, και δεν σβήνουμε κριτικές επειδή είναι κακές. Αν μια κριτική είναι ψεύτικη ή προσβλητική, άνοιξε το προφίλ σου όπως το βλέπουν οι πελάτες, πάτα «Αναφορά» κάτω από την κριτική και γράψε γιατί. Θα τη δει άνθρωπος.", "Trustia does not judge who is right, and we do not remove reviews for being bad. If a review is fake or offensive, open your profile as customers see it, press “Report” under the review and write why. A person will look at it."] },
     ],
     links: [
       { href: "/dashboard?tab=reviews", label: ["Οι κριτικές μου", "My reviews"] },

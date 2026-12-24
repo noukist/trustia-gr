@@ -20,12 +20,14 @@
 // =============================================================
 
 import ReportButton from "@/components/professional/ReportButton";
+import { reviewKind, type ReviewKind } from "@/lib/review-kinds";
 import ReviewFacts from "@/components/reviews/ReviewFacts";
 import type { ReviewFacts as Facts } from "@/lib/review-facts";
 import ObjectPicture from "@/components/three/ObjectPicture";
 import { createClient }              from "@/lib/supabase/server";
 import { getLocale, getTranslations } from "next-intl/server";
 import InviteLinksManager             from "@/components/dashboard/InviteLinksManager";
+import FirstReviews                    from "@/components/dashboard/FirstReviews";
 import ReviewReply                    from "@/components/dashboard/ReviewReply";
 
 // ── DB row type ───────────────────────────────────────────────
@@ -34,7 +36,7 @@ interface DbReview {
   id:         string;
   rating:     number;
   text:       string | null;
-  type:       "verified" | "invitation" | "user";
+  type:       ReviewKind;
   weight:     number;
   created_at: string;
   /** The professional's public answer */
@@ -118,6 +120,7 @@ export default async function ReviewsTab({ professionalId }: { professionalId: s
       <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
         {/* Invite links manager always visible so pros can generate links
             even before they have any reviews */}
+        <FirstReviews professionalId={professionalId} />
         <InviteLinksManager professionalId={professionalId} />
 
         <div
@@ -152,21 +155,24 @@ export default async function ReviewsTab({ professionalId }: { professionalId: s
   // ── Summary stats ─────────────────────────────────────────
 
   // Weighted average: Σ(rating × weight) / Σ(weight)
-  const totalWeight    = rows.reduce((s, r) => s + r.weight, 0);
-  const weightedSum    = rows.reduce((s, r) => s + r.rating * r.weight, 0);
-  const weightedAvg    = totalWeight > 0 ? weightedSum / totalWeight : 0;
+  // Counted by the database, which also knows when the first reviews stop counting (migration 140)
+  const { data: standing } = await supabase.from("professionals").select("rating").eq("id", professionalId).maybeSingle<{ rating: number | null }>();
+  const weightedAvg    = Number(standing?.rating ?? 0);
 
   // Simple average for display
   const simpleAvg      = rows.reduce((s, r) => s + r.rating, 0) / rows.length;
 
   const countVerified   = rows.filter((r) => r.type === "verified").length;
   const countInvitation = rows.filter((r) => r.type === "invitation").length;
-  const countUser       = rows.filter((r) => r.type === "user").length;
+  const countFirst      = rows.filter((r) => r.type === "founding").length;
+  const countUser       = rows.filter((r) => r.type === "user" || r.type === "phone").length;
 
   // ── Render ────────────────────────────────────────────────
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+
+      <FirstReviews professionalId={professionalId} />
 
       {/* ── Invite links manager ── */}
       <InviteLinksManager professionalId={professionalId} />
@@ -235,6 +241,16 @@ export default async function ReviewsTab({ professionalId }: { professionalId: s
               </p>
             </div>
           )}
+          {countFirst > 0 && (
+            <div style={{ textAlign: "center" }}>
+              <p style={{ fontSize: "1.5rem", fontWeight: 800, color: "var(--color-warning-text)", margin: "0 0 0.2rem", lineHeight: 1 }}>
+                {countFirst}
+              </p>
+              <p style={{ fontSize: "0.75rem", color: "var(--color-text-muted)", margin: 0 }}>
+                {locale === "en" ? "Earlier customers" : "Παλιοί πελάτες"}
+              </p>
+            </div>
+          )}
           {countUser > 0 && (
             <div style={{ textAlign: "center" }}>
               <p style={{ fontSize: "1.5rem", fontWeight: 800, color: "var(--color-neutral-text)", margin: "0 0 0.2rem", lineHeight: 1 }}>
@@ -277,6 +293,7 @@ export default async function ReviewsTab({ professionalId }: { professionalId: s
         const typeLabel =
           review.type === "verified"   ? t("typeVerified")   :
           review.type === "invitation" ? t("typeInvitation") :
+          reviewKind(review.type, (el, en) => (locale === "en" ? en : el))?.badge ??
           t("typeUser");
 
         return (
