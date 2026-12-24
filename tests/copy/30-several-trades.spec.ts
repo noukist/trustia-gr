@@ -7,6 +7,12 @@ test.skip(!hasMigration("162"), "several trades come with migrations 160 to 162"
 const trades = async (id: string) => (await must(root.from("professionals").select("category_ids").eq("id", id).single())).category_ids as string[];
 /** Anna, cleaner (contact only), also paints and is an electrician */
 const more = async (extra: string[]) => must((await dbAs("pro3")).rpc("set_my_trades", { p_extra: extra }).select().then((r) => ({ data: true, error: r.error })));
+/** Opens the number as the button does: first the number itself, then the line about it (without a trade, as the older site) */
+const look = async (who: "customer" | "customer2", id: string, trade?: string) => {
+  const db = await dbAs(who);
+  expect((await db.rpc("reveal_phone", { p_professional_id: id })).error).toBeNull();
+  expect((await db.rpc("increment_phone_reveal", { prof_id: id, ...(trade && { p_trade: trade }) })).error).toBeNull();
+};
 
 test.beforeEach(async () => {
   await cleanSlate();
@@ -90,7 +96,7 @@ test("Ψ3 the search follows to the phone number, and the review says it by itse
   await form.getByRole("radio", { name: "5 αστέρια" }).click();
   await form.getByRole("button", { name: /Δημοσίευση/ }).click();
   await expect.poll(async () => (await must(root.from("reviews").select("type, category_id").eq("professional_id", id))))
-    .toEqual([{ type: "user", category_id: "painter" }]); // a phone number seen is not a verified job
+    .toEqual([{ type: expect.stringMatching(/^(user|phone)$/), category_id: "painter" }]); // never "verified": a number seen is not a job ("phone" from migration 140)
   await maria.goto(`/professional/${slug}`);
   await expect(maria.locator("article", { hasText: "για: Ελαιοχρωματιστής" })).toHaveCount(1);
 });
@@ -98,9 +104,9 @@ test("Ψ3 the search follows to the phone number, and the review says it by itse
 test("Ψ4 one press corrects it or leaves it out; without a search nothing shows and nothing is guessed", async ({ as }) => {
   await more(["painter", "electrician"]);
   const { id, slug } = await pro("pro3");
-  const c = await dbAs("customer"), c2 = await dbAs("customer2");
-  await must(c.rpc("increment_phone_reveal", { prof_id: id, p_trade: "painter" }).then((r) => ({ data: true, error: r.error })));
-  await must(c2.rpc("increment_phone_reveal", { prof_id: id }).then((r) => ({ data: true, error: r.error }))); // as the older site calls it
+  const c2 = await dbAs("customer2");
+  await look("customer", id, "painter");
+  await look("customer2", id);
 
   const maria = await as("customer");
   await maria.goto(`/professional/${slug}`);
@@ -159,7 +165,7 @@ test("Ψ6 the professional sees how many found them as what, never who, and nobo
   await more(["painter"]);
   const { id } = await pro("pro3");
   for (const [who, trade] of [["customer", "painter"], ["customer2", "painter"], ["customer", "house-cleaning"]] as const)
-    await must((await dbAs(who)).rpc("increment_phone_reveal", { prof_id: id, p_trade: trade }).then((r) => ({ data: true, error: r.error })));
+    await look(who, id, trade);
   // The same day: one line for each person, and the last search counts
   const finds = await must((await dbAs("pro3")).rpc("my_trade_finds")) as { category_id: string | null; people: number | null }[];
   // Under 5 there is no number, and the lines are the same before anybody comes: one visitor cannot be recognised
