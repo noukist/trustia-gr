@@ -13,10 +13,10 @@
 //   <header>            — sticky wrapper with scroll shadow
 //     <nav>             — centered container (max-w 1200px)
 //       Logo            — TRUSTIA.GR, links to /
-//       Desktop Links   — hidden on mobile (md:flex)
+//       Desktop Links   — hidden on mobile (lg:flex)
 //       LanguageSwitcher— EL / EN pill
 //       Desktop CTA     — Σύνδεση button, hidden on mobile
-//       Hamburger       — visible only on mobile (md:hidden)
+//       Hamburger       — visible only on mobile (lg:hidden)
 //   Backdrop            — dark overlay behind the open drawer
 //   Drawer              — slides in from the right on mobile
 // =============================================================
@@ -42,7 +42,9 @@ import { AVATAR_COLORS } from "@/lib/theme";
 // with them. See lib/supabase/on-demand.ts.
 // A file that does not arrive must not take the page with it: the menu is
 // outside every error page, so here the bell is simply left out.
-const NotificationBell = dynamic(() => import("@/components/ui/NotificationBell").catch(() => ({ default: () => null })));
+// "loading" is not decoration: without it next/dynamic adds no Suspense boundary, and
+// React then holds back every change on the page, typed text too, until this arrives
+const NotificationBell = dynamic(() => import("@/components/ui/NotificationBell").catch(() => ({ default: () => null })), { loading: () => null });
 
 /** Signing out. On a shared computer it matters to know when it did not work. */
 function useLeave() {
@@ -204,7 +206,7 @@ export default function Navbar() {
           {/* ── Desktop nav links (hidden on mobile) ── */}
           <nav
             aria-label={t("mainNav")}
-            className="hidden md:flex"
+            className="hidden lg:flex"
             style={{ alignItems: "center", gap: "2rem", flex: 1 }}
           >
             {NAV_LINKS.map(({ href, label }) => (
@@ -216,7 +218,7 @@ export default function Navbar() {
 
           {/* ── Desktop right group: Language switcher + bell + CTA ── */}
           <div
-            className="hidden md:flex"
+            className="hidden lg:flex"
             style={{ alignItems: "center", gap: "0.75rem", flexShrink: 0 }}
           >
             <ThemeButton />
@@ -232,7 +234,7 @@ export default function Navbar() {
           </div>
 
           {/* ── Mobile: bell + hamburger button (hidden on desktop) ── */}
-          <div className="flex md:hidden" style={{ alignItems: "center", gap: "0.25rem", flexShrink: 0 }}>
+          <div className="flex lg:hidden" style={{ alignItems: "center", gap: "0.25rem", flexShrink: 0 }}>
           {user && <NotificationBell user={user} />}
           <button
             aria-label={drawerOpen ? t("closeMenu") : t("openMenu")}

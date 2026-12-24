@@ -26,6 +26,7 @@
 
 "use client";
 
+import { useReady } from "@/hooks/useReady";
 import ObjectPicture from "@/components/three/ObjectPicture";
 import CategoryLabel from "@/components/ui/CategoryLabel";
 import { IconText } from "@/components/ui/ServiceIcons";
@@ -34,6 +35,7 @@ import { Check, AlertCircle, Camera, Loader2, Info, TreePalm } from "lucide-reac
 import { useTranslations }      from "next-intl";
 import { useSay }               from "@/lib/say";
 import { shrinkPhoto } from "@/lib/shrink-photo";
+import { isOnVacation } from "@/lib/open-today";
 import { createClient }         from "@/lib/supabase/client";
 import Input                    from "@/components/ui/Input";
 import Button                   from "@/components/ui/Button";
@@ -366,12 +368,15 @@ export default function ProfileEditor({
 
   // ── Initials avatar (fallback) ─────────────────────────────
   const initialsText   = `${form.first_name.charAt(0)}${form.last_name.charAt(0)}`.toUpperCase();
+  const ready = useReady();
   const avatarColorIdx = (form.first_name.charCodeAt(0) + form.last_name.charCodeAt(0)) % AVATAR_COLORS.length;
 
   // ── Render ────────────────────────────────────────────────
   return (
     <>
       <form onSubmit={handleSave} noValidate>
+        {/* Closed for the moment before the page is ready: text typed then would be lost */}
+        <fieldset disabled={!ready} style={{ display: "contents" }}>
         <div style={{ display: "flex", flexDirection: "column", gap: "1.5rem" }}>
 
           {/* ── Profile completion indicator ── */}
@@ -889,12 +894,7 @@ export default function ProfileEditor({
 
             {/* Status banner when currently on vacation */}
             {(() => {
-              const today = new Date().toISOString().slice(0, 10);
-              const onVacation =
-                form.vacation_start &&
-                form.vacation_end   &&
-                form.vacation_start <= today &&
-                today               <= form.vacation_end;
+              const onVacation = isOnVacation(form);
               return onVacation ? (
                 <div
                   style={{
@@ -1072,6 +1072,7 @@ export default function ProfileEditor({
           </div>
 
         </div>
+        </fieldset>
       </form>
 
       {/* ── Toast notification ── */}
