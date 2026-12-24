@@ -12,7 +12,8 @@
     "logout": "Log Out",
     "home": "Home",
     "comingSoon": "Coming Soon",
-    "close": "Close"
+    "close": "Close",
+    "whoIsResponsible": "We provide the technology. You are the ones responsible for the work and for what you write."
   },
 
   "nav": {
@@ -360,6 +361,7 @@
     "resetSentPrefix": "✓ Password reset email sent to",
     "checkInbox": "Check your inbox.",
     "registerSubCustomer": "Sign up free as a customer",
+    "registerSubPro": "It is free. Then you complete your registration, with what you wrote.",
     "passwordHint": "min. 8 characters",
     "gdprAcceptPrefix": "I accept the",
     "gdprTermsLink": "Terms of Use",

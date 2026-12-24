@@ -79,6 +79,7 @@ function FacebookIcon() {
 // ---------------------------------------------------------------
 export default function RegisterPage() {
   const t      = useTranslations("auth");
+  const common = useTranslations("common");
   const locale = useLocale();
   const router = useRouter();
 
@@ -95,6 +96,8 @@ export default function RegisterPage() {
 
   // Loading flags per button
   const nextQuery = useNextQuery();
+  /** Came from the last step of the professional registration, and goes back there */
+  const forPro = decodeURIComponent(nextQuery).endsWith("/register/professional");
   const [loadingGoogle,   setLoadingGoogle]   = useState(false);
   const [loadingFacebook, setLoadingFacebook] = useState(false);
   const [loadingEmail,    setLoadingEmail]    = useState(false);
@@ -365,7 +368,7 @@ export default function RegisterPage() {
               {t("registerTitle")}
             </h1>
             <p style={{ fontSize: "0.875rem", color: "var(--color-text-muted)", margin: 0 }}>
-              {t("registerSubCustomer")}
+              {t(forPro ? "registerSubPro" : "registerSubCustomer")}
             </p>
           </div>
 
@@ -539,6 +542,13 @@ export default function RegisterPage() {
               </div>
             </div>
 
+            {/* A professional reads it at the end of their own registration */}
+            {!forPro && (
+              <p style={{ margin: "0 0 0.875rem", fontSize: "0.8375rem", lineHeight: 1.5, color: "var(--color-text-muted)" }}>
+                {common("whoIsResponsible")}
+              </p>
+            )}
+
             {/* ── GDPR checkboxes (PRD §4.6) ── */}
             <div style={{ display: "flex", flexDirection: "column", gap: "0.875rem", marginBottom: "1.75rem" }}>
 
@@ -628,7 +638,7 @@ export default function RegisterPage() {
           {/* ── Footer ── */}
           <div style={{ marginTop: "1.75rem", display: "flex", flexDirection: "column", gap: "0.75rem", alignItems: "center", textAlign: "center" }}>
             {/* Professional registration CTA */}
-            <p style={{ fontSize: "0.875rem", color: "var(--color-text-muted)", margin: 0 }}>
+            {!forPro && <p style={{ fontSize: "0.875rem", color: "var(--color-text-muted)", margin: 0 }}>
               {t("proRegisterCta")}{" "}
               <Link
                 href="/register/professional"
@@ -636,7 +646,7 @@ export default function RegisterPage() {
               >
                 {t("proRegisterLink")}
               </Link>
-            </p>
+            </p>}
 
             {/* Login link */}
             <p style={{ fontSize: "0.875rem", color: "var(--color-text-muted)", margin: 0 }}>
