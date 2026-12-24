@@ -400,7 +400,7 @@ export default function LocationAutocomplete({
     setLocating(true);
     navigator.geolocation.getCurrentPosition(async ({ coords }) => {
       // Two decimals are about 1 km: enough to name the village
-      const [lat, lng] = [coords.latitude, coords.longitude].map((n) => n.toFixed(2));
+      const [lat, lng] = [coords.latitude, coords.longitude].map((n) => Math.round(n * 100) / 100);
       const answer = await fetch(`/api/villages?lat=${lat}&lng=${lng}`).then((r) => r.json()).catch(() => null) as { places: FoundPlace[] } | null;
       const own = answer?.places[0];
       if (!own) return failed(false);

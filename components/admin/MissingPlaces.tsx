@@ -15,6 +15,7 @@ import { useState } from "react";
 import { addArea, hideMissingPlace, removeArea } from "@/app/actions/staff";
 import ConfirmButton from "@/components/admin/ConfirmButton";
 import Button from "@/components/ui/Button";
+import { formatter } from "@/lib/format";
 
 export interface MissingPlaceRow { id: number; name: string; where: string; times: number; last_at: string; hidden: boolean }
 export interface AddedPlaceRow { id: number; name: string; where: string }
@@ -30,7 +31,7 @@ export default function MissingPlaces({ wanted, added }: { wanted: MissingPlaceR
   const title = (r: { name: string; where: string }) => (
     <div style={{ flex: "1 1 180px", minWidth: 0 }}>
       <p style={{ margin: 0, fontSize: "0.9375rem", fontWeight: 600 }}>{r.name}{r.where && <span style={{ fontWeight: 400, color: "var(--color-text-muted)" }}>, {r.where}</span>}</p>
-      {"times" in r && <p style={hint}>{r.times === 1 ? "1 αναζήτηση" : `${r.times} αναζητήσεις`}, τελευταία {new Date((r as MissingPlaceRow).last_at).toLocaleDateString("el-GR", { timeZone: "Europe/Athens" })}</p>}
+      {"times" in r && <p style={hint}>{r.times === 1 ? "1 αναζήτηση" : `${r.times} αναζητήσεις`}, τελευταία {formatter(false).long((r as MissingPlaceRow).last_at)}</p>}
     </div>
   );
 
