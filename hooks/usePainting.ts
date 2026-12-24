@@ -18,7 +18,7 @@ import type { createRoom } from "@/lib/room-stages";
 
 /** One painting. Keep it outside the component, so it stays the same object */
 export interface Painting {
-  /** Folder under public/img with stage-N.webp, stage-N-small.webp and map-N.webp */
+  /** Folder under public/img with stage-N.webp, map-N.webp, each also as -small */
   folder: string;
   /** Seconds each change takes; there is one picture more than there are changes */
   seconds: readonly number[];
@@ -122,7 +122,7 @@ export function usePainting(painting: Painting) {
         room.current = r;
         r.setPicture(0, await get(pictureOf(painting, 0, small)));
         for (let i = 1; i <= last; i++) {
-          const [img, map] = await Promise.all([get(pictureOf(painting, i, small)), get(`/img/${folder}/map-${i - 1}.webp`)]);
+          const [img, map] = await Promise.all([get(pictureOf(painting, i, small)), get(`/img/${folder}/map-${i - 1}${small ? "-small" : ""}.webp`)]);
           if (gone) return;
           r.setPicture(i, img);
           r.setMap(i - 1, map);
