@@ -25,6 +25,7 @@ import DemoLabel from "@/components/ui/DemoLabel";
 import { IconText, ModeLabel } from "@/components/ui/ServiceIcons";
 import type { Metadata }      from "next";
 import { redirect }            from "next/navigation";
+import EmailTrouble from "@/components/profile/EmailTrouble";
 import BookingEmailsSetting from "@/components/profile/BookingEmailsSetting";
 import { PushSetting } from "@/components/push/PushSwitch";
 import { setRequestLocale, getTranslations } from "next-intl/server";
@@ -40,7 +41,7 @@ import ServiceReminder         from "@/components/booking/ServiceReminder";
 import { SEASONS }             from "@/lib/reminders";
 import SimilarProfessionals    from "@/components/booking/SimilarProfessionals";
 import { SITE_IS_DEMO, isDemoProfessional } from "@/lib/demo";
-import { STATUS_STYLE, canSayHappened, hasStarted, momentLabel, statusLabel, type Proposal } from "@/lib/bookings";
+import { badgeOf, canSayHappened, hasStarted, isForgotten, momentLabel, type Proposal } from "@/lib/bookings";
 
 // ── Next.js 16: params are a Promise ─────────────────────────
 type PageParams = Promise<{ locale: string }>;
@@ -137,8 +138,8 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
 
   // Sort: pending → confirmed → others (Supabase already sorts by created_at desc)
   const pending   = rows.filter((b) => b.status === "pending");
-  const confirmed = rows.filter((b) => b.status === "confirmed");
-  const others    = rows.filter((b) => !["pending","confirmed"].includes(b.status));
+  const confirmed = rows.filter((b) => b.status === "confirmed" && !isForgotten(b));
+  const others    = rows.filter((b) => isForgotten(b) || !["pending","confirmed"].includes(b.status));
   const ordered   = [...pending, ...confirmed, ...others];
 
   // ── Render ─────────────────────────────────────────────────
@@ -166,6 +167,8 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
           {t("subtitle")}
         </p>
       </div>
+
+      <EmailTrouble userId={user.id} email={user.email ?? ""} />
 
       {/* ── Phone and emails on/off, at the top so that they are not lost under a long list ── */}
       <div style={{ marginBottom: "1.25rem", display: "flex", flexDirection: "column", gap: "0.75rem" }}>
@@ -262,8 +265,8 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
           {ordered.map((booking) => {
             const pro    = booking.professionals;
             const cat    = pro ? findCategory(categories, pro.category_id) : null;
-            const style  = STATUS_STYLE[booking.status] ?? STATUS_STYLE.pending;
-            const label  = statusLabel(booking.status, say);
+            const style  = badgeOf(booking, say);
+            const label  = style.label;
             const isPending = booking.status === "pending";
             // Nobody will answer for a made-up profile, so the customer can play it
             const canTryAnswer = SITE_IS_DEMO && isPending && !!pro && (!pro.user_id || isDemoProfessional(booking.professional_id));
@@ -492,9 +495,11 @@ export default async function MyBookingsPage({ params }: { params: PageParams })
                         {say("Κλείσε ξανά", "Book again")}
                       </Link>
                     )}
-                    {/* Review — only for completed bookings where we have a pro */}
-                    {booking.status === "completed" && pro && customer && (
+                    {/* Review: from the hour of the appointment on, where we have a pro */}
+                    {pro && customer && (booking.status === "completed" || (booking.status === "confirmed" && booking.customer_happened === null
+                      && canSayHappened(booking.booking_date, booking.start_time))) && (
                       <ReviewButton
+                        open={booking.status === "confirmed"}
                         bookingId={booking.id}
                         professionalId={booking.professional_id}
                         professionalName={`${pro.first_name} ${pro.last_name}`}

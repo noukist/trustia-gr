@@ -63,7 +63,7 @@ interface Kind {
   picture: string;
   title:   (say: Say, person: string, details?: Details | null) => string;
   /** One sentence on what happens next */
-  next?:   (say: Say) => string;
+  next?:   (say: Say, details?: Details | null) => string;
   button:  (say: Say) => string;
   /** Only for emails about the account, not about a booking: how to begin */
   start?:  Start;
@@ -159,14 +159,19 @@ const KINDS: Record<string, Kind> = {
   },
   did_it_happen: {
     picture: "review",
-    title:   (say) => say("Έγινε η δουλειά;", "Was the job done?"),
-    next:    (say) => say("Ένα ναι ή ένα όχι φτάνει.", "A yes or a no is enough."),
-    button:  (say) => say("Απάντησε", "Answer"),
+    // An invitation, not an inquiry: Trustia is not the middleman
+    title:   (say, _, d) => d?.toProfessional ? say("Ζήτα την κριτική σου", "Ask for your review") : say("Πώς πήγε η δουλειά;", "How did the job go?"),
+    next:    (say, d) => d?.toProfessional
+      ? say("Αν έγινε η δουλειά, δείξε στον πελάτη το QR ή στείλε του τον σύνδεσμο.", "If the job was done, show the customer the QR or send them the link.")
+      : say("Αν έγινε, μπορείς να γράψεις κριτική. Έτσι ξεχωρίζουν όσοι το αξίζουν.", "If it was done, you can write a review. It helps good professionals stand out."),
+    button:  (say) => say("Άνοιξε το ραντεβού", "Open the appointment"),
   },
   said_not_happened: {
     picture: "cancelled",
-    title:   (say) => say("Δηλώθηκε ότι η δουλειά δεν έγινε", "The job was marked as not done"),
-    next:    (say) => say("Αν δεν είναι έτσι, άνοιξε το ραντεβού.", "If that is not right, open the appointment."),
+    title:   (say, _, d) => d?.toProfessional ? say("Ο πελάτης λέει ότι η δουλειά δεν έγινε", "The customer says the job was not done") : say("Ο επαγγελματίας λέει ότι η δουλειά δεν έγινε", "The professional says the job was not done"),
+    next:    (say, d) => d?.toProfessional
+      ? say("Αν έγινε, μπορείς να το σημειώσεις στο ραντεβού.", "If it was done, you can note it on the appointment.")
+      : say("Αν έγινε, μπορείς να γράψεις κριτική.", "If it was done, you can write a review."),
     button:  (say) => say("Δες το ραντεβού", "See the appointment"),
   },
   // To a visitor who left an address after a search without results (migration 071)
@@ -221,6 +226,9 @@ const PLAIN: Record<string, { picture: string; button: (say: Say) => string; /**
   time_refused:     { picture: "general",   button: (say) => say("Δες το ραντεβού", "See the appointment") },
   time_unanswered:  { picture: "general",   button: (say) => say("Δες το ραντεβού", "See the appointment") },
   time_closed:      { picture: "cancelled", button: (say) => say("Δες το αίτημα", "See the request") },
+  // Migration 131
+  disagreement:        { picture: "general",   button: (say) => say("Δες το ραντεβού", "See the appointment") },
+  jobs_cancelled:      { picture: "cancelled", button: (say) => say("Δες τις κρατήσεις σου", "See your bookings") },
   service_reminder: { picture: "general",   button: (say) => say("Κλείσε ραντεβού", "Book an appointment"), other: true },
   // Reviews; review_down and review_back come with migration 105
   new_review:       { picture: "review",    button: (say) => say("Δες την κριτική", "See the review"), other: true },
@@ -311,7 +319,7 @@ export function notificationEmail(row: Notification, en: boolean, { site, demo: 
   const title = kind?.title(say, row.details?.person ?? "", row.details) ?? row.title;
   // A name that the headline already says is not repeated in the box
   const box   = all.filter((f) => !title.includes(f.value));
-  const next  = kind?.next?.(say) ?? "";
+  const next  = kind?.next?.(say, row.details) ?? "";
   const open  = (kind ?? plain)?.button(say) ?? say("Δες το στο Trustia", "See it on Trustia");
 
   // Only links inside the site
